@@ -41,9 +41,10 @@
 	let { handleModalRouteClick, closePane, snap = $bindable('half') }: Props = $props();
 
 	let routes = $state<Route[]>([]);
-	let filteredRoutes = $state<Route[]>([]);
 	let query = $state('');
 	let loading = $state(false);
+
+	const filteredRoutes = $derived<Route[]>(filterAndSortRoutes(routes, query) as Route[]);
 
 	onMount(async () => {
 		await fetchRoutes();
@@ -57,16 +58,13 @@
 
 			if (response.ok) {
 				routes = data.routes ?? [];
-				filterRoutes();
 			} else {
 				console.error('Failed to fetch routes:', data.error);
 				routes = [];
-				filteredRoutes = [];
 			}
 		} catch (error) {
 			console.error('Error fetching routes:', error);
 			routes = [];
-			filteredRoutes = [];
 		} finally {
 			loading = false;
 		}
@@ -74,12 +72,10 @@
 
 	const handleSearch: FormEventHandler<HTMLInputElement> = function handleSearch(event) {
 		query = event.currentTarget.value;
-		filterRoutes();
 	};
 
 	function clearSearch() {
 		query = '';
-		filterRoutes();
 	}
 
 	// Escape clears a typed query first; only an empty field lets it close the
@@ -88,10 +84,6 @@
 		if (event.key !== 'Escape' || query === '') return;
 		event.preventDefault();
 		clearSearch();
-	}
-
-	function filterRoutes() {
-		filteredRoutes = filterAndSortRoutes(routes, query) as Route[];
 	}
 </script>
 
