@@ -19,7 +19,8 @@ vi.mock('$app/environment', () => ({ browser: true }));
 // Mock svelte-i18n
 vi.mock('svelte-i18n', () => {
 	const translations = {
-		'search.search': 'Search'
+		'search.search': 'Search',
+		'search.clear': 'Clear'
 	};
 
 	return {
@@ -137,7 +138,10 @@ describe('SearchField', () => {
 		await user.keyboard('{Enter}');
 
 		await waitFor(() => {
-			expect(mockFetch).toHaveBeenCalledWith('/api/oba/search?query=University%20District');
+			expect(mockFetch).toHaveBeenCalledWith(
+				'/api/oba/search?query=University%20District',
+				expect.objectContaining({ signal: expect.any(AbortSignal) })
+			);
 			expect(mockHandleSearchResults).toHaveBeenCalledWith({
 				results: expect.arrayContaining([
 					expect.objectContaining({
@@ -163,7 +167,10 @@ describe('SearchField', () => {
 		await user.click(button);
 
 		await waitFor(() => {
-			expect(mockFetch).toHaveBeenCalledWith('/api/oba/search?query=Capitol%20Hill');
+			expect(mockFetch).toHaveBeenCalledWith(
+				'/api/oba/search?query=Capitol%20Hill',
+				expect.objectContaining({ signal: expect.any(AbortSignal) })
+			);
 			expect(mockHandleSearchResults).toHaveBeenCalledWith({
 				results: expect.arrayContaining([
 					expect.objectContaining({
@@ -360,7 +367,8 @@ describe('SearchField', () => {
 
 			await waitFor(() => {
 				expect(mockFetch).toHaveBeenCalledWith(
-					`/api/oba/search?query=${encodeURIComponent(specialQuery)}`
+					`/api/oba/search?query=${encodeURIComponent(specialQuery)}`,
+					expect.objectContaining({ signal: expect.any(AbortSignal) })
 				);
 			});
 		});
@@ -379,7 +387,10 @@ describe('SearchField', () => {
 			await user.click(button);
 
 			await waitFor(() => {
-				expect(mockFetch).toHaveBeenCalledWith('/api/oba/search?query=University%20District');
+				expect(mockFetch).toHaveBeenCalledWith(
+					'/api/oba/search?query=University%20District',
+					expect.objectContaining({ signal: expect.any(AbortSignal) })
+				);
 			});
 		});
 
@@ -399,7 +410,8 @@ describe('SearchField', () => {
 
 			await waitFor(() => {
 				expect(mockFetch).toHaveBeenCalledWith(
-					`/api/oba/search?query=${encodeURIComponent(longQuery)}`
+					`/api/oba/search?query=${encodeURIComponent(longQuery)}`,
+					expect.objectContaining({ signal: expect.any(AbortSignal) })
 				);
 			});
 		});
@@ -417,13 +429,18 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
+			const clearButton = screen.getByRole('button', { name: 'Clear' });
 			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Tab to input
 			await user.tab();
 			expect(input).toHaveFocus();
 
-			// Tab to button (only works when button is enabled)
+			// Tab to the clear button (only rendered when there is text)
+			await user.tab();
+			expect(clearButton).toHaveFocus();
+
+			// Tab to submit button (only works when button is enabled)
 			await user.tab();
 			expect(button).toHaveFocus();
 		});
@@ -439,11 +456,16 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
+			const clearButton = screen.getByRole('button', { name: 'Clear' });
 			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Focus button first
 			button.focus();
 			expect(button).toHaveFocus();
+
+			// Shift+Tab back to the clear button
+			await user.tab({ shift: true });
+			expect(clearButton).toHaveFocus();
 
 			// Shift+Tab back to input
 			await user.tab({ shift: true });
@@ -558,6 +580,191 @@ describe('SearchField', () => {
 			// Tab away
 			await user.tab();
 			expect(input).not.toHaveFocus();
+		});
+	});
+
+	describe('Clear button and pending state', () => {
+		// A fetch that stays pending until the test resolves it, and rejects with an
+		// AbortError if the request is cancelled, like a real fetch.
+		function pendingFetch() {
+			const control = { resolve: null };
+			global.fetch = vi.fn().mockImplementation(
+				(_url, { signal }) =>
+					new Promise((resolve, reject) => {
+						control.resolve = resolve;
+						signal.addEventListener('abort', () =>
+							reject(new DOMException('The operation was aborted.', 'AbortError'))
+						);
+					})
+			);
+			return control;
+		}
+
+		test('shows the clear button only when the field has text', async () => {
+			const user = userEvent.setup();
+
+			render(SearchField, {
+				props: {
+					value: '',
+					handleSearchResults: mockHandleSearchResults
+				}
+			});
+
+			expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+
+			await user.type(screen.getByRole('textbox'), 'route 1');
+
+			const clearButton = screen.getByRole('button', { name: 'Clear' });
+			expect(clearButton).toBeInTheDocument();
+			expect(clearButton).toHaveAttribute('type', 'button');
+		});
+
+		test('clearing empties the field, calls onClear and refocuses the input', async () => {
+			const user = userEvent.setup();
+			const onClear = vi.fn();
+
+			render(SearchField, {
+				props: {
+					value: 'route 1',
+					handleSearchResults: mockHandleSearchResults,
+					onClear
+				}
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+			const input = screen.getByRole('textbox');
+			expect(input).toHaveValue('');
+			expect(input).toHaveFocus();
+			expect(onClear).toHaveBeenCalledTimes(1);
+			expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+			// Clearing must not submit the form.
+			expect(mockFetch).not.toHaveBeenCalled();
+		});
+
+		test('disables the submit button and marks it busy while a search is pending', async () => {
+			const user = userEvent.setup();
+			const control = pendingFetch();
+
+			render(SearchField, {
+				props: {
+					value: 'route 1',
+					handleSearchResults: mockHandleSearchResults
+				}
+			});
+
+			const button = screen.getByRole('button', { name: 'Search' });
+			expect(button).toHaveAttribute('aria-busy', 'false');
+
+			await user.click(button);
+
+			await waitFor(() => expect(button).toBeDisabled());
+			expect(button).toHaveAttribute('aria-busy', 'true');
+
+			control.resolve({
+				ok: true,
+				json: () => Promise.resolve({ routes: [], stops: [], location: null, query: 'route 1' })
+			});
+
+			await waitFor(() => expect(button).toBeEnabled());
+			expect(button).toHaveAttribute('aria-busy', 'false');
+			expect(mockHandleSearchResults).toHaveBeenCalledTimes(1);
+		});
+
+		test('does not fire overlapping requests when Enter is pressed repeatedly', async () => {
+			const user = userEvent.setup();
+			pendingFetch();
+
+			render(SearchField, {
+				props: {
+					value: 'route 1',
+					handleSearchResults: mockHandleSearchResults
+				}
+			});
+
+			const input = screen.getByRole('textbox');
+			await user.click(input);
+			await user.keyboard('{Enter}{Enter}{Enter}');
+
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(global.fetch).toHaveBeenCalledTimes(1);
+		});
+
+		test('clearing mid-request cancels it without results or an error notification', async () => {
+			const user = userEvent.setup();
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			pendingFetch();
+
+			render(SearchField, {
+				props: {
+					value: 'route 1',
+					handleSearchResults: mockHandleSearchResults
+				}
+			});
+
+			const button = screen.getByRole('button', { name: 'Search' });
+			await user.click(button);
+			await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
+
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+			await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'false'));
+			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			expect(mockHandleSearchResults).not.toHaveBeenCalled();
+			expect(analytics.reportSearchQuery).not.toHaveBeenCalled();
+			expect(get(notifications)).toBeNull();
+			expect(consoleSpy).not.toHaveBeenCalled();
+
+			consoleSpy.mockRestore();
+		});
+
+		test('unmounting mid-request does not raise an error notification', async () => {
+			const user = userEvent.setup();
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			pendingFetch();
+
+			const { unmount } = render(SearchField, {
+				props: {
+					value: 'route 1',
+					handleSearchResults: mockHandleSearchResults
+				}
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+
+			unmount();
+			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			expect(mockHandleSearchResults).not.toHaveBeenCalled();
+			expect(get(notifications)).toBeNull();
+			expect(consoleSpy).not.toHaveBeenCalled();
+
+			consoleSpy.mockRestore();
+		});
+
+		test('re-enables the submit button after a failed search', async () => {
+			const user = userEvent.setup();
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
+
+			render(SearchField, {
+				props: {
+					value: 'route 1',
+					handleSearchResults: mockHandleSearchResults
+				}
+			});
+
+			const button = screen.getByRole('button', { name: 'Search' });
+			await user.click(button);
+
+			await waitFor(() => expect(get(notifications)).not.toBeNull());
+			expect(button).toBeEnabled();
+			expect(button).toHaveAttribute('aria-busy', 'false');
+
+			consoleSpy.mockRestore();
 		});
 	});
 
