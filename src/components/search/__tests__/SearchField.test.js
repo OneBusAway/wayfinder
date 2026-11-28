@@ -81,7 +81,7 @@ describe('SearchField', () => {
 		expect(input).toHaveAttribute('placeholder', 'search.placeholder');
 
 		// Check for search button
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeInTheDocument();
 		expect(button).toHaveAttribute('type', 'submit');
 	});
@@ -94,7 +94,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeDisabled();
 	});
 
@@ -106,7 +106,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeEnabled();
 	});
 
@@ -159,7 +159,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		await user.click(button);
 
 		await waitFor(() => {
@@ -208,7 +208,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		await user.click(button);
 
 		await waitFor(() => {
@@ -258,7 +258,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeDisabled();
 	});
 
@@ -270,7 +270,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeEnabled();
 	});
 
@@ -285,7 +285,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -307,7 +307,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -336,7 +336,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -355,7 +355,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -375,7 +375,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -394,7 +394,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -417,7 +417,7 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Tab to input
 			await user.tab();
@@ -439,7 +439,7 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Focus button first
 			button.focus();
@@ -459,7 +459,7 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Input should have accessible name
 			expect(input).toHaveAccessibleName('Search');
@@ -483,7 +483,7 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Initially disabled
 			expect(button).toBeDisabled();
@@ -507,7 +507,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Click multiple times rapidly
 			await user.click(button);
@@ -530,7 +530,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Try to search with empty value
 			await user.click(button);
@@ -576,7 +576,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -618,7 +618,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -648,7 +648,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 
 			await waitFor(() => {
 				expect(consoleSpy).toHaveBeenCalledWith(
@@ -680,7 +680,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 
 			await waitFor(() => {
 				expect(get(notifications)).toMatchObject({
@@ -708,7 +708,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 			await waitFor(() => expect(get(notifications)?.onRetry).toBeTypeOf('function'));
 
 			get(notifications).onRetry();
@@ -735,7 +735,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 
 			await waitFor(() => expect(mockHandleSearchResults).toHaveBeenCalled());
 			expect(get(notifications)?.id).toBe(otherId);

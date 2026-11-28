@@ -381,7 +381,7 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 
 			const input = screen.getByRole('textbox');
-			const searchButton = screen.getByRole('button', { name: 'Search' }); 
+			const searchButton = screen.getByRole('button', { name: 'Search' });
 
 			await user.type(input, 'Many Results');
 			await user.click(searchButton);
