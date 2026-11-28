@@ -14,6 +14,7 @@ vi.mock('svelte-i18n', () => ({
 			fn((key) => {
 				const translations = {
 					'search.all_routes': 'All Routes',
+					'search.clear': 'Clear',
 					'search.search_for_routes': 'Search for routes',
 					'search.no_routes_found': 'No routes found',
 					loading: 'loading'
@@ -359,6 +360,38 @@ describe('ViewAllRoutesModal', () => {
 		});
 	});
 
+	test('clear button empties the search and shows all routes', async () => {
+		const user = userEvent.setup();
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: mockRoutesListData })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const searchInput = await screen.findByRole('textbox', { name: 'Search for routes' });
+
+		// The clear button hides while the field is empty.
+		expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+
+		await user.type(searchInput, 'nonexistentroute');
+		expect(await screen.findByText('No routes found')).toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+		expect(searchInput).toHaveValue('');
+		expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+		expect(
+			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))
+		).toHaveLength(mockRoutesListData.length);
+	});
+
 	test('handles route selection correctly', async () => {
 		const user = userEvent.setup();
 
@@ -420,29 +453,7 @@ describe('ViewAllRoutesModal', () => {
 		expect(screen.getByText('All Routes')).toBeInTheDocument();
 	});
 
-	test('shows search icon in input field', async () => {
-		global.fetch.mockResolvedValueOnce({
-			ok: true,
-			json: async () => ({ routes: mockRoutesListData })
-		});
-
-		const { container } = render(ViewAllRoutesModal, {
-			props: {
-				handleModalRouteClick: mockHandleModalRouteClick,
-				closePane: mockClosePane
-			}
-		});
-
-		await waitFor(() => {
-			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
-		});
-
-		// Should have search icon with the correct viewBox
-		const searchIcon = container.querySelector('svg[viewBox="0 0 20 20"]');
-		expect(searchIcon).toBeInTheDocument();
-	});
-
-	test('has proper input field styling and attributes', async () => {
+	test('labels the search field', async () => {
 		global.fetch.mockResolvedValueOnce({
 			ok: true,
 			json: async () => ({ routes: mockRoutesListData })
@@ -455,21 +466,7 @@ describe('ViewAllRoutesModal', () => {
 			}
 		});
 
-		await waitFor(() => {
-			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
-		});
-
-		const searchInput = screen.getByPlaceholderText('Search for routes');
-		expect(searchInput).toHaveAttribute('type', 'text');
-		expect(searchInput).toHaveClass(
-			'w-full',
-			'rounded-lg',
-			'border',
-			'border-gray-300',
-			'p-2',
-			'pl-10',
-			'text-gray-700'
-		);
+		expect(await screen.findByRole('textbox', { name: 'Search for routes' })).toBeInTheDocument();
 	});
 
 	test('is keyboard accessible', async () => {
@@ -524,6 +521,58 @@ describe('ViewAllRoutesModal', () => {
 		// Find close button (rendered in the BottomSheet header)
 		const closeButton = screen.getByRole('button', { name: /close/i });
 		await user.click(closeButton);
+
+		expect(mockClosePane).toHaveBeenCalledTimes(1);
+	});
+
+	test('closes on Escape', async () => {
+		const user = userEvent.setup();
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: mockRoutesListData })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		await user.keyboard('{Escape}');
+
+		expect(mockClosePane).toHaveBeenCalledTimes(1);
+	});
+
+	test('Escape in the search field clears the query before closing', async () => {
+		const user = userEvent.setup();
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: mockRoutesListData })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const searchInput = await screen.findByRole('textbox', { name: 'Search for routes' });
+		await user.type(searchInput, 'nonexistentroute');
+		expect(await screen.findByText('No routes found')).toBeInTheDocument();
+
+		await user.keyboard('{Escape}');
+
+		expect(searchInput).toHaveValue('');
+		expect(mockClosePane).not.toHaveBeenCalled();
+		expect(
+			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))
+		).toHaveLength(mockRoutesListData.length);
+
+		await user.keyboard('{Escape}');
 
 		expect(mockClosePane).toHaveBeenCalledTimes(1);
 	});
