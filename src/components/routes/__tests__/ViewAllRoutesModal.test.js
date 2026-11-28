@@ -386,6 +386,7 @@ describe('ViewAllRoutesModal', () => {
 		await user.click(screen.getByRole('button', { name: 'Clear' }));
 
 		expect(searchInput).toHaveValue('');
+		expect(searchInput).toHaveFocus();
 		expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
 		expect(
 			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))

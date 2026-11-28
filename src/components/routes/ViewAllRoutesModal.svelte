@@ -43,6 +43,7 @@
 	let routes = $state<Route[]>([]);
 	let query = $state('');
 	let loading = $state(false);
+	let queryInput = $state<HTMLInputElement | null>(null);
 
 	const filteredRoutes = $derived<Route[]>(filterAndSortRoutes(routes, query) as Route[]);
 
@@ -74,8 +75,11 @@
 		query = event.currentTarget.value;
 	};
 
+	// Clearing removes the clear button, so move focus back to the field rather
+	// than letting it fall to the document.
 	function clearSearch() {
 		query = '';
+		queryInput?.focus();
 	}
 
 	// Escape clears a typed query first; only an empty field lets it close the
@@ -110,6 +114,7 @@
 				<InputGroup.Root class="bg-background">
 					<InputGroup.Input
 						id="route-query"
+						bind:ref={queryInput}
 						placeholder={$t('search.search_for_routes')}
 						bind:value={query}
 						oninput={handleSearch}
