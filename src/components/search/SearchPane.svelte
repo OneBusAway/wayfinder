@@ -317,6 +317,16 @@
 		currentIntervalId = null;
 	}
 
+	// The "×" in the search field. The field owns the typed text, so the parent
+	// only has to drop results that are on screen. When nothing is showing this
+	// is a no-op, so a route already drawn on the map is not wiped by clearing
+	// a field that has no results attached.
+	function handleSearchFieldClear() {
+		if (query !== null || routes || stops || location) {
+			clearResults();
+		}
+	}
+
 	function handlePlanTripTabClick() {
 		const event = new CustomEvent('planTripTabClicked');
 		window.dispatchEvent(event);
@@ -488,7 +498,7 @@
 		</div>
 
 		<Tabs.Content value="stops" class="text-base">
-			<SearchField value={query} {handleSearchResults} />
+			<SearchField value={query} {handleSearchResults} onClear={handleSearchFieldClear} />
 
 			{#if !isSurveyAnswered && $surveyStore}
 				<div class="mt-2">
