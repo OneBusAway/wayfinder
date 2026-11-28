@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-syntax */
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { get } from 'svelte/store';
@@ -19,7 +19,9 @@ vi.mock('$app/environment', () => ({ browser: true }));
 // Mock svelte-i18n
 vi.mock('svelte-i18n', () => {
 	const translations = {
-		'search.search': 'Search'
+		'search.search': 'Search',
+		'search.clear': 'Clear',
+		loading: 'Loading'
 	};
 
 	return {
@@ -81,7 +83,7 @@ describe('SearchField', () => {
 		expect(input).toHaveAttribute('placeholder', 'search.placeholder');
 
 		// Check for search button
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeInTheDocument();
 		expect(button).toHaveAttribute('type', 'submit');
 	});
@@ -94,7 +96,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeDisabled();
 	});
 
@@ -106,7 +108,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeEnabled();
 	});
 
@@ -159,7 +161,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		await user.click(button);
 
 		await waitFor(() => {
@@ -208,7 +210,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		await user.click(button);
 
 		await waitFor(() => {
@@ -258,7 +260,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeDisabled();
 	});
 
@@ -270,7 +272,7 @@ describe('SearchField', () => {
 			}
 		});
 
-		const button = screen.getByRole('button');
+		const button = screen.getByRole('button', { name: 'Search' });
 		expect(button).toBeEnabled();
 	});
 
@@ -285,7 +287,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -307,7 +309,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -336,7 +338,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -355,7 +357,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -375,7 +377,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -394,7 +396,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -417,13 +419,15 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Tab to input
 			await user.tab();
 			expect(input).toHaveFocus();
 
-			// Tab to button (only works when button is enabled)
+			// Tab past the clear button to the search button (only works when it is enabled)
+			await user.tab();
+			expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
 			await user.tab();
 			expect(button).toHaveFocus();
 		});
@@ -439,13 +443,15 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Focus button first
 			button.focus();
 			expect(button).toHaveFocus();
 
-			// Shift+Tab back to input
+			// Shift+Tab back past the clear button to the input
+			await user.tab({ shift: true });
+			expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
 			await user.tab({ shift: true });
 			expect(input).toHaveFocus();
 		});
@@ -459,7 +465,7 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Input should have accessible name
 			expect(input).toHaveAccessibleName('Search');
@@ -483,7 +489,7 @@ describe('SearchField', () => {
 			});
 
 			const input = screen.getByRole('textbox');
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Initially disabled
 			expect(button).toBeDisabled();
@@ -507,7 +513,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Click multiple times rapidly
 			await user.click(button);
@@ -530,7 +536,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 
 			// Try to search with empty value
 			await user.click(button);
@@ -576,7 +582,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -618,7 +624,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: 'Search' });
 			await user.click(button);
 
 			await waitFor(() => {
@@ -648,7 +654,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 
 			await waitFor(() => {
 				expect(consoleSpy).toHaveBeenCalledWith(
@@ -680,7 +686,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 
 			await waitFor(() => {
 				expect(get(notifications)).toMatchObject({
@@ -708,7 +714,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 			await waitFor(() => expect(get(notifications)?.onRetry).toBeTypeOf('function'));
 
 			get(notifications).onRetry();
@@ -735,7 +741,7 @@ describe('SearchField', () => {
 				}
 			});
 
-			await user.click(screen.getByRole('button'));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 
 			await waitFor(() => expect(mockHandleSearchResults).toHaveBeenCalled());
 			expect(get(notifications)?.id).toBe(otherId);
@@ -769,6 +775,197 @@ describe('SearchField', () => {
 			await user.type(input, 'Capitol Hill');
 
 			expect(input).toHaveValue('Capitol Hill');
+		});
+	});
+
+	describe('Pending state', () => {
+		// A fetch that stays in flight until the test settles it.
+		function deferredFetch() {
+			let resolve, reject;
+			const promise = new Promise((res, rej) => {
+				resolve = res;
+				reject = rej;
+			});
+			global.fetch = vi.fn().mockReturnValue(promise);
+			return { resolve, reject };
+		}
+		const okResponse = (body) => ({ ok: true, json: () => Promise.resolve(body) });
+		const results = { routes: [], stops: [], location: null, query: 'test query' };
+
+		test('disables the search button and shows a spinner while the search is in flight', async () => {
+			const user = userEvent.setup();
+			const request = deferredFetch();
+
+			render(SearchField, {
+				props: { value: 'test query', handleSearchResults: mockHandleSearchResults }
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+
+			const pendingButton = screen.getByRole('button', { name: 'Loading' });
+			expect(pendingButton).toBeDisabled();
+			expect(pendingButton.querySelector('.animate-spin')).not.toBeNull();
+
+			request.resolve(okResponse(results));
+
+			await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled());
+			expect(mockHandleSearchResults).toHaveBeenCalledWith(results);
+		});
+
+		test('leaves the pending state when the search fails', async () => {
+			const user = userEvent.setup();
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const request = deferredFetch();
+
+			render(SearchField, {
+				props: { value: 'test query', handleSearchResults: mockHandleSearchResults }
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			request.reject(new Error('Network error'));
+
+			await waitFor(() => expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled());
+			expect(get(notifications)).toMatchObject({ variant: 'error' });
+
+			consoleSpy.mockRestore();
+		});
+
+		test('ignores Enter while a search is in flight', async () => {
+			const user = userEvent.setup();
+			const request = deferredFetch();
+
+			render(SearchField, {
+				props: { value: 'test query', handleSearchResults: mockHandleSearchResults }
+			});
+
+			const input = screen.getByRole('textbox');
+			await user.type(input, '{Enter}');
+			await user.type(input, '{Enter}');
+			await user.type(input, '{Enter}');
+
+			expect(global.fetch).toHaveBeenCalledTimes(1);
+
+			// A submit that skips the disabled button, such as form.requestSubmit(), is ignored too.
+			await fireEvent.submit(input.closest('form'));
+			expect(global.fetch).toHaveBeenCalledTimes(1);
+
+			request.resolve(okResponse(results));
+			await waitFor(() => expect(mockHandleSearchResults).toHaveBeenCalledTimes(1));
+		});
+
+		test('drops the response of a search still in flight when unmounted', async () => {
+			const user = userEvent.setup();
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const request = deferredFetch();
+
+			const { unmount } = render(SearchField, {
+				props: { value: 'test query', handleSearchResults: mockHandleSearchResults }
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			unmount();
+			request.reject(new Error('Network error'));
+			await new Promise((r) => setTimeout(r, 0));
+
+			expect(mockHandleSearchResults).not.toHaveBeenCalled();
+			expect(get(notifications)).toBeNull();
+
+			consoleSpy.mockRestore();
+		});
+	});
+
+	describe('Clear button', () => {
+		test('is not shown while the field is empty', () => {
+			render(SearchField, { props: { value: '', handleSearchResults: mockHandleSearchResults } });
+
+			expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+		});
+
+		test('appears as soon as the rider types', async () => {
+			const user = userEvent.setup();
+			render(SearchField, { props: { value: '', handleSearchResults: mockHandleSearchResults } });
+
+			await user.type(screen.getByRole('textbox'), 'U');
+
+			expect(screen.getByRole('button', { name: 'Clear' })).toBeInTheDocument();
+		});
+
+		test('empties the field, tells the parent and returns focus to the input', async () => {
+			const user = userEvent.setup();
+			const onClear = vi.fn();
+			render(SearchField, {
+				props: { value: 'test query', handleSearchResults: mockHandleSearchResults, onClear }
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+			const input = screen.getByRole('textbox');
+			expect(input).toHaveValue('');
+			expect(input).toHaveFocus();
+			expect(onClear).toHaveBeenCalledOnce();
+			expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+		});
+
+		test('treats erasing the last character as a clear', async () => {
+			const user = userEvent.setup();
+			const onClear = vi.fn();
+			render(SearchField, {
+				props: { value: 'ab', handleSearchResults: mockHandleSearchResults, onClear }
+			});
+
+			const input = screen.getByRole('textbox');
+			await user.type(input, '{Backspace}');
+			expect(onClear).not.toHaveBeenCalled();
+
+			await user.type(input, '{Backspace}');
+			expect(onClear).toHaveBeenCalledOnce();
+			expect(input).toHaveValue('');
+		});
+
+		test('drops the response of a search still in flight', async () => {
+			const user = userEvent.setup();
+			let resolveFetch;
+			global.fetch = vi.fn().mockReturnValue(new Promise((res) => (resolveFetch = res)));
+
+			render(SearchField, {
+				props: { value: 'test query', handleSearchResults: mockHandleSearchResults }
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+			resolveFetch({
+				ok: true,
+				json: () => Promise.resolve({ routes: [], stops: [], location: null, query: 'test query' })
+			});
+			await new Promise((r) => setTimeout(r, 0));
+
+			expect(mockHandleSearchResults).not.toHaveBeenCalled();
+			expect(analytics.reportSearchQuery).not.toHaveBeenCalled();
+			expect(screen.getByRole('textbox')).toHaveValue('');
+
+			// The pending state ended with the clear, so the next search can start.
+			await user.type(screen.getByRole('textbox'), 'next');
+			expect(screen.getByRole('button', { name: 'Search' })).toBeEnabled();
+		});
+
+		test('dismisses the failure notification, so its Retry cannot search for cleared text', async () => {
+			const user = userEvent.setup();
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
+
+			render(SearchField, {
+				props: { value: 'test query', handleSearchResults: mockHandleSearchResults }
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			await waitFor(() => expect(get(notifications)).not.toBeNull());
+
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+			expect(get(notifications)).toBeNull();
+
+			consoleSpy.mockRestore();
 		});
 	});
 });
