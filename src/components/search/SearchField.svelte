@@ -90,6 +90,9 @@
 	}
 
 	onDestroy(() => {
+		// Invalidate first so the aborted fetch's catch doesn't raise a failure
+		// toast after teardown.
+		searchToken++;
 		abortController?.abort();
 		notifications.dismiss(notificationId);
 	});

@@ -164,7 +164,7 @@ describe('SearchPane', () => {
 			// Check for search field
 			expect(screen.getByRole('textbox')).toBeInTheDocument();
 			// Check for search button specifically
-			expect(screen.getByRole('button', { name: /search/i })).toBeInTheDocument();
+			expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument();
 		});
 
 		test('renders trip planning tab when OTP server is configured', () => {
@@ -381,7 +381,7 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 
 			const input = screen.getByRole('textbox');
-			const searchButton = screen.getByRole('button', { name: /search/i });
+			const searchButton = screen.getByRole('button', { name: 'Search' }); 
 
 			await user.type(input, 'Many Results');
 			await user.click(searchButton);
@@ -412,7 +412,7 @@ describe('SearchPane', () => {
 			});
 
 			await user.type(screen.getByRole('textbox'), 'Stop 1');
-			await user.click(screen.getByRole('button', { name: /search/i }));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 			await user.click((await screen.findByText('Stop 1')).closest('button'));
 
 			const { onClick, isInteractive } = mockMapProvider.addMarker.mock.calls[0][0];
@@ -455,7 +455,7 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 
 			const input = screen.getByRole('textbox');
-			const searchButton = screen.getByRole('button', { name: /search/i });
+			const searchButton = screen.getByRole('button', { name: 'Search' });
 
 			await user.type(input, 'Route 44');
 			await user.click(searchButton);
