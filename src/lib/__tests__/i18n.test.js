@@ -61,6 +61,18 @@ describe('i18n', () => {
 				expect(data.no_more_arrivals_in_next_hours, `missing in ${lang.code}`).toBeDefined();
 			}
 		});
+
+		it('contains trip planner location selection messages in all locales', () => {
+			const keys = ['select_location_from_results', 'location_selection_failed', 'no_matches'];
+			for (const lang of languages) {
+				const content = fs.readFileSync(`src/locales/${lang.code}.json`, 'utf-8');
+				const data = JSON.parse(content);
+				for (const key of keys) {
+					expect(data['trip-planner'][key], `missing ${key} in ${lang.code}`).toBeTypeOf('string');
+					expect(data['trip-planner'][key].trim(), `empty ${key} in ${lang.code}`).not.toBe('');
+				}
+			}
+		});
 	});
 
 	describe('isRTL', () => {

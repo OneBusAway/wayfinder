@@ -63,6 +63,9 @@
 		"recents": "Kamakailan",
 		"clear_all": "I-clear Lahat",
 		"request_failed": "Hindi namin maabot ang serbisyo sa pagpaplano ng biyahe. Pakisubukang muli.",
+		"select_location_from_results": "Pumili ng lokasyon mula sa mga resulta ng paghahanap bago planuhin ang iyong biyahe.",
+		"location_selection_failed": "Hindi namin makumpirma ang lokasyong iyon. Pumili ng ibang resulta ng paghahanap.",
+		"no_matches": "Walang nahanap na tugma. Subukan ang ibang paghahanap.",
 		"invalid_shared_link": "Mukhang sira ang na-share na link ng biyaheng ito. Subukang planuhin muli ang biyahe."
 	},
 	"tabs": {

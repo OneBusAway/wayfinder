@@ -63,6 +63,9 @@
 		"recents": "Ostatnie",
 		"clear_all": "Wyczyść wszystko",
 		"request_failed": "Nie udało się połączyć z usługą planowania podróży. Spróbuj ponownie.",
+		"select_location_from_results": "Wybierz lokalizację z wyników wyszukiwania przed zaplanowaniem podróży.",
+		"location_selection_failed": "Nie udało się potwierdzić tej lokalizacji. Wybierz inny wynik wyszukiwania.",
+		"no_matches": "Nie znaleziono wyników. Spróbuj wyszukać ponownie.",
 		"invalid_shared_link": "Ten udostępniony link do podróży wygląda na nieprawidłowy. Zaplanuj podróż ponownie."
 	},
 	"tabs": {

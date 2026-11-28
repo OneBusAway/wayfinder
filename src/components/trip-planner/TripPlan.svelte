@@ -40,6 +40,12 @@
 	let selectedTo = $state(null);
 	let isLoadingFrom = $state(false);
 	let isLoadingTo = $state(false);
+	let isLookupPendingFrom = $state(false);
+	let isLookupPendingTo = $state(false);
+	let fromResultsDismissed = $state(false);
+	let toResultsDismissed = $state(false);
+	let fromNoResults = $state(false);
+	let toNoResults = $state(false);
 
 	// Separate from isLoading*: those track autocomplete, while these track the
 	// geocode after a suggestion is picked, during which selectedFrom/selectedTo
@@ -110,13 +116,26 @@
 
 			if (!isCurrentAutocompleteRequest(isFrom, requestId)) return;
 
-			isFrom ? (fromResults = results) : (toResults = results);
+			if (isFrom) {
+				fromResults = results;
+				fromNoResults = results.length === 0;
+				isLookupPendingFrom = false;
+			} else {
+				toResults = results;
+				toNoResults = results.length === 0;
+				isLookupPendingTo = false;
+			}
 		} catch (error) {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
 				console.error('Error fetching location results:', error);
 			}
 		} finally {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
+				if (isFrom) {
+					isLookupPendingFrom = false;
+				} else {
+					isLookupPendingTo = false;
+				}
 				if (isFrom) {
 					isLoadingFrom = false;
 				} else {
@@ -169,20 +188,26 @@
 			isGeocodingTo = false;
 		}
 		const requestId = invalidateAutocompleteRequest(isFrom);
+		if (isFrom) {
+			isLookupPendingFrom = true;
+			fromResultsDismissed = false;
+			fromNoResults = false;
+		} else {
+			isLookupPendingTo = true;
+			toResultsDismissed = false;
+			toNoResults = false;
+		}
 		if (query.trim() === '') {
 			if (isFrom) {
 				fromResults = [];
 				isLoadingFrom = false;
+				isLookupPendingFrom = false;
 			} else {
 				toResults = [];
 				isLoadingTo = false;
+				isLookupPendingTo = false;
 			}
 			return;
-		}
-		if (isFrom) {
-			isLoadingFrom = true;
-		} else {
-			isLoadingTo = true;
 		}
 		const fetchResults = isFrom ? fetchFromLocationResults : fetchToLocationResults;
 		fetchResults(query, requestId);
@@ -207,8 +232,7 @@
 
 	async function selectLocation(suggestion, isFrom) {
 		const wasLoading = loading;
-		const fromAtSelection = selectedFrom;
-		const toAtSelection = selectedTo;
+		invalidateAutocompleteRequest(isFrom);
 		planRequestId++;
 		loading = false;
 		if (wasLoading) {
@@ -217,10 +241,16 @@
 		const currentRequestId = isFrom ? ++fromRequestId : ++toRequestId;
 
 		if (isFrom) {
+			isLookupPendingFrom = false;
+			fromResultsDismissed = false;
+			fromNoResults = false;
 			fromResults = [];
 			isGeocodingFrom = true;
 			fromLocationError = '';
 		} else {
+			isLookupPendingTo = false;
+			toResultsDismissed = false;
+			toNoResults = false;
 			toResults = [];
 			isGeocodingTo = true;
 			toLocationError = '';
@@ -265,9 +295,6 @@
 				} else {
 					toLocationError = $t('trip-planner.location_selection_failed');
 				}
-				if (wasLoading && selectedFrom === fromAtSelection && selectedTo === toAtSelection) {
-					planTrip();
-				}
 			}
 		} finally {
 			if (isFrom && currentRequestId === fromRequestId) {
@@ -285,6 +312,9 @@
 		loading = false;
 		deferredReplanPending = false;
 		if (isFrom) {
+			isLookupPendingFrom = false;
+			fromResultsDismissed = false;
+			fromNoResults = false;
 			fromRequestId++;
 			isGeocodingFrom = false;
 			fromPlace = fromQuery = '';
@@ -297,6 +327,9 @@
 				fromMarker = null;
 			}
 		} else {
+			isLookupPendingTo = false;
+			toResultsDismissed = false;
+			toNoResults = false;
 			toRequestId++;
 			isGeocodingTo = false;
 			toPlace = toQuery = '';
@@ -316,9 +349,13 @@
 	function dismissSearchResults(isFrom) {
 		invalidateAutocompleteRequest(isFrom);
 		if (isFrom) {
+			fromResultsDismissed = fromResults.length > 0;
+			isLookupPendingFrom = false;
 			fromResults = [];
 			isLoadingFrom = false;
 		} else {
+			toResultsDismissed = toResults.length > 0;
+			isLookupPendingTo = false;
 			toResults = [];
 			isLoadingTo = false;
 		}
@@ -655,9 +692,13 @@
 						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
 							{fromLocationError}
 						</p>
-					{:else if isFromEdited && !isLoadingFrom && fromResults.length === 0 && !isGeocodingFrom}
+					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromResults.length === 0 && !isGeocodingFrom && fromResultsDismissed}
 						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
 							{$t('trip-planner.select_location_from_results')}
+						</p>
+					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromNoResults && !isGeocodingFrom}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.no_matches')}
 						</p>
 					{/if}
 				</div>
@@ -676,9 +717,13 @@
 						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
 							{toLocationError}
 						</p>
-					{:else if isToEdited && !isLoadingTo && toResults.length === 0 && !isGeocodingTo}
+					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toResults.length === 0 && !isGeocodingTo && toResultsDismissed}
 						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
 							{$t('trip-planner.select_location_from_results')}
+						</p>
+					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toNoResults && !isGeocodingTo}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.no_matches')}
 						</p>
 					{/if}
 				</div>

@@ -63,6 +63,9 @@
 		"recents": "最近紀錄",
 		"clear_all": "全部清除",
 		"request_failed": "無法連線至行程規劃服務。請再試一次。",
+		"select_location_from_results": "規劃行程前，請從搜尋結果中選擇一個地點。",
+		"location_selection_failed": "無法確認該地點，請選擇其他搜尋結果。",
+		"no_matches": "找不到相符項目，請嘗試其他搜尋。",
 		"invalid_shared_link": "此行程分享連結似乎已失效。請重新規劃行程。"
 	},
 	"tabs": {

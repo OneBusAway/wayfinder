@@ -63,6 +63,9 @@
 		"recents": "履歴",
 		"clear_all": "すべてクリア",
 		"request_failed": "経路検索サービスに接続できませんでした。もう一度お試しください。",
+		"select_location_from_results": "旅行を計画する前に、検索結果から場所を選択してください。",
+		"location_selection_failed": "その場所を確認できませんでした。別の検索結果を選択してください。",
+		"no_matches": "一致する結果がありません。別の検索をお試しください。",
 		"invalid_shared_link": "共有された旅程のリンクが無効なようです。もう一度旅程を計画してください。"
 	},
 	"tabs": {

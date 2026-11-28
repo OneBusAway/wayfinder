@@ -63,6 +63,9 @@
 		"recents": "Talu Ai Nei",
 		"clear_all": "Tapeʻe Uma",
 		"request_failed": "E leʻi mafai ona faʻafesoʻotaʻi le auaunaga fuafua malaga. Faʻamolemole toe taumafai.",
+		"select_location_from_results": "Filifili se nofoaga mai iʻuga o suʻesuʻega aʻo leʻi fuafuaina lau malaga.",
+		"location_selection_failed": "Sa lē mafai ona matou faamaonia lenā nofoaga. Faamolemole filifili se isi iʻuga o suʻesuʻega.",
+		"no_matches": "E leai ni iʻuga. Taumafai se isi suʻesuʻega.",
 		"invalid_shared_link": "E foliga mai ua leaga lenei soʻotaga malaga na faʻasoa mai. Taumafai e toe fuafua le malaga."
 	},
 	"tabs": {

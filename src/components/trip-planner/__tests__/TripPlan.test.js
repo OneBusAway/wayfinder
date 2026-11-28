@@ -942,6 +942,62 @@ describe('TripPlan pending location selection', () => {
 		unmount();
 	});
 
+	it('keeps previous results clickable while the next autocomplete lookup is debounced', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+						})
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({ location: { geometry: { location: { lat: 47.6, lng: -122.3 } } } })
+				});
+			}
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ plan: { itineraries: [] } })
+			});
+		});
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		const option = await screen.findByRole('option', { name: 'Capitol Hill' });
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol H' } });
+		expect(screen.getByRole('option', { name: 'Capitol Hill' })).toBeInTheDocument();
+		await fireEvent.click(option);
+
+		expect(global.fetch).toHaveBeenCalledWith('/api/oba/geocode-location?query=Capitol%20Hill');
+		unmount();
+	});
+
+	it('shows no matches when autocomplete returns no results', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn(() =>
+			Promise.resolve({ ok: true, json: () => Promise.resolve({ suggestions: [] }) })
+		);
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'zzzz' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await tick();
+
+		expect(screen.getByText('trip-planner.no_matches')).toBeInTheDocument();
+		expect(screen.queryByText('trip-planner.select_location_from_results')).not.toBeInTheDocument();
+		unmount();
+	});
+
 	it('clears the location when a field is erased, like the clear button', async () => {
 		const { unmount } = render(TripPlan, { props });
 		const { fromMarker } = await selectFromAndTo(mapProvider);
@@ -1036,19 +1092,14 @@ describe('TripPlan pending location selection', () => {
 		unmount();
 	});
 
-	it('restarts an invalidated plan when geocoding fails', async () => {
+	it('shows a geocode error without starting another plan', async () => {
 		vi.useFakeTimers();
-		const resolvePlans = [];
-		let resolveGeocode;
+		let geocodeAttempts = 0;
 		global.fetch = vi.fn((url) => {
 			if (url.startsWith('/api/otp/plan?')) {
-				return new Promise((resolve) => {
-					resolvePlans.push(() =>
-						resolve({
-							ok: true,
-							json: () => Promise.resolve({ plan: { itineraries: [{ id: 'stale-itinerary' }] } })
-						})
-					);
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ plan: { itineraries: [] } })
 				});
 			}
 			if (url.startsWith('/api/oba/place-suggestions?')) {
@@ -1061,16 +1112,15 @@ describe('TripPlan pending location selection', () => {
 				});
 			}
 			if (url.startsWith('/api/oba/geocode-location?')) {
-				return new Promise((resolve) => {
-					resolveGeocode = () => resolve({ ok: false, statusText: 'Not found' });
-				});
+				geocodeAttempts++;
+				return Promise.resolve({ ok: false, statusText: 'Not found' });
 			}
 			throw new Error(`Unexpected request: ${url}`);
 		});
 		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
 		await selectFromAndTo(mapProvider);
-		expect(resolvePlans).toHaveLength(1);
+		global.fetch.mockClear();
 
 		const [fromInput] = screen.getAllByRole('combobox');
 		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
@@ -1078,19 +1128,143 @@ describe('TripPlan pending location selection', () => {
 		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
 		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
 
-		resolvePlans[0]();
-		await vi.advanceTimersByTimeAsync(0);
-		await tick();
-		expect(props.handleTripPlan).not.toHaveBeenCalled();
-
-		resolveGeocode();
-		await vi.advanceTimersByTimeAsync(0);
+		await Promise.resolve();
 		await tick();
 		expect(screen.getByRole('alert')).toHaveTextContent('trip-planner.location_selection_failed');
 		expect(fromInput).toHaveValue('Capitol');
-		expect(resolvePlans).toHaveLength(2);
-		expect(props.handleTripPlan).not.toHaveBeenCalled();
+		expect(geocodeAttempts).toBe(1);
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
 
+		unmount();
+	});
+
+	it('re-plans after the next location pick succeeds following a geocode failure', async () => {
+		vi.useFakeTimers();
+		let geocodeAttempts = 0;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/otp/plan?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ plan: { itineraries: [] } })
+				});
+			}
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+						})
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?')) {
+				geocodeAttempts++;
+				if (geocodeAttempts === 1) {
+					return Promise.resolve({ ok: false, statusText: 'Not found' });
+				}
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({ location: { geometry: { location: { lat: 47.62, lng: -122.32 } } } })
+				});
+			}
+			throw new Error(`Unexpected request: ${url}`);
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		global.fetch.mockClear();
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		await Promise.resolve();
+		await tick();
+		expect(screen.getByRole('alert')).toHaveTextContent('trip-planner.location_selection_failed');
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol H' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		await Promise.resolve();
+		await tick();
+		expect(geocodeAttempts).toBe(2);
+		expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		unmount();
+	});
+
+	it('re-plans after A is pending, B fails, and the next pick succeeds', async () => {
+		vi.useFakeTimers();
+		let resolveInitialPlan;
+		let geocodeA;
+		let planRequests = 0;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/otp/plan?')) {
+				planRequests++;
+				if (planRequests === 1) {
+					return new Promise((resolve) => {
+						resolveInitialPlan = () =>
+							resolve({ ok: true, json: () => Promise.resolve({ plan: { itineraries: [] } }) });
+					});
+				}
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ plan: { itineraries: [] } })
+				});
+			}
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				const query = new URL(url, 'http://localhost').searchParams.get('query');
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ suggestions: [{ displayText: query, name: query }] })
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?query=A')) {
+				return new Promise((resolve) => {
+					geocodeA = () => resolve({ ok: false, statusText: 'Not found' });
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?query=B')) {
+				return Promise.resolve({ ok: false, statusText: 'Not found' });
+			}
+			if (url.startsWith('/api/oba/geocode-location?query=C')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({ location: { geometry: { location: { lat: 47.62, lng: -122.32 } } } })
+				});
+			}
+			throw new Error(`Unexpected request: ${url}`);
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		expect(resolveInitialPlan).toBeTypeOf('function');
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'A' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'A' }));
+
+		await fireEvent.input(fromInput, { target: { value: 'B' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'B' }));
+		await Promise.resolve();
+		await tick();
+		expect(screen.getByRole('alert')).toHaveTextContent('trip-planner.location_selection_failed');
+		geocodeA();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+		expect(planRequests).toBe(1);
+
+		await fireEvent.input(fromInput, { target: { value: 'C' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'C' }));
+		await Promise.resolve();
+		await tick();
+		expect(planRequests).toBe(2);
 		unmount();
 	});
 
