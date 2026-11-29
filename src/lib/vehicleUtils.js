@@ -188,8 +188,14 @@ export async function fetchAndUpdateVehiclesForRoutes(
 		for (const route of routes) {
 			const data = lastData.get(route.id);
 			if (data) {
+				// A route whose last fetch failed still has older data here. Skip any
+				// vehicle that has since moved to another route or left the map.
+				const list = data.list.filter((tripStatus) => {
+					const markerKey = tripStatus?.status?.vehicleId || tripStatus?.status?.activeTripId;
+					return vehicleMarkersMap.get(markerKey)?.routeId === route.id;
+				});
 				applyRouteVehicles(
-					data,
+					{ ...data, list },
 					route.id,
 					mapProvider,
 					route.type,
