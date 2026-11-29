@@ -92,6 +92,7 @@
  *
  * @typedef {Object} ItineraryStep
  * @property {string | null} [absoluteDirection]
+ * @property {boolean | null} [bogusName] - True when OpenTripPlanner made up `streetName` for a way that has no name, e.g. "path"
  * @property {number} distance - Meters
  * @property {string | null} [relativeDirection]
  * @property {string | null} [streetName]
