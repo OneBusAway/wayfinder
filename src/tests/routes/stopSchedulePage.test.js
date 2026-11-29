@@ -318,4 +318,102 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
 		expect(console.error).not.toHaveBeenCalled();
 	});
+
+	test('resets Expand All toggle across empty-schedule dates and expands remounted routes in one click', async () => {
+		const user = userEvent.setup();
+		fetchMock
+			.mockResolvedValueOnce(scheduleResponse([]))
+			.mockResolvedValueOnce(
+				scheduleResponse([routeSchedule('Downtown'), routeSchedule('University District')])
+			);
+
+		renderPage([routeSchedule('Capitol Hill')]);
+
+		const toggleButton = screen.getByRole('button', { name: 'schedule_for_stop.show_all_routes' });
+		await user.click(toggleButton);
+		expect(screen.getByRole('button', { name: '8 - Capitol Hill' })).toHaveAttribute(
+			'aria-expanded',
+			'true'
+		);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await selectDate(user, otherDate);
+		expect(await screen.findByText('schedule_for_stop.no_schedules_available')).toBeInTheDocument();
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+		expect(toggleButton).toBeDisabled();
+
+		await selectDate(user, anotherDate);
+		const downtown = await screen.findByRole('button', { name: '8 - Downtown' });
+		const udistrict = screen.getByRole('button', { name: '8 - University District' });
+		expect(downtown).toHaveAttribute('aria-expanded', 'false');
+		expect(udistrict).toHaveAttribute('aria-expanded', 'false');
+		expect(toggleButton).toBeEnabled();
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+
+		await user.click(toggleButton);
+		expect(downtown).toHaveAttribute('aria-expanded', 'true');
+		expect(udistrict).toHaveAttribute('aria-expanded', 'true');
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+	});
+
+	test('resets Expand All toggle when switching directly to another populated date or stop', async () => {
+		const user = userEvent.setup();
+		const resolveOtherDate = pendingFetch();
+
+		const { rerender } = renderPage([routeSchedule('Capitol Hill'), routeSchedule('Downtown')]);
+		const toggleButton = screen.getByRole('button', { name: 'schedule_for_stop.show_all_routes' });
+
+		await user.click(toggleButton);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await selectDate(user, otherDate);
+		expect(toggleButton).toBeDisabled();
+
+		resolveOtherDate(
+			scheduleResponse([
+				routeSchedule('Ballard'),
+				routeSchedule('Fremont'),
+				routeSchedule('Wallingford')
+			])
+		);
+
+		const ballard = await screen.findByRole('button', { name: '8 - Ballard' });
+		const fremont = screen.getByRole('button', { name: '8 - Fremont' });
+		const wallingford = screen.getByRole('button', { name: '8 - Wallingford' });
+		expect(ballard).toHaveAttribute('aria-expanded', 'false');
+		expect(fremont).toHaveAttribute('aria-expanded', 'false');
+		expect(wallingford).toHaveAttribute('aria-expanded', 'false');
+		expect(toggleButton).toBeEnabled();
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+
+		await user.click(toggleButton);
+		expect(ballard).toHaveAttribute('aria-expanded', 'true');
+		expect(fremont).toHaveAttribute('aria-expanded', 'true');
+		expect(wallingford).toHaveAttribute('aria-expanded', 'true');
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await user.click(ballard);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+
+		await user.click(ballard);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+
+		await rerender({
+			data: {
+				schedules: getRouteSchedules(
+					scheduleForStop([routeSchedule('Beacon Hill')]),
+					env.PUBLIC_OBA_TIMEZONE
+				),
+				serviceDay: dateToServiceDay(new Date()),
+				stop: { ...stop, id: '1_99999', name: 'Other Stop' },
+				stopId: '1_99999'
+			}
+		});
+		await tick();
+		expect(screen.getByRole('button', { name: '8 - Beacon Hill' })).toHaveAttribute(
+			'aria-expanded',
+			'false'
+		);
+		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+	});
 });

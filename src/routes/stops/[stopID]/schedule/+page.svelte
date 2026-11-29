@@ -46,6 +46,12 @@
 		};
 	});
 
+	// Reset the expand/collapse state whenever schedules change (date switch, error, or stop change).
+	$effect(() => {
+		void schedules;
+		allRoutesExpanded = false;
+	});
+
 	// The stop doesn't vary by date, so it comes from the server's data, which a
 	// failed request for another date can't clear.
 	const stop = $derived(data.stop);
@@ -83,7 +89,6 @@
 
 		if (allRoutesExpanded) accordionComponent.closeAll();
 		else accordionComponent.openAll();
-		allRoutesExpanded = !allRoutesExpanded;
 	}
 </script>
 
@@ -122,7 +127,11 @@
 						weekStartsOn={getWeekStartsOn()}
 					/>
 				</div>
-				<Button variant="secondary" onclick={toggleAllRoutes}>
+				<Button
+					variant="secondary"
+					onclick={toggleAllRoutes}
+					disabled={loading || !schedules?.length}
+				>
 					{$isLoading
 						? ''
 						: allRoutesExpanded
@@ -142,18 +151,20 @@
 						data-testid="route-schedules"
 						inert={loading}
 					>
-						<Accordion bind:this={accordionComponent}>
-							<!-- FIXME: each block has no key -->
-							<!-- eslint-disable-next-line svelte/require-each-key -->
-							{#each schedules as schedule}
-								<AccordionItem>
-									{#snippet header()}
-										<span>{schedule.tripHeadsign}</span>
-									{/snippet}
-									<RouteScheduleTable {schedule} />
-								</AccordionItem>
-							{/each}
-						</Accordion>
+						{#key schedules}
+							<Accordion bind:this={accordionComponent} bind:allExpanded={allRoutesExpanded}>
+								<!-- FIXME: each block has no key -->
+								<!-- eslint-disable-next-line svelte/require-each-key -->
+								{#each schedules as schedule}
+									<AccordionItem>
+										{#snippet header()}
+											<span>{schedule.tripHeadsign}</span>
+										{/snippet}
+										<RouteScheduleTable {schedule} />
+									</AccordionItem>
+								{/each}
+							</Accordion>
+						{/key}
 					</div>
 				{:else if loading}
 					<Accordion>
