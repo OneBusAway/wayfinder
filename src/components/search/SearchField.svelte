@@ -19,23 +19,27 @@
 
 	// Id of the toast this field raised, so it only ever clears its own.
 	let notificationId: number | null = null;
-	let isSearching = $state(false);
 	let inputRef = $state<HTMLInputElement | null>(null);
 	// The search in flight, so clearing, a newer search or unmounting can cancel
 	// it instead of leaving /api/oba/search to finish a request nobody will read.
 	let searchController: AbortController | null = null;
+	// The query of the search in flight, or null when none is running.
+	let searchingFor = $state<string | null>(null);
+	let isSearching = $derived(searchingFor !== null);
+	// Submitting the query that is already in flight is ignored; an edited query
+	// replaces the search instead, so old results never sit under new text.
+	let isRepeatSubmit = $derived(isSearching && (value || '').trim() === searchingFor);
 
-	async function handleSearch() {
-		const trimmedValue = (value || '').trim();
+	async function handleSearch(query: string) {
 		notifications.dismiss(notificationId);
 		notificationId = null;
 
 		searchController?.abort();
 		const controller = new AbortController();
 		searchController = controller;
-		isSearching = true;
+		searchingFor = query;
 		try {
-			const response = await fetch(`/api/oba/search?query=${encodeURIComponent(trimmedValue)}`, {
+			const response = await fetch(`/api/oba/search?query=${encodeURIComponent(query)}`, {
 				signal: controller.signal
 			});
 			// A failed search answers with an error body, not results.
@@ -47,7 +51,7 @@
 			if (controller.signal.aborted) return;
 
 			handleSearchResults(results);
-			analytics.reportSearchQuery(trimmedValue);
+			analytics.reportSearchQuery(query);
 		} catch (error) {
 			// A cancelled search is not a failed one, so it raises no toast.
 			if (controller.signal.aborted) return;
@@ -55,12 +59,13 @@
 			notificationId = notifications.show({
 				message: $t('notifications.search_failed'),
 				variant: 'error',
-				onRetry: handleSearch
+				// Retry the query that failed, even if the field has been edited since.
+				onRetry: () => handleSearch(query)
 			});
 		} finally {
 			if (searchController === controller) {
 				searchController = null;
-				isSearching = false;
+				searchingFor = null;
 			}
 		}
 	}
@@ -68,7 +73,7 @@
 	function cancelSearch() {
 		searchController?.abort();
 		searchController = null;
-		isSearching = false;
+		searchingFor = null;
 	}
 
 	onDestroy(() => {
@@ -78,9 +83,9 @@
 
 	function onHandleSearch(event: SubmitEvent) {
 		event.preventDefault();
-		const trimmedValue = (value || '').trim();
-		if (!trimmedValue || isSearching) return;
-		handleSearch();
+		const query = (value || '').trim();
+		if (!query || isRepeatSubmit) return;
+		handleSearch(query);
 	}
 
 	// Clearing only empties the field: results already on screen stay until the
@@ -127,12 +132,12 @@
 				</InputGroup.Addon>
 			{/if}
 		</InputGroup.Root>
-		<!-- While searching the button is aria-disabled rather than disabled: a disabled
-		     button drops keyboard focus to the document, and onHandleSearch already
-		     ignores submits until the search ends. -->
+		<!-- While the unchanged query is in flight the button is aria-disabled rather
+		     than disabled: a disabled button drops keyboard focus to the document, and
+		     onHandleSearch already ignores that repeat submit. -->
 		<Button
 			aria-busy={isSearching}
-			aria-disabled={isSearching}
+			aria-disabled={isRepeatSubmit}
 			class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 			disabled={!(value || '').trim()}
 			type="submit"

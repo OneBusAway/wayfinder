@@ -899,6 +899,73 @@ describe('SearchField', () => {
 			await waitFor(() => expect(mockHandleSearchResults).toHaveBeenCalledTimes(1));
 		});
 
+		test('replaces the search in flight when the rider edits the query and submits', async () => {
+			const user = userEvent.setup();
+			const requests = [];
+			global.fetch = vi.fn(
+				(url, { signal } = {}) =>
+					new Promise((resolve, reject) => {
+						requests.push({ url, signal, resolve });
+						signal?.addEventListener('abort', () =>
+							reject(new DOMException('The operation was aborted.', 'AbortError'))
+						);
+					})
+			);
+
+			render(SearchField, {
+				props: { value: 'first', handleSearchResults: mockHandleSearchResults }
+			});
+
+			const input = screen.getByRole('textbox');
+			await user.type(input, '{Enter}');
+			await user.type(input, ' stop');
+			// The edited query is not the one in flight, so the button is not a repeat.
+			expect(screen.getByRole('button', { name: 'Loading' })).toHaveAttribute(
+				'aria-disabled',
+				'false'
+			);
+			await user.type(input, '{Enter}');
+
+			expect(requests.map((r) => r.url)).toEqual([
+				'/api/oba/search?query=first',
+				'/api/oba/search?query=first%20stop'
+			]);
+			expect(requests[0].signal.aborted).toBe(true);
+
+			const newResults = { ...results, query: 'first stop' };
+			requests[1].resolve(okResponse(newResults));
+			await waitFor(() => expect(mockHandleSearchResults).toHaveBeenCalledOnce());
+			expect(mockHandleSearchResults).toHaveBeenCalledWith(newResults);
+			expect(screen.getByRole('button', { name: 'Search' })).toHaveAttribute('aria-busy', 'false');
+		});
+
+		test('retries the query that failed, not text typed into the field since', async () => {
+			const user = userEvent.setup();
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			global.fetch = vi
+				.fn()
+				.mockRejectedValueOnce(new Error('Network error'))
+				.mockResolvedValueOnce(okResponse(results));
+
+			render(SearchField, {
+				props: { value: 'first', handleSearchResults: mockHandleSearchResults }
+			});
+
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			await waitFor(() => expect(get(notifications)?.onRetry).toBeTypeOf('function'));
+
+			await user.type(screen.getByRole('textbox'), ' edited');
+			get(notifications).onRetry();
+
+			await waitFor(() => expect(mockHandleSearchResults).toHaveBeenCalledWith(results));
+			expect(global.fetch).toHaveBeenLastCalledWith(
+				'/api/oba/search?query=first',
+				expect.objectContaining({ signal: expect.any(AbortSignal) })
+			);
+
+			consoleSpy.mockRestore();
+		});
+
 		test('cancels the search in flight when unmounted', async () => {
 			const user = userEvent.setup();
 			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
