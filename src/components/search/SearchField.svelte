@@ -13,40 +13,44 @@
 	interface Props {
 		handleSearchResults: (results: SearchResults) => void;
 		value?: string | null;
-		onClear?: () => void;
 	}
 
-	let { handleSearchResults, value = $bindable(''), onClear = () => {} }: Props = $props();
+	let { handleSearchResults, value = $bindable('') }: Props = $props();
 
 	// Id of the toast this field raised, so it only ever clears its own.
 	let notificationId: number | null = null;
 	let isSearching = $state(false);
 	let inputRef = $state<HTMLInputElement | null>(null);
-	// Bumped by each search, by clearing and by unmounting, so a response for a
-	// search the rider has abandoned is dropped instead of refilling the results.
-	let searchRequestId = 0;
+	// The search in flight, so clearing, a newer search or unmounting can cancel
+	// it instead of leaving /api/oba/search to finish a request nobody will read.
+	let searchController: AbortController | null = null;
 
 	async function handleSearch() {
 		const trimmedValue = (value || '').trim();
 		notifications.dismiss(notificationId);
 		notificationId = null;
 
-		const requestId = ++searchRequestId;
+		searchController?.abort();
+		const controller = new AbortController();
+		searchController = controller;
 		isSearching = true;
 		try {
-			const response = await fetch(`/api/oba/search?query=${encodeURIComponent(trimmedValue)}`);
-			if (requestId !== searchRequestId) return;
+			const response = await fetch(`/api/oba/search?query=${encodeURIComponent(trimmedValue)}`, {
+				signal: controller.signal
+			});
 			// A failed search answers with an error body, not results.
 			if (!response.ok) {
 				throw new Error(`Search request failed with status ${response.status}`);
 			}
 			const results = await response.json();
-			if (requestId !== searchRequestId) return;
+			// The body can finish arriving just as the search is cancelled.
+			if (controller.signal.aborted) return;
 
 			handleSearchResults(results);
 			analytics.reportSearchQuery(trimmedValue);
 		} catch (error) {
-			if (requestId !== searchRequestId) return;
+			// A cancelled search is not a failed one, so it raises no toast.
+			if (controller.signal.aborted) return;
 			console.error('Error fetching search results:', error);
 			notificationId = notifications.show({
 				message: $t('notifications.search_failed'),
@@ -54,14 +58,21 @@
 				onRetry: handleSearch
 			});
 		} finally {
-			if (requestId === searchRequestId) {
+			if (searchController === controller) {
+				searchController = null;
 				isSearching = false;
 			}
 		}
 	}
 
+	function cancelSearch() {
+		searchController?.abort();
+		searchController = null;
+		isSearching = false;
+	}
+
 	onDestroy(() => {
-		searchRequestId++;
+		searchController?.abort();
 		notifications.dismiss(notificationId);
 	});
 
@@ -72,14 +83,16 @@
 		handleSearch();
 	}
 
+	// Clearing only empties the field: results already on screen stay until the
+	// rider uses "Clear results", as on most search pages.
 	function handleClear() {
-		// A search in flight is for the text being cleared, so drop its result.
-		searchRequestId++;
-		isSearching = false;
+		// A search in flight is for the text being cleared, so cancel it.
+		cancelSearch();
 		notifications.dismiss(notificationId);
 		notificationId = null;
 		value = '';
-		onClear();
+		// Clearing removes the clear button, so move focus back to the field rather
+		// than letting it fall to the document.
 		inputRef?.focus();
 	}
 
@@ -114,7 +127,17 @@
 				</InputGroup.Addon>
 			{/if}
 		</InputGroup.Root>
-		<Button disabled={!(value || '').trim() || isSearching} type="submit" variant="outline">
+		<!-- While searching the button is aria-disabled rather than disabled: a disabled
+		     button drops keyboard focus to the document, and onHandleSearch already
+		     ignores submits until the search ends. -->
+		<Button
+			aria-busy={isSearching}
+			aria-disabled={isSearching}
+			class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+			disabled={!(value || '').trim()}
+			type="submit"
+			variant="outline"
+		>
 			{#if isSearching}
 				<LoaderCircle class="size-4 animate-spin" />
 				<span class="sr-only">{$t('loading')}</span>

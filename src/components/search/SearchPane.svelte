@@ -488,15 +488,7 @@
 		</div>
 
 		<Tabs.Content value="stops" class="text-base">
-			<!-- Clearing the field clears results only when some are shown, so it never
-			     wipes a route the rider picked earlier and is still viewing on the map. -->
-			<SearchField
-				value={query}
-				{handleSearchResults}
-				onClear={() => {
-					if (query) clearResults();
-				}}
-			/>
+			<SearchField value={query} {handleSearchResults} />
 
 			{#if !isSurveyAnswered && $surveyStore}
 				<div class="mt-2">

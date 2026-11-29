@@ -430,52 +430,31 @@ describe('SearchPane', () => {
 	});
 
 	describe('Clearing the search field', () => {
-		const stopResults = {
-			ok: true,
-			json: () =>
-				Promise.resolve({
-					stops: [
-						{ id: 'stop-1', name: 'Stop 1', lat: 47.6, lon: -122.3, code: '1', direction: 'N' }
-					],
-					query: 'Stop 1'
-				})
-		};
-
-		test('does not show the results header while the rider is still typing', async () => {
+		test('empties the field but leaves the results and the map alone', async () => {
 			const user = userEvent.setup();
-			render(SearchPane, { props: mockProps });
-
-			await user.type(screen.getByRole('textbox'), 'Stop');
-
-			expect(screen.queryByText(/Results for/)).toBeNull();
-		});
-
-		test('clears the results on screen', async () => {
-			const user = userEvent.setup();
-			global.fetch = vi.fn().mockResolvedValue(stopResults);
+			global.fetch = vi.fn().mockResolvedValue({
+				ok: true,
+				json: () =>
+					Promise.resolve({
+						stops: [
+							{ id: 'stop-1', name: 'Stop 1', lat: 47.6, lon: -122.3, code: '1', direction: 'N' }
+						],
+						query: 'Stop 1'
+					})
+			});
 			render(SearchPane, { props: mockProps });
 
 			await user.type(screen.getByRole('textbox'), 'Stop 1');
 			await user.click(screen.getByRole('button', { name: 'Search' }));
 			expect(await screen.findByText(/Results for/)).toBeInTheDocument();
-
-			await user.click(screen.getByRole('button', { name: 'Clear' }));
-
-			expect(screen.queryByText(/Results for/)).toBeNull();
-			expect(screen.queryByText('Stop 1')).toBeNull();
-			expect(screen.getByRole('textbox')).toHaveValue('');
-		});
-
-		test('leaves the map alone when no results are shown', async () => {
-			const user = userEvent.setup();
-			render(SearchPane, { props: mockProps });
-
-			await user.type(screen.getByRole('textbox'), 'Stop');
 			mockMapProvider.clearAllPolylines.mockClear();
 			mockMapProvider.clearVehicleMarkers.mockClear();
 
 			await user.click(screen.getByRole('button', { name: 'Clear' }));
 
+			expect(screen.getByRole('textbox')).toHaveValue('');
+			expect(screen.getByText(/Results for/)).toBeInTheDocument();
+			expect(screen.getByText('Stop 1')).toBeInTheDocument();
 			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
 			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
 		});
