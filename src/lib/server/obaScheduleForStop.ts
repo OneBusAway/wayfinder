@@ -1,5 +1,5 @@
 import type { ScheduleForStopRetrieveResponse } from 'onebusaway-sdk/resources/schedule-for-stop';
-import oba from '$lib/obaSdk';
+import oba, { callOBA } from '$lib/obaSdk';
 import type { ScheduleStopTime } from '$lib/scheduleForStop';
 import { getTripHeadsigns } from '$lib/server/tripHeadsigns';
 import { getAgencyFilter, filterByRouteId } from '$lib/agencyFilter';
@@ -16,12 +16,18 @@ type StopRouteSchedule = ScheduleForStopRetrieveResponse.Data.Entry.StopRouteSch
  *   request in the region's timezone; an undated stop response's entry.date is
  *   wall-clock time, not a service-day key.
  * @returns `null` for a stop that doesn't exist: OBA answers with an empty response.
+ * @throws An HttpError when the SDK call itself fails (a 404, auth, rate-limit,
+ *   5xx, or connection error), mapped to a status the way `callOBA` maps it.
  */
 export async function getScheduleForStop(
 	stopId: string,
 	date: string
 ): Promise<ScheduleForStopRetrieveResponse | null> {
-	const response = await oba.scheduleForStop.retrieve(stopId, { date });
+	// Only a thrown SDK error goes through callOBA. An empty response still comes
+	// back as null, so each caller keeps its own not-found handling.
+	const response = await oba.scheduleForStop
+		.retrieve(stopId, { date })
+		.catch((err: unknown) => callOBA(() => Promise.reject(err), 'stop-for-schedule'));
 
 	if (response?.data?.entry?.stopRouteSchedules) {
 		const routeSchedules = filterByRouteId(
