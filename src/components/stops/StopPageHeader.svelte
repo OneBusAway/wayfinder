@@ -9,6 +9,7 @@
 	import { t, isLoading } from 'svelte-i18n';
 	import { removeAgencyPrefix, stopSubtitle } from '$lib/utils';
 	import { compareRoutes } from '$lib/routeUtils';
+	import { mapStopPath } from '$lib/mapStopUrl.js';
 
 	interface RouteReference {
 		id: string;
@@ -55,7 +56,7 @@
 		<!-- FIXME: navigation path not built with resolve() -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
-			href="/"
+			href={mapStopPath(stopId)}
 			class="inline-flex items-center gap-2 rounded-md bg-brand-accent px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-brand-accent-dark focus:ring-2 focus:ring-brand-accent focus:ring-offset-2 focus:outline-hidden"
 		>
 			<ArrowLeft class="rotate-rtl h-4 w-4" />
