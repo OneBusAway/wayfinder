@@ -301,6 +301,33 @@ describe('StopRoutesLayer integration', () => {
 		expect(capturedStopRoutesLayerProps.routeColors).toBe(ROUTE_COLORS);
 	});
 
+	test.each([
+		['the selected vehicle', { vehicleId: 'v1', frequency: { headway: 600 } }, 't1', 'v1'],
+		['by trip alone before a vehicle is assigned', { vehicleId: '' }, 't1', ''],
+		[
+			'nothing for a headway row with no vehicle',
+			{ vehicleId: '', frequency: { headway: 600 } },
+			null,
+			''
+		]
+	])('StopRoutesLayer highlights %s', async (_description, trip, tripId, vehicleId) => {
+		render(MapView, {
+			props: {
+				handleStopMarkerSelect: vi.fn(),
+				mapProvider: makeProvider(),
+				stop: { id: 'stop_sel', lat: 47.6, lon: -122.3 },
+				activeRoutes: [ROUTE_C],
+				routeColors: ROUTE_COLORS,
+				selectedTrip: { tripId: 't1', ...trip }
+			}
+		});
+
+		await vi.waitFor(() => expect(capturedStopRoutesLayerProps).not.toBeNull());
+
+		expect(capturedStopRoutesLayerProps.highlightedTripId).toBe(tripId);
+		expect(capturedStopRoutesLayerProps.highlightedVehicleId).toBe(vehicleId);
+	});
+
 	// The bindable that drives the whole ring-dot tier: routeStopIds flows out of
 	// StopRoutesLayer, into emphasisByStopId, and back down through
 	// setStopEmphasis. Assert the wire is live end to end, not merely present.

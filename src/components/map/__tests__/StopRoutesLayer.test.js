@@ -777,6 +777,30 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 		expect(global.fetch.mock.calls.length).toBe(fetchCallsBefore);
 	});
 
+	test('changing highlightedVehicleId on the same trip also forces a vehicle refresh', async () => {
+		const mapProvider = makeProvider();
+		const { rerender } = render(StopRoutesLayer, {
+			props: {
+				mapProvider,
+				activeRoutes: routes,
+				routeColors: colors,
+				highlightedTripId: 't_22',
+				highlightedVehicleId: 'v_1'
+			}
+		});
+		await vi.waitFor(() => expect(fetchAndUpdateVehiclesForRoutes).toHaveBeenCalled());
+		const { tick } = await fetchAndUpdateVehiclesForRoutes.mock.results[0].value;
+		await flush();
+		tick.mockClear();
+
+		await rerender({ highlightedVehicleId: 'v_2' });
+		await flush();
+
+		expect(tick).toHaveBeenCalled();
+		const { highlightedVehicleId } = fetchAndUpdateVehiclesForRoutes.mock.calls[0][2];
+		expect(highlightedVehicleId()).toBe('v_2');
+	});
+
 	// promotedRouteId can legitimately name a route whose shape fetch failed —
 	// there is nothing drawn for it to re-pane, and that must not throw or call
 	// setPolylineLayer with an undefined polyline.

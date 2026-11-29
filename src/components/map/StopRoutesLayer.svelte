@@ -14,6 +14,7 @@
     @prop {Map<string, RouteColors>} routeColors
     @prop {string|null} promotedRouteId - the expanded arrival's route, drawn on top
     @prop {string|null} highlightedTripId - the expanded arrival's trip; its vehicle glows
+    @prop {string|null} highlightedVehicleId - the expanded arrival's vehicle, if it has one
     @prop {Map<string,string>} routeStopIds - bindable out: stop id -> ring-dot color
 -->
 <script>
@@ -35,6 +36,7 @@
 		routeColors = new Map(),
 		promotedRouteId = null,
 		highlightedTripId = null,
+		highlightedVehicleId = null,
 		routeStopIds = $bindable(new Map())
 	} = $props();
 
@@ -547,6 +549,7 @@
 		polledRouteIds = new Set(routes.map((route) => route.id));
 		fetchAndUpdateVehiclesForRoutes(routes, mapProvider, {
 			highlightedTripId: () => untrack(() => highlightedTripId),
+			highlightedVehicleId: () => untrack(() => highlightedVehicleId),
 			colorsByRouteId: colors
 		})
 			.then(({ intervalId, tick }) => {
@@ -563,8 +566,8 @@
 			});
 	});
 
-	// Narrowly scoped: tracks only promotedRouteId and highlightedTripId, the
-	// two props the main redraw effect above deliberately excludes. This is
+	// Narrowly scoped: tracks only promotedRouteId and the two highlight props,
+	// which the main redraw effect above deliberately excludes. This is
 	// what actually makes trip expansion move the promoted pane and the
 	// highlight glow — every other read in here is wrapped in untrack() so
 	// this effect can never fire a redraw, a shape refetch, or a poll restart;
@@ -575,6 +578,7 @@
 		// live, inside vehicleUtils' tick(), via the getter closure passed to
 		// fetchAndUpdateVehiclesForRoutes above.
 		void highlightedTripId;
+		void highlightedVehicleId;
 
 		untrack(() => {
 			// No-op before the first draw has landed: mapProvider may still be

@@ -51,6 +51,12 @@ describe('makeKey', () => {
 		expect(first).toBe('1_100_1711324800000_4');
 		expect(second).toBe('1_100_1711324800000_18');
 	});
+
+	it('distinguishes two vehicles on the same headway trip', () => {
+		const first = makeKey(makeHeadwayArrival(1178, '1_a'));
+		const second = makeKey(makeHeadwayArrival(1188, '1_b'));
+		expect(first).not.toBe(second);
+	});
 });
 
 describe('filterDeparted', () => {
@@ -252,6 +258,18 @@ function makeLayoverPair({ arrivalOverrides = {}, departureOverrides = {} } = {}
 	return { arrival, departure };
 }
 
+// Every bus on a headway trip has the same tripId, serviceDate and stopSequence.
+function makeHeadwayArrival(minute, vehicleId, lastLocationUpdateTime = 0) {
+	return makeArrival({
+		tripId: '1_loop',
+		serviceDate,
+		scheduledArrivalTime: t(minute),
+		vehicleId,
+		frequency: { headway: 600 },
+		tripStatus: { vehicleId, lastLocationUpdateTime }
+	});
+}
+
 describe('collapseLayovers', () => {
 	it('drops the final-stop arrival when the same vehicle departs on the next block trip', () => {
 		const { arrival, departure } = makeLayoverPair();
@@ -425,6 +443,23 @@ describe('dedupeTripVisits', () => {
 		const row = makeArrival({ scheduledArrivalTime: t(1200) });
 		expect(dedupeTripVisits([null, row])).toEqual([null, row]);
 	});
+
+	it('keeps every vehicle on a headway trip', () => {
+		const sooner = makeHeadwayArrival(1178, '1_a', t(1174));
+		const later = makeHeadwayArrival(1188, '1_b', t(1175));
+		expect(dedupeTripVisits([sooner, later])).toEqual([sooner, later]);
+	});
+
+	it('gives headway rows with no vehicle distinct keys that stay the same between polls', () => {
+		const pollKeys = (minute) =>
+			dedupeTripVisits([
+				makeHeadwayArrival(minute + 10, ''),
+				makeHeadwayArrival(minute + 20, '')
+			]).map(makeKey);
+		const keys = pollKeys(1175);
+		expect(new Set(keys).size).toBe(2);
+		expect(pollKeys(1176)).toEqual(keys);
+	});
 });
 
 describe('visibleArrivals', () => {
@@ -451,5 +486,11 @@ describe('visibleArrivals', () => {
 		});
 		const fresher = { ...row, vehicleId: '1_b', tripStatus: { lastLocationUpdateTime: 2 } };
 		expect(visibleArrivals([row, fresher], t(1175))).toEqual([fresher]);
+	});
+
+	it('keeps an upcoming headway bus when a departed one has the latest GPS fix', () => {
+		const departed = makeHeadwayArrival(1173, '1_a', t(1175));
+		const upcoming = makeHeadwayArrival(1183, '1_b', t(1174));
+		expect(visibleArrivals([departed, upcoming], t(1175))).toEqual([upcoming]);
 	});
 });

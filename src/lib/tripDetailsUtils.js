@@ -30,11 +30,13 @@ export function resolveVehicleStopIndex(status, stopTimes) {
  * - `scheduled`: anything else, including no vehicle, a vehicle already on a
  *   later trip, a vehicle further back in the block, or a different vehicle than
  *   the one selected. Nothing can be claimed about live progress, so the pane
- *   shows the schedule only.
+ *   shows the schedule only. A headway run with no vehicle is always scheduled,
+ *   since any vehicle on its trip is another run.
  *
  * @param {{
  *   status?: { activeTripId?: string, vehicleId?: string } | null,
- *   schedule?: { previousTripId?: string } | null
+ *   schedule?: { previousTripId?: string } | null,
+ *   frequency?: unknown
  * } | null | undefined} details
  * @param {string} tripId
  * @param {string | null} [vehicleId]
@@ -46,6 +48,10 @@ export function resolveLiveState(details, tripId, vehicleId = null) {
 
 	const selectedVehicleAvailable = vehicleId != null && vehicleId !== '';
 	if (selectedVehicleAvailable && status.vehicleId !== vehicleId) {
+		return { state: 'scheduled', isLive: false };
+	}
+
+	if (!selectedVehicleAvailable && details.frequency) {
 		return { state: 'scheduled', isLive: false };
 	}
 

@@ -85,6 +85,22 @@ describe('resolveLiveState', () => {
 		).toEqual({ state: 'scheduled', isLive: false });
 	});
 
+	it.each([null, ''])(
+		'falls back to scheduled when a headway run with no vehicle is selected (%j)',
+		(vehicleId) => {
+			expect(
+				resolveLiveState(
+					{
+						status: { activeTripId: 'trip-a', vehicleId: 'vehicle-a' },
+						frequency: { headway: 600 }
+					},
+					'trip-a',
+					vehicleId
+				)
+			).toEqual({ state: 'scheduled', isLive: false });
+		}
+	);
+
 	it('falls back to scheduled state when no live status is available', () => {
 		expect(resolveLiveState(null, 'trip-a')).toEqual({ state: 'scheduled', isLive: false });
 	});

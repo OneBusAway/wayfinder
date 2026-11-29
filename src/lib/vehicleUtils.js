@@ -58,7 +58,15 @@ export async function fetchVehicles(routeId) {
  * Draws/updates the vehicles for one route from an already-fetched payload, and
  * returns the marker keys this route currently owns.
  */
-function applyRouteVehicles(data, routeId, mapProvider, routeType, highlightedTripId, routeColor) {
+function applyRouteVehicles(
+	data,
+	routeId,
+	mapProvider,
+	routeType,
+	highlightedTripId,
+	highlightedVehicleId,
+	routeColor
+) {
 	const activeKeys = new Set();
 
 	for (const trip of data.references.trips) {
@@ -84,7 +92,10 @@ function applyRouteVehicles(data, routeId, mapProvider, routeType, highlightedTr
 			const vehicleStatus = tripStatus.status;
 
 			// Highlight the vehicle serving the trip the user clicked on.
-			const isHighlighted = highlightedTripId != null && activeTripId === highlightedTripId;
+			const isHighlighted =
+				highlightedTripId != null &&
+				activeTripId === highlightedTripId &&
+				(!highlightedVehicleId || vehicleStatus.vehicleId === highlightedVehicleId);
 
 			// Key by the physical vehicle so two vehicles sharing an activeTripId
 			// don't collide into one marker that jumps between their positions.
@@ -147,13 +158,14 @@ const VEHICLE_POLL_INTERVAL_MS = 30000;
  *
  * @param {Array<{id: string, type?: number}>} routes
  * @param {Object} mapProvider
- * @param {{highlightedTripId?: string|null|(() => string|null), colorsByRouteId?: Map<string,{line:string}>}} [options]
+ * @param {{highlightedTripId?: string|null|(() => string|null), highlightedVehicleId?: string|null|(() => string|null), colorsByRouteId?: Map<string,{line:string}>}} [options]
  * `highlightedTripId` may be a plain value (captured once, for callers that
  * genuinely never change it) or a getter function, resolved fresh on every
  * tick — the trip-expansion glow needs the latter: the poll is started once
  * per route-set redraw, but the highlighted trip changes independently of
  * that redraw (see StopRoutesLayer's second effect), so a value captured at
- * start time would go stale until the next redraw.
+ * start time would go stale until the next redraw. `highlightedVehicleId` works
+ * the same way, and narrows the glow to one vehicle when several share the trip.
  * @returns {Promise<{intervalId: number, tick: () => Promise<void>, refresh: () => void}>} the
  * poll's interval id, plus `tick` so a caller can force an immediate refresh
  * (e.g. to move the highlight glow right away) instead of waiting up to
@@ -164,10 +176,12 @@ const VEHICLE_POLL_INTERVAL_MS = 30000;
 export async function fetchAndUpdateVehiclesForRoutes(
 	routes,
 	mapProvider,
-	{ highlightedTripId = null, colorsByRouteId = new Map() } = {}
+	{ highlightedTripId = null, highlightedVehicleId = null, colorsByRouteId = new Map() } = {}
 ) {
 	const resolveHighlightedTripId = () =>
 		typeof highlightedTripId === 'function' ? highlightedTripId() : highlightedTripId;
+	const resolveHighlightedVehicleId = () =>
+		typeof highlightedVehicleId === 'function' ? highlightedVehicleId() : highlightedVehicleId;
 	const lastData = new Map();
 	let tickGeneration = 0;
 	const refresh = () => {
@@ -180,6 +194,7 @@ export async function fetchAndUpdateVehiclesForRoutes(
 					mapProvider,
 					route.type,
 					resolveHighlightedTripId(),
+					resolveHighlightedVehicleId(),
 					colorsByRouteId.get(route.id)?.line
 				);
 			}
@@ -219,6 +234,7 @@ export async function fetchAndUpdateVehiclesForRoutes(
 					mapProvider,
 					route.type,
 					resolveHighlightedTripId(),
+					resolveHighlightedVehicleId(),
 					colorsByRouteId.get(route.id)?.line
 				);
 				lastData.set(route.id, data);

@@ -237,7 +237,24 @@ describe('TripDetailsPane', () => {
 		expect(requestUrl.pathname).toBe(`/api/oba/trip-details/${tripId}`);
 		expect(requestUrl.searchParams.get('serviceDate')).toBe(String(serviceDate));
 		expect(requestUrl.searchParams.has('time')).toBe(false);
+		expect(requestUrl.searchParams.has('vehicleId')).toBe(false);
 		expect(screen.getByText(responseStopName)).toBeInTheDocument();
+	});
+
+	test('requests the selected vehicle', async () => {
+		const fetchMock = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => mockTripResponse({ vehicleId: '1_8129001' })
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		render(TripDetailsPane, {
+			props: { stop, tripId: '1_trip', serviceDate: 123, vehicleId: '1_8129001' }
+		});
+
+		await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+		const requestUrl = new URL(fetchMock.mock.calls[0][0], 'http://localhost');
+		expect(requestUrl.searchParams.get('vehicleId')).toBe('1_8129001');
 	});
 
 	test('refreshes live status without pinning requests to a timestamp', async () => {

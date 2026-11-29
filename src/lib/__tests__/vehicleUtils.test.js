@@ -825,6 +825,38 @@ describe('fetchAndUpdateVehiclesForRoutes — live highlight', () => {
 		clearInterval(intervalId);
 	});
 
+	test('highlights only the selected vehicle when two share the trip', async () => {
+		const provider = makeMultiRouteProvider();
+		global.fetch = vi.fn(async () => ({
+			ok: true,
+			json: async () =>
+				tripsResponse('r_a', [
+					{ tripId: 't1', vehicleId: 'v1' },
+					{ tripId: 't1', vehicleId: 'v2' }
+				])
+		}));
+		let highlighted = 'v1';
+
+		const { intervalId, tick } = await fetchAndUpdateVehiclesForRoutes(
+			[{ id: 'r_a', type: 3 }],
+			provider,
+			{ highlightedTripId: 't1', highlightedVehicleId: () => highlighted }
+		);
+
+		const firstPassCalls = provider.addVehicleMarker.mock.calls;
+		expect(firstPassCalls.find((c) => c[0].vehicleId === 'v1')[3]).toBe(true);
+		expect(firstPassCalls.find((c) => c[0].vehicleId === 'v2')[3]).toBe(false);
+
+		highlighted = 'v2';
+		await tick();
+
+		const secondPassCalls = provider.updateVehicleMarker.mock.calls;
+		expect(secondPassCalls.find((c) => c[1].vehicleId === 'v1')[4]).toBe(false);
+		expect(secondPassCalls.find((c) => c[1].vehicleId === 'v2')[4]).toBe(true);
+
+		clearInterval(intervalId);
+	});
+
 	test('tick() forces an immediate refresh instead of waiting for the poll interval', async () => {
 		const provider = makeMultiRouteProvider();
 		let vehicleId = 'v1';
