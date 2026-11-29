@@ -767,12 +767,7 @@
 
 	<SurveyModal bind:open={$showSurveyModal} />
 
-	{#if $showTripOptionsModal}
-		<TripOptionsModal
-			onClose={() => showTripOptionsModal.set(false)}
-			onDone={() => showTripOptionsModal.set(false)}
-		/>
-	{/if}
+	<TripOptionsModal bind:open={$showTripOptionsModal} />
 	<ClearRecentSearchesDialog />
 
 	<MapContainer
