@@ -37,8 +37,10 @@ describe('ItineraryTab', () => {
 	});
 
 	test.each([
+		['TROLLEYBUS', 'bus'],
 		['SUBWAY', 'train-subway'],
 		['TRAM', 'train-subway'],
+		['MONORAIL', 'train-subway'],
 		['CABLE_CAR', 'cable-car'],
 		['GONDOLA', 'cable-car'],
 		['FUNICULAR', 'cable-car']

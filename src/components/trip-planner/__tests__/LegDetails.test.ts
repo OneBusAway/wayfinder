@@ -21,10 +21,12 @@ function renderLeg(mode: string) {
 describe('LegDetails', () => {
 	test.each([
 		['BUS', 'bus'],
+		['TROLLEYBUS', 'bus'],
 		['RAIL', 'train'],
 		['FERRY', 'ferry'],
 		['TRAM', 'train-subway'],
 		['SUBWAY', 'train-subway'],
+		['MONORAIL', 'train-subway'],
 		['CABLE_CAR', 'cable-car'],
 		['GONDOLA', 'cable-car'],
 		['FUNICULAR', 'cable-car']
