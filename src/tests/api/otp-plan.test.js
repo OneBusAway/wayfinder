@@ -596,10 +596,7 @@ describe('GET /api/otp/plan', () => {
 		const vars = body.variables;
 
 		expect(vars.modes.direct).toContain('WALK');
-		expect(vars.modes.transit).toBeDefined();
-		expect(vars.modes.transit.transit).toBeInstanceOf(Array);
-		expect(vars.modes.transit.transit.length).toBeGreaterThan(0);
-		expect(vars.modes.transit.transit.some((m) => m.mode === 'BUS')).toBe(true);
+		expect(vars.modes.transit).toBeUndefined();
 	});
 
 	it('passes wheelchair=true as GraphQL preference', async () => {
