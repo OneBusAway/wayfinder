@@ -94,6 +94,22 @@ describe('i18n', () => {
 			expect(isRTL('pl')).toBe(false);
 		});
 
+		it('returns true for region-tagged RTL locales', () => {
+			// getLocaleFromNavigator() returns navigator.language as-is, and
+			// svelte-i18n keeps it as $locale after loading the base dictionary.
+			expect(isRTL('ar-EG')).toBe(true);
+			expect(isRTL('ar-SA')).toBe(true);
+			expect(isRTL('fa-IR')).toBe(true);
+			expect(isRTL('he-IL')).toBe(true);
+			expect(isRTL('ur-PK')).toBe(true);
+			expect(isRTL('AR-eg')).toBe(true);
+		});
+
+		it('returns false for region-tagged LTR locales', () => {
+			expect(isRTL('en-US')).toBe(false);
+			expect(isRTL('es-MX')).toBe(false);
+		});
+
 		it('returns false for Chinese', () => {
 			expect(isRTL('zh-CN')).toBe(false);
 			expect(isRTL('zh-TW')).toBe(false);
