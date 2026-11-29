@@ -70,6 +70,9 @@
 	// poll started by the main redraw effect below resolves; read by the
 	// promotion effect so expanding a trip moves the amber glow right away.
 	let vehicleTick = null;
+	// Reapplies the last polled vehicles with the current highlight, without a
+	// network call, so a failed tick cannot leave the glow on the old bus.
+	let vehicleRefresh = null;
 	// Incremented per load so a superseded selection's in-flight fetches bail out
 	// instead of drawing over the newer one.
 	let loadToken = 0;
@@ -403,6 +406,7 @@
 			vehicleIntervalId = null;
 		}
 		vehicleTick = null;
+		vehicleRefresh = null;
 	}
 
 	function teardown() {
@@ -552,7 +556,7 @@
 			highlightedVehicleId: () => untrack(() => highlightedVehicleId),
 			colorsByRouteId: colors
 		})
-			.then(({ intervalId, tick }) => {
+			.then(({ intervalId, tick, refresh }) => {
 				// A newer load took over while this poll was starting; don't leak it.
 				if (token !== loadToken) {
 					clearInterval(intervalId);
@@ -560,6 +564,7 @@
 				}
 				vehicleIntervalId = intervalId;
 				vehicleTick = tick;
+				vehicleRefresh = refresh;
 			})
 			.catch((error) => {
 				console.error('StopRoutesLayer: vehicle poll failed', error);
@@ -617,10 +622,12 @@
 				reassertLinePaintOrder();
 			}
 
-			// Force an immediate refresh rather than waiting up to 30s for the
-			// next scheduled poll, so the amber glow moves right away. Guarded
-			// because the poll's setup promise may not have resolved yet (e.g.
-			// this effect's first run, racing the main effect's initial draw).
+			// Move the amber glow right away from the last polled data, then force
+			// an immediate poll rather than waiting up to 30s for the next one, so
+			// positions catch up too. Guarded because the poll's setup promise may
+			// not have resolved yet (e.g. this effect's first run, racing the main
+			// effect's initial draw).
+			vehicleRefresh?.();
 			vehicleTick?.();
 		});
 	});
