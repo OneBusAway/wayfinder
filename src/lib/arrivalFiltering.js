@@ -13,14 +13,15 @@ const MS_IN_MINS = 60000;
  * trip visit across successive poll responses. stopSequence is required so a
  * loop/circulator that serves the same stop twice in one trip does not share
  * a keyed {#each} identity. Headway trips (`frequency`) also need the vehicle,
- * since several run the same tripId at once.
+ * since several run the same tripId at once. Headway runs with no vehicle have
+ * nothing stable to tell them apart, so they share one key.
  *
- * @param {{ tripId: string, serviceDate: number, stopSequence?: number, frequency?: unknown, vehicleId?: string, headwayRun?: number }} arrival
+ * @param {{ tripId: string, serviceDate: number, stopSequence?: number, frequency?: unknown, vehicleId?: string }} arrival
  * @returns {string} Stable composite key for diffing across polls
  */
 export function makeKey(arrival) {
 	const key = `${arrival.tripId}_${arrival.serviceDate}_${arrival.stopSequence}`;
-	return arrival.frequency ? `${key}_${arrival.vehicleId || arrival.headwayRun}` : key;
+	return arrival.frequency && arrival.vehicleId ? `${key}_${arrival.vehicleId}` : key;
 }
 
 /**
@@ -136,9 +137,6 @@ function lastFixTime(arrival) {
  * often newer. Left in, the duplicate crashes keyed {#each} blocks with
  * each_key_duplicate.
  *
- * Headway rows with no vehicle are separate runs, not duplicates, so each gets
- * a headwayRun number. Their times shift between polls and can't be the key.
- *
  * @param {Array<object>} arrivals - Array of arrival/departure objects from OBA API
  * @returns {Array<object>} One row per trip visit, in first-seen order
  */
@@ -147,15 +145,10 @@ export function dedupeTripVisits(arrivals) {
 
 	const byKey = new Map();
 	const result = [];
-	for (let arrival of arrivals) {
+	for (const arrival of arrivals) {
 		if (!arrival) {
 			result.push(arrival);
 			continue;
-		}
-		if (arrival.frequency && !arrival.vehicleId) {
-			let headwayRun = 0;
-			while (byKey.has(makeKey({ ...arrival, headwayRun }))) headwayRun++;
-			arrival = { ...arrival, headwayRun };
 		}
 		const key = makeKey(arrival);
 		const index = byKey.get(key);

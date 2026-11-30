@@ -450,15 +450,18 @@ describe('dedupeTripVisits', () => {
 		expect(dedupeTripVisits([sooner, later])).toEqual([sooner, later]);
 	});
 
-	it('gives headway rows with no vehicle distinct keys that stay the same between polls', () => {
-		const pollKeys = (minute) =>
-			dedupeTripVisits([
-				makeHeadwayArrival(minute + 10, ''),
-				makeHeadwayArrival(minute + 20, '')
-			]).map(makeKey);
-		const keys = pollKeys(1175);
-		expect(new Set(keys).size).toBe(2);
-		expect(pollKeys(1176)).toEqual(keys);
+	it('keeps the same row for headway runs with no vehicle after the first run departs', () => {
+		const pollKeys = (...minutes) =>
+			dedupeTripVisits(minutes.map((minute) => makeHeadwayArrival(minute, ''))).map(makeKey);
+		const keys = pollKeys(1178, 1188, 1198);
+		expect(keys).toHaveLength(1);
+		expect(pollKeys(1188, 1198)).toEqual(keys);
+	});
+
+	it('drops a headway visit with no vehicle that is sent twice', () => {
+		const bus = makeHeadwayArrival(1178, '1_a', t(1174));
+		const row = makeHeadwayArrival(1188, '');
+		expect(dedupeTripVisits([bus, row, { ...row }])).toEqual([bus, row]);
 	});
 });
 
