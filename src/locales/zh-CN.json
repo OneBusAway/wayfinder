@@ -63,6 +63,9 @@
 		"recents": "最近",
 		"clear_all": "全部清除",
 		"request_failed": "无法连接行程规划服务，请稍后重试。",
+		"select_location_from_results": "规划行程前，请从搜索结果中选择一个地点。",
+		"location_selection_failed": "无法确认该地点，请选择其他搜索结果。",
+		"no_matches": "未找到匹配项，请尝试其他搜索。",
 		"invalid_shared_link": "此行程分享链接似乎已失效，请重新规划行程。"
 	},
 	"tabs": {

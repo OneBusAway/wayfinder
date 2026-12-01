@@ -63,6 +63,9 @@
 		"recents": "Kan Dhiyeenyaa",
 		"clear_all": "Hunda Haqi",
 		"request_failed": "Tajaajila karoorsa imalaa argachuun hin danda'amne. Maaloo irra deebi'ii yaali.",
+		"select_location_from_results": "Bakka imala kee karoorfachuu dura bu’aa barbaacha keessaa filadhu.",
+		"location_selection_failed": "Bakka sana mirkaneessuu hin dandeenye. Maaloo bu’aa barbaacha biraa filadhu.",
+		"no_matches": "Bu’aan hin argamne. Maaloo barbaacha biraa yaali.",
 		"invalid_shared_link": "Liinkiin imala qoodame kun sirrii hin fakkaatu. Imalicha irra deebi'ii karoorfadhu."
 	},
 	"tabs": {

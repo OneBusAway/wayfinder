@@ -63,6 +63,9 @@
 		"recents": "Recentes",
 		"clear_all": "Limpar Tudo",
 		"request_failed": "Não foi possível conectar ao serviço de planejamento de viagens. Tente novamente.",
+		"select_location_from_results": "Escolha um local nos resultados da pesquisa antes de planejar sua viagem.",
+		"location_selection_failed": "Não foi possível confirmar esse local. Escolha outro resultado da pesquisa.",
+		"no_matches": "Nenhum resultado encontrado. Tente outra pesquisa.",
 		"invalid_shared_link": "Este link de viagem compartilhado parece inválido. Tente planejar a viagem novamente."
 	},
 	"tabs": {
