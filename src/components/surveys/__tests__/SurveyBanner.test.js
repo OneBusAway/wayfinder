@@ -195,6 +195,19 @@ describe('SurveyBanner — expanded', () => {
 		expect(screen.queryByRole('button', { name: 'survey.next' })).not.toBeInTheDocument();
 	});
 
+	test('an external_survey question with an unsafe URL does not render a clickable link', async () => {
+		await renderExpanded({
+			stopSurvey: surveyWithHero({
+				type: 'external_survey',
+				label_text: 'Take our rider survey',
+				url: 'javascript:alert(1)'
+			})
+		});
+
+		expect(screen.queryByRole('link', { name: 'Take our rider survey' })).not.toBeInTheDocument();
+		expect(screen.getAllByText('Take our rider survey')).toHaveLength(2);
+	});
+
 	test('reads "next" when the survey has more questions', async () => {
 		const stopSurvey = surveyWithHero(radioContent);
 		stopSurvey.questions.push({ id: 2, content: { type: 'text', label_text: 'Anything else?' } });
