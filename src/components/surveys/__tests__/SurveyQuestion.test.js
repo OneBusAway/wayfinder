@@ -104,4 +104,64 @@ describe('SurveyQuestion', () => {
 		await user.click(screen.getByLabelText('Bus'));
 		expect(onInputChange).toHaveBeenLastCalledWith([]);
 	});
+
+	test.each([
+		['https://example.com/survey', 'https://example.com/survey'],
+		['http://example.com/survey', 'http://example.com/survey'],
+		['  https://example.com/trimmed  ', 'https://example.com/trimmed']
+	])(
+		'renders external_survey link with rel="noopener noreferrer" for safe URL %s',
+		(rawUrl, expectedHref) => {
+			render(SurveyQuestion, {
+				props: {
+					question: {
+						id: 3,
+						content: {
+							type: 'external_survey',
+							label_text: 'Take our rider survey',
+							survey_provider: 'SurveyMonkey',
+							url: rawUrl
+						}
+					},
+					onInputChange: vi.fn(),
+					error: false
+				}
+			});
+
+			const link = screen.getByRole('link', { name: 'Take our rider survey' });
+			expect(link).toHaveAttribute('href', expectedHref);
+			expect(link).toHaveAttribute('target', '_blank');
+			expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+			expect(screen.getByText('Powered by SurveyMonkey')).toBeInTheDocument();
+		}
+	);
+
+	test.each([
+		'javascript:alert(1)',
+		'data:text/html,<script>alert(1)</script>',
+		'vbscript:msgbox(1)',
+		'/relative/path',
+		'not a url',
+		'',
+		undefined
+	])('does not render a link or button for unsafe or invalid external_survey URL %j', (badUrl) => {
+		render(SurveyQuestion, {
+			props: {
+				question: {
+					id: 4,
+					content: {
+						type: 'external_survey',
+						label_text: 'Take our rider survey',
+						url: badUrl
+					}
+				},
+				onInputChange: vi.fn(),
+				error: false
+			}
+		});
+
+		expect(screen.queryByRole('link')).not.toBeInTheDocument();
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		expect(screen.getByText('Take our rider survey')).toBeInTheDocument();
+	});
 });

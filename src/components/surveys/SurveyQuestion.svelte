@@ -4,6 +4,7 @@
 	import { Input } from '$components/ui/input';
 	import * as RadioGroup from '$components/ui/radio-group';
 	import { cn } from '$lib/utils/shadcn.js';
+	import { httpUrlOrNull } from '$lib/urls';
 	import { t } from 'svelte-i18n';
 
 	import type { SurveyAnswer, SurveyQuestion } from '$stores/surveyStore';
@@ -31,6 +32,9 @@
 	const errorId = `${id}-error`;
 
 	let type = $derived(question.content.type);
+	let externalUrl = $derived(
+		httpUrlOrNull(typeof question.content.url === 'string' ? question.content.url.trim() : null)
+	);
 	let selected = $derived(Array.isArray(value) ? value : []);
 
 	let compact = $derived(variant === 'compact');
@@ -106,15 +110,19 @@
 		<p class={titleClass}>{question.content.label_text}</p>
 	{:else if type === 'external_survey'}
 		<div class="flex flex-col items-start gap-1">
-			<Button
-				variant="link"
-				href={question.content.url}
-				target="_blank"
-				rel="noopener noreferrer"
-				class="h-auto p-0"
-			>
-				{question.content.label_text}
-			</Button>
+			{#if externalUrl}
+				<Button
+					variant="link"
+					href={externalUrl}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="h-auto p-0"
+				>
+					{question.content.label_text}
+				</Button>
+			{:else}
+				<p class={titleClass}>{question.content.label_text}</p>
+			{/if}
 			{#if question.content.survey_provider}
 				<p class="text-sm text-muted-foreground">
 					Powered by {question.content.survey_provider}
