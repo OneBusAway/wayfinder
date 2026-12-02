@@ -67,32 +67,34 @@ export function resolveDistanceUnit(userPref) {
  * @param {number} meters - Distance in meters
  * @param {string} unit - 'metric' or 'imperial'
  * @param {function} translator - Translation function ($t from svelte-i18n)
+ * @param {string|null} [locale] - Active locale for the number ($locale from svelte-i18n)
  * @returns {string} - Formatted distance string
  */
-export function formatDistance(meters, unit, translator) {
+export function formatDistance(meters, unit, translator, locale) {
+	const number = new Intl.NumberFormat(locale || undefined, { maximumFractionDigits: 1 });
 	if (unit === UNIT_IMPERIAL) {
 		const miles = meters / METERS_PER_MILE;
 
 		if (miles < 0.1) {
 			// Show feet, rounded to nearest 10
 			const feet = Math.round(meters / METERS_PER_FOOT / 10) * 10;
-			return `${feet} ${translator('units.feet')}`;
+			return `${number.format(feet)} ${translator('units.feet')}`;
 		} else {
 			// Show miles with 1 decimal
 			const milesRounded = Math.round(miles * 10) / 10;
 			const unitKey = milesRounded === 1 ? 'units.mile' : 'units.miles';
-			return `${milesRounded} ${translator(unitKey)}`;
+			return `${number.format(milesRounded)} ${translator(unitKey)}`;
 		}
 	} else {
 		// Metric
 		const roundedMeters = Math.round(meters);
 		if (roundedMeters < 1000) {
 			// Show meters, rounded
-			return `${roundedMeters} ${translator('units.meters')}`;
+			return `${number.format(roundedMeters)} ${translator('units.meters')}`;
 		} else {
 			// Show km with 1 decimal
 			const km = Math.round((meters / 1000) * 10) / 10;
-			return `${km} ${translator('units.kilometers')}`;
+			return `${number.format(km)} ${translator('units.kilometers')}`;
 		}
 	}
 }
