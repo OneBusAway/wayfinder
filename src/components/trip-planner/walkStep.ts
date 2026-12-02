@@ -81,13 +81,27 @@ const GENERATED_STREET_NAMES = new Set([
 ]);
 
 /**
+ * The steps whose `streetName` is not the name of a way: it is the floor an
+ * elevator stops at, a station entrance, or the text on a sign. OpenTripPlanner
+ * never has to generate those, so a sign that really says "platform" is kept.
+ */
+const NOT_NAMED_AFTER_A_WAY = new Set([
+	'ELEVATOR',
+	'ENTER_STATION',
+	'EXIT_STATION',
+	'FOLLOW_SIGNS'
+]);
+
+/**
  * The name a step should mention, or null when OpenTripPlanner has no real one.
- * For most steps this is a street; for an elevator it is the floor to get off
- * at, and for a signposted pathway it is what the signs say.
  */
 function realStreetName(step: ItineraryStep): string | null {
 	const name = step.streetName;
-	if (!name || step.bogusName || GENERATED_STREET_NAMES.has(name)) {
+	if (!name || step.bogusName) {
+		return null;
+	}
+	const namedAfterAWay = !NOT_NAMED_AFTER_A_WAY.has(step.relativeDirection ?? '');
+	if (namedAfterAWay && GENERATED_STREET_NAMES.has(name)) {
 		return null;
 	}
 	return name;

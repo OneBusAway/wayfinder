@@ -108,6 +108,23 @@ describe('walkStepInstruction', () => {
 		}
 	);
 
+	// For these steps the name is a sign, a floor or an entrance, never a way
+	// OpenTripPlanner had to name, so it is kept even when it matches a generated one.
+	test.each([
+		['FOLLOW_SIGNS', 'platform', 'Follow the signs to platform'],
+		['ELEVATOR', 'platform', 'Take the elevator to platform'],
+		['ENTER_STATION', 'underpass', 'Enter the station at underpass'],
+		['EXIT_STATION', 'footbridge', 'Exit the station at footbridge']
+	])('keeps the name of a %s step that reads "%s"', (relativeDirection, streetName, expected) => {
+		expect(walkStepInstruction(step({ relativeDirection, streetName }), t)).toBe(expected);
+	});
+
+	test('still leaves out a flagged name on those steps', () => {
+		const flagged = step({ bogusName: true, relativeDirection: 'FOLLOW_SIGNS', streetName: 'x' });
+
+		expect(walkStepInstruction(flagged, t)).toBe('Follow the signs');
+	});
+
 	test('keeps a real street name when bogusName is false or missing', () => {
 		expect(walkStepInstruction(step({ bogusName: false }), t)).toBe('Turn left on Pike Street');
 		expect(walkStepInstruction(step({ bogusName: null }), t)).toBe('Turn left on Pike Street');
