@@ -48,7 +48,7 @@ query planTrip(
           }
           route { shortName longName color textColor }
           legGeometry { points }
-          steps { relativeDirection streetName distance absoluteDirection }
+          steps { relativeDirection streetName bogusName distance absoluteDirection }
         }
       }
     }

@@ -918,6 +918,19 @@ describe('GET /api/otp/plan', () => {
 		expect(body.query).toContain('intermediatePlaces');
 	});
 
+	it('requests bogusName for walking steps in the GraphQL query', async () => {
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			json: async () => makeGraphQLResponse()
+		});
+
+		await GET({ url: makeURL() });
+
+		const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+		expect(body.query).toMatch(/steps \{[^}]*\bbogusName\b/);
+	});
+
 	it('defaults legGeometry and steps when missing from GraphQL response', async () => {
 		const gqlResponse = makeGraphQLResponse();
 		const leg = gqlResponse.data.planConnection.edges[0].node.legs[0];
