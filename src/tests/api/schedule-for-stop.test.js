@@ -7,7 +7,8 @@ const mockHandleOBAResponse = vi.hoisted(() => vi.fn());
 const mockFilterByRouteId = vi.hoisted(() => vi.fn((schedules) => schedules));
 const mockGetAgencyFilter = vi.hoisted(() => vi.fn(() => null));
 
-vi.mock('$lib/obaSdk', () => ({
+vi.mock('$lib/obaSdk', async (importOriginal) => ({
+	...(await importOriginal()),
 	default: {
 		scheduleForStop: { retrieve: mockRetrieve },
 		scheduleForRoute: { retrieve: mockScheduleForRouteRetrieve }
@@ -21,6 +22,7 @@ vi.mock('$lib/agencyFilter.js', () => ({
 }));
 
 import { groupStopTimesByHour } from '$lib/scheduleForStop';
+import { APIConnectionError, APIError, NotFoundError } from 'onebusaway-sdk';
 
 const region = vi.hoisted(() => ({ timeZone: 'America/Los_Angeles' }));
 vi.mock('$env/dynamic/public', () => ({
@@ -327,6 +329,23 @@ describe('GET /api/oba/schedule-for-stop/[stopId]', () => {
 
 		expect(mockScheduleForRouteRetrieve).not.toHaveBeenCalled();
 		expect(mockHandleOBAResponse).toHaveBeenCalledWith(null, 'stop-for-schedule');
+	});
+
+	it.each([
+		['a NotFoundError', 404, () => new NotFoundError(404, undefined, 'Not found', new Headers())],
+		['a rate limit', 502, () => new APIError(429, undefined, 'Too many requests', new Headers())],
+		['an upstream 5xx', 502, () => new APIError(503, undefined, 'Unavailable', new Headers())],
+		['a connection failure', 502, () => new APIConnectionError({ message: 'Connection error' })]
+	])('answers %s from the SDK with a %i HttpError', async (_, status, makeError) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		mockRetrieve.mockRejectedValue(makeError());
+
+		await expect(request()).rejects.toMatchObject({
+			status,
+			body: { message: 'Unable to fetch stop-for-schedule.' }
+		});
+		expect(mockScheduleForRouteRetrieve).not.toHaveBeenCalled();
+		expect(mockHandleOBAResponse).not.toHaveBeenCalled();
 	});
 
 	it('skips malformed nested entries while enriching healthy directions', async () => {
