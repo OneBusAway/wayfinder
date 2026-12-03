@@ -1,7 +1,8 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
-	import { fly } from 'svelte/transition';
+	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import * as Dialog from '$components/ui/dialog';
 	import {
 		tripOptions,
 		effectiveDistanceUnit,
@@ -16,7 +17,7 @@
 	import { getTodayDateForInput, getCurrentTimeForInput } from '$lib/dateTimeInput';
 	import { env } from '$env/dynamic/public';
 
-	let { onClose, onDone } = $props();
+	let { open = $bindable(false) } = $props();
 
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
@@ -30,6 +31,24 @@
 		resolveWalkDistanceForUnit($tripOptions.maxWalkDistance, $effectiveDistanceUnit)
 	);
 	let distanceUnit = $state($tripOptions.distanceUnit); // null = auto, 'metric', or 'imperial'
+
+	// Refresh draft state from the store each time the dialog opens so
+	// previously cancelled edits never leak into the next session.
+	$effect(() => {
+		if (!open) return;
+		untrack(() => {
+			departureType = $tripOptions.departureType;
+			departureTime = $tripOptions.departureTime || '';
+			departureDate = $tripOptions.departureDate || '';
+			wheelchair = $tripOptions.wheelchair;
+			optimize = $tripOptions.optimize;
+			distanceUnit = $tripOptions.distanceUnit;
+			maxWalkDistance = resolveWalkDistanceForUnit(
+				$tripOptions.maxWalkDistance,
+				$effectiveDistanceUnit
+			);
+		});
+	});
 
 	// Get the effective unit for display (resolves null to actual unit)
 	let displayUnit = $derived(distanceUnit ?? $effectiveDistanceUnit);
@@ -53,7 +72,7 @@
 	}
 
 	function handleCancel() {
-		onClose();
+		open = false;
 	}
 
 	function handleDone() {
@@ -71,7 +90,7 @@
 		);
 		tripOptions.setPersisted('distanceUnit', distanceUnit);
 
-		onDone();
+		open = false;
 	}
 
 	function selectDepartureType(type) {
@@ -100,28 +119,14 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<!-- Backdrop -->
-<div
-	class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
-	onclick={handleCancel}
-	onkeydown={(e) => e.key === 'Escape' && handleCancel()}
-	role="dialog"
-	aria-modal="true"
-	aria-labelledby="modal-title"
-	tabindex="-1"
->
-	<!-- Modal -->
-	<div
-		class="w-full max-w-md rounded-t-2xl bg-white sm:rounded-2xl dark:bg-gray-900"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="document"
-		transition:fly={{ y: 200, duration: 300 }}
+<Dialog.Root bind:open>
+	<Dialog.Content
+		showCloseButton={false}
+		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden bg-white p-0 sm:max-w-md dark:bg-gray-900"
 	>
 		<!-- Header -->
-		<div
-			class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700"
+		<Dialog.Header
+			class="mx-0 flex-row items-center justify-between space-y-0 border-b border-gray-200 px-4 py-3 dark:border-gray-700"
 		>
 			<button
 				type="button"
@@ -130,9 +135,9 @@
 			>
 				{$t('trip-planner.cancel')}
 			</button>
-			<h2 id="modal-title" class="text-base font-semibold text-gray-900 dark:text-white">
+			<Dialog.Title class="text-base font-semibold text-gray-900 dark:text-white">
 				{$t('trip-planner.trip_options')}
-			</h2>
+			</Dialog.Title>
 			<button
 				type="button"
 				onclick={handleDone}
@@ -140,7 +145,7 @@
 			>
 				{$t('trip-planner.done')}
 			</button>
-		</div>
+		</Dialog.Header>
 
 		<!-- Content -->
 		<div class="max-h-[70vh] overflow-y-auto p-4">
@@ -428,5 +433,5 @@
 				</button>
 			</div>
 		</div>
-	</div>
-</div>
+	</Dialog.Content>
+</Dialog.Root>

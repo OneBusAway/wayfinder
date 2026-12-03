@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { fireEvent, render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import AccordionFixture from './AccordionFixture.svelte';
 
@@ -49,5 +50,43 @@ describe('Accordion', () => {
 		expect(first).toHaveAttribute('aria-expanded', 'false');
 		expect(second).toHaveAttribute('aria-expanded', 'false');
 		expect(screen.getByTestId('registered-items')).toHaveTextContent('2');
+		expect(screen.getByTestId('all-expanded')).toHaveTextContent('false');
+	});
+
+	test('removes unmounted item IDs and keeps allExpanded synchronized', async () => {
+		const { rerender } = render(AccordionFixture, {
+			props: { itemNames: ['First route', 'Second route'] }
+		});
+		const first = screen.getByRole('button', { name: 'First route' });
+		const second = screen.getByRole('button', { name: 'Second route' });
+
+		expect(screen.getByTestId('registered-items')).toHaveTextContent('2');
+		expect(screen.getByTestId('all-expanded')).toHaveTextContent('false');
+
+		await fireEvent.click(first);
+		expect(screen.getByTestId('all-expanded')).toHaveTextContent('false');
+		await fireEvent.click(second);
+		expect(screen.getByTestId('all-expanded')).toHaveTextContent('true');
+
+		await rerender({ itemNames: ['First route', 'Third route'] });
+		await tick();
+
+		expect(screen.getByTestId('registered-items')).toHaveTextContent('2');
+		expect(screen.getByTestId('all-expanded')).toHaveTextContent('false');
+		expect(screen.getByRole('button', { name: 'First route' })).toHaveAttribute(
+			'aria-expanded',
+			'true'
+		);
+		const third = screen.getByRole('button', { name: 'Third route' });
+		expect(third).toHaveAttribute('aria-expanded', 'false');
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+		expect(third).toHaveAttribute('aria-expanded', 'true');
+		expect(screen.getByTestId('all-expanded')).toHaveTextContent('true');
+
+		await rerender({ itemNames: ['First route'] });
+		await tick();
+		expect(screen.getByTestId('registered-items')).toHaveTextContent('1');
+		expect(screen.getByTestId('all-expanded')).toHaveTextContent('true');
 	});
 });

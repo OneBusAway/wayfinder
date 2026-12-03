@@ -1,11 +1,3 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-## Project Overview
-
-Wayfinder is the next-generation OneBusAway web application built with SvelteKit 5. It provides real-time transit information including bus stops, routes, arrivals/departures, and trip planning functionality. The application uses the OneBusAway REST API and supports OpenStreetMap, Google Maps, and ArcGIS map providers.
-
 ## Development Commands
 
 ```bash
@@ -40,6 +32,10 @@ Configured in `svelte.config.js` for cleaner imports:
 - `$src` → `./src`
 
 ## Architecture
+
+### TypeScript
+
+Write new files in TypeScript, tests included. ESLint rejects any new `.js` file under `src/` and any Svelte component whose `<script>` lacks `lang="ts"`. Modules that use runes are `.svelte.ts`. Existing JavaScript files predate the rule and opt out with a comment at the top (`/* eslint-disable no-restricted-syntax */` in .js files, `<!-- eslint-disable svelte/block-lang -->` in components). Don't copy it into new files, but do delete it when converting a file to TypeScript.
 
 ### Svelte 5 Runes
 
@@ -104,10 +100,21 @@ When writing tests, the setup file already mocks `$env/static/public`, `$env/sta
 
 ## Styling
 
-- Tailwind CSS with Shadcn components
 - Lucide icons via `@lucide/svelte`, except transit-mode icons (bus, train, ferry, etc.), which use Font Awesome solid icons for legibility on the map (#643). `$components/icons/AppIcon.svelte` renders either kind where a slot can hold both.
 - Brand colors configurable via `COLOR_*` env vars (processed at build time)
-- Dark mode support via theme system
+
+### Shadcn-Svelte First
+
+Build UI from [Shadcn-Svelte](https://shadcn-svelte.com) components before using hand-written Tailwind. The components in `src/components/ui/` are already themed to the project's design system so reusing them keeps the UI consistent. Hand-rolled markup drifts from it.
+
+When building or changing UI, work down this list and stop at the first option that fits:
+
+1. **Use an installed component.** Check `src/components/ui/` for one that matches or comes close, and import it from `$components/ui/<name>`. If it comes close, adapt it with its own variants, sizes, and props, or a small `class` override, rather than rebuilding it from a `<div>` or `<button>`.
+2. **Add a component from the registry.** If Shadcn-Svelte has a component for the job that isn't installed yet, add it with `npx shadcn-svelte add <name>` instead of building it by hand. `components.json` holds the style and aliases, so the CLI puts it in the right place. Commit the generated files along with the feature that uses them.
+3. **Compose components.** Combine existing components (for example `input-group` with `button`, or `popover` with `calendar`) before writing custom markup.
+4. **Fall back to Tailwind.** Only when no component fits, write Tailwind using the semantic theme tokens from `src/app.css` rather than raw palette colors, so the result still follows the theme and dark mode.
+
+Files in `src/components/ui/` carry local fixes, so re-running `add` on an installed component can overwrite them. Check `git diff` afterward. When the change belongs in a shared component (a new variant, say), edit the component in `src/components/ui/` rather than overriding it at every call site.
 
 ## Environment Variables
 
@@ -120,7 +127,9 @@ See `.env.example` for full list. Key variables:
 - `PUBLIC_OBA_REGION_CENTER_LAT/LNG` - Region center coordinates
 - `PUBLIC_OBA_MAP_PROVIDER` - "osm", "google", or "arcgis"
 - `PUBLIC_ARCGIS_API_KEY` - ArcGIS API key (optional)
-- `PUBLIC_ARCGIS_CUSTOM_BASEMAP_URL` - Custom ArcGIS vector-tile basemap URL (optional)
+- `PUBLIC_ARCGIS_CUSTOM_BASEMAP_URL` - Custom ArcGIS vector-tile basemap: service URL, style JSON URL, or portal item link (optional)
+- `PUBLIC_ARCGIS_CUSTOM_BASEMAP_DARK_URL` - Dark-mode variant of the custom basemap (optional)
+- `PUBLIC_ARCGIS_CUSTOM_BASEMAP_MODE` - "replace" (default) or "overlay" (custom basemap drawn over the Esri basemap)
 - `PUBLIC_OTP_SERVER_URL` - OpenTripPlanner server (optional, for trip planning)
 - `PUBLIC_OBA_TIMEZONE` - IANA timezone for the transit region (e.g. "America/Los_Angeles"), required
 - `PRIVATE_OBA_GEOCODER_PROVIDER` - Geocoding provider (currently "google" only)

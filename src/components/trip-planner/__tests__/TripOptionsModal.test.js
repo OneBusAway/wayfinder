@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import TripOptionsModal from '../TripOptionsModal.svelte';
 import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
@@ -66,7 +66,7 @@ describe('TripOptionsModal reset', () => {
 	});
 
 	it('resets all locally edited options back to defaults', async () => {
-		render(TripOptionsModal, { props: { onClose: vi.fn(), onDone: vi.fn() } });
+		render(TripOptionsModal, { props: { open: true } });
 
 		const wheelchairSwitch = screen.getByRole('switch', { name: 'Wheelchair accessible' });
 
@@ -110,15 +110,14 @@ describe('TripOptionsModal reset', () => {
 			optimize: 'fewestTransfers'
 		});
 
-		const onClose = vi.fn();
-		render(TripOptionsModal, { props: { onClose, onDone: vi.fn() } });
+		render(TripOptionsModal, { props: { open: true } });
 
 		await user.click(screen.getByText('Reset to defaults'));
 		await user.click(screen.getByText('Cancel'));
 
 		// Cancel only closes — the store still holds the saved non-default values
 		// and nothing was written to or removed from localStorage.
-		expect(onClose).toHaveBeenCalled();
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 		const value = getStoreValue();
 		expect(value.wheelchair).toBe(true);
 		expect(value.optimize).toBe('fewestTransfers');
@@ -140,13 +139,12 @@ describe('TripOptionsModal reset', () => {
 			distanceUnit: 'metric'
 		});
 
-		const onDone = vi.fn();
-		render(TripOptionsModal, { props: { onClose: vi.fn(), onDone } });
+		render(TripOptionsModal, { props: { open: true } });
 
 		await user.click(screen.getByText('Reset to defaults'));
 		await user.click(screen.getByText('Done'));
 
-		expect(onDone).toHaveBeenCalled();
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
 		// Store is back to defaults, including session-only departure fields.
 		const value = getStoreValue();
@@ -172,7 +170,7 @@ describe('TripOptionsModal reset', () => {
 		global.navigator = { language: 'de-DE' };
 
 		try {
-			render(TripOptionsModal, { props: { onClose: vi.fn(), onDone: vi.fn() } });
+			render(TripOptionsModal, { props: { open: true } });
 
 			const walkSelect = screen.getByRole('combobox');
 			await user.selectOptions(walkSelect, '5000');
@@ -182,5 +180,42 @@ describe('TripOptionsModal reset', () => {
 		} finally {
 			global.navigator = originalNavigator;
 		}
+	});
+
+	it('closes on Escape immediately after opening without modifying the store', async () => {
+		tripOptions.set({
+			...DEFAULT_TRIP_OPTIONS,
+			wheelchair: true
+		});
+
+		render(TripOptionsModal, { props: { open: true } });
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+		expect(getStoreValue().wheelchair).toBe(true);
+		expect(localStorage.setItem).not.toHaveBeenCalled();
+	});
+
+	it('closes on Escape after interacting with a control inside and discards draft changes', async () => {
+		render(TripOptionsModal, { props: { open: true } });
+
+		const wheelchairSwitch = screen.getByRole('switch', { name: 'Wheelchair accessible' });
+		await user.click(wheelchairSwitch);
+		expect(wheelchairSwitch).toHaveAttribute('aria-checked', 'true');
+		expect(wheelchairSwitch).toHaveFocus();
+
+		await user.click(getOptionButton('Fewest Transfers'));
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+		// Draft changes were cancelled, not saved.
+		const value = getStoreValue();
+		expect(value.wheelchair).toBe(false);
+		expect(value.optimize).toBe('fastest');
+		expect(localStorage.setItem).not.toHaveBeenCalled();
+		expect(localStorage.removeItem).not.toHaveBeenCalled();
 	});
 });
