@@ -11,6 +11,7 @@ vi.mock('svelte-i18n', () => ({
 		subscribe: vi.fn((fn) => {
 			fn((key, options) => {
 				const translations = {
+					'schedule_for_stop.after_midnight': 'After midnight',
 					'schedule_for_stop.hour': 'Hour',
 					'schedule_for_stop.minutes': 'Minutes',
 					'schedule_for_stop.no_am_schedules_available': 'No AM schedules available',
@@ -164,6 +165,44 @@ describe('RouteScheduleTable content', () => {
 
 		const pmMinutesCell = pmHourCell.closest('tr')?.querySelector('td:last-child');
 		expect(pmMinutesCell).toHaveTextContent('10');
+	});
+
+	test('lists trips after midnight in their own section at the end of the table', () => {
+		render(RouteScheduleTable, {
+			props: {
+				schedule: {
+					tripHeadsign: '21 - Westwood Village',
+					// Hours count on from 24 after midnight: 24 is 12 AM the next morning.
+					stopTimes: {
+						5: [{ arrivalMinute: 58 }],
+						23: [{ arrivalMinute: 38 }],
+						24: [{ arrivalMinute: 23 }],
+						25: [{ arrivalMinute: 15 }]
+					}
+				}
+			}
+		});
+
+		const rows = screen
+			.getAllByRole('row')
+			.map((row) => [...row.cells].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim()));
+		expect(rows.slice(-4)).toEqual([
+			['11 PM', '38'],
+			['After midnight'],
+			['12 AM', '23'],
+			['1 AM', '15']
+		]);
+		expect(screen.getByRole('rowheader', { name: 'After midnight' })).toHaveAttribute(
+			'scope',
+			'rowgroup'
+		);
+		expect(screen.getByTitle('Full Time: 0:23')).toBeInTheDocument();
+	});
+
+	test('has no after-midnight section when no trip runs past midnight', () => {
+		render(RouteScheduleTable, { props: { schedule } });
+
+		expect(screen.queryByRole('rowheader', { name: 'After midnight' })).not.toBeInTheDocument();
 	});
 
 	test('clearly identifies short-line trips with their destination', () => {
