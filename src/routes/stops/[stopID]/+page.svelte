@@ -14,7 +14,7 @@
 	import { userLocation } from '$src/stores/userLocationStore.js';
 
 	let { data } = $props();
-	const stop = data.stopData.entry;
+	const stop = $derived(data.stopData.entry);
 	let arrivalsAndDeparturesResponse = $state(data.arrivalsAndDeparturesResponse ?? null);
 	const routes = $derived(data.stopData.references?.routes ?? []);
 

@@ -78,6 +78,7 @@ vi.mock('svelte-i18n', () => {
 		'search.click_here': 'Click here',
 		'search.for_a_list_of_available_routes': 'for a list of available routes',
 		'search.clear_results': 'Clear Results',
+		'search.clear': 'Clear',
 		'search.results_for': 'Results for',
 		'tabs.stops-and-stations': 'Stops & Stations',
 		'tabs.plan_trip': 'Plan Trip'
@@ -425,6 +426,37 @@ describe('SearchPane', () => {
 			expect(handleMapStopMarkerSelect).toHaveBeenCalledWith(
 				expect.objectContaining({ id: 'stop-1' })
 			);
+		});
+	});
+
+	describe('Clearing the search field', () => {
+		test('empties the field but leaves the results and the map alone', async () => {
+			const user = userEvent.setup();
+			global.fetch = vi.fn().mockResolvedValue({
+				ok: true,
+				json: () =>
+					Promise.resolve({
+						stops: [
+							{ id: 'stop-1', name: 'Stop 1', lat: 47.6, lon: -122.3, code: '1', direction: 'N' }
+						],
+						query: 'Stop 1'
+					})
+			});
+			render(SearchPane, { props: mockProps });
+
+			await user.type(screen.getByRole('textbox'), 'Stop 1');
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			expect(await screen.findByText(/Results for/)).toBeInTheDocument();
+			mockMapProvider.clearAllPolylines.mockClear();
+			mockMapProvider.clearVehicleMarkers.mockClear();
+
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+
+			expect(screen.getByRole('textbox')).toHaveValue('');
+			expect(screen.getByText(/Results for/)).toBeInTheDocument();
+			expect(screen.getByText('Stop 1')).toBeInTheDocument();
+			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
+			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
 		});
 	});
 

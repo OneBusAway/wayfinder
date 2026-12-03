@@ -301,7 +301,7 @@ describe('StopPageHeader', () => {
 
 		const backToMapLink = screen.getByRole('link', { name: /back to map/i });
 		expect(backToMapLink).toBeInTheDocument();
-		expect(backToMapLink).toHaveAttribute('href', '/');
+		expect(backToMapLink).toHaveAttribute('href', '/map/stops/1_75403');
 
 		const tabLinks = allLinks.filter(
 			(link) =>
@@ -317,7 +317,7 @@ describe('StopPageHeader', () => {
 		const backToMapButton = screen.getByRole('link', { name: /back to map/i });
 
 		expect(backToMapButton).toBeInTheDocument();
-		expect(backToMapButton).toHaveAttribute('href', '/');
+		expect(backToMapButton).toHaveAttribute('href', '/map/stops/1_75403');
 
 		expect(backToMapButton).toHaveClass(
 			'inline-flex',
@@ -330,6 +330,19 @@ describe('StopPageHeader', () => {
 			'text-sm',
 			'font-medium',
 			'text-white'
+		);
+	});
+
+	// The Arrivals and Schedule pages share this header, so the link depends only on stopId.
+	test.each([
+		['a plain stop id', '1_75403', '/map/stops/1_75403'],
+		['a stop id that needs encoding', '40_100 200', '/map/stops/40_100%20200']
+	])('back to map returns to the selected stop for %s', (_label, stopId, expectedHref) => {
+		render(StopPageHeader, { props: { ...defaultProps, stopId } });
+
+		expect(screen.getByRole('link', { name: /back to map/i })).toHaveAttribute(
+			'href',
+			expectedHref
 		);
 	});
 
