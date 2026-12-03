@@ -79,6 +79,7 @@ function renderPage(stopRouteSchedules, routes) {
 			data: {
 				schedules: getRouteSchedules(
 					scheduleForStop(stopRouteSchedules, routes),
+					dateToServiceDay(new Date()),
 					env.PUBLIC_OBA_TIMEZONE
 				),
 				serviceDay: dateToServiceDay(new Date()),
@@ -212,6 +213,26 @@ describe('/stops/[stopID]/schedule', () => {
 			`/api/oba/schedule-for-stop/${stop.id}?date=${dateToServiceDay(otherDate)}`
 		);
 		expect(await screen.findByText('8 - Downtown')).toBeInTheDocument();
+	});
+
+	test("keeps a picked date's trips after midnight at the end of its table", async () => {
+		const user = userEvent.setup();
+		const downtown = routeSchedule('Downtown');
+		// 12:23am in Los Angeles on the morning after the picked date
+		downtown.stopRouteDirectionSchedules[0].scheduleStopTimes[0].arrivalTime =
+			Temporal.PlainDate.from(dateToServiceDay(otherDate))
+				.add({ days: 1 })
+				.toZonedDateTime({ plainTime: '00:23', timeZone: 'America/Los_Angeles' }).epochMilliseconds;
+		fetchMock.mockResolvedValueOnce(scheduleResponse([downtown]));
+
+		renderPage([routeSchedule('Capitol Hill')]);
+		await selectDate(user, otherDate);
+		await user.click(await screen.findByRole('button', { name: '8 - Downtown' }));
+
+		expect(
+			screen.getByRole('rowheader', { name: 'schedule_for_stop.after_midnight' })
+		).toBeInTheDocument();
+		expect(screen.getByTitle('Full Time: 0:23')).toBeInTheDocument();
 	});
 
 	test("dims the previous date's schedules while another date loads", async () => {
@@ -402,6 +423,7 @@ describe('/stops/[stopID]/schedule', () => {
 			data: {
 				schedules: getRouteSchedules(
 					scheduleForStop([routeSchedule('Beacon Hill')]),
+					dateToServiceDay(new Date()),
 					env.PUBLIC_OBA_TIMEZONE
 				),
 				serviceDay: dateToServiceDay(new Date()),

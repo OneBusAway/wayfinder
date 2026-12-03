@@ -123,7 +123,9 @@ describe('GET /api/oba/schedule-for-stop/[stopId]', () => {
 
 		const response = await request();
 		const direction = response.data.entry.stopRouteSchedules[0].stopRouteDirectionSchedules[0];
-		expect(groupStopTimesByHour(direction.scheduleStopTimes, direction.tripHeadsign)[8]).toEqual([
+		expect(
+			groupStopTimesByHour(direction.scheduleStopTimes, direction.tripHeadsign, '2026-08-24')[8]
+		).toEqual([
 			{ arrivalMinute: 5, destination: 'Kearny Mesa', isShortLine: false },
 			{ arrivalMinute: 25, destination: 'Fashion Valley', isShortLine: true }
 		]);
@@ -307,9 +309,11 @@ describe('GET /api/oba/schedule-for-stop/[stopId]', () => {
 			const response = await request();
 			const direction = response.data.entry.stopRouteSchedules[0].stopRouteDirectionSchedules[0];
 			expect(
-				groupStopTimesByHour(direction.scheduleStopTimes, direction.tripHeadsign)[8].every(
-					(time) => !time.isShortLine
-				)
+				groupStopTimesByHour(
+					direction.scheduleStopTimes,
+					direction.tripHeadsign,
+					'2026-08-24'
+				)[8].every((time) => !time.isShortLine)
 			).toBe(true);
 			const retried = await request();
 			expect(mockScheduleForRouteRetrieve).toHaveBeenCalledTimes(2);

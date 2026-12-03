@@ -87,6 +87,33 @@ describe('/stops/[stopID]/schedule load', () => {
 		]);
 	});
 
+	test('keeps trips after midnight at the end of the service day it loads', async () => {
+		// Noon on Saturday Dec 5 in Los Angeles
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date('2026-12-05T20:00:00Z'));
+		getScheduleForStop.mockResolvedValue(
+			scheduleResponse([
+				{
+					routeId: '1_100',
+					stopRouteDirectionSchedules: [
+						{
+							// 11:38pm Saturday and 12:23am Sunday in Los Angeles
+							scheduleStopTimes: [
+								{ arrivalTime: new Date('2026-12-06T07:38:00Z').getTime(), tripId: '1_late' },
+								{ arrivalTime: new Date('2026-12-06T08:23:00Z').getTime(), tripId: '1_owl' }
+							],
+							tripHeadsign: 'Capitol Hill'
+						}
+					]
+				}
+			])
+		);
+
+		const { schedules } = await load({ params: { stopID: stop.id } });
+
+		expect(Object.keys(schedules[0].stopTimes)).toEqual(['23', '24']);
+	});
+
 	test('skips malformed entries instead of failing the page', async () => {
 		getScheduleForStop.mockResolvedValue(
 			scheduleResponse([
