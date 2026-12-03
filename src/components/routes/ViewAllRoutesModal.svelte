@@ -43,6 +43,7 @@
 	let routes = $state<Route[]>([]);
 	let query = $state('');
 	let loading = $state(false);
+	let loadError = $state(false);
 	let queryInput = $state<HTMLInputElement | null>(null);
 
 	const filteredRoutes = $derived<Route[]>(filterAndSortRoutes(routes, query) as Route[]);
@@ -54,17 +55,20 @@
 	async function fetchRoutes() {
 		try {
 			loading = true;
+			loadError = false;
 			const response = await fetch('/api/oba/routes');
-			const data: RoutesResponse = await response.json();
+			const data: RoutesResponse = await response.json().catch(() => ({}));
 
 			if (response.ok) {
 				routes = data.routes ?? [];
 			} else {
-				console.error('Failed to fetch routes:', data.error);
+				console.error('Failed to fetch routes:', data.error ?? response.statusText);
+				loadError = true;
 				routes = [];
 			}
 		} catch (error) {
 			console.error('Error fetching routes:', error);
+			loadError = true;
 			routes = [];
 		} finally {
 			loading = false;
@@ -105,9 +109,19 @@
 
 	{#if loading}
 		<LoadingSpinner />
-	{/if}
-
-	{#if routes.length > 0}
+	{:else if loadError}
+		<div
+			role="alert"
+			class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-950/30"
+		>
+			<p class="text-sm font-medium text-red-800 dark:text-red-200">
+				{$t('search.routes_load_failed')}
+			</p>
+			<Button type="button" variant="outline" onclick={fetchRoutes}>
+				{$t('search.retry')}
+			</Button>
+		</div>
+	{:else if routes.length > 0}
 		<div>
 			<div class="sticky top-0 z-10 bg-surface py-2 dark:bg-surface-dark">
 				<label for="route-query" class="sr-only">{$t('search.search_for_routes')}</label>
