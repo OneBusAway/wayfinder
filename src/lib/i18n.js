@@ -130,13 +130,18 @@ if (browser) {
 /**
  * Determines if a given language uses right-to-left (RTL) text direction.
  *
+ * Only the primary language subtag counts, so region-tagged locales such as the
+ * browser's "ar-EG" or "fa-IR" (which svelte-i18n keeps as $locale while loading
+ * the "ar"/"fa" dictionary) are RTL too.
+ *
  * @param {string} lang - The language code to check (case-insensitive)
  * @returns {boolean} True if the language uses RTL direction, false otherwise
  *
  * @example
  * isRTL('ar'); // true
+ * isRTL('ar-EG'); // true
  * isRTL('en'); // false
  */
 export function isRTL(lang) {
-	return ['ar', 'fa', 'he', 'ur'].includes(lang.toLowerCase());
+	return ['ar', 'fa', 'he', 'ur'].includes(lang.split('-')[0].toLowerCase());
 }
