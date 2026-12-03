@@ -71,7 +71,8 @@
 			const result = await fetchScheduleForStop(fetch, stopId, serviceDay, {
 				signal: requestController.signal
 			});
-			if (!requestController.signal.aborted) schedules = getRouteSchedules(result, regionTz);
+			if (!requestController.signal.aborted)
+				schedules = getRouteSchedules(result, serviceDay, regionTz);
 		} catch (error) {
 			if (requestController.signal.aborted) return;
 			console.error('Error fetching schedules:', error);

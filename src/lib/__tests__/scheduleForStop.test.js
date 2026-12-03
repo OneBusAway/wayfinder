@@ -72,7 +72,8 @@ describe('groupStopTimesByHour', () => {
 					tripHeadsign: 'Fashion Valley'
 				}
 			],
-			'Kearny Mesa'
+			'Kearny Mesa',
+			'2026-08-24'
 		);
 
 		expect(grouped[8]).toEqual([
@@ -89,7 +90,8 @@ describe('groupStopTimesByHour', () => {
 					tripHeadsign: 'Kearny Mesa'
 				}
 			],
-			'Kearny Mesa'
+			'Kearny Mesa',
+			'2026-08-24'
 		);
 
 		expect(grouped[8][0]).toMatchObject({ isShortLine: false, destination: 'Kearny Mesa' });
@@ -103,7 +105,8 @@ describe('groupStopTimesByHour', () => {
 				{ arrivalTime: NaN },
 				{ arrivalTime: new Date('2026-08-24T08:05:00').getTime(), tripHeadsign: 'Kearny Mesa' }
 			],
-			'Kearny Mesa'
+			'Kearny Mesa',
+			'2026-08-24'
 		);
 
 		expect(grouped).toEqual({
@@ -116,11 +119,47 @@ describe('groupStopTimesByHour', () => {
 		const grouped = groupStopTimesByHour(
 			[{ arrivalTime: new Date('2026-08-24T15:05:00Z').getTime(), tripHeadsign: 'Kearny Mesa' }],
 			'Kearny Mesa',
+			'2026-08-24',
 			'America/Los_Angeles'
 		);
 
 		expect(grouped).toEqual({
 			8: [{ arrivalMinute: 5, destination: 'Kearny Mesa', isShortLine: false }]
 		});
+	});
+
+	it('keeps trips after midnight at the end of their service day', () => {
+		// Route 21 at 3rd Ave & Pike St: Saturday's service runs into Sunday morning.
+		const grouped = groupStopTimesByHour(
+			[
+				{ arrivalTime: new Date('2026-12-05T05:58:00-08:00').getTime() },
+				{ arrivalTime: new Date('2026-12-05T23:38:00-08:00').getTime() },
+				{ arrivalTime: new Date('2026-12-06T00:23:00-08:00').getTime() },
+				{ arrivalTime: new Date('2026-12-06T01:15:00-08:00').getTime() }
+			],
+			'Westwood Village',
+			'2026-12-05',
+			'America/Los_Angeles'
+		);
+
+		expect(Object.keys(grouped)).toEqual(['5', '23', '24', '25']);
+		expect(grouped[24]).toEqual([
+			{ arrivalMinute: 23, destination: 'Westwood Village', isShortLine: false }
+		]);
+		expect(grouped[25]).toEqual([
+			{ arrivalMinute: 15, destination: 'Westwood Village', isShortLine: false }
+		]);
+	});
+
+	it("leaves a trip in the service day's own first hour where it is", () => {
+		// 12:15 AM on the service day itself, not the morning after it
+		const grouped = groupStopTimesByHour(
+			[{ arrivalTime: new Date('2026-12-05T00:15:00-08:00').getTime() }],
+			'Westwood Village',
+			'2026-12-05',
+			'America/Los_Angeles'
+		);
+
+		expect(Object.keys(grouped)).toEqual(['0']);
 	});
 });

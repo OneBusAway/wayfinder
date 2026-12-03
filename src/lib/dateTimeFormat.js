@@ -65,6 +65,26 @@ export const apiTimeFormat = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
+ * The wall-clock date and time of milliseconds since Unix epoch in a given time zone
+ *
+ * @param {number} ms - Milliseconds since Unix epoch
+ * @param {string} [timeZone=getLocalTimeZone()] - IANA timezone; an invalid one falls back to local
+ * @returns {Temporal.PlainDateTime}
+ */
+export function msToPlainDateTime(ms, timeZone = getLocalTimeZone()) {
+	const instant = Temporal.Instant.fromEpochMilliseconds(ms);
+	try {
+		return instant.toZonedDateTimeISO(timeZone).toPlainDateTime();
+	} catch (err) {
+		if (err instanceof RangeError) {
+			console.error(`msToPlainDateTime: invalid timezone "${timeZone}", falling back to local`);
+			return instant.toZonedDateTimeISO(getLocalTimeZone()).toPlainDateTime();
+		}
+		throw err;
+	}
+}
+
+/**
  * The wall-clock time of milliseconds since Unix epoch in a given time zone
  *
  * @param {number} ms - Milliseconds since Unix epoch
@@ -72,16 +92,7 @@ export const apiTimeFormat = new Intl.DateTimeFormat('en-US', {
  * @returns {Temporal.PlainTime}
  */
 export function msToPlainTime(ms, timeZone = getLocalTimeZone()) {
-	const instant = Temporal.Instant.fromEpochMilliseconds(ms);
-	try {
-		return instant.toZonedDateTimeISO(timeZone).toPlainTime();
-	} catch (err) {
-		if (err instanceof RangeError) {
-			console.error(`msToPlainTime: invalid timezone "${timeZone}", falling back to local`);
-			return instant.toZonedDateTimeISO(getLocalTimeZone()).toPlainTime();
-		}
-		throw err;
-	}
+	return msToPlainDateTime(ms, timeZone).toPlainTime();
 }
 
 /**
