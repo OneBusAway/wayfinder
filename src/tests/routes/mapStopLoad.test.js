@@ -1,16 +1,30 @@
 /* eslint-disable no-restricted-syntax */
-import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import { error } from '@sveltejs/kit';
 
-const retrieve = vi.fn();
+const { retrieve, callOBA } = vi.hoisted(() => ({
+	retrieve: vi.fn(),
+	callOBA: vi.fn()
+}));
+
 vi.mock('$lib/obaSdk.js', () => ({
 	default: { stop: { retrieve: (...a) => retrieve(...a) } },
-	callOBA: async (call) => (typeof call === 'function' ? call() : call)
+	callOBA
 }));
 
 import { load } from '../../routes/(map)/map/stops/[stopID]/+page.server.js';
 
 describe('/(map)/map/stops/[stopID] load', () => {
-	beforeEach(() => retrieve.mockReset());
+	beforeEach(() => {
+		retrieve.mockReset();
+		callOBA.mockReset();
+		callOBA.mockImplementation(async (call) => (typeof call === 'function' ? call() : call));
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
 
 	test('returns the stop entry for the requested id', async () => {
 		const entry = { id: '1_75403', lat: 47.6, lon: -122.3, name: 'Pine St & 3rd Ave' };
@@ -20,5 +34,36 @@ describe('/(map)/map/stops/[stopID] load', () => {
 
 		expect(retrieve).toHaveBeenCalledWith('1_75403');
 		expect(result).toEqual({ stopData: entry });
+	});
+
+	test('degrades to a map with no selected stop when the lookup returns 502', async () => {
+		callOBA.mockImplementation(async () => {
+			error(502, 'Unable to fetch stop.');
+		});
+
+		const result = await load({ params: { stopID: '1_99266' } });
+
+		expect(result).toEqual({ stopData: null });
+	});
+
+	test('still errors when the stop does not exist', async () => {
+		callOBA.mockImplementation(async () => {
+			error(404, 'Unable to fetch stop.');
+		});
+
+		await expect(load({ params: { stopID: '1_DOESNOTEXIST' } })).rejects.toMatchObject({
+			status: 404,
+			body: { message: 'Unable to fetch stop.' }
+		});
+	});
+
+	test('still errors when the stop id is rejected as a bad request', async () => {
+		callOBA.mockImplementation(async () => {
+			error(400, 'Unable to fetch stop.');
+		});
+
+		await expect(load({ params: { stopID: 'bad' } })).rejects.toMatchObject({
+			status: 400
+		});
 	});
 });
