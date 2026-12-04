@@ -525,7 +525,7 @@ describe('serverCache', () => {
 			await preloadRoutesData();
 
 			expect(debugSpy).toHaveBeenCalledWith(
-				'[serverCache] Within error cooldown — serving without cached data'
+				'[serverCache] Within error cooldown — skipping refresh'
 			);
 			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(1);
 
@@ -667,6 +667,59 @@ describe('serverCache', () => {
 			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(2);
 
 			consoleErrorSpy.mockRestore();
+			vi.useRealTimers();
+		});
+		it('failed background refresh keeps the stale routes and waits out the cooldown', async () => {
+			vi.useFakeTimers();
+			const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+			const { preloadRoutesData, getRoutesCache } = await import('$lib/serverCache.js');
+			await preloadRoutesData();
+			const staleRoutes = getRoutesCache();
+
+			vi.advanceTimersByTime(3_600_001);
+			mockAgenciesWithCoverageList.mockRejectedValue(new Error('OBA down'));
+			await preloadRoutesData();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(getRoutesCache()).toEqual(staleRoutes);
+
+			// Within the cooldown: no new refresh, even though the data is still stale
+			await preloadRoutesData();
+			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(2);
+
+			// After the cooldown: retries in the background
+			vi.advanceTimersByTime(30_001);
+			await preloadRoutesData();
+			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(3);
+
+			errorSpy.mockRestore();
+			vi.useRealTimers();
+		});
+
+		it('concurrent cold-start callers are capped at FETCH_TIMEOUT too', async () => {
+			vi.useFakeTimers();
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			mockAgenciesWithCoverageList.mockImplementation(() => new Promise(() => {}));
+
+			const { preloadRoutesData } = await import('$lib/serverCache.js');
+
+			const first = preloadRoutesData();
+			await vi.advanceTimersByTimeAsync(1_000);
+
+			let secondDone = false;
+			const second = preloadRoutesData().then(() => (secondDone = true));
+
+			await vi.advanceTimersByTimeAsync(14_999);
+			expect(secondDone).toBe(false);
+
+			await vi.advanceTimersByTimeAsync(1);
+			await first;
+			await second;
+			expect(secondDone).toBe(true);
+			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(1);
+
+			warnSpy.mockRestore();
 			vi.useRealTimers();
 		});
 	});
