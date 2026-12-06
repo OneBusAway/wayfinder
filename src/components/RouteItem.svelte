@@ -10,24 +10,24 @@
 		const cleanShortName = shortName ? removeAgencyPrefix(shortName)?.trim() : null;
 		const routeName = route.longName?.trim() || route.description?.trim();
 
-		// with short name + long name/description
+		
 		if (cleanShortName && routeName) {
 			return `${cleanShortName} - ${routeName}`;
 		}
 
-		// only short name
+		
 		if (cleanShortName) {
 			return cleanShortName;
 		}
 
-		//with  long name/description without short name
+		
 		if (routeName) {
 			const agencyName = route.agencyInfo?.name?.trim();
 
 			return agencyName ? `${agencyName} - ${routeName}` : routeName;
 		}
 
-		// with no usable names — fall back to route id
+		
 		return route.id || 'Unknown route';
 	}
 
