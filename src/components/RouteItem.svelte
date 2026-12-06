@@ -6,15 +6,29 @@
 	let { handleModalRouteClick, route } = $props();
 
 	function getDisplayRouteName() {
-		const cleanShortName = route.shortName ? removeAgencyPrefix(route.shortName) : null;
+		const shortName = route.shortName?.trim();
+		const cleanShortName = shortName ? removeAgencyPrefix(shortName)?.trim() : null;
+		const routeName = route.longName?.trim() || route.description?.trim();
 
-		if (cleanShortName && route.longName) {
-			return `${cleanShortName} - ${route.longName}`;
-		} else if (cleanShortName && route.description) {
-			return `${cleanShortName} - ${route.description}`;
-		} else if (!cleanShortName && (route.longName || route.description)) {
-			return `${route.agencyInfo.name} - ${route.longName || route.description}`;
+		// with short name + long name/description
+		if (cleanShortName && routeName) {
+			return `${cleanShortName} - ${routeName}`;
 		}
+
+		// only short name
+		if (cleanShortName) {
+			return cleanShortName;
+		}
+
+		//with  long name/description without short name
+		if (routeName) {
+			const agencyName = route.agencyInfo?.name?.trim();
+
+			return agencyName ? `${agencyName} - ${routeName}` : routeName;
+		}
+
+		// with no usable names — fall back to route id
+		return route.id || 'Unknown route';
 	}
 
 	const lightModeColor = route.color ? `#${route.color}` : '#000000';
@@ -30,6 +44,6 @@
 		class="text-lg font-semibold text-(--route-color-light) dark:text-(--route-color-dark)"
 		style="--route-color-light: {lightModeColor}; --route-color-dark: {darkModeColor}"
 	>
-		{getDisplayRouteName(route)}
+		{getDisplayRouteName()}
 	</div>
 </button>

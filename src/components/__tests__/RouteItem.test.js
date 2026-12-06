@@ -44,6 +44,105 @@ describe('RouteItem', () => {
 		}
 	};
 
+	test('displays short name when long name and description are missing', () => {
+		const handleModalRouteClick = vi.fn();
+
+		const route = {
+			id: '1_40',
+			shortName: '40',
+			color: '0066CC',
+			type: 3
+		};
+
+		render(RouteItem, {
+			props: {
+				route,
+				handleModalRouteClick
+			}
+		});
+
+		expect(screen.getByText('40')).toBeInTheDocument();
+	});
+
+	test('displays long name when agency information is missing', () => {
+		const handleModalRouteClick = vi.fn();
+
+		const route = {
+			id: 'route_10',
+			longName: 'Downtown Express',
+			color: 'FF6600',
+			type: 3
+		};
+
+		render(RouteItem, {
+			props: {
+				route,
+				handleModalRouteClick
+			}
+		});
+
+		expect(screen.getByText('Downtown Express')).toBeInTheDocument();
+	});
+
+	test('displays description when agency information is missing', () => {
+		const handleModalRouteClick = vi.fn();
+
+		const route = {
+			id: 'route_11',
+			description: 'Airport Shuttle',
+			type: 3
+		};
+
+		render(RouteItem, {
+			props: {
+				route,
+				handleModalRouteClick
+			}
+		});
+
+		expect(screen.getByText('Airport Shuttle')).toBeInTheDocument();
+	});
+
+	test('falls back to route ID when all route names are missing', () => {
+		const handleModalRouteClick = vi.fn();
+
+		const route = {
+			id: '1_40',
+			type: 3
+		};
+
+		render(RouteItem, {
+			props: {
+				route,
+				handleModalRouteClick
+			}
+		});
+
+		expect(screen.getByText('1_40')).toBeInTheDocument();
+	});
+
+	test('does not render a blank route button when agency information is missing', () => {
+		const handleModalRouteClick = vi.fn();
+
+		const route = {
+			id: '1_50',
+			shortName: '50',
+			type: 3
+		};
+
+		render(RouteItem, {
+			props: {
+				route,
+				handleModalRouteClick
+			}
+		});
+
+		const button = screen.getByRole('button');
+
+		expect(button).toBeVisible();
+		expect(button.textContent.trim()).toBe('50');
+	});
+
 	test('displays route with short name and long name', () => {
 		const handleModalRouteClick = vi.fn();
 
