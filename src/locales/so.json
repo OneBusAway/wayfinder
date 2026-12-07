@@ -63,6 +63,9 @@
 		"recents": "Kuwii dhowaa",
 		"clear_all": "Nadiifi dhammaan",
 		"request_failed": "Lama gaadhi karin adeegga qorshaynta safarka. Fadlan mar kale isku day.",
+		"select_location_from_results": "Ka dooro goob ka mid ah natiijooyinka raadinta ka hor intaadan qorshayn safarkaaga.",
+		"location_selection_failed": "Ma awoodin inaan xaqiijino goobtaas. Fadlan dooro natiijo kale oo raadinta ah.",
+		"no_matches": "Wax natiijo ah lama helin. Isku day raadin kale.",
 		"invalid_shared_link": "Xiriirkan safarka la wadaagay ma shaqaynayo. Isku day inaad safarka mar kale qorshayso."
 	},
 	"tabs": {

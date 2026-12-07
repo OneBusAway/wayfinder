@@ -29,7 +29,15 @@
 
 	let activeIndex = $state(-1);
 	let listboxId = $derived(`${inputId}-listbox`);
-	let hasResults = $derived(!isLoading && Array.isArray(results) && results.length > 0);
+	function resultKey(result: PlaceSuggestion) {
+		return result.placeId ?? `${result.name}:${result.displayText}`;
+	}
+	let uniqueResults = $derived(
+		Array.isArray(results)
+			? [...new Map(results.map((result) => [resultKey(result), result])).values()]
+			: []
+	);
+	let hasResults = $derived(!isLoading && uniqueResults.length > 0);
 
 	const handleInput: FormEventHandler<HTMLInputElement> = function handleInput(event) {
 		activeIndex = -1;
@@ -64,16 +72,16 @@
 		switch (event.key) {
 			case 'ArrowDown':
 				event.preventDefault();
-				activeIndex = activeIndex < results.length - 1 ? activeIndex + 1 : 0;
+				activeIndex = activeIndex < uniqueResults.length - 1 ? activeIndex + 1 : 0;
 				break;
 			case 'ArrowUp':
 				event.preventDefault();
-				activeIndex = activeIndex > 0 ? activeIndex - 1 : results.length - 1;
+				activeIndex = activeIndex > 0 ? activeIndex - 1 : uniqueResults.length - 1;
 				break;
 			case 'Enter':
 				if (activeIndex < 0) return;
 				event.preventDefault();
-				handleSelect(results[activeIndex]);
+				handleSelect(uniqueResults[activeIndex]);
 				break;
 		}
 	}
@@ -110,14 +118,13 @@
 		>
 			{$t('trip-planner.loading')}...
 		</p>
-	{:else if results && results.length > 0}
+	{:else if uniqueResults.length > 0}
 		<ul
 			id={listboxId}
 			role="listbox"
 			class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-300 bg-white shadow-lg"
 		>
-			<!-- Geocoders do not provide unique identifiers so `index` is the only possible key. -->
-			{#each results as result, index (index)}
+			{#each uniqueResults as result, index (resultKey(result))}
 				<li role="presentation">
 					<button
 						id={optionId(index)}
@@ -126,7 +133,7 @@
 						tabindex="-1"
 						aria-selected={activeIndex === index}
 						aria-posinset={index + 1}
-						aria-setsize={results.length}
+						aria-setsize={uniqueResults.length}
 						class="flex w-full cursor-pointer items-center px-4 py-2 text-left hover:bg-gray-100 dark:text-black {activeIndex ===
 						index
 							? 'bg-gray-100'

@@ -63,6 +63,9 @@
 		"recents": "Récents",
 		"clear_all": "Tout effacer",
 		"request_failed": "Impossible de contacter le service de planification de trajets. Veuillez réessayer.",
+		"select_location_from_results": "Choisissez un lieu dans les résultats de recherche avant de planifier votre trajet.",
+		"location_selection_failed": "Nous n’avons pas pu confirmer ce lieu. Veuillez choisir un autre résultat de recherche.",
+		"no_matches": "Aucun résultat. Essayez une autre recherche.",
 		"invalid_shared_link": "Ce lien de trajet partagé semble invalide. Essayez de planifier à nouveau le trajet."
 	},
 	"tabs": {

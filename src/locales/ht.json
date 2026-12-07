@@ -63,6 +63,9 @@
 		"recents": "Resan yo",
 		"clear_all": "Efase Tout",
 		"request_failed": "Nou pa t rive kontakte sèvis planifikasyon vwayaj la. Tanpri eseye ankò.",
+		"select_location_from_results": "Chwazi yon kote nan rezilta rechèch yo anvan ou planifye vwayaj ou.",
+		"location_selection_failed": "Nou pa t kapab konfime kote sa a. Tanpri chwazi yon lòt rezilta rechèch.",
+		"no_matches": "Pa gen rezilta. Eseye yon lòt rechèch.",
 		"invalid_shared_link": "Lyen vwayaj pataje sa a sanble kase. Eseye planifye vwayaj la ankò."
 	},
 	"tabs": {

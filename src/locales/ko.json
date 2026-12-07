@@ -63,6 +63,9 @@
 		"recents": "최근 기록",
 		"clear_all": "전체 삭제",
 		"request_failed": "여행 계획 서비스에 연결할 수 없습니다. 다시 시도해 주세요.",
+		"select_location_from_results": "여행을 계획하기 전에 검색 결과에서 장소를 선택하세요.",
+		"location_selection_failed": "해당 위치를 확인할 수 없습니다. 다른 검색 결과를 선택하세요.",
+		"no_matches": "일치하는 결과가 없습니다. 다른 검색을 시도하세요.",
 		"invalid_shared_link": "공유된 여행 링크가 올바르지 않습니다. 여행을 다시 계획해 주세요."
 	},
 	"tabs": {

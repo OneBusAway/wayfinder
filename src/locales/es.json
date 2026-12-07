@@ -63,6 +63,9 @@
 		"recents": "Recientes",
 		"clear_all": "Borrar todo",
 		"request_failed": "No pudimos conectar con el servicio de planificación de viajes. Inténtalo de nuevo.",
+		"select_location_from_results": "Elige una ubicación de los resultados de búsqueda antes de planificar tu viaje.",
+		"location_selection_failed": "No pudimos confirmar esa ubicación. Elige otro resultado de búsqueda.",
+		"no_matches": "No se encontraron coincidencias. Prueba otra búsqueda.",
 		"invalid_shared_link": "Este enlace de viaje compartido parece estar dañado. Intenta planificar el viaje de nuevo."
 	},
 	"tabs": {

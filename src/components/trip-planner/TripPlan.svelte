@@ -40,6 +40,12 @@
 	let selectedTo = $state(null);
 	let isLoadingFrom = $state(false);
 	let isLoadingTo = $state(false);
+	let isLookupPendingFrom = $state(false);
+	let isLookupPendingTo = $state(false);
+	let fromResultsDismissed = $state(false);
+	let toResultsDismissed = $state(false);
+	let fromNoResults = $state(false);
+	let toNoResults = $state(false);
 
 	// Separate from isLoading*: those track autocomplete, while these track the
 	// geocode after a suggestion is picked, during which selectedFrom/selectedTo
@@ -47,6 +53,8 @@
 	let isGeocodingFrom = $state(false);
 	let isGeocodingTo = $state(false);
 	let isGeocoding = $derived(isGeocodingFrom || isGeocodingTo);
+	let fromLocationError = $state('');
+	let toLocationError = $state('');
 
 	// The field was typed in without picking a new location. Plan waits for a pick
 	// so the fields always show the locations being planned.
@@ -66,6 +74,7 @@
 	let planRequestId = 0;
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
+	let deferredReplanPending = false;
 	// Recent trips stay behind a compact control so the plan form doesn't grow
 	// a tall history list under From/To (see #577).
 	let showRecentTrips = $state(false);
@@ -107,13 +116,26 @@
 
 			if (!isCurrentAutocompleteRequest(isFrom, requestId)) return;
 
-			isFrom ? (fromResults = results) : (toResults = results);
+			if (isFrom) {
+				fromResults = results;
+				fromNoResults = results.length === 0;
+				isLookupPendingFrom = false;
+			} else {
+				toResults = results;
+				toNoResults = results.length === 0;
+				isLookupPendingTo = false;
+			}
 		} catch (error) {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
 				console.error('Error fetching location results:', error);
 			}
 		} finally {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
+				if (isFrom) {
+					isLookupPendingFrom = false;
+				} else {
+					isLookupPendingTo = false;
+				}
 				if (isFrom) {
 					isLoadingFrom = false;
 				} else {
@@ -156,14 +178,34 @@
 		}
 
 		// Typing only searches. The current route stays until a suggestion is picked.
+		if (isFrom) {
+			fromLocationError = '';
+			fromRequestId++;
+			isGeocodingFrom = false;
+		} else {
+			toLocationError = '';
+			toRequestId++;
+			isGeocodingTo = false;
+		}
 		const requestId = invalidateAutocompleteRequest(isFrom);
+		if (isFrom) {
+			isLookupPendingFrom = true;
+			fromResultsDismissed = false;
+			fromNoResults = false;
+		} else {
+			isLookupPendingTo = true;
+			toResultsDismissed = false;
+			toNoResults = false;
+		}
 		if (query.trim() === '') {
 			if (isFrom) {
 				fromResults = [];
 				isLoadingFrom = false;
+				isLookupPendingFrom = false;
 			} else {
 				toResults = [];
 				isLoadingTo = false;
+				isLookupPendingTo = false;
 			}
 			return;
 		}
@@ -176,24 +218,42 @@
 	// text that was not picked, wait for that pick (as Plan does) and drop the
 	// stale plan instead.
 	function replanAfterLocationChange() {
-		if (!tripPlanAttempted && !loading) return;
+		if (!tripPlanAttempted && !loading && !deferredReplanPending) return;
 		if (isFromEdited || isToEdited) {
 			planRequestId++;
 			loading = false;
+			clearTripItineraries();
+			clearTripUrl();
+			deferredReplanPending = true;
 			return;
 		}
 		planTrip();
 	}
 
 	async function selectLocation(suggestion, isFrom) {
+		const wasLoading = loading;
+		invalidateAutocompleteRequest(isFrom);
+		planRequestId++;
+		loading = false;
+		if (wasLoading) {
+			deferredReplanPending = true;
+		}
 		const currentRequestId = isFrom ? ++fromRequestId : ++toRequestId;
 
 		if (isFrom) {
+			isLookupPendingFrom = false;
+			fromResultsDismissed = false;
+			fromNoResults = false;
 			fromResults = [];
 			isGeocodingFrom = true;
+			fromLocationError = '';
 		} else {
+			isLookupPendingTo = false;
+			toResultsDismissed = false;
+			toNoResults = false;
 			toResults = [];
 			isGeocodingTo = true;
+			toLocationError = '';
 		}
 
 		try {
@@ -226,6 +286,16 @@
 			replanAfterLocationChange();
 		} catch (error) {
 			console.error('Error selecting location:', error);
+			const isStale = isFrom
+				? currentRequestId !== fromRequestId
+				: currentRequestId !== toRequestId;
+			if (!isStale) {
+				if (isFrom) {
+					fromLocationError = $t('trip-planner.location_selection_failed');
+				} else {
+					toLocationError = $t('trip-planner.location_selection_failed');
+				}
+			}
 		} finally {
 			if (isFrom && currentRequestId === fromRequestId) {
 				isGeocodingFrom = false;
@@ -240,23 +310,32 @@
 		// A plan in flight is for the trip being cleared, so drop its result.
 		planRequestId++;
 		loading = false;
+		deferredReplanPending = false;
 		if (isFrom) {
+			isLookupPendingFrom = false;
+			fromResultsDismissed = false;
+			fromNoResults = false;
 			fromRequestId++;
 			isGeocodingFrom = false;
 			fromPlace = fromQuery = '';
 			fromResults = [];
 			isLoadingFrom = false;
+			fromLocationError = '';
 			selectedFrom = null;
 			if (fromMarker) {
 				mapProvider.removePinMarker(fromMarker);
 				fromMarker = null;
 			}
 		} else {
+			isLookupPendingTo = false;
+			toResultsDismissed = false;
+			toNoResults = false;
 			toRequestId++;
 			isGeocodingTo = false;
 			toPlace = toQuery = '';
 			toResults = [];
 			isLoadingTo = false;
+			toLocationError = '';
 			selectedTo = null;
 			if (toMarker) {
 				mapProvider.removePinMarker(toMarker);
@@ -270,9 +349,13 @@
 	function dismissSearchResults(isFrom) {
 		invalidateAutocompleteRequest(isFrom);
 		if (isFrom) {
+			fromResultsDismissed = fromResults.length > 0;
+			isLookupPendingFrom = false;
 			fromResults = [];
 			isLoadingFrom = false;
 		} else {
+			toResultsDismissed = toResults.length > 0;
+			isLookupPendingTo = false;
 			toResults = [];
 			isLoadingTo = false;
 		}
@@ -287,10 +370,13 @@
 		toRequestId++;
 		isGeocodingFrom = false;
 		isGeocodingTo = false;
+		deferredReplanPending = false;
 	}
 
 	function swapLocations() {
+		const wasDeferredReplanPending = deferredReplanPending;
 		cancelPendingLookups();
+		deferredReplanPending = wasDeferredReplanPending;
 
 		const result = swapTripLocations({
 			fromPlace,
@@ -310,6 +396,8 @@
 		selectedTo = result.selectedTo;
 		fromMarker = result.fromMarker;
 		toMarker = result.toMarker;
+		fromLocationError = '';
+		toLocationError = '';
 
 		replanAfterLocationChange();
 	}
@@ -375,6 +463,7 @@
 			return;
 		}
 
+		deferredReplanPending = false;
 		// Swap and recent-trip selection can start a plan while another is still in
 		// flight, and responses may arrive out of order.
 		const requestId = ++planRequestId;
@@ -462,6 +551,7 @@
 			selectedFrom = coords;
 			fromPlace = fromQuery = label;
 			fromMarker = mapProvider.addPinMarker(coords, $t('trip-planner.from'));
+			fromLocationError = '';
 		} else if (type === 'to') {
 			toRequestId++;
 			isGeocodingTo = false;
@@ -471,6 +561,7 @@
 			selectedTo = coords;
 			toPlace = toQuery = label;
 			toMarker = mapProvider.addPinMarker(coords, $t('trip-planner.to'));
+			toLocationError = '';
 		}
 
 		replanAfterLocationChange();
@@ -489,6 +580,8 @@
 			toPlace = toQuery = tp;
 			selectedFrom = from;
 			selectedTo = to;
+			fromLocationError = '';
+			toLocationError = '';
 			await planTrip();
 		} catch (error) {
 			console.error('Failed to restore shared trip:', error);
@@ -558,6 +651,8 @@
 		toPlace = toQuery = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
+		fromLocationError = '';
+		toLocationError = '';
 
 		// Auto-run the search
 		planTrip();
@@ -593,6 +688,19 @@
 						onSelect={(location) => selectLocation(location, true)}
 						onDismiss={() => dismissSearchResults(true)}
 					/>
+					{#if fromLocationError}
+						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
+							{fromLocationError}
+						</p>
+					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromResults.length === 0 && !isGeocodingFrom && fromResultsDismissed}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.select_location_from_results')}
+						</p>
+					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromNoResults && !isGeocodingFrom}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.no_matches')}
+						</p>
+					{/if}
 				</div>
 				<div>
 					<TripPlanSearchField
@@ -605,6 +713,19 @@
 						onInput={(query) => handleSearchInput(query, false)}
 						onSelect={(location) => selectLocation(location, false)}
 					/>
+					{#if toLocationError}
+						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
+							{toLocationError}
+						</p>
+					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toResults.length === 0 && !isGeocodingTo && toResultsDismissed}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.select_location_from_results')}
+						</p>
+					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toNoResults && !isGeocodingTo}
+						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
+							{$t('trip-planner.no_matches')}
+						</p>
+					{/if}
 				</div>
 			</div>
 		</div>
