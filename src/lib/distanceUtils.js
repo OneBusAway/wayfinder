@@ -12,18 +12,20 @@ export const UNIT_IMPERIAL = 'imperial';
 
 /**
  * Detect preferred distance unit from browser locale.
- * Returns 'imperial' for en-US, 'metric' for everything else.
+ * Returns 'imperial' for a US locale (en-US, es-US, ...), 'metric' for everything else.
  */
 export function detectDistanceUnit() {
 	if (!browser) {
 		return UNIT_METRIC;
 	}
 
-	const locale = navigator?.language || '';
-	// US uses imperial (en-US)
 	// Myanmar and Liberia also use imperial; so change this logic if needed in the future
-	if (locale === 'en-US' || locale.startsWith('en-US-')) {
-		return UNIT_IMPERIAL;
+	try {
+		if (new Intl.Locale(navigator?.language || '').region === 'US') {
+			return UNIT_IMPERIAL;
+		}
+	} catch {
+		return UNIT_METRIC;
 	}
 	return UNIT_METRIC;
 }

@@ -41,6 +41,16 @@ describe('distanceUtils', () => {
 			expect(detectDistanceUnit()).toBe(UNIT_IMPERIAL);
 		});
 
+		it('returns imperial for a non-English US locale', () => {
+			global.navigator = { language: 'es-US' };
+			expect(detectDistanceUnit()).toBe(UNIT_IMPERIAL);
+		});
+
+		it('returns imperial for a lowercase en-us locale', () => {
+			global.navigator = { language: 'en-us' };
+			expect(detectDistanceUnit()).toBe(UNIT_IMPERIAL);
+		});
+
 		it('returns metric for en-GB locale', () => {
 			global.navigator = { language: 'en-GB' };
 			expect(detectDistanceUnit()).toBe(UNIT_METRIC);
