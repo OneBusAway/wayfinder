@@ -18,6 +18,7 @@
 	import { formatDistance } from '$lib/distanceUtils';
 	import { effectiveDistanceUnit } from '$stores/tripOptionsStore';
 	import { getLegModeIcon } from './legModeIcon';
+	import { walkStepHeading, walkStepInstruction } from './walkStep';
 
 	/**
 	 * @typedef {Object} Props
@@ -239,7 +240,7 @@
 					{#each leg.steps as step}
 						<div class="text-sm">
 							<div class="font-medium text-gray-800 dark:text-gray-200">
-								{step.relativeDirection} on {step.streetName}
+								{walkStepInstruction(step, $t)}
 							</div>
 							<div class="mt-1 flex flex-wrap gap-x-4 text-gray-500 dark:text-gray-400">
 								<span class="flex items-center gap-1.5">
@@ -248,7 +249,7 @@
 								</span>
 								<span class="flex items-center gap-1.5">
 									<CircleArrowRight class="rotate-rtl h-3.5 w-3.5 shrink-0" />
-									{step.absoluteDirection}
+									{walkStepHeading(step, $t)}
 								</span>
 							</div>
 						</div>
