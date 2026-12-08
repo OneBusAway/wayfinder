@@ -1,7 +1,9 @@
+/* eslint-disable no-restricted-syntax */
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
-import { faMapPin, faSignsPost, faBus } from '@fortawesome/free-solid-svg-icons';
+import { MapPin, Signpost } from '@lucide/svelte';
+import { faBus } from '@fortawesome/free-solid-svg-icons';
 import SearchResultItem from '../SearchResultItem.svelte';
 
 describe('SearchResultItem', () => {
@@ -19,7 +21,7 @@ describe('SearchResultItem', () => {
 		test('renders with basic props', () => {
 			render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
+					icon: MapPin,
 					title: 'Test Location',
 					subtitle: 'Test Description'
 				}
@@ -49,18 +51,17 @@ describe('SearchResultItem', () => {
 			expect(button).toBeInTheDocument();
 		});
 
-		test('displays FontAwesome icon correctly', () => {
+		test('displays Lucide icon correctly', () => {
 			const { container } = render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
+					icon: MapPin,
 					title: 'Test Location',
 					subtitle: 'Test Description'
 				}
 			});
 
-			// FontAwesome icon should be present
-			const iconElement = container.querySelector('.fa-map-pin, [data-icon="map-pin"]');
-			expect(iconElement || container.querySelector('svg')).toBeInTheDocument();
+			const iconElement = container.querySelector('svg');
+			expect(iconElement).toBeInTheDocument();
 		});
 	});
 
@@ -70,7 +71,7 @@ describe('SearchResultItem', () => {
 
 			const { container } = render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
+					icon: MapPin,
 					title: 'Test Location',
 					subtitle: 'Test Description'
 				}
@@ -90,7 +91,7 @@ describe('SearchResultItem', () => {
 
 			const { container } = render(SearchResultItem, {
 				props: {
-					icon: faSignsPost,
+					icon: Signpost,
 					title: 'Bus Stop',
 					subtitle: 'Route 44'
 				}
@@ -141,7 +142,7 @@ describe('SearchResultItem', () => {
 		test('has proper button role and semantics', () => {
 			render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
+					icon: MapPin,
 					title: 'Transit Center',
 					subtitle: 'Downtown Hub'
 				}
@@ -154,7 +155,7 @@ describe('SearchResultItem', () => {
 		test('provides accessible name from title and subtitle', () => {
 			render(SearchResultItem, {
 				props: {
-					icon: faSignsPost,
+					icon: Signpost,
 					title: 'Pine Street Station',
 					subtitle: 'Westbound; Code: 12345'
 				}
@@ -168,7 +169,7 @@ describe('SearchResultItem', () => {
 		});
 
 		test('supports screen reader navigation', () => {
-			const { container } = render(SearchResultItem, {
+			render(SearchResultItem, {
 				props: {
 					icon: faBus,
 					title: 'Route 8',
@@ -176,15 +177,22 @@ describe('SearchResultItem', () => {
 				}
 			});
 
-			const button = screen.getByRole('button');
+			const button = screen.getByRole('button', { name: /Route 8/ });
 
 			// Should be focusable
 			expect(button).toHaveAttribute('type', 'button');
+		});
 
-			// Content should be structured for screen readers
-			const heading = container.querySelector('h3');
-			expect(heading).toBeInTheDocument();
-			expect(heading).toHaveTextContent('Route 8');
+		test('keeps only phrasing content inside the button', () => {
+			const { container } = render(SearchResultItem, {
+				props: {
+					icon: MapPin,
+					title: 'Important Transit Hub',
+					subtitle: 'Major Transfer Point'
+				}
+			});
+
+			expect(container.querySelector('button div, button h3, button p')).toBeNull();
 		});
 
 		test('handles long text content gracefully', () => {
@@ -195,7 +203,7 @@ describe('SearchResultItem', () => {
 
 			render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
+					icon: MapPin,
 					title: longTitle,
 					subtitle: longSubtitle
 				}
@@ -207,38 +215,18 @@ describe('SearchResultItem', () => {
 	});
 
 	describe('Visual Styling and Layout', () => {
-		test('applies correct CSS classes for layout', () => {
-			const { container } = render(SearchResultItem, {
-				props: {
-					icon: faMapPin,
-					title: 'Test Location',
-					subtitle: 'Test Description'
-				}
-			});
-
-			const button = container.querySelector('button');
-			expect(button).toHaveClass('flex', 'w-full', 'items-center', 'gap-x-4');
-		});
-
 		test('renders icon container with proper dimensions', () => {
 			const { container } = render(SearchResultItem, {
 				props: {
-					icon: faSignsPost,
+					icon: Signpost,
 					title: 'Stop Name',
 					subtitle: 'Stop Details'
 				}
 			});
 
-			const iconContainer = container.querySelector('.h-12.w-12');
+			const iconContainer = container.querySelector('.size-12');
 			expect(iconContainer).toBeInTheDocument();
-			expect(iconContainer).toHaveClass(
-				'min-w-12',
-				'max-w-12',
-				'items-center',
-				'justify-center',
-				'rounded-full',
-				'bg-gray-200'
-			);
+			expect(iconContainer).toHaveClass('shrink-0');
 		});
 
 		test('applies hover styles correctly', () => {
@@ -254,40 +242,23 @@ describe('SearchResultItem', () => {
 			expect(button).toHaveClass('hover:bg-gray-200');
 		});
 
-		test('uses semantic heading tags for title', () => {
-			const { container } = render(SearchResultItem, {
+		test('renders title and subtitle on separate lines', () => {
+			render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
-					title: 'Important Transit Hub',
-					subtitle: 'Major Transfer Point'
-				}
-			});
-
-			const heading = container.querySelector('h3');
-			expect(heading).toBeInTheDocument();
-			expect(heading).toHaveTextContent('Important Transit Hub');
-			expect(heading).toHaveClass('text-lg', 'font-semibold', 'text-gray-700');
-		});
-
-		test('styles subtitle as paragraph', () => {
-			const { container } = render(SearchResultItem, {
-				props: {
-					icon: faSignsPost,
+					icon: Signpost,
 					title: 'Stop Name',
 					subtitle: 'Direction and Code Info'
 				}
 			});
 
-			const paragraph = container.querySelector('p');
-			expect(paragraph).toBeInTheDocument();
-			expect(paragraph).toHaveTextContent('Direction and Code Info');
-			expect(paragraph).toHaveClass('text-gray-700');
+			expect(screen.getByText('Stop Name')).toHaveClass('block');
+			expect(screen.getByText('Direction and Code Info')).toHaveClass('block');
 		});
 	});
 
 	describe('Icon Handling', () => {
-		test('handles different FontAwesome icons', () => {
-			const icons = [faMapPin, faSignsPost, faBus];
+		test('handles Lucide and Font Awesome icons', () => {
+			const icons = [MapPin, Signpost, faBus];
 
 			icons.forEach((icon) => {
 				const { container, unmount } = render(SearchResultItem, {
@@ -298,8 +269,7 @@ describe('SearchResultItem', () => {
 					}
 				});
 
-				// Should render an icon (FontAwesome or SVG)
-				const iconElement = container.querySelector('svg, [class*="fa-"]');
+				const iconElement = container.querySelector('svg');
 				expect(iconElement).toBeInTheDocument();
 
 				unmount();
@@ -316,7 +286,7 @@ describe('SearchResultItem', () => {
 			});
 
 			// Should still render the icon container
-			const iconContainer = container.querySelector('.h-12.w-12');
+			const iconContainer = container.querySelector('.size-12');
 			expect(iconContainer).toBeInTheDocument();
 		});
 
@@ -341,7 +311,7 @@ describe('SearchResultItem', () => {
 
 			const { container } = render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
+					icon: MapPin,
 					title: 'Test Item',
 					subtitle: 'Test Description'
 				}
@@ -403,7 +373,7 @@ describe('SearchResultItem', () => {
 			testCases.forEach((testCase) => {
 				const { unmount } = render(SearchResultItem, {
 					props: {
-						icon: faMapPin,
+						icon: MapPin,
 						...testCase
 					}
 				});
@@ -417,13 +387,13 @@ describe('SearchResultItem', () => {
 
 		test('maintains consistent layout with different content lengths', () => {
 			const shortProps = {
-				icon: faMapPin,
+				icon: MapPin,
 				title: 'A',
 				subtitle: 'B'
 			};
 
 			const longProps = {
-				icon: faMapPin,
+				icon: MapPin,
 				title: 'This is a very long title that contains many words and might wrap',
 				subtitle:
 					'This is also a very long subtitle with extensive details about the location or transit route'
@@ -438,8 +408,8 @@ describe('SearchResultItem', () => {
 			});
 
 			// Both should have the same structural layout
-			const shortIconContainer = shortContainer.querySelector('.h-12.w-12');
-			const longIconContainer = longContainer.querySelector('.h-12.w-12');
+			const shortIconContainer = shortContainer.querySelector('.size-12');
+			const longIconContainer = longContainer.querySelector('.size-12');
 
 			expect(shortIconContainer).toBeInTheDocument();
 			expect(longIconContainer).toBeInTheDocument();
@@ -454,7 +424,7 @@ describe('SearchResultItem', () => {
 			// Test that component can handle different props without crashing
 			const { unmount } = render(SearchResultItem, {
 				props: {
-					icon: faMapPin,
+					icon: MapPin,
 					title: 'Initial Title',
 					subtitle: 'Initial Subtitle'
 				}
@@ -468,7 +438,7 @@ describe('SearchResultItem', () => {
 			// Render with different props
 			render(SearchResultItem, {
 				props: {
-					icon: faSignsPost,
+					icon: Signpost,
 					title: 'Final Title',
 					subtitle: 'Final Subtitle'
 				}

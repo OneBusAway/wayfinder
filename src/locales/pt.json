@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Remover viagem recente",
 		"recent_trip": "Usar viagem recente de {from} para {to}",
 		"recent_searches": "Buscas Recentes",
+		"clear_recent_searches": "Limpar buscas recentes",
+		"clear_recent_searches_confirmation": "Tem certeza de que deseja limpar todas as buscas recentes?",
 		"recents": "Recentes",
 		"clear_all": "Limpar Tudo",
 		"request_failed": "Não foi possível conectar ao serviço de planejamento de viagens. Tente novamente.",
+		"select_location_from_results": "Escolha um local nos resultados da pesquisa antes de planejar sua viagem.",
+		"location_selection_failed": "Não foi possível confirmar esse local. Escolha outro resultado da pesquisa.",
+		"no_matches": "Nenhum resultado encontrado. Tente outra pesquisa.",
 		"invalid_shared_link": "Este link de viagem compartilhado parece inválido. Tente planejar a viagem novamente."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "Dispensar pesquisa",
 		"submit": "Enviar",
 		"next": "Avançar",
-		"submit_failed": "Não foi possível enviar sua resposta. Tente novamente."
+		"submit_failed": "Não foi possível enviar sua resposta. Tente novamente.",
+		"cancel": "Cancelar",
+		"skip": "Pular",
+		"submitted": "Pesquisa enviada",
+		"thank_you": "Obrigado por responder à pesquisa!"
 	},
 	"header": {
 		"home": "Início",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Carregar mais chegadas",
 	"refresh": "Atualizar",
 	"no_arrivals_found_in_next_minutes": "Nenhuma chegada encontrada nos próximos {minutes} minutos",
+	"no_arrivals_found_in_next_hours": "Nenhuma chegada encontrada {hours, plural, one {na próxima hora} other {nas próximas # horas}}",
 	"no_more_arrivals_in_next_minutes": "Nenhuma chegada adicional nos próximos {minutes} minutos",
+	"no_more_arrivals_in_next_hours": "Nenhuma chegada adicional {hours, plural, one {na próxima hora} other {nas próximas # horas}}",
 	"stop": "Parada",
 	"direction_bound": "Sentido {direction}",
 	"routes": "Linhas",
@@ -162,6 +173,7 @@
 		"route_load_failed": "Não foi possível carregar esta linha.",
 		"route_shape_failed": "Não foi possível desenhar esta linha no mapa.",
 		"route_shape_partial": "Não foi possível desenhar parte desta linha. Pode faltar um trecho no mapa.",
+		"search_failed": "Não foi possível concluir a pesquisa.",
 		"favorite_saved": "Salvo nos favoritos.",
 		"favorite_removed": "Removido dos favoritos.",
 		"tap_to_retry": "Toque para tentar novamente.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} min"
 	},
 	"vehicle": {
-		"number": "Veículo nº",
-		"data_updated": "Dados atualizados",
 		"no_real_time_data": "Não temos dados em tempo real para este veículo no momento.",
-		"next_stop": "Próxima parada:",
 		"label": "Veículo",
 		"to_headsign": "Veículo com destino a {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Chegadas e Partidas"
+	},
+	"date_picker": {
+		"today": "Hoje"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Ver Horários",
@@ -277,9 +289,7 @@
 		"available_languages": "Idiomas disponíveis"
 	},
 	"map": {
-		"find_my_location": "Encontrar minha localização",
-		"routes_shown": "Linhas exibidas",
-		"live_vehicle_count": "{count} em tempo real"
+		"find_my_location": "Encontrar minha localização"
 	},
 	"context-menu": {
 		"start_here": "Começar aqui",

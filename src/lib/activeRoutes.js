@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { visibleArrivals } from '$lib/arrivalFiltering.js';
 import { mapContrastColor, contrastRatio } from '$lib/colorUtils.js';
 import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
@@ -15,7 +16,6 @@ import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
 /**
  * @typedef {Object} ActiveRoute
  * @property {string} id
- * @property {string} shortName
  * @property {number} type
  * @property {string|null} tripId
  * @property {{id: string, serviceDate?: number}[]} tripCandidates
@@ -23,19 +23,38 @@ import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
  */
 
 /**
- * Effective arrival time for ordering.
+ * Effective arrival/departure time for ordering.
  *
- * OBA sends `predictedArrivalTime: 0` — not null — when there is no real-time
- * prediction, so `predictedArrivalTime ?? scheduledArrivalTime` would read every
- * unpredicted arrival as "arriving at the epoch" and sort it to the front. This
- * mirrors the guard ArrivalDeparture.svelte already uses to pick its display time.
+ * OBA sends `predictedArrivalTime: 0` (or `predictedDepartureTime: 0`) — not null —
+ * when there is no real-time prediction, so `predictedTime ?? scheduledTime` would
+ * read every unpredicted arrival as "at the epoch" and sort it to the front.
+ * Mirrors the guard ArrivalDeparture.svelte and arrivalFiltering.js use, distinguishing
+ * first-stop origin rows (stopSequence === 0) as departures from intermediate/final stop
+ * rows as arrivals.
  * @param {Object} arrival
  * @returns {number}
  */
 function effectiveArrivalTime(arrival) {
-	return arrival.predicted && arrival.predictedArrivalTime > 0
-		? arrival.predictedArrivalTime
-		: arrival.scheduledArrivalTime;
+	const isFirstStop = (arrival.stopSequence ?? 1) === 0;
+	let predicted, scheduled;
+
+	if (isFirstStop) {
+		const hasDepartureTime =
+			(arrival.predicted && arrival.predictedDepartureTime > 0) ||
+			arrival.scheduledDepartureTime > 0;
+		if (hasDepartureTime) {
+			predicted = arrival.predictedDepartureTime;
+			scheduled = arrival.scheduledDepartureTime;
+		} else {
+			predicted = arrival.predictedArrivalTime;
+			scheduled = arrival.scheduledArrivalTime;
+		}
+	} else {
+		predicted = arrival.predictedArrivalTime;
+		scheduled = arrival.scheduledArrivalTime;
+	}
+
+	return arrival.predicted && predicted > 0 ? predicted : scheduled;
 }
 
 /**
@@ -76,7 +95,6 @@ export function activeRoutesFromArrivals(response, { now } = {}) {
 	return grouped
 		.sort((a, b) => a[1][0].time - b[1][0].time || a[1][0].index - b[1][0].index)
 		.map(([routeId, candidates]) => {
-			const arrival = candidates[0].arrival;
 			const ref = routeRefs.get(routeId);
 			const seenTrips = new Set();
 			const tripCandidates = candidates
@@ -92,7 +110,6 @@ export function activeRoutesFromArrivals(response, { now } = {}) {
 				});
 			return {
 				id: routeId,
-				shortName: ref?.shortName ?? arrival.routeShortName ?? '',
 				type: ref?.type ?? 3,
 				tripId: tripCandidates[0]?.id ?? null,
 				tripCandidates,
@@ -138,7 +155,7 @@ function badgeForeground(hex) {
 
 /**
  * Resolves one color per route, used identically by the polyline, the vehicle
- * markers, the legend, and the arrival badge.
+ * markers, and the arrival badge.
  *
  * @param {ActiveRoute[]} routes - in draw order (soonest arrival first)
  * @param {{ dark?: boolean }} options

@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { env } from '$env/dynamic/private';
 
 /**
@@ -30,20 +31,35 @@ export function routeBelongsToAgency(routeId, agencyIds) {
 }
 
 /**
- * Filters routes by agencyId field.
- * @param {Array<{agencyId: string}> | null} routes
+ * Filters routes by agencyId field or route id prefix.
+ * @param {Array<{agencyId?: string, id?: string}> | null} routes
  * @param {Set<string> | null} agencyIds
  * @returns {Array}
  */
 export function filterRoutes(routes, agencyIds) {
 	if (!routes) return [];
 	if (!agencyIds) return routes;
-	return routes.filter((route) => agencyIds.has(route.agencyId));
+	return routes.filter(
+		(route) =>
+			(route.agencyId && agencyIds.has(route.agencyId)) || routeBelongsToAgency(route.id, agencyIds)
+	);
+}
+
+/**
+ * Filters route IDs by agency prefix.
+ * @param {string[] | null} routeIds
+ * @param {Set<string> | null} agencyIds
+ * @returns {string[]}
+ */
+export function filterRouteIds(routeIds, agencyIds) {
+	if (!routeIds) return [];
+	if (!agencyIds) return routeIds;
+	return routeIds.filter((id) => routeBelongsToAgency(id, agencyIds));
 }
 
 /**
  * Filters stops to only those serving routes from target agencies.
- * @param {Array<{routeIds?: string[]}> | null} stops
+ * @param {Array<{routeIds?: string[], onDemandServiceIds?: string[]}> | null} stops
  * @param {Set<string> | null} agencyIds
  * @returns {Array}
  */
@@ -51,9 +67,10 @@ export function filterStops(stops, agencyIds) {
 	if (!stops) return [];
 	if (!agencyIds) return stops;
 	return stops.filter((stop) => {
-		const routeIds = stop.routeIds;
-		if (!routeIds || routeIds.length === 0) return false;
-		return routeIds.some((routeId) => routeBelongsToAgency(routeId, agencyIds));
+		// On-demand service ids share the route id's agency prefix, so a flex-only
+		// stop (no routeIds) is kept when its service belongs to a target agency.
+		const ids = [...(stop.routeIds ?? []), ...(stop.onDemandServiceIds ?? [])];
+		return ids.some((id) => routeBelongsToAgency(id, agencyIds));
 	});
 }
 

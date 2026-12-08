@@ -58,9 +58,14 @@
 		"remove_recent_trip": "最近の旅程を削除",
 		"recent_trip": "{from}から{to}までの最近の旅程を使用",
 		"recent_searches": "最近の検索",
+		"clear_recent_searches": "最近の検索をクリア",
+		"clear_recent_searches_confirmation": "最近の検索をすべてクリアしてもよろしいですか？",
 		"recents": "履歴",
 		"clear_all": "すべてクリア",
 		"request_failed": "経路検索サービスに接続できませんでした。もう一度お試しください。",
+		"select_location_from_results": "旅行を計画する前に、検索結果から場所を選択してください。",
+		"location_selection_failed": "その場所を確認できませんでした。別の検索結果を選択してください。",
+		"no_matches": "一致する結果がありません。別の検索をお試しください。",
 		"invalid_shared_link": "共有された旅程のリンクが無効なようです。もう一度旅程を計画してください。"
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "アンケートを閉じる",
 		"submit": "送信",
 		"next": "次へ",
-		"submit_failed": "回答を送信できませんでした。もう一度お試しください。"
+		"submit_failed": "回答を送信できませんでした。もう一度お試しください。",
+		"cancel": "キャンセル",
+		"skip": "スキップ",
+		"submitted": "アンケートを送信しました",
+		"thank_you": "アンケートにご協力いただきありがとうございました！"
 	},
 	"header": {
 		"home": "ホーム",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "さらに到着を読み込む",
 	"refresh": "更新",
 	"no_arrivals_found_in_next_minutes": "今後{minutes}分以内に到着はありません",
+	"no_arrivals_found_in_next_hours": "今後{hours, plural, other {#時間}}以内に到着はありません",
 	"no_more_arrivals_in_next_minutes": "今後{minutes}分以内にこれ以上の到着はありません",
+	"no_more_arrivals_in_next_hours": "今後{hours, plural, other {#時間}}以内にこれ以上の到着はありません",
 	"stop": "停留所",
 	"direction_bound": "{direction}方面",
 	"routes": "路線",
@@ -162,6 +173,7 @@
 		"route_load_failed": "この路線を読み込めませんでした。",
 		"route_shape_failed": "この路線を地図上に表示できませんでした。",
 		"route_shape_partial": "この路線の一部を地図上に表示できませんでした。表示されていない区間がある可能性があります。",
+		"search_failed": "検索を完了できませんでした。",
 		"favorite_saved": "お気に入りに保存しました。",
 		"favorite_removed": "お気に入りから削除しました。",
 		"tap_to_retry": "タップして再試行してください。",
@@ -181,15 +193,15 @@
 		"min_compact": "{n}分"
 	},
 	"vehicle": {
-		"number": "車両番号",
-		"data_updated": "データ更新日時",
 		"no_real_time_data": "この車両のリアルタイムデータは現在ありません。",
-		"next_stop": "次の停留所:",
 		"label": "車両",
 		"to_headsign": "{headsign}行きの車両"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "到着・出発"
+	},
+	"date_picker": {
+		"today": "今日"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "時刻表を見る",
@@ -277,9 +289,7 @@
 		"available_languages": "利用可能な言語"
 	},
 	"map": {
-		"find_my_location": "現在地を表示",
-		"routes_shown": "表示中の路線",
-		"live_vehicle_count": "リアルタイム{count}台"
+		"find_my_location": "現在地を表示"
 	},
 	"context-menu": {
 		"start_here": "ここから出発",

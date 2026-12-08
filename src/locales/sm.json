@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Aveʻese le malaga talu ai nei",
 		"recent_trip": "Faʻaaoga le malaga talu ai nei mai {from} i {to}",
 		"recent_searches": "Sailiga Talu Ai Nei",
+		"clear_recent_searches": "Tapeʻe Sailiga Talu Ai Nei",
+		"clear_recent_searches_confirmation": "E te mautinoa e te manaʻo e tapeʻe uma sailiga talu ai nei?",
 		"recents": "Talu Ai Nei",
 		"clear_all": "Tapeʻe Uma",
 		"request_failed": "E leʻi mafai ona faʻafesoʻotaʻi le auaunaga fuafua malaga. Faʻamolemole toe taumafai.",
+		"select_location_from_results": "Filifili se nofoaga mai iʻuga o suʻesuʻega aʻo leʻi fuafuaina lau malaga.",
+		"location_selection_failed": "Sa lē mafai ona matou faamaonia lenā nofoaga. Faamolemole filifili se isi iʻuga o suʻesuʻega.",
+		"no_matches": "E leai ni iʻuga. Taumafai se isi suʻesuʻega.",
 		"invalid_shared_link": "E foliga mai ua leaga lenei soʻotaga malaga na faʻasoa mai. Taumafai e toe fuafua le malaga."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "Tapuni le suʻesuʻega",
 		"submit": "Lafo",
 		"next": "Sosoo",
-		"submit_failed": "E leʻi mafai ona lafo lau tali. Faʻamolemole toe taumafai."
+		"submit_failed": "E leʻi mafai ona lafo lau tali. Faʻamolemole toe taumafai.",
+		"cancel": "Faaleaogā",
+		"skip": "Pasi",
+		"submitted": "Ua lafo le suʻesuʻega",
+		"thank_you": "Faafetai mo le auai i le suʻesuʻega!"
 	},
 	"header": {
 		"home": "Aiga",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Utaina atili taunuʻuga",
 	"refresh": "Faʻafou",
 	"no_arrivals_found_in_next_minutes": "E leai ni taunuʻuga na maua i le {minutes} minute o loʻo sosoo",
+	"no_arrivals_found_in_next_hours": "E leai ni taunuʻuga na maua i le {hours, plural, one {# itulā} other {# itulā}} o loʻo sosoo",
 	"no_more_arrivals_in_next_minutes": "Leai ni taunuʻuga faaopoopo i le {minutes} minute o loʻo sosoo",
+	"no_more_arrivals_in_next_hours": "Leai ni taunuʻuga faaopoopo i le {hours, plural, one {# itulā} other {# itulā}} o loʻo sosoo",
 	"stop": "Nofoaga Taofi",
 	"direction_bound": "Agaʻi i {direction}",
 	"routes": "Auala",
@@ -162,6 +173,7 @@
 		"route_load_failed": "E leʻi mafai ona utaina lenei auala.",
 		"route_shape_failed": "E leʻi mafai ona tusia lenei auala i le faʻafanua.",
 		"route_shape_partial": "E leʻi mafai ona tusia se vaega o lenei auala. Atonu o loʻo misi se vaega i le faʻafanua.",
+		"search_failed": "E leʻi mafai ona faʻamaeʻa le sailiga.",
 		"favorite_saved": "Ua teu i mea pele.",
 		"favorite_removed": "Ua aveʻese mai mea pele.",
 		"tap_to_retry": "Paʻi e toe taumafai.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} min"
 	},
 	"vehicle": {
-		"number": "Taʻavale #",
-		"data_updated": "Faʻamatalaga faʻafouina",
 		"no_real_time_data": "E leai ni faʻamatalaga taimi moni mo lenei taʻavale i le taimi nei.",
-		"next_stop": "Nofoaga taofi e sosoo ai:",
 		"label": "Taʻavale",
 		"to_headsign": "Taʻavale i {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Taunuʻuga ma Alu Atu"
+	},
+	"date_picker": {
+		"today": "I le asō"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Vaʻai Fuataga",
@@ -277,9 +289,7 @@
 		"available_languages": "Gagana avanoa"
 	},
 	"map": {
-		"find_my_location": "Su'e Lo'u Nofoaga",
-		"routes_shown": "Auala o loʻo faʻaalia",
-		"live_vehicle_count": "{count} taʻavale i le taimi moni"
+		"find_my_location": "Su'e Lo'u Nofoaga"
 	},
 	"context-menu": {
 		"start_here": "Amata mai iinei",

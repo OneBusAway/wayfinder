@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import LoadingSpinner from '../LoadingSpinner.svelte';
@@ -81,7 +82,7 @@ describe('LoadingSpinner', () => {
 			'items-center',
 			'justify-center'
 		);
-		expect(outerDiv).toHaveClass('bg-neutral-800', 'bg-opacity-80', 'md:rounded-lg');
+		expect(outerDiv).toHaveClass('bg-neutral-800/80', 'md:rounded-lg');
 	});
 
 	test('spinner SVG has correct attributes', () => {

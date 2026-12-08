@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
@@ -6,11 +7,10 @@ import MapView from '$components/map/MapView.svelte';
 vi.mock('$components/map/RouteMap.svelte', () => ({ default: () => null }));
 vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({ default: () => null }));
 
-// StopRoutesLayer and RouteLegend are unit-tested on their own (their tests
-// cover shape-fetch races, redraw signatures, vehicle polling, i18n). But
-// MapView's own job is the wiring between them — which props reach them, and
-// whether the routeStopIds/liveCounts bindings it exposes are actually live —
-// so unlike a bare stub, these mocks capture the props each child receives
+// StopRoutesLayer is unit-tested on its own (its tests cover shape-fetch
+// races, redraw signatures, vehicle polling). But MapView's own job is the
+// wiring to it — which props reach it, and whether the routeStopIds binding it
+// exposes is actually live — so unlike a bare stub, this mock captures the props
 // (mirroring the MapContainer/SearchPane pattern in MapExperience.test.js).
 // Assigning onto the captured props object exercises the same setter a real
 // bind: would, letting a test drive the bindable props back into MapView.
@@ -22,13 +22,8 @@ vi.mock('$components/map/StopRoutesLayer.svelte', () => ({
 	}
 }));
 
-let capturedRouteLegendProps = null;
-vi.mock('$components/map/RouteLegend.svelte', () => ({
-	default: function RouteLegend(anchor, props) {
-		capturedRouteLegendProps = props;
-		return {};
-	}
-}));
+// Renderless; the real layer would fetch on-demand zones from the network.
+vi.mock('$components/map/OnDemandZonesLayer.svelte', () => ({ default: () => null }));
 
 // The global vitest-setup mock omits the region-center coords MapView reads at
 // module init (see MapExperience.test.js for the same override).
@@ -45,11 +40,14 @@ function makeProvider() {
 		enableContextMenu: vi.fn(),
 		getBoundingBox: vi.fn(() => ({ north: 1, south: 0, east: 1, west: 0 })),
 		getCenter: vi.fn(() => ({ lat: 0, lng: 0 })),
+		getZoom: vi.fn(() => 15),
+		destroy: vi.fn(),
 		map: { getZoom: () => 15 },
 		hasMarker: vi.fn(() => false),
 		addMarker: vi.fn(),
 		clearAllStopMarkers: vi.fn(),
 		setStopEmphasis: vi.fn(),
+		setStopInteractivity: vi.fn(),
 		resetStopEmphasis: vi.fn(),
 		setBasemapDimmed: vi.fn(),
 		setTheme: vi.fn()
@@ -66,14 +64,92 @@ function flushRaf() {
 const ROUTE_C = { id: 'r_c', shortName: 'C Line', type: 3, tripId: 't_c', gtfsColor: 'b02a37' };
 const ROUTE_COLORS = new Map([['r_c', { line: '#b02a37', badgeBg: 'b02a37', badgeFg: 'ffffff' }]]);
 
-describe('MapView map mode', () => {
-	beforeEach(() => {
-		capturedStopRoutesLayerProps = null;
-		capturedRouteLegendProps = null;
+describe('stop loading', () => {
+	test('wraps an out-of-range center longitude before requesting stops', async () => {
+		const mapProvider = makeProvider();
+
 		global.fetch = vi.fn().mockResolvedValue({
 			ok: true,
 			json: async () => ({ data: { list: [], references: { routes: [] } } })
 		});
+
+		render(MapView, {
+			props: {
+				handleStopMarkerSelect: vi.fn(),
+				mapProvider
+			}
+		});
+
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+		mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: 200 });
+
+		const debouncedLoadMarkers = mapProvider.eventListeners.mock.calls[0][1];
+		debouncedLoadMarkers();
+
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+		const requestUrl = new URL(fetch.mock.calls[1][0], 'http://localhost');
+		expect(requestUrl.searchParams.get('lng')).toBe('-160');
+	});
+});
+
+describe('MapView map mode', () => {
+	beforeEach(() => {
+		capturedStopRoutesLayerProps = null;
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => ({ data: { list: [], references: { routes: [] } } })
+		});
+	});
+
+	test.each([
+		['zero latSpan', { north: 1, south: 1, east: 1, west: 0 }],
+		['zero lngSpan', { north: 1, south: 0, east: 1, west: 1 }],
+		['antimeridian viewport (east < west)', { north: 1, south: 0, west: 170, east: -170 }]
+	])('still fetches stops for a %s', async (_description, boundingBox) => {
+		const mapProvider = makeProvider();
+		const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+		render(MapView, {
+			props: { handleStopMarkerSelect: vi.fn(), mapProvider }
+		});
+
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		await vi.waitFor(() => expect(mapProvider.eventListeners).toHaveBeenCalledOnce());
+		mapProvider.getBoundingBox.mockReturnValue(boundingBox);
+
+		const onViewportChange = mapProvider.eventListeners.mock.calls[0][1];
+		onViewportChange();
+		await new Promise((resolve) => setTimeout(resolve, 350));
+
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(consoleError).not.toHaveBeenCalled();
+		consoleError.mockRestore();
+	});
+
+	test('uses a positive lngSpan for an antimeridian viewport', async () => {
+		const mapProvider = makeProvider();
+		render(MapView, {
+			props: { handleStopMarkerSelect: vi.fn(), mapProvider }
+		});
+
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		await vi.waitFor(() => expect(mapProvider.eventListeners).toHaveBeenCalledOnce());
+
+		mapProvider.getBoundingBox.mockReturnValue({
+			north: 1,
+			south: 0,
+			west: 170,
+			east: -170
+		});
+
+		const onViewportChange = mapProvider.eventListeners.mock.calls[0][1];
+		onViewportChange();
+
+		await new Promise((resolve) => setTimeout(resolve, 350));
+
+		const requestUrl = new URL(fetch.mock.calls[1][0], 'http://localhost');
+		expect(requestUrl.searchParams.get('lngSpan')).toBe('20');
 	});
 
 	test('does not clear stop markers when a trip is expanded inside a stop selection', async () => {
@@ -113,7 +189,6 @@ describe('MapView map mode', () => {
 describe('stop selection layer', () => {
 	beforeEach(() => {
 		capturedStopRoutesLayerProps = null;
-		capturedRouteLegendProps = null;
 		global.fetch = vi.fn().mockResolvedValue({
 			ok: true,
 			json: async () => ({ data: { list: [], references: { routes: [] } } })
@@ -187,20 +262,19 @@ describe('stop selection layer', () => {
 	});
 });
 
-// Finding 1: MapView is the integration point between the stop-selection layer
-// and its two children. These tests exist to catch a broken bind: or a
+// MapView is the integration point between the stop selection and
+// StopRoutesLayer. These tests exist to catch a broken bind: or a
 // mis-wired prop, which a bare `() => null` stub can never surface.
-describe('StopRoutesLayer / RouteLegend integration', () => {
+describe('StopRoutesLayer integration', () => {
 	beforeEach(() => {
 		capturedStopRoutesLayerProps = null;
-		capturedRouteLegendProps = null;
 		global.fetch = vi.fn().mockResolvedValue({
 			ok: true,
 			json: async () => ({ data: { list: [], references: { routes: [] } } })
 		});
 	});
 
-	test('StopRoutesLayer and RouteLegend receive the live map instance, activeRoutes, and routeColors', async () => {
+	test('StopRoutesLayer receives the live map instance, activeRoutes, and routeColors', async () => {
 		const mapProvider = makeProvider();
 		render(MapView, {
 			props: {
@@ -225,10 +299,6 @@ describe('StopRoutesLayer / RouteLegend integration', () => {
 		);
 		expect(capturedStopRoutesLayerProps.activeRoutes).toEqual([ROUTE_C]);
 		expect(capturedStopRoutesLayerProps.routeColors).toBe(ROUTE_COLORS);
-
-		expect(capturedRouteLegendProps).not.toBeNull();
-		expect(capturedRouteLegendProps.routes).toEqual([ROUTE_C]);
-		expect(capturedRouteLegendProps.routeColors).toBe(ROUTE_COLORS);
 	});
 
 	// The bindable that drives the whole ring-dot tier: routeStopIds flows out of
@@ -265,7 +335,6 @@ describe('StopRoutesLayer / RouteLegend integration', () => {
 describe('addMarker emphasis seeding', () => {
 	beforeEach(() => {
 		capturedStopRoutesLayerProps = null;
-		capturedRouteLegendProps = null;
 	});
 
 	test('seeds routeDot, muted, and full emphasis onto newly created markers', async () => {
@@ -332,5 +401,33 @@ describe('addMarker emphasis seeding', () => {
 		expect(selected.emphasis).toBe('full');
 		expect(selected.isHighlighted).toBe(true);
 		expect(selected.dotColor).toBeNull();
+	});
+});
+
+describe('MapView teardown', () => {
+	test('does not register listeners after an initial stop request completes after unmount', async () => {
+		let finishRequest;
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					finishRequest = resolve;
+				})
+		);
+		const mapProvider = makeProvider();
+		const { unmount } = render(MapView, {
+			props: { mapProvider, handleStopMarkerSelect: vi.fn() }
+		});
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		await unmount();
+		finishRequest({
+			ok: true,
+			json: async () => ({ data: { list: [], references: { routes: [] } } })
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(mapProvider.destroy).toHaveBeenCalledOnce();
+		expect(mapProvider.eventListeners).not.toHaveBeenCalled();
+		expect(mapProvider.enableContextMenu).not.toHaveBeenCalled();
+		window.dispatchEvent(new CustomEvent('themeChange', { detail: { darkMode: true } }));
+		expect(mapProvider.setTheme).not.toHaveBeenCalled();
 	});
 });

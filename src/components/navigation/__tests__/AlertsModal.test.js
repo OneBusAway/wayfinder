@@ -1,11 +1,35 @@
-import { render, screen } from '@testing-library/svelte';
+/* eslint-disable no-restricted-syntax */
+import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import AlertsModal from '../AlertsModal.svelte';
 
+// The dialog has two buttons named "Close": the footer button and the corner X that
+// <Dialog.Content> renders after its children.
+function getFooterCloseButton() {
+	return screen.getAllByRole('button', { name: 'Close' })[0];
+}
+
+const mockLocale = vi.hoisted(() => {
+	let current = null;
+	const listeners = new Set();
+	return {
+		subscribe: vi.fn((fn) => {
+			listeners.add(fn);
+			fn(current);
+			return () => listeners.delete(fn);
+		}),
+		set(next) {
+			current = next;
+			for (const fn of listeners) fn(current);
+		}
+	};
+});
+
 // Mock svelte-i18n to return English by default
 vi.mock('svelte-i18n', () => ({
 	getLocaleFromNavigator: vi.fn(() => 'en-US'),
+	locale: mockLocale,
 	t: {
 		subscribe: vi.fn((fn) => {
 			const mockT = (key) => {
@@ -26,6 +50,7 @@ describe('AlertsModal', () => {
 	let mockWindowOpen;
 
 	beforeEach(() => {
+		mockLocale.set(null);
 		// Mock window.open
 		mockWindowOpen = vi.fn();
 		global.window.open = mockWindowOpen;
@@ -83,7 +108,8 @@ describe('AlertsModal', () => {
 	test('renders alert modal with correct title', () => {
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -94,7 +120,8 @@ describe('AlertsModal', () => {
 	test('renders alert description', () => {
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -107,18 +134,19 @@ describe('AlertsModal', () => {
 	test('renders Close button', () => {
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
-		const closeButton = screen.getByRole('button', { name: 'Close' });
-		expect(closeButton).toBeInTheDocument();
+		expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(2);
 	});
 
 	test('renders More Info button', () => {
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -126,42 +154,87 @@ describe('AlertsModal', () => {
 		expect(moreInfoButton).toBeInTheDocument();
 	});
 
-	test('closes modal when Close button is clicked', async () => {
+	test.each([
+		['footer Close', 0],
+		['corner X', 1]
+	])('closes modal when %s button is clicked', async (_label, index) => {
 		const user = userEvent.setup();
 
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
-		const closeButton = screen.getByRole('button', { name: 'Close' });
-		await user.click(closeButton);
+		await user.click(screen.getAllByRole('button', { name: 'Close' })[index]);
 
-		// After clicking close, the modal should be closed
-		// The close button should no longer be in the document
-		expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 	});
 
-	test('opens external link when More Info button is clicked', async () => {
+	test('opens external link with noopener,noreferrer when More Info button is clicked', async () => {
 		const user = userEvent.setup();
 
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
 		const moreInfoButton = screen.getByRole('button', { name: 'More Info' });
 		await user.click(moreInfoButton);
 
-		expect(mockWindowOpen).toHaveBeenCalledWith('https://example.com/alerts/en', '_blank');
+		expect(mockWindowOpen).toHaveBeenCalledWith(
+			'https://example.com/alerts/en',
+			'_blank',
+			'noopener,noreferrer'
+		);
+	});
+
+	test.each(['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', '/relative/path'])(
+		'does not render More Info button for unsafe or non-http(s) URL %s',
+		(unsafeUrl) => {
+			render(AlertsModal, {
+				props: {
+					alert: {
+						...mockAlert,
+						url: { translation: [{ language: 'en', text: unsafeUrl }] }
+					},
+					open: true
+				}
+			});
+
+			expect(screen.queryByRole('button', { name: 'More Info' })).not.toBeInTheDocument();
+		}
+	);
+
+	test('reacts to in-app locale changes and matches subtag language codes', async () => {
+		mockLocale.set('es-MX');
+
+		render(AlertsModal, {
+			props: {
+				alert: mockAlert,
+				open: true
+			}
+		});
+
+		expect(screen.getByText('Alerta de Servicio')).toBeInTheDocument();
+		expect(
+			screen.getByText('La Ruta 44 está experimentando retrasos debido a condiciones de tráfico.')
+		).toBeInTheDocument();
+
+		mockLocale.set('fr');
+		await waitFor(() => {
+			expect(screen.getByText('Alerte de Service')).toBeInTheDocument();
+		});
 	});
 
 	test('uses English translation by default', () => {
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -180,7 +253,8 @@ describe('AlertsModal', () => {
 
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -216,7 +290,8 @@ describe('AlertsModal', () => {
 
 		render(AlertsModal, {
 			props: {
-				alert: alertWithoutEnglish
+				alert: alertWithoutEnglish,
+				open: true
 			}
 		});
 
@@ -229,7 +304,8 @@ describe('AlertsModal', () => {
 		// Test that the component renders without errors when language changes
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -251,97 +327,25 @@ describe('AlertsModal', () => {
 		expect(() => {
 			render(AlertsModal, {
 				props: {
-					alert: alertWithEmptyTranslations
+					alert: alertWithEmptyTranslations,
+					open: true
 				}
 			});
 		}).not.toThrow();
 	});
 
-	test('modal has correct accessibility attributes', () => {
-		const { container } = render(AlertsModal, {
-			props: {
-				alert: mockAlert
-			}
-		});
-
-		// The modal should have proper ARIA attributes
-		// This depends on how Flowbite's Modal component implements accessibility
-		// We can check that the modal content is accessible
-		const modalContent = container.querySelector('p');
-		expect(modalContent).toHaveClass(
-			'text-base',
-			'leading-relaxed',
-			'text-gray-500',
-			'dark:text-gray-200'
-		);
-	});
-
-	test('Close button has correct styling', () => {
+	test('modal is a dialog labelled by the alert header', () => {
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
-		const closeButton = screen.getByRole('button', { name: 'Close' });
-		expect(closeButton).toHaveClass('bg-gray-300', 'text-black', 'hover:bg-gray-400');
-		expect(closeButton).toHaveClass(
-			'dark:bg-gray-700',
-			'dark:text-white',
-			'dark:hover:bg-gray-600'
-		);
+		expect(screen.getByRole('dialog', { name: 'Service Alert' })).toBeInTheDocument();
 	});
 
-	test('More Info button has correct styling', () => {
-		render(AlertsModal, {
-			props: {
-				alert: mockAlert
-			}
-		});
-
-		const moreInfoButton = screen.getByRole('button', { name: 'More Info' });
-		expect(moreInfoButton).toHaveClass(
-			'bg-brand-accent',
-			'text-white',
-			'hover:bg-brand-accent-dark'
-		);
-		expect(moreInfoButton).toHaveClass(
-			'dark:bg-brand-accent',
-			'dark:text-white',
-			'dark:hover:bg-brand-accent-dark'
-		);
-	});
-
-	test('modal description has correct styling', () => {
-		const { container } = render(AlertsModal, {
-			props: {
-				alert: mockAlert
-			}
-		});
-
-		const description = container.querySelector('p');
-		expect(description).toHaveClass(
-			'text-base',
-			'leading-relaxed',
-			'text-gray-500',
-			'dark:text-gray-200'
-		);
-	});
-
-	test('footer buttons are properly aligned', () => {
-		const { container } = render(AlertsModal, {
-			props: {
-				alert: mockAlert
-			}
-		});
-
-		// Check that the footer has proper alignment
-		const footerContainer = container.querySelector('.flex-1.text-right');
-		expect(footerContainer).toBeInTheDocument();
-		expect(footerContainer).toHaveClass('flex-1', 'text-right');
-	});
-
-	test('handles missing URL translation gracefully', () => {
+	test('does not render More Info button when URL translation is empty', () => {
 		const alertWithoutUrl = {
 			...mockAlert,
 			url: { translation: [] }
@@ -349,33 +353,48 @@ describe('AlertsModal', () => {
 
 		render(AlertsModal, {
 			props: {
-				alert: alertWithoutUrl
+				alert: alertWithoutUrl,
+				open: true
 			}
 		});
 
-		// Should still render the More Info button
-		const moreInfoButton = screen.getByRole('button', { name: 'More Info' });
-		expect(moreInfoButton).toBeInTheDocument();
+		// Should not render the More Info button
+		const moreInfoButton = screen.queryByRole('button', { name: 'More Info' });
+		expect(moreInfoButton).not.toBeInTheDocument();
 	});
 
-	test('More Info button with empty URL translation still calls window.open', async () => {
-		const user = userEvent.setup();
-		const alertWithEmptyUrl = {
+	test('does not render More Info button when URL text is whitespace or empty', () => {
+		const alertWithWhitespaceUrl = {
 			...mockAlert,
-			url: { translation: [] }
+			url: { translation: [{ language: 'en', text: '   ' }] }
 		};
 
 		render(AlertsModal, {
 			props: {
-				alert: alertWithEmptyUrl
+				alert: alertWithWhitespaceUrl,
+				open: true
 			}
 		});
 
-		const moreInfoButton = screen.getByRole('button', { name: 'More Info' });
-		await user.click(moreInfoButton);
+		const moreInfoButton = screen.queryByRole('button', { name: 'More Info' });
+		expect(moreInfoButton).not.toBeInTheDocument();
+	});
 
-		// Should still call window.open, even if with empty string
-		expect(mockWindowOpen).toHaveBeenCalledWith('', '_blank');
+	test('does not render More Info button when alert has no url property', () => {
+		const alertWithoutUrlProp = {
+			...mockAlert,
+			url: undefined
+		};
+
+		render(AlertsModal, {
+			props: {
+				alert: alertWithoutUrlProp,
+				open: true
+			}
+		});
+
+		const moreInfoButton = screen.queryByRole('button', { name: 'More Info' });
+		expect(moreInfoButton).not.toBeInTheDocument();
 	});
 
 	test('handles missing translation properties gracefully', () => {
@@ -391,16 +410,28 @@ describe('AlertsModal', () => {
 		expect(() => {
 			render(AlertsModal, {
 				props: {
-					alert: incompleteAlert
+					alert: incompleteAlert,
+					open: true
 				}
 			});
 		}).not.toThrow();
 	});
 
-	test('modal is initially open', () => {
+	test('modal is closed by default', () => {
 		render(AlertsModal, {
 			props: {
 				alert: mockAlert
+			}
+		});
+
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	test('modal is open when open is true', () => {
+		render(AlertsModal, {
+			props: {
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -415,7 +446,8 @@ describe('AlertsModal', () => {
 		// Component should always show some text even with different languages
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -435,7 +467,8 @@ describe('AlertsModal', () => {
 
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
@@ -449,11 +482,12 @@ describe('AlertsModal', () => {
 	test('buttons are keyboard accessible', async () => {
 		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
-		const closeButton = screen.getByRole('button', { name: 'Close' });
+		const closeButton = getFooterCloseButton();
 		const moreInfoButton = screen.getByRole('button', { name: 'More Info' });
 
 		// Should be able to focus buttons
@@ -464,16 +498,18 @@ describe('AlertsModal', () => {
 		expect(moreInfoButton).toHaveFocus();
 	});
 
-	test('modal autoclose property is set correctly', () => {
-		const { container } = render(AlertsModal, {
+	test('closes modal when Escape is pressed', async () => {
+		const user = userEvent.setup();
+
+		render(AlertsModal, {
 			props: {
-				alert: mockAlert
+				alert: mockAlert,
+				open: true
 			}
 		});
 
-		// The Modal component should have autoclose enabled
-		// This is a prop passed to the Flowbite Modal component
-		// We can verify the component renders without throwing errors
-		expect(container.firstElementChild).toBeInTheDocument();
+		await user.keyboard('{Escape}');
+
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 	});
 });

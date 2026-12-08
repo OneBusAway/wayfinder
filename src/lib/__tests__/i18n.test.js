@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Unmock $lib/i18n first (it's mocked in vitest-setup.js)
@@ -38,12 +39,39 @@ import { languages, isRTL, getInitialLocale } from '../i18n';
 // Alias for convenience
 const mockGetLocaleFromNavigator = mockGetLocaleFromNavigatorFn;
 
+import fs from 'node:fs';
+
 describe('i18n', () => {
 	describe('languages array', () => {
 		it('has unique language codes', () => {
 			const codes = languages.map((l) => l.code);
 			const uniqueCodes = [...new Set(codes)];
 			expect(codes.length).toBe(uniqueCodes.length);
+		});
+	});
+
+	describe('locale translations', () => {
+		it('contains arrivals auto-extend hours and minutes keys in all locales', () => {
+			for (const lang of languages) {
+				const content = fs.readFileSync(`src/locales/${lang.code}.json`, 'utf-8');
+				const data = JSON.parse(content);
+				expect(data.no_arrivals_found_in_next_minutes, `missing in ${lang.code}`).toBeDefined();
+				expect(data.no_arrivals_found_in_next_hours, `missing in ${lang.code}`).toBeDefined();
+				expect(data.no_more_arrivals_in_next_minutes, `missing in ${lang.code}`).toBeDefined();
+				expect(data.no_more_arrivals_in_next_hours, `missing in ${lang.code}`).toBeDefined();
+			}
+		});
+
+		it('contains trip planner location selection messages in all locales', () => {
+			const keys = ['select_location_from_results', 'location_selection_failed', 'no_matches'];
+			for (const lang of languages) {
+				const content = fs.readFileSync(`src/locales/${lang.code}.json`, 'utf-8');
+				const data = JSON.parse(content);
+				for (const key of keys) {
+					expect(data['trip-planner'][key], `missing ${key} in ${lang.code}`).toBeTypeOf('string');
+					expect(data['trip-planner'][key].trim(), `empty ${key} in ${lang.code}`).not.toBe('');
+				}
+			}
 		});
 	});
 

@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <!--
     @component
     Shows a selected route's description and its list of stops inside a draggable
@@ -16,8 +17,7 @@
 	import StopItem from '$components/StopItem.svelte';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
-	import { faX } from '@fortawesome/free-solid-svg-icons';
+	import { X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
 	import { t } from 'svelte-i18n';
 
@@ -79,7 +79,7 @@
 				use:keybinding={{ code: 'Escape' }}
 				class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-gray-200 text-sm text-black hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
 			>
-				<FontAwesomeIcon icon={faX} />
+				<X class="h-4 w-4" />
 				<span class="sr-only">{$t('sheet.close')}</span>
 			</button>
 		</div>
@@ -88,7 +88,7 @@
 	{#if stops && selectedRoute}
 		<div class="space-y-4">
 			<div>
-				<div class="min-h-36 rounded-lg bg-brand-accent bg-opacity-80 p-4">
+				<div class="min-h-36 rounded-lg bg-brand-accent/80 p-4">
 					<h1 class="mb-4 text-center text-2xl font-bold text-white">
 						Route: {selectedRoute.shortName}
 					</h1>
@@ -105,7 +105,7 @@
 								type="button"
 								onclick={toggleDescription}
 								aria-expanded={showFullDescription}
-								class="mt-2 w-full rounded text-center text-sm font-semibold text-white underline hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-accent"
+								class="mt-2 w-full rounded text-center text-sm font-semibold text-white underline hover:text-gray-200 focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-accent focus:outline-hidden"
 							>
 								{showFullDescription ? $t('show_less') : $t('show_more')}
 							</button>
@@ -116,6 +116,8 @@
 
 			<div class="space-y-2 rounded-lg">
 				<div>
+					<!-- FIXME: each block has no key -->
+					<!-- eslint-disable-next-line svelte/require-each-key -->
 					{#each stops as stop}
 						<StopItem {stop} {handleStopItemClick} />
 					{/each}

@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockEnv = vi.hoisted(() => ({
@@ -10,7 +11,7 @@ vi.mock('$env/dynamic/private', () => ({
 	}
 }));
 
-vi.mock('$lib/urls.js', () => ({
+vi.mock('$lib/urls', () => ({
 	buildURL: vi.fn((...args) => `${args[0]}/${args[1]}`)
 }));
 

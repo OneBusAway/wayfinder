@@ -58,9 +58,14 @@
 		"remove_recent_trip": "ລຶບການເດີນທາງລ່າສຸດ",
 		"recent_trip": "ໃຊ້ການເດີນທາງລ່າສຸດຈາກ {from} ໄປ {to}",
 		"recent_searches": "ການຄົ້ນຫາລ່າສຸດ",
+		"clear_recent_searches": "ລຶບການຄົ້ນຫາລ່າສຸດ",
+		"clear_recent_searches_confirmation": "ທ່ານແນ່ໃຈບໍວ່າຕ້ອງການລຶບການຄົ້ນຫາລ່າສຸດທັງໝົດ?",
 		"recents": "ລ່າສຸດ",
 		"clear_all": "ລຶບທັງໝົດ",
 		"request_failed": "ພວກເຮົາບໍ່ສາມາດເຊື່ອມຕໍ່ຫາບໍລິການວາງແຜນການເດີນທາງໄດ້. ກະລຸນາລອງໃໝ່.",
+		"select_location_from_results": "ກະລຸນາເລືອກສະຖານທີ່ຈາກຜົນການຄົ້ນຫາກ່ອນວາງແຜນການເດີນທາງ.",
+		"location_selection_failed": "ພວກເຮົາຢືນຢັນສະຖານທີ່ນັ້ນບໍ່ໄດ້. ກະລຸນາເລືອກຜົນການຄົ້ນຫາອື່ນ.",
+		"no_matches": "ບໍ່ພົບຜົນການຄົ້ນຫາ. ກະລຸນາລອງຄົ້ນຫາອື່ນ.",
 		"invalid_shared_link": "ລິ້ງການເດີນທາງທີ່ແບ່ງປັນນີ້ເບິ່ງຄືວ່າໃຊ້ບໍ່ໄດ້. ກະລຸນາວາງແຜນການເດີນທາງໃໝ່ອີກຄັ້ງ."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "ປິດແບບສຳຫຼວດ",
 		"submit": "ສົ່ງ",
 		"next": "ຕໍ່ໄປ",
-		"submit_failed": "ບໍ່ສາມາດສົ່ງຄຳຕອບຂອງທ່ານໄດ້. ກະລຸນາລອງໃໝ່."
+		"submit_failed": "ບໍ່ສາມາດສົ່ງຄຳຕອບຂອງທ່ານໄດ້. ກະລຸນາລອງໃໝ່.",
+		"cancel": "ຍົກເລີກ",
+		"skip": "ຂ້າມ",
+		"submitted": "ສົ່ງແບບສຳຫຼວດແລ້ວ",
+		"thank_you": "ຂອບໃຈທີ່ຕອບແບບສຳຫຼວດ!"
 	},
 	"header": {
 		"home": "ໜ້າຫຼັກ",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "ໂຫຼດການມາຮອດເພີ່ມເຕີມ",
 	"refresh": "ໂຫຼດຄືນ",
 	"no_arrivals_found_in_next_minutes": "ບໍ່ພົບການມາຮອດໃນ {minutes} ນາທີຕໍ່ໄປ",
+	"no_arrivals_found_in_next_hours": "ບໍ່ພົບການມາຮອດໃນ {hours, plural, other {# ຊົ່ວໂມງ}}ຕໍ່ໄປ",
 	"no_more_arrivals_in_next_minutes": "ບໍ່ມີການມາຮອດເພີ່ມເຕີມໃນ {minutes} ນາທີຕໍ່ໄປ",
+	"no_more_arrivals_in_next_hours": "ບໍ່ມີການມາຮອດເພີ່ມເຕີມໃນ {hours, plural, other {# ຊົ່ວໂມງ}}ຕໍ່ໄປ",
 	"stop": "ປ້າຍ",
 	"direction_bound": "ມຸ່ງໜ້າໄປທາງ {direction}",
 	"routes": "ເສັ້ນທາງ",
@@ -162,6 +173,7 @@
 		"route_load_failed": "ບໍ່ສາມາດໂຫຼດເສັ້ນທາງນີ້ໄດ້.",
 		"route_shape_failed": "ບໍ່ສາມາດແຕ້ມເສັ້ນທາງນີ້ໃສ່ແຜນທີ່ໄດ້.",
 		"route_shape_partial": "ບາງສ່ວນຂອງເສັ້ນທາງນີ້ແຕ້ມບໍ່ໄດ້. ແຜນທີ່ອາດຈະຂາດບາງຊ່ວງ.",
+		"search_failed": "ບໍ່ສາມາດສຳເລັດການຄົ້ນຫາໄດ້.",
 		"favorite_saved": "ບັນທຶກໃສ່ລາຍການໂປດແລ້ວ.",
 		"favorite_removed": "ລຶບອອກຈາກລາຍການໂປດແລ້ວ.",
 		"tap_to_retry": "ກົດເພື່ອລອງໃໝ່.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} ນາທີ"
 	},
 	"vehicle": {
-		"number": "ລົດເລກ #",
-		"data_updated": "ຂໍ້ມູນອັບເດດແລ້ວ",
 		"no_real_time_data": "ພວກເຮົາບໍ່ມີຂໍ້ມູນເວລາຈິງສຳລັບລົດຄັນນີ້ໃນຕອນນີ້.",
-		"next_stop": "ປ້າຍຕໍ່ໄປ:",
 		"label": "ລົດ",
 		"to_headsign": "ລົດໄປ {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "ການມາຮອດ ແລະ ການອອກເດີນທາງ"
+	},
+	"date_picker": {
+		"today": "ມື້ນີ້"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "ເບິ່ງຕາຕະລາງ",
@@ -277,9 +289,7 @@
 		"available_languages": "ພາສາທີ່ມີ"
 	},
 	"map": {
-		"find_my_location": "ຊອກຫາທີ່ຕັ້ງຂອງຂ້ອຍ",
-		"routes_shown": "ເສັ້ນທາງທີ່ສະແດງ",
-		"live_vehicle_count": "ລົດເວລາຈິງ {count} ຄັນ"
+		"find_my_location": "ຊອກຫາທີ່ຕັ້ງຂອງຂ້ອຍ"
 	},
 	"context-menu": {
 		"start_here": "ເລີ່ມຈາກບ່ອນນີ້",

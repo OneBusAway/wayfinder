@@ -1,7 +1,12 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import GoogleMapProvider from '$lib/Provider/GoogleMapProvider.svelte.js';
 import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
 import { nightModeStyles } from '$lib/googleMaps';
+import { polylineArrowColor } from '$lib/colorUtils';
+import { isClockwise } from '$lib/MapHelpers/zoneGeometry.js';
+import { square } from '../fixtures/onDemand.js';
+import { mount, unmount } from 'svelte';
 
 vi.mock('$components/map/StopMarker.svelte', () => ({ default: {} }));
 vi.mock('$components/map/PopupContent.svelte', () => ({ default: {} }));
@@ -20,6 +25,38 @@ vi.mock('$lib/MapHelpers/animateMarker', () => ({
 vi.mock('$lib/vehicleUtils', () => ({
 	buildVehiclePopupData: vi.fn(() => ({}))
 }));
+vi.mock('svelte', async (importOriginal) => ({
+	...(await importOriginal()),
+	mount: vi.fn(() => ({ popup: true })),
+	unmount: vi.fn()
+}));
+
+test('recolors a Google route and its arrows without replacing its geometry', () => {
+	const provider = new GoogleMapProvider('test-key', vi.fn());
+	global.google = { maps: { SymbolPath: { FORWARD_CLOSED_ARROW: 'arrow' } } };
+	const icons = [
+		{ icon: { path: 'arrow', scale: 2 }, repeat: '50px' },
+		{ icon: { path: 'M 0,-1 0,1', scale: 5 }, repeat: '20px' }
+	];
+	const polyline = { get: vi.fn(() => icons), setOptions: vi.fn() };
+	for (const color of ['#8099b3', '#003366']) {
+		provider.setPolylineColor(polyline, color);
+		expect(polyline.setOptions).toHaveBeenLastCalledWith({
+			strokeColor: color,
+			icons: [
+				{
+					...icons[0],
+					icon: {
+						...icons[0].icon,
+						strokeColor: polylineArrowColor(color),
+						fillColor: polylineArrowColor(color)
+					}
+				},
+				{ ...icons[1], icon: { ...icons[1].icon, strokeColor: color, fillColor: color } }
+			]
+		});
+	}
+});
 // nightModeStyles is the real implementation (not stubbed to []): the
 // setBasemapDimmed/setTheme composition tests below need a genuinely
 // non-empty base theme to prove _applyStyles actually merges theme + dim,
@@ -50,13 +87,25 @@ function makeGoogleMarkerMock() {
 	});
 }
 
+function makeGoogleInfoWindowMock() {
+	return vi.fn(function GoogleInfoWindow(options) {
+		this.options = options;
+		this.listeners = {};
+		this.addListener = vi.fn((event, handler) => {
+			this.listeners[event] = handler;
+		});
+		this.setContent = vi.fn();
+		this.getContent = vi.fn();
+		this.open = vi.fn();
+		this.close = vi.fn();
+	});
+}
+
 function setupGoogleMaps(MarkerMock) {
 	global.google = {
 		maps: {
 			Marker: MarkerMock,
-			InfoWindow: vi.fn(function InfoWindow() {
-				this.open = vi.fn();
-			}),
+			InfoWindow: makeGoogleInfoWindowMock(),
 			SymbolPath: { CIRCLE: 0 },
 			Size: vi.fn(),
 			Point: vi.fn()
@@ -98,10 +147,13 @@ describe('removeVehicleMarker — marker tracking', () => {
 
 		provider = new GoogleMapProvider('test-key', vi.fn());
 		provider.map = {};
+
+		mount.mockReset().mockReturnValue({ popup: true });
+		unmount.mockReset();
 	});
 
-	test('removes the marker from vehicleMarkers after removal', () => {
-		const marker = provider.addVehicleMarker(
+	function addVehicle() {
+		return provider.addVehicleMarker(
 			{
 				position: { lat: 47.6, lon: -122.3 },
 				predicted: true,
@@ -110,6 +162,10 @@ describe('removeVehicleMarker — marker tracking', () => {
 			{ tripHeadsign: 'Northgate' },
 			3
 		);
+	}
+
+	test('removes the marker from vehicleMarkers after removal', () => {
+		const marker = addVehicle();
 
 		expect(provider.vehicleMarkers).toHaveLength(1);
 
@@ -117,6 +173,49 @@ describe('removeVehicleMarker — marker tracking', () => {
 
 		expect(marker.setMap).toHaveBeenCalledWith(null);
 		expect(provider.vehicleMarkers).toHaveLength(0);
+	});
+
+	// The popup runs a timer while mounted, so a marker that never opens its
+	// popup must not mount one, and removing a marker must tear down an open one.
+	test('mounts the popup only while its info window is open', () => {
+		const marker = addVehicle();
+		expect(mount).not.toHaveBeenCalled();
+
+		marker.listeners.click();
+		expect(mount).toHaveBeenCalledOnce();
+		expect(marker.infoWindow.setContent).toHaveBeenCalled();
+		expect(marker.infoWindow.open).toHaveBeenCalled();
+
+		const mounted = marker.popupComponent;
+		marker.infoWindow.listeners.closeclick();
+		expect(unmount).toHaveBeenCalledWith(mounted);
+		expect(marker.popupComponent).toBeNull();
+	});
+
+	test.each([
+		['removeVehicleMarker', (provider, marker) => provider.removeVehicleMarker(marker)],
+		['clearVehicleMarkers', (provider) => provider.clearVehicleMarkers()]
+	])('%s unmounts an open vehicle popup', (_name, remove) => {
+		const marker = addVehicle();
+		marker.listeners.click();
+		const mounted = marker.popupComponent;
+		expect(mounted).not.toBeNull();
+
+		remove(provider, marker);
+
+		expect(unmount).toHaveBeenCalledWith(mounted);
+		expect(marker.popupComponent).toBeNull();
+		expect(marker.infoWindow.close).toHaveBeenCalled();
+	});
+
+	test('does not unmount twice when a removed marker is cleared again', () => {
+		const marker = addVehicle();
+		marker.listeners.click();
+
+		provider.removeVehicleMarker(marker);
+		provider.clearVehicleMarkers();
+
+		expect(unmount).toHaveBeenCalledOnce();
 	});
 });
 
@@ -138,7 +237,7 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false, false);
 	});
 
 	test('gray override still wins for a non-predicted vehicle', () => {
@@ -149,7 +248,7 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false, false);
 	});
 
 	test('null route color falls back to the icon default (no null paint)', () => {
@@ -160,7 +259,17 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			null
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, false);
+	});
+
+	test('passes the current dark-map state to the icon', () => {
+		provider._darkTheme = true;
+		provider.addVehicleMarker(
+			{ position: { lat: 47.6, lon: -122.3 }, predicted: true, orientation: 90 },
+			{ tripHeadsign: 'Northgate' },
+			3
+		);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, true);
 	});
 });
 
@@ -312,10 +421,7 @@ describe('addStopRouteMarker — does not clobber an existing stop-emphasis hand
 		global.google = {
 			maps: {
 				Marker: makeGoogleMarkerMock(),
-				InfoWindow: vi.fn(function InfoWindow() {
-					this.open = vi.fn();
-					this.close = vi.fn();
-				}),
+				InfoWindow: makeGoogleInfoWindowMock(),
 				OverlayView: vi.fn(function OverlayView() {
 					this.setMap = vi.fn();
 					this.getPanes = vi.fn(() => ({
@@ -440,6 +546,42 @@ describe('setBasemapDimmed / setTheme composition', () => {
 		expect(lastStyles).toHaveLength(base.length + 1);
 		expect(lastStyles.slice(0, base.length)).toEqual(base);
 		expect(lastStyles.at(-1).stylers.some((v) => 'saturation' in v)).toBe(true);
+	});
+
+	test('refreshes the rendered vehicle SVG in both theme directions', async () => {
+		const provider = makeProvider();
+		provider.map = { setOptions: vi.fn() };
+		setupGoogleMaps(makeGoogleMarkerMock());
+		const marker = {
+			vehicleIconOptions: {
+				orientation: 90,
+				color: '#dddddd',
+				routeType: 3,
+				isHighlighted: true
+			},
+			setIcon: vi.fn()
+		};
+		provider.vehicleMarkers = [marker];
+
+		const actual = await vi.importActual('$lib/MapHelpers/generateVehicleIcon');
+		createVehicleIconSvg.mockImplementation(actual.createVehicleIconSvg);
+		try {
+			for (const theme of ['dark', 'light']) {
+				provider.setTheme(theme);
+				const url = marker.setIcon.mock.calls.at(-1)[0].url;
+				const svg = new DOMParser().parseFromString(
+					decodeURIComponent(url.split(',')[1]),
+					'image/svg+xml'
+				);
+				expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
+				expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
+					theme === 'dark' ? '#ffffff' : '#000000'
+				);
+				expect(svg.querySelector('filter')).not.toBeNull();
+			}
+		} finally {
+			createVehicleIconSvg.mockImplementation(() => '<svg></svg>');
+		}
 	});
 });
 
@@ -722,5 +864,89 @@ describe('fitToPolylines padding', () => {
 		await provider.fitToPolylines({ padding });
 
 		expect(fitBounds).toHaveBeenCalledWith(expect.any(Object), padding);
+	});
+});
+
+describe('polygons', () => {
+	let provider;
+	beforeEach(() => {
+		global.google = {
+			maps: {
+				Polygon: vi.fn(function GooglePolygon(options) {
+					this.options = options;
+					this.setOptions = vi.fn();
+					this.setMap = vi.fn();
+					this.addListener = vi.fn();
+				}),
+				LatLngBounds: vi.fn(function GoogleLatLngBounds(sw, ne) {
+					this.sw = sw;
+					this.ne = ne;
+				})
+			}
+		};
+		provider = new GoogleMapProvider('key', vi.fn());
+		provider.map = { fitBounds: vi.fn() };
+	});
+	const outer = square(-77.1, 38.8, -77.0, 38.9);
+	// Wound opposite to square()'s counter-clockwise ring, as a GeoJSON hole is.
+	const hole = square(-77.06, 38.84, -77.04, 38.86).coordinates[0].reverse();
+	const geometry = { ...outer, coordinates: [...outer.coordinates, hole] };
+
+	test('draws exterior and hole paths with opposite winding below the routes', () => {
+		const polygon = provider.createPolygon(geometry, {
+			color: '#78aa36',
+			fillOpacity: 0.2,
+			weight: 2,
+			opacity: 1
+		});
+		const { paths, zIndex, clickable } = polygon.options;
+		expect(paths).toHaveLength(2);
+		const clockwise = (path) => isClockwise(path.map(({ lat, lng }) => [lng, lat]));
+		expect(clockwise(paths[0])).not.toBe(clockwise(paths[1]));
+		expect(zIndex).toBeLessThan(10);
+		expect(clickable).toBe(false);
+	});
+
+	test('clearAllPolylines leaves polygons; clearAllPolygons removes them and halos', () => {
+		const polygon = provider.createPolygon(geometry, {
+			color: '#000000',
+			halo: { weight: 10, opacity: 0.25 }
+		});
+		provider.clearAllPolylines();
+		expect(polygon.setMap).not.toHaveBeenCalledWith(null);
+		provider.clearAllPolygons();
+		expect(polygon.setMap).toHaveBeenCalledWith(null);
+		expect(polygon._halo.setMap).toHaveBeenCalledWith(null);
+	});
+
+	test('an interactive polygon registers its click handler', () => {
+		const onClick = vi.fn();
+		const polygon = provider.createPolygon(geometry, { color: '#000', interactive: true, onClick });
+		expect(polygon.options.clickable).toBe(true);
+		polygon.addListener.mock.calls[0][1]();
+		expect(polygon.addListener).toHaveBeenCalledWith('click', expect.any(Function));
+		expect(onClick).toHaveBeenCalled();
+	});
+
+	test('a non-interactive polygon registers no click listener', () => {
+		const polygon = provider.createPolygon(geometry, { color: '#000', onClick: vi.fn() });
+		expect(polygon.addListener).not.toHaveBeenCalled();
+	});
+
+	test('fitToBounds passes padding through', () => {
+		provider.fitToBounds({ north: 38.9, south: 38.8, east: -77.0, west: -77.1 }, { padding: 40 });
+		expect(provider.map.fitBounds).toHaveBeenCalledWith(expect.anything(), 40);
+	});
+});
+
+describe('getBoundingBox', () => {
+	test('returns null before the map has rendered its bounds', () => {
+		const provider = new GoogleMapProvider('key', vi.fn());
+		provider.map = { getBounds: () => undefined };
+		expect(provider.getBoundingBox()).toBeNull();
+	});
+
+	test('returns null without a map', () => {
+		expect(new GoogleMapProvider('key', vi.fn()).getBoundingBox()).toBeNull();
 	});
 });

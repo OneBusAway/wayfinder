@@ -1,89 +1,155 @@
-<script>
-	import { t } from 'svelte-i18n';
+<script lang="ts">
+	import { Button } from '$components/ui/button';
+	import * as ButtonGroup from '$components/ui/button-group';
+	import * as InputGroup from '$components/ui/input-group';
+	import { ArrowRight, LoaderCircle, Search, X } from '@lucide/svelte';
+	import type { FormEventHandler } from 'svelte/elements';
+	import type { SearchResults } from '$lib/types';
 	import analytics from '$lib/Insights';
+	import { t } from 'svelte-i18n';
+	import { onDestroy } from 'svelte';
+	import { notifications } from '$stores/notificationStore';
 
-	/**
-	 * @typedef {Object} Props
-	 * @property {string} [value]
-	 */
+	interface Props {
+		handleSearchResults: (results: SearchResults) => void;
+		value?: string | null;
+	}
 
-	/** @type {Props} */
-	let { value = $bindable(''), handleSearchResults } = $props();
+	let { handleSearchResults, value = $bindable('') }: Props = $props();
 
-	async function handleSearch() {
+	// Id of the toast this field raised, so it only ever clears its own.
+	let notificationId: number | null = null;
+	let inputRef = $state<HTMLInputElement | null>(null);
+	// The search in flight, so clearing, a newer search or unmounting can cancel
+	// it instead of leaving /api/oba/search to finish a request nobody will read.
+	let searchController: AbortController | null = null;
+	// The query of the search in flight, or null when none is running.
+	let searchingFor = $state<string | null>(null);
+	let isSearching = $derived(searchingFor !== null);
+	// Submitting the query that is already in flight is ignored; an edited query
+	// replaces the search instead, so old results never sit under new text.
+	let isRepeatSubmit = $derived(isSearching && (value || '').trim() === searchingFor);
+
+	async function handleSearch(query: string) {
+		notifications.dismiss(notificationId);
+		notificationId = null;
+
+		searchController?.abort();
+		const controller = new AbortController();
+		searchController = controller;
+		searchingFor = query;
 		try {
-			const trimmedValue = (value || '').trim();
-			const response = await fetch(`/api/oba/search?query=${encodeURIComponent(trimmedValue)}`);
+			const response = await fetch(`/api/oba/search?query=${encodeURIComponent(query)}`, {
+				signal: controller.signal
+			});
+			// A failed search answers with an error body, not results.
+			if (!response.ok) {
+				throw new Error(`Search request failed with status ${response.status}`);
+			}
 			const results = await response.json();
+			// The body can finish arriving just as the search is cancelled.
+			if (controller.signal.aborted) return;
 
 			handleSearchResults(results);
-			analytics.reportSearchQuery(trimmedValue);
+			analytics.reportSearchQuery(query);
 		} catch (error) {
+			// A cancelled search is not a failed one, so it raises no toast.
+			if (controller.signal.aborted) return;
 			console.error('Error fetching search results:', error);
+			notificationId = notifications.show({
+				message: $t('notifications.search_failed'),
+				variant: 'error',
+				// Retry the query that failed, even if the field has been edited since.
+				onRetry: () => handleSearch(query)
+			});
+		} finally {
+			if (searchController === controller) {
+				searchController = null;
+				searchingFor = null;
+			}
 		}
 	}
 
-	const onHandleSearch = (event) => {
-		const trimmedValue = (value || '').trim();
-		if (!trimmedValue) {
-			return;
-		}
-		if (event.key === 'Enter' || typeof event.key === 'undefined') {
-			handleSearch();
+	function cancelSearch() {
+		searchController?.abort();
+		searchController = null;
+		searchingFor = null;
+	}
+
+	onDestroy(() => {
+		searchController?.abort();
+		notifications.dismiss(notificationId);
+	});
+
+	function onHandleSearch(event: SubmitEvent) {
+		event.preventDefault();
+		const query = (value || '').trim();
+		if (!query || isRepeatSubmit) return;
+		handleSearch(query);
+	}
+
+	// Clearing only empties the field: results already on screen stay until the
+	// rider uses "Clear results", as on most search pages.
+	function handleClear() {
+		// A search in flight is for the text being cleared, so cancel it.
+		cancelSearch();
+		notifications.dismiss(notificationId);
+		notificationId = null;
+		value = '';
+		// Clearing removes the clear button, so move focus back to the field rather
+		// than letting it fall to the document.
+		inputRef?.focus();
+	}
+
+	// Erasing every character is the same as the clear button.
+	const handleInput: FormEventHandler<HTMLInputElement> = function handleInput(event) {
+		if (event.currentTarget.value === '') {
+			handleClear();
 		}
 	};
 </script>
 
-<div>
-	<label for="search" class="sr-only">{$t('search.search')}</label>
-	<div class="mt-2 flex rounded-md shadow-sm">
-		<div class="relative flex flex-grow items-stretch focus-within:z-10">
-			<div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-				<svg
-					class="h-4 w-4 text-gray-500 dark:text-gray-400"
-					aria-hidden="true"
-					xmlns="http://www.w3.org/2000/svg"
-					fill="none"
-					viewBox="0 0 20 20"
-				>
-					<path
-						stroke="currentColor"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						stroke-width="2"
-						d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"
-					/>
-				</svg>
-			</div>
-			<input
-				type="text"
-				name="search"
-				id="search"
-				class="block w-full rounded-none rounded-l-md border-0 py-1.5 pl-10 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6"
+<form class="pt-1" onsubmit={onHandleSearch}>
+	<label for="query" class="sr-only">{$t('search.search')}</label>
+	<ButtonGroup.Root class="w-full">
+		<InputGroup.Root class="bg-background">
+			<InputGroup.Input
+				id="query"
+				name="query"
 				placeholder={$t('search.placeholder')}
+				bind:ref={inputRef}
 				bind:value
-				onkeydown={onHandleSearch}
+				oninput={handleInput}
 			/>
-		</div>
-		<button
-			type="button"
-			onclick={onHandleSearch}
+			<InputGroup.Addon>
+				<Search />
+			</InputGroup.Addon>
+			{#if value}
+				<InputGroup.Addon align="inline-end">
+					<InputGroup.Button aria-label={$t('search.clear')} onclick={handleClear} size="icon-sm">
+						<X />
+					</InputGroup.Button>
+				</InputGroup.Addon>
+			{/if}
+		</InputGroup.Root>
+		<!-- While the unchanged query is in flight the button is aria-disabled rather
+		     than disabled: a disabled button drops keyboard focus to the document, and
+		     onHandleSearch already ignores that repeat submit. -->
+		<Button
+			aria-busy={isSearching}
+			aria-disabled={isRepeatSubmit}
+			class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 			disabled={!(value || '').trim()}
-			class="rotate-rtl relative -ml-px inline-flex items-center gap-x-1.5 rounded-r-md px-3 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed dark:text-gray-300 dark:hover:text-gray-900"
+			type="submit"
+			variant="outline"
 		>
-			<svg
-				xmlns="http://www.w3.org/2000/svg"
-				viewBox="0 0 20 20"
-				fill="currentColor"
-				class="size-5"
-			>
-				<path
-					fill-rule="evenodd"
-					d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z"
-					clip-rule="evenodd"
-				/>
-			</svg>
-			<span class="sr-only"> {$t('search.search')} </span>
-		</button>
-	</div>
-</div>
+			{#if isSearching}
+				<LoaderCircle class="size-4 animate-spin" />
+				<span class="sr-only">{$t('loading')}</span>
+			{:else}
+				<ArrowRight class="rotate-rtl" />
+				<span class="sr-only">{$t('search.search')}</span>
+			{/if}
+		</Button>
+	</ButtonGroup.Root>
+</form>

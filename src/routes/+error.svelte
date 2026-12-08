@@ -1,31 +1,30 @@
-<script>
+<script lang="ts">
+	import { Button } from '$components/ui/button';
 	import { page } from '$app/stores';
 	import { _ } from 'svelte-i18n';
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
-	import {
-		faMap,
-		faBan,
-		faTriangleExclamation,
-		faCircleExclamation,
-		faHome,
-		faArrowLeft
-	} from '@fortawesome/free-solid-svg-icons';
+	import { ArrowLeft, Ban, CircleAlert, House, Map, TriangleAlert } from '@lucide/svelte';
 
 	const status = $derived($page.status);
 	const errorMessage = $derived($page.error?.message || '');
 
 	const errorKey = $derived(
-		status === 404 ? '404' : status === 403 ? '403' : status === 500 ? '500' : 'generic'
+		status === 404
+			? '404'
+			: status === 403
+				? '403'
+				: status === 500 || status === 502
+					? '500'
+					: 'generic'
 	);
 
 	const icons = {
-		404: faMap,
-		403: faBan,
-		500: faTriangleExclamation,
-		generic: faCircleExclamation
+		404: Map,
+		403: Ban,
+		500: TriangleAlert,
+		generic: CircleAlert
 	};
 
-	const icon = $derived(icons[errorKey] || icons.generic);
+	const Icon = $derived(icons[errorKey] || icons.generic);
 
 	// Hardcoded fallback titles for when i18n isn't initialized yet.
 	// NOTE: These English fallbacks duplicate the "error" block in src/locales/en.json.
@@ -45,7 +44,7 @@
 	};
 
 	// Safe wrapper for $_() that catches i18n initialization errors
-	function safeTranslate(key, fallback) {
+	function safeTranslate(key: string, fallback: string) {
 		try {
 			const tFn = $_;
 			if (typeof tFn === 'function') {
@@ -54,7 +53,10 @@
 			}
 			return fallback;
 		} catch (e) {
-			console.warn(`[i18n fallback] Error translating ${key}:`, e.message);
+			console.warn(
+				`[i18n fallback] Error translating ${key}:`,
+				e instanceof Error ? e.message : ''
+			);
 			return fallback;
 		}
 	}
@@ -77,11 +79,11 @@
 >
 	<div class="flex flex-col items-center px-6 py-12 text-center">
 		<div class="mb-6 flex items-center justify-center">
-			<FontAwesomeIcon {icon} class="text-4xl text-brand-accent dark:text-brand" />
+			<Icon class="h-10 w-10 text-brand-accent dark:text-brand" />
 		</div>
 
 		<p
-			class="mb-2 bg-gradient-to-br from-brand to-brand-accent bg-clip-text text-7xl font-extrabold tracking-tighter text-transparent"
+			class="mb-2 bg-linear-to-br from-brand to-brand-accent bg-clip-text text-7xl font-extrabold tracking-tighter text-transparent"
 			id="error-status-code"
 		>
 			{status}
@@ -107,12 +109,15 @@
 			</p>
 		{/if}
 
-		<div class="flex gap-3">
-			<a href="/" class="button--primary inline-flex items-center gap-2" id="error-go-home">
-				<FontAwesomeIcon icon={faHome} class="text-sm" />
+		<div class="flex flex-wrap justify-center gap-3">
+			<!-- FIXME: navigation path not built with resolve() -->
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+			<Button href="/" id="error-go-home">
+				<House class="h-4 w-4" />
 				{goHomeText}
-			</a>
-			<button
+			</Button>
+			<Button
+				id="error-go-back"
 				onclick={() => {
 					if (history.length > 1) {
 						history.back();
@@ -120,12 +125,11 @@
 						window.location.href = '/';
 					}
 				}}
-				class="button inline-flex items-center gap-2 dark:bg-gray-800 dark:text-gray-300 dark:ring-gray-700 dark:hover:bg-gray-700"
-				id="error-go-back"
+				variant="outline"
 			>
-				<FontAwesomeIcon icon={faArrowLeft} class="text-sm" />
+				<ArrowLeft class="rotate-rtl h-4 w-4" />
 				{goBackText}
-			</button>
+			</Button>
 		</div>
 	</div>
 </div>

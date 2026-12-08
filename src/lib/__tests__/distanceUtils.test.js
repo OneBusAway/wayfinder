@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	detectDistanceUnit,
@@ -37,6 +38,16 @@ describe('distanceUtils', () => {
 
 		it('returns imperial for en-US variant locale', () => {
 			global.navigator = { language: 'en-US-x-custom' };
+			expect(detectDistanceUnit()).toBe(UNIT_IMPERIAL);
+		});
+
+		it('returns imperial for a non-English US locale', () => {
+			global.navigator = { language: 'es-US' };
+			expect(detectDistanceUnit()).toBe(UNIT_IMPERIAL);
+		});
+
+		it('returns imperial for a lowercase en-us locale', () => {
+			global.navigator = { language: 'en-us' };
 			expect(detectDistanceUnit()).toBe(UNIT_IMPERIAL);
 		});
 
@@ -126,6 +137,7 @@ describe('distanceUtils', () => {
 
 			it('formats distances 1000m+ in kilometers', () => {
 				expect(formatDistance(1000, UNIT_METRIC, mockTranslator)).toBe('1 km');
+				expect(formatDistance(999.5, UNIT_METRIC, mockTranslator)).toBe('1 km');
 				expect(formatDistance(1500, UNIT_METRIC, mockTranslator)).toBe('1.5 km');
 				expect(formatDistance(2340, UNIT_METRIC, mockTranslator)).toBe('2.3 km');
 				expect(formatDistance(5000, UNIT_METRIC, mockTranslator)).toBe('5 km');
@@ -294,6 +306,7 @@ describe('distanceUtils', () => {
 			// Unknown metric value
 			expect(formatWalkDistanceLabel(1609, UNIT_METRIC)).toBe('1.6 km');
 			expect(formatWalkDistanceLabel(750, UNIT_METRIC)).toBe('750 m');
+			expect(formatWalkDistanceLabel(999.5, UNIT_METRIC)).toBe('1 km');
 		});
 	});
 });

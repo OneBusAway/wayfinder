@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import {
 	faBus,
 	faFerry,
@@ -33,6 +34,13 @@ const routePriorities = [
 	RouteType.UNKNOWN
 ];
 
+/**
+ * Font Awesome icon for a GTFS route type (stop markers, search results, favorites).
+ * Transit modes use filled FA glyphs rather than Lucide outlines because they
+ * stay legible at map-marker size. See #643.
+ * @param {number} routeType
+ * @returns {import('@fortawesome/fontawesome-svg-core').IconDefinition}
+ */
 const prioritizedRouteTypeForDisplay = (routeType) => {
 	switch (routeType) {
 		case RouteType.FERRY:

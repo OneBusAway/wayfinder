@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 /**
  * Converts from OBA orientation to direction.
  *
@@ -20,10 +21,21 @@ export function toDirection(orientation) {
 	return Math.abs(direction);
 }
 
+export function isValidCoordinate(lat, lon) {
+	return (
+		Number.isFinite(lat) &&
+		Number.isFinite(lon) &&
+		lat >= -90 &&
+		lat <= 90 &&
+		lon >= -180 &&
+		lon <= 180
+	);
+}
+
 /**
  * calculate midpoint of a list of stops so we can show the route on the map
- * @param {Array} stops - List of stops with {lat, lon}
- * @returns {Object} Midpoint with {lat, lon}
+ * @param {Array<{lat: number, lon: number}>} stops - List of stops
+ * @returns {{lat: number, lon: number} | null} Midpoint with {lat, lon}, or null if there are no stops or invalid coordinates
  */
 export function calculateMidpoint(stops) {
 	// return null if stops is null or empty
@@ -35,8 +47,15 @@ export function calculateMidpoint(stops) {
 	let totalLon = 0;
 
 	for (const stop of stops) {
-		totalLat += stop.lat;
-		totalLon += stop.lon;
+		const lat = stop?.lat;
+		const lon = stop?.lon;
+
+		if (!isValidCoordinate(lat, lon)) {
+			return null;
+		}
+
+		totalLat += lat;
+		totalLon += lon;
 	}
 
 	const midpointLat = totalLat / stops.length;
@@ -52,9 +71,13 @@ export function calculateMidpoint(stops) {
  * @param {number} lon1 - Longitude of the first location in degrees.
  * @param {number} lat2 - Latitude of the second location in degrees.
  * @param {number} lon2 - Longitude of the second location in degrees.
- * @returns {number} The distance between the two points in kilometers.
+ * @returns {number | null} The distance between the two points in kilometers, or null if any coordinate is invalid.
  */
 export function calcDistanceBetweenTwoPoints(lat1, lon1, lat2, lon2) {
+	if (!isValidCoordinate(lat1, lon1) || !isValidCoordinate(lat2, lon2)) {
+		return null;
+	}
+
 	const earthRadiusKm = 6371; // Earth's radius in kilometers
 	const deltaLat = toRadians(lat2 - lat1);
 	const deltaLon = toRadians(lon2 - lon1);
@@ -80,12 +103,14 @@ function toRadians(degrees) {
 }
 
 /**
- * Calculate bounding box from OBA agencies-with-coverage response
- * @param {Array} agencies - List of agencies from OBA API with {lat, lon, latSpan, lonSpan}
- * @returns {Object} Bounds object {north, south, east, west} or null if no valid agencies
+ * Calculate bounding box from OBA agencies-with-coverage response.
+ * Latitude and longitude of 0 are valid (equator and prime meridian). An agency
+ * is skipped only when a field is missing or not a finite number.
+ * @param {Array<{lat: number, lon: number, latSpan: number, lonSpan: number}> | null | undefined} agencies
+ * @returns {{north: number, south: number, east: number, west: number} | null} Bounds, or null if no agency has finite coordinates
  */
 export function calculateBoundsFromAgencies(agencies) {
-	if (!agencies || agencies.length === 0) {
+	if (!Array.isArray(agencies) || agencies.length === 0) {
 		return null;
 	}
 
@@ -93,18 +118,36 @@ export function calculateBoundsFromAgencies(agencies) {
 	let south = Infinity;
 	let east = -Infinity;
 	let west = Infinity;
+	let included = 0;
 
-	agencies.forEach((agency) => {
-		if (agency.lat && agency.lon && agency.latSpan && agency.lonSpan) {
-			const halfLatSpan = agency.latSpan / 2;
-			const halfLonSpan = agency.lonSpan / 2;
+	for (const agency of agencies) {
+		const lat = agency?.lat;
+		const lon = agency?.lon;
+		const latSpan = agency?.latSpan;
+		const lonSpan = agency?.lonSpan;
 
-			north = Math.max(north, agency.lat + halfLatSpan);
-			south = Math.min(south, agency.lat - halfLatSpan);
-			east = Math.max(east, agency.lon + halfLonSpan);
-			west = Math.min(west, agency.lon - halfLonSpan);
+		if (
+			!Number.isFinite(lat) ||
+			!Number.isFinite(lon) ||
+			!Number.isFinite(latSpan) ||
+			!Number.isFinite(lonSpan)
+		) {
+			continue;
 		}
-	});
+
+		const halfLatSpan = latSpan / 2;
+		const halfLonSpan = lonSpan / 2;
+
+		north = Math.max(north, lat + halfLatSpan);
+		south = Math.min(south, lat - halfLatSpan);
+		east = Math.max(east, lon + halfLonSpan);
+		west = Math.min(west, lon - halfLonSpan);
+		included += 1;
+	}
+
+	if (included === 0) {
+		return null;
+	}
 
 	return { north, south, east, west };
 }

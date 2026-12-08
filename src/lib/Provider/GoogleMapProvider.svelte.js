@@ -1,4 +1,6 @@
+/* eslint-disable no-restricted-syntax */
 import { loadGoogleMapsLibrary, createMap, nightModeStyles } from '$lib/googleMaps';
+import './../../assets/styles/google-map.css';
 import StopMarker from '$components/map/StopMarker.svelte';
 import { faBus } from '@fortawesome/free-solid-svg-icons';
 import {
@@ -18,6 +20,7 @@ import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte
 import { mount, unmount } from 'svelte';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
+import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 
 // Google orders polylines by zIndex rather than by pane. Same contract as the
 // OSM panes: every casing below every colored stroke, promoted above its peers.
@@ -27,23 +30,33 @@ const ROUTE_LAYER_Z_INDEX = {
 	[ROUTE_PANE.PROMOTED]: 30
 };
 
+// Zones draw under every route casing (10) so routes stay legible over them.
+const ZONE_Z_INDEX = 5;
+
 export default class GoogleMapProvider {
 	constructor(apiKey, handleStopMarkerSelect) {
 		this.apiKey = apiKey;
 		this.map = null;
 		this.globalInfoWindow = null;
 		this.popupContentComponent = null;
+		// bookkeeping, not read reactively
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.stopsMap = new Map();
 		this.stopMarkers = [];
 		// Route-drawn stop markers (addStopRouteMarker), keyed by stop id. Kept
 		// separate from markersMap so drawing a route never clobbers the reactive
 		// props handle addMarker put there for the same stop — see openStopMarker
 		// for the anchor-resolution fallback this implies.
+		// bookkeeping, not read reactively
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.routeStopMarkers = new Map();
 		this.vehicleMarkers = [];
+		// bookkeeping, not read reactively
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.markersMap = new Map();
 		this.handleStopMarkerSelect = handleStopMarkerSelect;
 		this.polylines = []; // Track all polylines for easy cleanup
+		this.polygons = []; // On-demand zones, kept apart from polylines
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
 		this.routeLabelsVisible = false;
 		this.contextMenuInfoWindow = null;
@@ -76,6 +89,9 @@ export default class GoogleMapProvider {
 			lat: options.lat,
 			lng: options.lng
 		});
+		// Keep createPolyline synchronous across providers. The geometry library is
+		// the only Google constructor it needs after map initialization.
+		await window.google.maps.importLibrary('geometry');
 
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.addListener('zoom_changed', () => {
@@ -119,6 +135,7 @@ export default class GoogleMapProvider {
 				icon: icon,
 				onClick: options.onClick,
 				isHighlighted: options.isHighlighted ?? false,
+				isInteractive: options.isInteractive,
 				showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 				emphasis: options.emphasis ?? 'full',
 				dotColor: options.dotColor ?? null
@@ -257,7 +274,7 @@ export default class GoogleMapProvider {
 		this.popupContentComponent = mount(PopupContent, {
 			target: popupContainer,
 			props: {
-				stopName: stop.name,
+				stop,
 				arrivalTime: stopTime ? stopTime.arrivalTime : null,
 				handleStopMarkerSelect: () => this.handleStopMarkerSelect(stop)
 			}
@@ -283,7 +300,7 @@ export default class GoogleMapProvider {
 			this.popupContentComponent = mount(PopupContent, {
 				target: popupContainer,
 				props: {
-					stopName: stop.name,
+					stop,
 					arrivalTime: arrivalTime,
 					handleStopMarkerSelect: () => this.handleStopMarkerSelect(stop)
 				}
@@ -411,7 +428,8 @@ export default class GoogleMapProvider {
 			vehicle?.orientation,
 			color,
 			routeType,
-			isHighlighted
+			isHighlighted,
+			this._darkTheme
 		);
 		const icon = {
 			url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(vehicleIconSvg)}`,
@@ -427,10 +445,33 @@ export default class GoogleMapProvider {
 		});
 
 		this.vehicleMarkers.push(marker);
+		marker.vehicleIconOptions = {
+			orientation: vehicle?.orientation,
+			color,
+			routeType,
+			isHighlighted
+		};
 
 		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
 
 		marker.vehicleData = vehicleData;
+
+		marker.popupComponent = null;
+		marker.infoWindow = new google.maps.InfoWindow();
+
+		// Mount on open and unmount on close, as the Leaflet provider does. The
+		// popup runs a timer while mounted, so an instance per marker would keep
+		// ticking for every vehicle ever drawn.
+		marker.addListener('click', () => this._openVehiclePopup(marker));
+		for (const event of ['closeclick', 'close']) {
+			marker.infoWindow.addListener?.(event, () => this._unmountVehiclePopup(marker));
+		}
+
+		return marker;
+	}
+
+	_openVehiclePopup(marker) {
+		this._unmountVehiclePopup(marker);
 
 		const popupContainer = document.createElement('div');
 		marker.popupComponent = mount(VehiclePopupContent, {
@@ -438,15 +479,15 @@ export default class GoogleMapProvider {
 			props: marker.vehicleData
 		});
 
-		marker.infoWindow = new google.maps.InfoWindow({
-			content: popupContainer
-		});
+		marker.infoWindow.setContent(popupContainer);
+		marker.infoWindow.open(this.map, marker);
+	}
 
-		marker.addListener('click', () => {
-			marker.infoWindow.open(this.map, marker);
-		});
+	_unmountVehiclePopup(marker) {
+		if (!marker) return;
 
-		return marker;
+		if (marker.popupComponent) unmount(marker.popupComponent);
+		marker.popupComponent = null;
 	}
 
 	updateVehicleMarker(
@@ -473,17 +514,13 @@ export default class GoogleMapProvider {
 			color = COLORS.VEHICLE_REAL_TIME_OFF;
 		}
 
-		const updatedIcon = createVehicleIconSvg(
-			vehicleStatus.orientation,
+		marker.vehicleIconOptions = {
+			orientation: vehicleStatus.orientation,
 			color,
 			routeType,
 			isHighlighted
-		);
-		marker.setIcon({
-			url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(updatedIcon)}`,
-			scaledSize: new google.maps.Size(iconWidth, iconHeight),
-			anchor: new google.maps.Point(iconWidth / 2, iconHeight / 2)
-		});
+		};
+		this._setVehicleMarkerIcon(marker);
 		marker.setZIndex(isHighlighted ? 2000 : 1000);
 
 		Object.assign(
@@ -492,10 +529,36 @@ export default class GoogleMapProvider {
 		);
 	}
 
+	_setVehicleMarkerIcon(marker) {
+		const { orientation, color, routeType, isHighlighted } = marker.vehicleIconOptions;
+		const vehicleIconSvg = createVehicleIconSvg(
+			orientation,
+			color,
+			routeType,
+			isHighlighted,
+			this._darkTheme
+		);
+		marker.setIcon({
+			url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(vehicleIconSvg)}`,
+			scaledSize: new google.maps.Size(iconWidth, iconHeight),
+			anchor: new google.maps.Point(iconWidth / 2, iconHeight / 2)
+		});
+	}
+
+	_refreshVehicleMarkerIcons() {
+		for (const marker of this.vehicleMarkers) {
+			if (marker.vehicleIconOptions) {
+				this._setVehicleMarkerIcon(marker);
+			}
+		}
+	}
+
 	removeVehicleMarker(marker) {
 		if (!marker) return;
 
 		cancelMarkerAnimation(marker);
+		marker.infoWindow?.close();
+		this._unmountVehiclePopup(marker);
 		marker.setMap(null);
 
 		const index = this.vehicleMarkers.indexOf(marker);
@@ -509,6 +572,8 @@ export default class GoogleMapProvider {
 
 		for (const marker of this.vehicleMarkers) {
 			cancelMarkerAnimation(marker);
+			marker.infoWindow?.close();
+			this._unmountVehiclePopup(marker);
 			marker.setMap(null);
 		}
 		this.vehicleMarkers = [];
@@ -586,6 +651,7 @@ export default class GoogleMapProvider {
 	setTheme(theme) {
 		this._darkTheme = theme === 'dark';
 		this._applyStyles();
+		this._refreshVehicleMarkerIcons();
 	}
 
 	setBasemapDimmed(dimmed) {
@@ -674,21 +740,16 @@ export default class GoogleMapProvider {
 	 * Creates a polyline from an encoded shape, returning `null` when the shape
 	 * can't be decoded (uniform with the OSM provider).
 	 *
-	 * Contract note: this method is async — it returns a `Promise<Polyline|null>`
-	 * because it lazy-loads the Google geometry library — whereas the OSM
-	 * provider's createPolyline is synchronous (`Polyline|null`). Callers that
-	 * need provider-agnostic behavior should `await` the result and guard
-	 * against `null`.
+	 * The geometry library is loaded in initMap(), so this returns a synchronous
+	 * `Polyline|null` handle like the other providers.
 	 */
-	async createPolyline(shape, options = {}) {
+	createPolyline(shape, options = {}) {
 		// Backward compat: old callers pass a boolean as the second arg
 		if (typeof options === 'boolean') {
 			options = { withArrow: options };
 		}
 
 		const withArrow = options.withArrow !== undefined ? options.withArrow : true;
-
-		await window.google.maps.importLibrary('geometry');
 
 		let decodedPath;
 		try {
@@ -787,6 +848,17 @@ export default class GoogleMapProvider {
 		return polyline;
 	}
 
+	// Recolor in place so a theme switch preserves the camera, casing and reveal.
+	setPolylineColor(polyline, color) {
+		if (!polyline) return;
+		const icons = (polyline.get('icons') || []).map((entry) => {
+			const isArrow = entry.icon.path === google.maps.SymbolPath.FORWARD_CLOSED_ARROW;
+			const iconColor = isArrow ? polylineArrowColor(color) : color || COLORS.POLYLINE;
+			return { ...entry, icon: { ...entry.icon, strokeColor: iconColor, fillColor: iconColor } };
+		});
+		polyline.setOptions({ strokeColor: color || COLORS.POLYLINE, icons });
+	}
+
 	/**
 	 * Moves an already-drawn polyline to a different stacking layer — used to
 	 * promote the expanded arrival's route above its peers. Uniform in intent
@@ -835,6 +907,90 @@ export default class GoogleMapProvider {
 		});
 
 		this.polylines = [];
+	}
+
+	/**
+	 * Draws an on-demand zone. Google fills by winding, so exteriors are made
+	 * counter-clockwise and holes clockwise.
+	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
+	 * @param {{ color?: string, fillOpacity?: number, weight?: number, opacity?: number, halo?: { weight: number, opacity: number } | null, interactive?: boolean, onClick?: () => void }} style
+	 */
+	createPolygon(geometry, style = {}) {
+		if (!this.map || !window.google?.maps) return null;
+		const paths = polygonsOf(geometry).flatMap((rings) =>
+			rings.map((ring, index) => orientRing(ring, index !== 0).map(([lng, lat]) => ({ lat, lng })))
+		);
+		if (!paths.length) return null;
+
+		const halo = style.halo
+			? new google.maps.Polygon({
+					paths,
+					...this._zoneHaloOptions(style),
+					clickable: false,
+					zIndex: ZONE_Z_INDEX - 1,
+					map: this.map
+				})
+			: null;
+		const polygon = new google.maps.Polygon({
+			paths,
+			...this._zoneOptions(style),
+			clickable: Boolean(style.interactive),
+			zIndex: ZONE_Z_INDEX,
+			map: this.map
+		});
+		polygon._halo = halo;
+		if (style.interactive && style.onClick) polygon.addListener('click', () => style.onClick());
+		this.polygons.push(polygon);
+		return polygon;
+	}
+
+	_zoneOptions(style) {
+		return {
+			strokeColor: style.color,
+			strokeOpacity: style.opacity ?? 1,
+			strokeWeight: style.weight ?? 2,
+			fillColor: style.color,
+			fillOpacity: style.fillOpacity ?? 0.2
+		};
+	}
+
+	_zoneHaloOptions(style) {
+		return {
+			strokeColor: style.color,
+			strokeOpacity: style.halo.opacity,
+			strokeWeight: style.halo.weight,
+			fillOpacity: 0
+		};
+	}
+
+	setPolygonStyle(polygon, style) {
+		if (!polygon) return;
+		polygon.setOptions(this._zoneOptions(style));
+		if (polygon._halo && style.halo) polygon._halo.setOptions(this._zoneHaloOptions(style));
+	}
+
+	removePolygon(polygon) {
+		if (!polygon) return;
+		polygon._halo?.setMap(null);
+		polygon.setMap(null);
+		this.polygons = this.polygons.filter((item) => item !== polygon);
+	}
+
+	clearAllPolygons() {
+		for (const polygon of [...this.polygons]) this.removePolygon(polygon);
+	}
+
+	/**
+	 * @param {{ north: number, south: number, east: number, west: number }} bounds
+	 * @param {{ padding?: number | { top?: number, right?: number, bottom?: number, left?: number } }} [options]
+	 */
+	fitToBounds(bounds, options = {}) {
+		if (!this.map || !window.google?.maps) return;
+		const latLngBounds = new google.maps.LatLngBounds(
+			{ lat: bounds.south, lng: bounds.west },
+			{ lat: bounds.north, lng: bounds.east }
+		);
+		this.map.fitBounds(latLngBounds, options.padding ?? 48);
 	}
 
 	/**
@@ -982,7 +1138,9 @@ export default class GoogleMapProvider {
 	}
 
 	getBoundingBox() {
-		const bounds = this.map.getBounds();
+		// Undefined until the map has rendered once; callers treat null as "no extent yet".
+		const bounds = this.map?.getBounds();
+		if (!bounds) return null;
 		const ne = bounds.getNorthEast();
 		const sw = bounds.getSouthWest();
 		return {
@@ -991,5 +1149,23 @@ export default class GoogleMapProvider {
 			south: sw.lat(),
 			west: sw.lng()
 		};
+	}
+
+	destroy() {
+		if (!this.map) return;
+		this.clearAllStopMarkers();
+		this.removeStopMarkers();
+		this.clearVehicleMarkers();
+		this.clearAllPolylines();
+		this.clearAllPolygons();
+		this.removeUserLocationMarker();
+		this.cleanupInfoWindow();
+		this.closeContextMenu();
+		if (this.contextMenuComponent) unmount(this.contextMenuComponent);
+		if (this.popupContentComponent) unmount(this.popupContentComponent);
+		if (window.google?.maps?.event?.clearInstanceListeners) {
+			window.google.maps.event.clearInstanceListeners(this.map);
+		}
+		this.map = null;
 	}
 }

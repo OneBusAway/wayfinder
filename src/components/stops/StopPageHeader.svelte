@@ -1,72 +1,126 @@
-<script>
-	import { faMapMarkerAlt, faArrowLeft, faMap } from '@fortawesome/free-solid-svg-icons';
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
+<script lang="ts">
+	import { ArrowLeft, Map } from '@lucide/svelte';
 	import CompassArrow from '$components/controls/CompassArrow.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
+	import RoutePill from '$components/map/RoutePill.svelte';
 	import TabContainer from '$components/tabs/TabContainer.svelte';
 	import TabLink from '$components/tabs/TabLink.svelte';
 	import { page } from '$app/stores';
-
 	import { t, isLoading } from 'svelte-i18n';
-	import { removeAgencyPrefix, directionLabel } from '$lib/utils';
+	import { removeAgencyPrefix, stopSubtitle } from '$lib/utils';
+	import { compareRoutes } from '$lib/routeUtils';
+	import { mapStopPath } from '$lib/mapStopUrl.js';
+
+	interface RouteReference {
+		id: string;
+		shortName?: string;
+		color?: string;
+		textColor?: string;
+		type?: number;
+	}
+
+	interface Props {
+		routeIds?: string[];
+		routes?: RouteReference[];
+		stopCode?: string | null;
+		stopDirection?: string;
+		stopId: string;
+		stopLat: number;
+		stopLon: number;
+		stopName: string;
+	}
+
 	let {
-		stopName,
-		stopId,
+		routeIds = [],
+		routes = [],
+		stopCode = null,
 		stopDirection,
-		stopLat = null,
-		stopLon = null,
-		stopCode = null
-	} = $props();
+		stopId,
+		stopLat,
+		stopLon,
+		stopName
+	}: Props = $props();
+
+	// Only the routes that serve this stop, in the same order as the rest of the app.
+	const stopRoutes = $derived(
+		routes.filter((route) => routeIds.includes(route.id)).sort(compareRoutes)
+	);
+
+	const subtitle = $derived(
+		$isLoading ? '' : stopSubtitle({ id: stopId, code: stopCode, direction: stopDirection }, $t)
+	);
 </script>
 
 <div class="my-4">
 	<div class="mb-4 flex justify-start">
+		<!-- FIXME: navigation path not built with resolve() -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
-			href="/"
-			class="inline-flex items-center gap-2 rounded-md bg-brand-accent px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-accent-dark focus:outline-none focus:ring-2 focus:ring-brand-accent focus:ring-offset-2"
+			href={mapStopPath(stopId)}
+			class="inline-flex items-center gap-2 rounded-md bg-brand-accent px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-brand-accent-dark focus:ring-2 focus:ring-brand-accent focus:ring-offset-2 focus:outline-hidden"
 		>
-			<FontAwesomeIcon icon={faArrowLeft} class="h-4 w-4" />
-			<FontAwesomeIcon icon={faMap} class="h-4 w-4" />
+			<ArrowLeft class="rotate-rtl h-4 w-4" />
+			<Map class="h-4 w-4" />
 			{$isLoading ? '' : $t('navigation.back_to_map')}
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</div>
 
-	<div class="text-center">
-		<div class="flex items-center justify-center gap-2">
-			<h1 class="text-3xl font-bold text-brand-accent">
+	<div
+		class="rounded-lg border border-gray-200 bg-surface p-4 dark:border-gray-700 dark:bg-surface-dark"
+	>
+		<div class="flex items-start justify-between gap-3">
+			<h1
+				class="min-w-0 text-2xl font-bold break-words text-surface-foreground dark:text-surface-foreground-dark"
+			>
 				{stopName}
 			</h1>
-			{#if stopLat != null && stopLon != null}
-				<FavoriteToggle
-					type="stop"
-					id={stopId}
-					name={stopName}
-					code={stopCode}
-					direction={stopDirection}
-					lat={stopLat}
-					lon={stopLon}
-					class="h-9 w-9"
-				/>
-			{/if}
+			<FavoriteToggle
+				type="stop"
+				id={stopId}
+				name={stopName}
+				code={stopCode}
+				direction={stopDirection}
+				lat={stopLat}
+				lon={stopLon}
+				class="h-9 w-9 shrink-0"
+			/>
 		</div>
-		<div class="text-normal mt-2 flex items-center justify-center gap-x-8 text-gray-700">
-			<div class="rounded-md bg-gray-50 px-2 py-1">
-				<FontAwesomeIcon icon={faMapMarkerAlt} />
-				<strong>{$isLoading ? '' : $t('schedule_for_stop.stop_id')}:</strong>
-				{removeAgencyPrefix(stopId)}
-			</div>
-			<div class="rounded-md bg-gray-50 px-2 py-1">
+
+		{#if subtitle}
+			<p
+				class="mt-1 flex items-center gap-1.5 text-sm text-surface-foreground dark:text-surface-foreground-dark"
+			>
 				<CompassArrow {stopDirection} />
-				<strong>{$isLoading ? '' : $t('schedule_for_stop.direction')}:</strong>
-				{directionLabel(stopDirection, $t) ?? ''}
-			</div>
-		</div>
+				<span>{subtitle}</span>
+			</p>
+		{/if}
+
+		{#if stopRoutes.length}
+			<ul class="mt-3 flex flex-wrap gap-1.5" aria-label={$isLoading ? undefined : $t('routes')}>
+				{#each stopRoutes as route (route.id)}
+					<li>
+						<RoutePill
+							shortName={route.shortName || removeAgencyPrefix(route.id)}
+							color={route.color}
+							textColor={route.textColor}
+							routeType={route.type}
+						/>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+
+	<div class="mt-4">
 		<TabContainer>
-			<TabLink href="/stops/{stopId}" current={$page.route.id === '/stops/[stopID]'}
+			<TabLink
+				href="/stops/{encodeURIComponent(stopId)}"
+				current={$page.route.id === '/stops/[stopID]'}
 				>{$isLoading ? '' : $t('arrivals_and_departures_for_stop.title')}</TabLink
 			>
 			<TabLink
-				href="/stops/{stopId}/schedule"
+				href="/stops/{encodeURIComponent(stopId)}/schedule"
 				current={$page.route.id === '/stops/[stopID]/schedule'}
 				>{$isLoading ? '' : $t('schedule_for_stop.route_schedules')}</TabLink
 			>

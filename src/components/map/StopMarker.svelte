@@ -1,16 +1,22 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
-	import { faCaretUp } from '@fortawesome/free-solid-svg-icons';
+	// @ts-check
 	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
+	// The direction caret is an inline SVG matching FA's faCaretUp filled triangle.
 
 	/**
+	 * @typedef {import('@fortawesome/fontawesome-svg-core').IconDefinition} IconDefinition
+	 * @typedef {import('$lib/types').Stop} Stop
+	 *
 	 * @typedef {Object} Props
-	 * @property {any} stop
-	 * @property {any} onClick
-	 * @property {any} icon
+	 * @property {Stop} stop
+	 * @property {(event: MouseEvent) => void} onClick
+	 * @property {() => boolean} [isInteractive] - Whether the marker can be activated or focused
+	 * @property {IconDefinition} icon - Font Awesome icon for the route type
 	 * @property {boolean} [isHighlighted]
 	 * @property {boolean} [showRoutesLabel]
-	 * @property {'full'|'routeDot'|'muted'} [emphasis] - Marker prominence,
-	 *   decided by the map layer from the current selection. `full` is today's pin.
+	 * @property {'full'|'routeDot'|'muted'} [emphasis] - Marker prominence, decided by the map
+	 *     layer from the current selection. `full` is today's pin.
 	 * @property {string|null} [dotColor] - Ring color for the `routeDot` tier.
 	 */
 
@@ -18,12 +24,15 @@
 	let {
 		stop,
 		onClick,
+		isInteractive = () => true,
 		icon,
 		isHighlighted = false,
 		showRoutesLabel = false,
 		emphasis = 'full',
 		dotColor = null
 	} = $props();
+
+	const interactive = $derived(isInteractive());
 
 	const MAX_ROUTES_TO_SHOW = 3;
 	let isExpanded = $state(false);
@@ -64,18 +73,27 @@
 		})()
 	);
 
+	/**
+	 * @param {Event} event
+	 */
 	function toggleRoutesList(event) {
 		event.preventDefault();
 		event.stopPropagation();
+
+		if (!interactive) return;
+
 		isExpanded = !isExpanded;
 	}
 
+	/**
+	 * @param {KeyboardEvent} event
+	 */
 	function handleRoutesLabelKeydown(event) {
-		if (event.key === 'Enter' || event.key === ' ') {
-			event.preventDefault();
-			event.stopPropagation();
-			toggleRoutesList(event);
-		}
+		if (!interactive || (event.key !== 'Enter' && event.key !== ' ')) return;
+
+		event.preventDefault();
+		event.stopPropagation();
+		toggleRoutesList(event);
 	}
 
 	$effect(() => {
@@ -89,14 +107,30 @@
 	<!-- The button keeps its 32px box in every tier. Collapsing the *icon* to a
 	     dot is the whole point, but collapsing the hit target with it would put
 	     the control under the WCAG 2.5.8 minimum and make it unusable on touch. -->
-	<button class="marker-hit-area h-8 w-8" onclick={onClick} aria-label={stop.name}>
+	<button
+		class="marker-hit-area h-8 w-8"
+		onclick={onClick}
+		aria-label={stop.name}
+		disabled={!interactive}
+	>
 		{#if isFullPin}
 			<span class="custom-marker dark:border-[#5a2c2c] {isHighlighted ? 'highlight' : ''}">
 				<span class="bus-icon dark:text-white">
-					<FontAwesomeIcon {icon} class=" text-black" />
+					<FontAwesomeIcon {icon} class="text-black" />
 					{#if stop.direction}
 						<span class="direction-arrow {stop.direction.toLowerCase()} dark:text-white">
-							<FontAwesomeIcon icon={faCaretUp} />
+							<!-- 12.5x20 matches the old faCaretUp element box (0.625em x 1em at
+							     the .direction-arrow font-size: 20px), so the eight positional
+							     offsets below stay correct without retuning them. -->
+							<svg
+								width="12.5"
+								height="20"
+								viewBox="0 0 24 24"
+								fill="currentColor"
+								aria-hidden="true"
+							>
+								<polygon points="12,4 22,20 2,20" />
+							</svg>
 						</span>
 					{/if}
 				</span>
@@ -112,11 +146,12 @@
 	{#if isFullPin && showRoutesLabel && routesLabelText}
 		<div
 			role="button"
-			tabindex="0"
+			tabindex={interactive ? 0 : -1}
 			class="routes-label {isExpanded ? 'expanded' : ''} position-{labelPosition}"
 			onclick={toggleRoutesList}
 			onkeydown={handleRoutesLabelKeydown}
 			aria-expanded={isExpanded}
+			aria-disabled={!interactive}
 			aria-label={isExpanded ? 'Collapse route list' : `Show all ${routeNames.length} routes`}
 		>
 			<span class="label-text">{routesLabelText}</span>
@@ -128,6 +163,8 @@
 </div>
 
 <style lang="postcss">
+	@reference '../../app.css';
+
 	.marker-container {
 		position: relative;
 		display: inline-block;

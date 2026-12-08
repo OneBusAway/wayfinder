@@ -58,9 +58,14 @@
 		"remove_recent_trip": "移除最近的行程",
 		"recent_trip": "使用最近的行程：從 {from} 到 {to}",
 		"recent_searches": "最近搜尋",
+		"clear_recent_searches": "清除最近搜尋",
+		"clear_recent_searches_confirmation": "確定要清除所有最近搜尋嗎？",
 		"recents": "最近紀錄",
 		"clear_all": "全部清除",
 		"request_failed": "無法連線至行程規劃服務。請再試一次。",
+		"select_location_from_results": "規劃行程前，請從搜尋結果中選擇一個地點。",
+		"location_selection_failed": "無法確認該地點，請選擇其他搜尋結果。",
+		"no_matches": "找不到相符項目，請嘗試其他搜尋。",
 		"invalid_shared_link": "此行程分享連結似乎已失效。請重新規劃行程。"
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "關閉問卷",
 		"submit": "送出",
 		"next": "下一題",
-		"submit_failed": "無法送出您的回答。請再試一次。"
+		"submit_failed": "無法送出您的回答。請再試一次。",
+		"cancel": "取消",
+		"skip": "略過",
+		"submitted": "問卷已提交",
+		"thank_you": "感謝您參與問卷調查！"
 	},
 	"header": {
 		"home": "首頁",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "載入更多到站班次",
 	"refresh": "重新整理",
 	"no_arrivals_found_in_next_minutes": "未來 {minutes} 分鐘內沒有到站班次",
+	"no_arrivals_found_in_next_hours": "未來 {hours, plural, other {# 小時}}內沒有到站班次",
 	"no_more_arrivals_in_next_minutes": "未來{minutes}分鐘內沒有更多到站班次",
+	"no_more_arrivals_in_next_hours": "未來{hours, plural, other {#小時}}內沒有更多到站班次",
 	"stop": "站牌",
 	"direction_bound": "往 {direction}",
 	"routes": "路線",
@@ -162,6 +173,7 @@
 		"route_load_failed": "無法載入此路線。",
 		"route_shape_failed": "無法在地圖上繪製此路線。",
 		"route_shape_partial": "此路線有部分無法繪製，地圖上可能缺少部分路段。",
+		"search_failed": "無法完成搜尋。",
 		"favorite_saved": "已加入我的最愛。",
 		"favorite_removed": "已從我的最愛移除。",
 		"tap_to_retry": "點選以重試。",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} 分"
 	},
 	"vehicle": {
-		"number": "車輛編號",
-		"data_updated": "資料更新時間",
 		"no_real_time_data": "目前沒有此車輛的即時資料。",
-		"next_stop": "下一站：",
 		"label": "車輛",
 		"to_headsign": "開往 {headsign} 的車輛"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "到站與發車"
+	},
+	"date_picker": {
+		"today": "今天"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "查看時刻表",
@@ -277,9 +289,7 @@
 		"available_languages": "可用語言"
 	},
 	"map": {
-		"find_my_location": "尋找我的位置",
-		"routes_shown": "顯示中的路線",
-		"live_vehicle_count": "即時 {count} 輛"
+		"find_my_location": "尋找我的位置"
 	},
 	"context-menu": {
 		"start_here": "從這裡出發",

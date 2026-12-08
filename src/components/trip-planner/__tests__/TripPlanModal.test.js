@@ -1,5 +1,6 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import userEvent from '@testing-library/user-event';
@@ -11,10 +12,6 @@ vi.mock('$app/environment', () => ({
 	dev: false,
 	building: false,
 	version: '1.0.0'
-}));
-
-vi.mock('@fortawesome/svelte-fontawesome', () => ({
-	FontAwesomeIcon: vi.fn(() => ({ $$: { component: 'div' } }))
 }));
 
 function makeLeg(overrides = {}) {
@@ -159,6 +156,40 @@ describe('TripPlanModal map fit', () => {
 		await vi.waitFor(() =>
 			expect(mapProvider.removePolyline).toHaveBeenCalledWith({ id: 'stale-line' })
 		);
+
+		unmount();
+	});
+
+	it('drops an in-flight route when results are cleared without unmounting', async () => {
+		let releaseDraw;
+		const pendingDraw = new Promise((resolve) => {
+			releaseDraw = resolve;
+		});
+		mapProvider.createPolyline = vi.fn(() => pendingDraw.then(() => ({ id: 'late-line' })));
+
+		const { rerender, unmount } = render(TripPlanModal, {
+			props: {
+				mapProvider,
+				itineraries: [makeItinerary([makeLeg()])],
+				closePane: vi.fn()
+			}
+		});
+
+		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(1));
+
+		await rerender({
+			mapProvider,
+			itineraries: [],
+			closePane: vi.fn()
+		});
+		await tick();
+
+		releaseDraw();
+		await vi.waitFor(() =>
+			expect(mapProvider.removePolyline).toHaveBeenCalledWith({ id: 'late-line' })
+		);
+		expect(mapProvider.fitToPolylines).not.toHaveBeenCalled();
+		expect(screen.getByRole('button', { name: 'sheet.close' })).toBeInTheDocument();
 
 		unmount();
 	});
@@ -450,6 +481,31 @@ describe('TripPlanModal partial-shape warnings', () => {
 });
 
 describe('TripPlanModal showForm embedding', () => {
+	it('closes on Escape from a search field when no autocomplete popup is open', async () => {
+		const closePane = vi.fn();
+		const { unmount } = render(TripPlanModal, {
+			props: {
+				mapProvider: makeMapProvider(),
+				itineraries: [],
+				closePane,
+				snap: 'half',
+				showForm: true,
+				handleTripPlan: vi.fn(),
+				clearTripItineraries: vi.fn()
+			}
+		});
+
+		const input = await vi.waitFor(() => {
+			const element = document.querySelector('#from-location-input');
+			expect(element).toBeInTheDocument();
+			return element;
+		});
+		await fireEvent.keyDown(input, { key: 'Escape', code: 'Escape' });
+
+		expect(closePane).toHaveBeenCalledOnce();
+		unmount();
+	});
+
 	it('embeds the plan form when showForm is true and skips empty state before planning', async () => {
 		const mapProvider = makeMapProvider();
 		const { queryByText, unmount } = render(TripPlanModal, {
@@ -483,7 +539,7 @@ describe('TripPlanModal showForm embedding', () => {
 				closePane: vi.fn(),
 				snap: 'half',
 				showForm: true,
-				hasPlanned: true,
+				tripPlanAttempted: true,
 				handleTripPlan: vi.fn(),
 				clearTripItineraries: vi.fn()
 			}

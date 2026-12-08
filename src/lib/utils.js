@@ -1,44 +1,35 @@
+/* eslint-disable no-restricted-syntax */
+import { compareRoutes, removeAgencyPrefix } from './routeUtils';
+
+export { removeAgencyPrefix };
+
 export function debounce(func, wait) {
-	let timeout;
+	let timeout = null;
 
-	return function (...args) {
+	function debounced(...args) {
 		clearTimeout(timeout);
-		timeout = setTimeout(() => func.apply(this, args), wait);
+		timeout = setTimeout(() => {
+			timeout = null;
+			func.apply(this, args);
+		}, wait);
+	}
+
+	// Consumers that own a lifecycle (such as a map view) must be able to
+	// discard a queued call before its target is torn down.
+	debounced.cancel = () => {
+		if (timeout != null) clearTimeout(timeout);
+		timeout = null;
 	};
-}
 
-/**
- * Removes the agency prefix from an ID string, returning only the numeric part.
- * Handles IDs in the format "AGENCY_ID" or "AGENCY_NUMBER" where the separator is an underscore.
- *
- * @param {string} idString - The full ID string (e.g., "MTS_41242", "1_41242")
- * @returns {string} The ID without the agency prefix (e.g., "41242")
- *
- * @example
- * removeAgencyPrefix("MTS_41242") // returns "41242"
- * removeAgencyPrefix("1_41242")   // returns "41242"
- * removeAgencyPrefix("41242")     // returns "41242" (no prefix to remove)
- */
-export function removeAgencyPrefix(idString) {
-	if (!idString || typeof idString !== 'string') {
-		return idString;
-	}
-
-	const underscoreIndex = idString.indexOf('_');
-	if (underscoreIndex === -1) {
-		return idString;
-	}
-
-	// Return everything after the first underscore
-	return idString.substring(underscoreIndex + 1);
+	return debounced;
 }
 
 /**
  * Extracts the sorted route short names served by a stop from an
  * arrivals-and-departures API response.
  *
- * @param {Object} arrivalsAndDeparturesResponse - Response from the arrivals-and-departures-for-stop API
- * @param {Object} stop - Stop object with a routeIds array
+ * @param {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse | null} arrivalsAndDeparturesResponse - Response from the arrivals-and-departures-for-stop API
+ * @param {import('$lib/types').Stop} stop - Stop object with a routeIds array
  * @returns {Array<string>|null} Lexicographically sorted route short names (falling back to the
  *   route id without its agency prefix), or null when the response has no route references
  *   or the stop has no routeIds array
@@ -54,9 +45,9 @@ export function routeShortNamesForStop(arrivalsAndDeparturesResponse, stop) {
 	return (
 		routes
 			.filter((r) => stopRouteIds.has(r.id))
+			.sort(compareRoutes)
 			// the route id will always be present, so if the shortName is missing, fall back to the id without its agency prefix
 			.map((r) => r.shortName || removeAgencyPrefix(r.id))
-			.sort()
 	);
 }
 
@@ -94,4 +85,26 @@ export function stopSubtitle(stop, translate) {
 	]
 		.filter(Boolean)
 		.join(' · ');
+}
+
+/**
+ * Joins each stop's `routeIds` against a response's route references and attaches
+ * the resolved objects as `stop.routes`, which is what marker and popup code reads.
+ * OneBusAway returns the two side by side but never pre-joined, so every caller
+ * that draws stops has to do this itself.
+ *
+ * Mutates the stops in place, the same way MapView does for stops-for-location.
+ *
+ * @param {Array<Object>} stops - Stop references, each with a `routeIds` array
+ * @param {Array<Object>} routes - The same response's `references.routes`
+ * @returns {Array<Object>} The same stops, each with a `routes` array
+ */
+export function attachRoutesToStops(stops, routes) {
+	const lookup = new Map((routes ?? []).map((route) => [route.id, route]));
+
+	for (const stop of stops ?? []) {
+		stop.routes = stop.routeIds?.map((id) => lookup.get(id)).filter(Boolean) ?? [];
+	}
+
+	return stops ?? [];
 }

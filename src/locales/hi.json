@@ -58,9 +58,14 @@
 		"remove_recent_trip": "हाल की यात्रा हटाएं",
 		"recent_trip": "{from} से {to} तक की हाल की यात्रा उपयोग करें",
 		"recent_searches": "हाल की खोजें",
+		"clear_recent_searches": "हाल की खोजें साफ़ करें",
+		"clear_recent_searches_confirmation": "क्या आप वाकई सभी हाल की खोजें साफ़ करना चाहते हैं?",
 		"recents": "हाल की यात्राएं",
 		"clear_all": "सभी साफ़ करें",
 		"request_failed": "हम यात्रा योजना सेवा तक नहीं पहुंच सके। कृपया पुनः प्रयास करें।",
+		"select_location_from_results": "यात्रा की योजना बनाने से पहले खोज परिणामों में से कोई स्थान चुनें।",
+		"location_selection_failed": "हम उस स्थान की पुष्टि नहीं कर सके। कृपया खोज का कोई दूसरा परिणाम चुनें।",
+		"no_matches": "कोई परिणाम नहीं मिला। दूसरी खोज आज़माएँ।",
 		"invalid_shared_link": "यह साझा यात्रा लिंक टूटा हुआ लगता है। कृपया यात्रा की योजना फिर से बनाएं।"
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "सर्वेक्षण खारिज करें",
 		"submit": "सबमिट करें",
 		"next": "आगे",
-		"submit_failed": "आपका उत्तर नहीं भेजा जा सका। कृपया पुनः प्रयास करें।"
+		"submit_failed": "आपका उत्तर नहीं भेजा जा सका। कृपया पुनः प्रयास करें।",
+		"cancel": "रद्द करें",
+		"skip": "छोड़ें",
+		"submitted": "सर्वेक्षण सबमिट हो गया",
+		"thank_you": "सर्वेक्षण में भाग लेने के लिए धन्यवाद!"
 	},
 	"header": {
 		"home": "होम",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "और आगमन लोड करें",
 	"refresh": "रीफ़्रेश करें",
 	"no_arrivals_found_in_next_minutes": "अगले {minutes} मिनट में कोई आगमन नहीं मिला",
+	"no_arrivals_found_in_next_hours": "अगले {hours, plural, one {# घंटे} other {# घंटों}} में कोई आगमन नहीं मिला",
 	"no_more_arrivals_in_next_minutes": "अगले {minutes} मिनट में कोई और आगमन नहीं",
+	"no_more_arrivals_in_next_hours": "अगले {hours, plural, one {# घंटे} other {# घंटों}} में कोई और आगमन नहीं",
 	"stop": "स्टॉप",
 	"direction_bound": "{direction} की ओर",
 	"routes": "मार्ग",
@@ -162,6 +173,7 @@
 		"route_load_failed": "यह मार्ग लोड नहीं हो सका।",
 		"route_shape_failed": "इस मार्ग को मानचित्र पर नहीं दिखाया जा सका।",
 		"route_shape_partial": "इस मार्ग का कुछ हिस्सा नहीं दिखाया जा सका। मानचित्र में कोई खंड गायब हो सकता है।",
+		"search_failed": "खोज पूरी नहीं हो सकी।",
 		"favorite_saved": "पसंदीदा में सहेजा गया।",
 		"favorite_removed": "पसंदीदा से हटाया गया।",
 		"tap_to_retry": "पुनः प्रयास के लिए टैप करें।",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} मिनट"
 	},
 	"vehicle": {
-		"number": "वाहन #",
-		"data_updated": "डेटा अपडेट किया गया",
 		"no_real_time_data": "इस वाहन के लिए वास्तविक समय डेटा उपलब्ध नहीं है।",
-		"next_stop": "अगला स्टॉप:",
 		"label": "वाहन",
 		"to_headsign": "{headsign} की ओर जाने वाला वाहन"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "आगमन और प्रस्थान"
+	},
+	"date_picker": {
+		"today": "आज"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "समय सारणी देखें",
@@ -277,9 +289,7 @@
 		"available_languages": "उपलब्ध भाषाएं"
 	},
 	"map": {
-		"find_my_location": "मेरा स्थान खोजें",
-		"routes_shown": "दिखाए गए मार्ग",
-		"live_vehicle_count": "{count} लाइव"
+		"find_my_location": "मेरा स्थान खोजें"
 	},
 	"context-menu": {
 		"start_here": "यहाँ से शुरू करें",

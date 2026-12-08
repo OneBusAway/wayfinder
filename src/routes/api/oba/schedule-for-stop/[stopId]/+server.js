@@ -1,24 +1,14 @@
-import oba, { handleOBAResponse } from '$lib/obaSdk';
-import { getAgencyFilter, filterByRouteId } from '$lib/agencyFilter.js';
+/* eslint-disable no-restricted-syntax */
+import { env } from '$env/dynamic/public';
+import { getTodayDateForInput } from '$lib/dateTimeInput';
+import { handleOBAResponse } from '$lib/obaSdk';
+import { getScheduleForStop } from '$lib/server/obaScheduleForStop';
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ url, params }) {
-	const stopId = params.stopId;
-	const date = url.searchParams.get('date');
-
-	let queryParams = {};
-	if (date) {
-		queryParams.date = date;
-	}
-
-	const response = await oba.scheduleForStop.retrieve(stopId, queryParams);
-
-	if (response.data?.entry?.stopRouteSchedules) {
-		response.data.entry.stopRouteSchedules = filterByRouteId(
-			response.data.entry.stopRouteSchedules,
-			getAgencyFilter()
-		);
-	}
+	// Resolve once before either upstream call, including requests crossing midnight.
+	const date = url.searchParams.get('date') || getTodayDateForInput(env.PUBLIC_OBA_TIMEZONE);
+	const response = await getScheduleForStop(params.stopId, date);
 
 	return handleOBAResponse(response, 'stop-for-schedule');
 }

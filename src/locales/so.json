@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Ka saar safarkii dhowaa",
 		"recent_trip": "Isticmaal safarkii dhowaa ee laga bilaabo {from} ilaa {to}",
 		"recent_searches": "Raadinnadii dhowaa",
+		"clear_recent_searches": "Nadiifi raadinnadii dhowaa",
+		"clear_recent_searches_confirmation": "Ma hubtaa inaad rabto inaad nadiifiso dhammaan raadinnadii dhowaa?",
 		"recents": "Kuwii dhowaa",
 		"clear_all": "Nadiifi dhammaan",
 		"request_failed": "Lama gaadhi karin adeegga qorshaynta safarka. Fadlan mar kale isku day.",
+		"select_location_from_results": "Ka dooro goob ka mid ah natiijooyinka raadinta ka hor intaadan qorshayn safarkaaga.",
+		"location_selection_failed": "Ma awoodin inaan xaqiijino goobtaas. Fadlan dooro natiijo kale oo raadinta ah.",
+		"no_matches": "Wax natiijo ah lama helin. Isku day raadin kale.",
 		"invalid_shared_link": "Xiriirkan safarka la wadaagay ma shaqaynayo. Isku day inaad safarka mar kale qorshayso."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "Iska dhaaf sahanka",
 		"submit": "Gudbi",
 		"next": "Xiga",
-		"submit_failed": "Jawaabtaada lama diri karin. Fadlan mar kale isku day."
+		"submit_failed": "Jawaabtaada lama diri karin. Fadlan mar kale isku day.",
+		"cancel": "Jooji",
+		"skip": "Ka gudub",
+		"submitted": "Sahanka waa la diray",
+		"thank_you": "Waad ku mahadsan tahay ka qaybgalka sahanka!"
 	},
 	"header": {
 		"home": "Bogga Hore",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Soo rar imaatinno dheeraad ah",
 	"refresh": "Cusbooneysii",
 	"no_arrivals_found_in_next_minutes": "Lama helin soo gaadhis {minutes} daqiiqo ee soo socda",
+	"no_arrivals_found_in_next_hours": "Lama helin soo gaadhis {hours, plural, one {# saacad} other {# saacadood}} ee soo socda",
 	"no_more_arrivals_in_next_minutes": "Ma jiraan soo gaadhis dheeraad ah {minutes} daqiiqo ee soo socda",
+	"no_more_arrivals_in_next_hours": "Ma jiraan soo gaadhis dheeraad ah {hours, plural, one {# saacad} other {# saacadood}} ee soo socda",
 	"stop": "Joogsi",
 	"direction_bound": "Jihada {direction}",
 	"routes": "Jidadka",
@@ -162,6 +173,7 @@
 		"route_load_failed": "Waddadan lama soo rari karin.",
 		"route_shape_failed": "Waddadan laguma sawiri karin khariidadda.",
 		"route_shape_partial": "Qayb ka mid ah waddadan lama sawiri karin. Khariidadda waxaa laga yaabaa inay qayb ka maqan tahay.",
+		"search_failed": "Raadinta lama dhammaystiri karin.",
 		"favorite_saved": "Waxaa lagu kaydiyay kuwa aad jeceshahay.",
 		"favorite_removed": "Waxaa laga saaray kuwa aad jeceshahay.",
 		"tap_to_retry": "Taabo si aad mar kale isugu daydo.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} daq"
 	},
 	"vehicle": {
-		"number": "Gaari #",
-		"data_updated": "Xogta waa la cusbooneysiiyay",
 		"no_real_time_data": "Ma hayno xog ku saabsan wakhtiga dhabta ah ee gaarigan hadda.",
-		"next_stop": "Joogsiga xiga:",
 		"label": "Gaari",
 		"to_headsign": "Gaariga u socda {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Imaanshaha iyo Bixitaanka"
+	},
+	"date_picker": {
+		"today": "Maanta"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Eeg jadwalka",
@@ -277,9 +289,7 @@
 		"available_languages": "Luuqadaha la heli karo"
 	},
 	"map": {
-		"find_my_location": "Raadi Goobteeyda",
-		"routes_shown": "Waddooyinka la muujiyay",
-		"live_vehicle_count": "{count} toos ah"
+		"find_my_location": "Raadi Goobteeyda"
 	},
 	"context-menu": {
 		"start_here": "Halkan ka bilow",

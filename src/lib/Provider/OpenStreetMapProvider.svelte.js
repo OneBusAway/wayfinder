@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { browser } from '$app/environment';
 import StopMarker from '$components/map/StopMarker.svelte';
 import { faBus } from '@fortawesome/free-solid-svg-icons';
@@ -23,14 +24,23 @@ import { env } from '$env/dynamic/public';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
-import { ROUTE_PANE_Z_INDEX } from '$lib/mapPanes.js';
+import { ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
+import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
+
+// OpenFreeMap styles for each app theme. fiord, not OpenFreeMap's own "dark"
+// style, because dark's streets barely contrast with the background (#639).
+const LIGHT_STYLE = 'positron';
+const DARK_STYLE = 'fiord';
+
+function styleUrl(name) {
+	return `https://tiles.openfreemap.org/styles/${name}`;
+}
 
 // activeTrip is always truthy here: the sole caller (vehicleUtils.js) guards on
-// it, and buildVehiclePopupData reads activeTrip.tripHeadsign without optional
-// chaining. Keep this contract consistent rather than implying null is expected.
+// it. The optional chaining here and in buildVehiclePopupData is belt-and-braces.
 function getVehicleLabel(activeTrip) {
 	const translate = get(t);
-	return activeTrip.tripHeadsign
+	return activeTrip?.tripHeadsign
 		? translate('vehicle.to_headsign', { values: { headsign: activeTrip.tripHeadsign } })
 		: translate('vehicle.label');
 }
@@ -66,12 +76,20 @@ export default class OpenStreetMapProvider {
 		this.L = null;
 		this.globalInfoWindow = null;
 		this.popupContentComponent = null;
+		// bookkeeping, not read reactively
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.stopsMap = new Map();
 		this.stopMarkers = [];
 		this.vehicleMarkers = [];
-		this.maplibreLayer = env.PUBLIC_MAPLIBRE_STYLE || 'positron';
+		// bookkeeping, not read reactively
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		this.pinMarkers = new Set();
+		this.maplibreLayer = env.PUBLIC_MAPLIBRE_STYLE || LIGHT_STYLE;
+		// bookkeeping, not read reactively
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.markersMap = new Map();
 		this.polylines = []; // Track all polylines for easy cleanup
+		this.polygons = []; // On-demand zones, kept apart from polylines
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
 		this.routeLabelsVisible = false;
 		this.contextMenuPopup = null;
@@ -101,7 +119,7 @@ export default class OpenStreetMapProvider {
 		this.L.control.zoom({ position: 'bottomright' }).addTo(this.map);
 		// Record the applied style URL so setTheme() can skip a redundant layer
 		// rebuild when the theme already matches the boot style (see setTheme).
-		this.currentStyleUrl = `https://tiles.openfreemap.org/styles/${this.maplibreLayer}`;
+		this.currentStyleUrl = styleUrl(this.maplibreLayer);
 		this.maplibreLayer = this.L.maplibreGL({
 			style: this.currentStyleUrl,
 			interactive: true,
@@ -122,6 +140,8 @@ export default class OpenStreetMapProvider {
 			this.map.createPane(name);
 			this.map.getPane(name).style.zIndex = String(zIndex);
 		}
+		this.map.createPane(ZONE_PANE);
+		this.map.getPane(ZONE_PANE).style.zIndex = String(ZONE_PANE_Z_INDEX);
 	}
 
 	eventListeners(mapInstance, debouncedLoadMarkers) {
@@ -161,12 +181,13 @@ export default class OpenStreetMapProvider {
 			icon: icon,
 			onClick: options.onClick,
 			isHighlighted: options.isHighlighted ?? false,
+			isInteractive: options.isInteractive,
 			showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 			emphasis: options.emphasis ?? 'full',
 			dotColor: options.dotColor ?? null
 		});
 
-		mount(StopMarker, {
+		const component = mount(StopMarker, {
 			target: container,
 			props
 		});
@@ -190,6 +211,7 @@ export default class OpenStreetMapProvider {
 		}).addTo(this.map);
 
 		marker.props = props;
+		marker.component = component;
 
 		this.markersMap.set(options.stop.id, marker);
 		return marker;
@@ -217,7 +239,7 @@ export default class OpenStreetMapProvider {
 
 		const container = document.createElement('div');
 
-		mount(TripPlanPinMarker, {
+		const component = mount(TripPlanPinMarker, {
 			target: container,
 			props: {
 				text: text
@@ -235,12 +257,16 @@ export default class OpenStreetMapProvider {
 			this.map
 		);
 
+		marker.component = component;
+		this.pinMarkers.add(marker);
 		return marker;
 	}
 
 	removePinMarker(marker) {
 		if (marker) {
+			this._unmountMarker(marker);
 			marker.remove();
+			this.pinMarkers.delete(marker);
 		}
 	}
 
@@ -389,7 +415,7 @@ export default class OpenStreetMapProvider {
 		this.popupContentComponent = mount(PopupContent, {
 			target: popupContainer,
 			props: {
-				stopName: stop.name,
+				stop,
 				arrivalTime: stopTime ? stopTime.arrivalTime : null,
 				handleStopMarkerSelect: () => this.handleStopMarkerSelect(stop)
 			}
@@ -410,7 +436,7 @@ export default class OpenStreetMapProvider {
 			this.popupContentComponent = mount(PopupContent, {
 				target: popupContainer,
 				props: {
-					stopName: stop.name,
+					stop,
 					arrivalTime: arrivalTime,
 					handleStopMarkerSelect: () => this.handleStopMarkerSelect(stop)
 				}
@@ -431,6 +457,11 @@ export default class OpenStreetMapProvider {
 		if (this.globalInfoWindow) {
 			this.globalInfoWindow.close();
 		}
+		if (this.popupContentComponent) {
+			unmount(this.popupContentComponent);
+		}
+		this.popupContentComponent = null;
+		this.globalInfoWindow = null;
 	}
 
 	removeStopMarker(marker) {
@@ -449,7 +480,8 @@ export default class OpenStreetMapProvider {
 			vehicle?.orientation,
 			color,
 			routeType,
-			isHighlighted
+			isHighlighted,
+			this._darkTheme
 		);
 		const zIndexOffset = isHighlighted ? 2000 : 1000;
 		const customIcon = this.L.divIcon({
@@ -475,6 +507,12 @@ export default class OpenStreetMapProvider {
 		});
 
 		this.vehicleMarkers.push(marker);
+		marker.vehicleIconOptions = {
+			orientation: vehicle?.orientation,
+			color,
+			routeType,
+			isHighlighted
+		};
 
 		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
 
@@ -518,18 +556,12 @@ export default class OpenStreetMapProvider {
 			color = COLORS.VEHICLE_REAL_TIME_OFF;
 		}
 
-		const updatedIconSvg = createVehicleIconSvg(
-			vehicleStatus.orientation,
+		marker.vehicleIconOptions = {
+			orientation: vehicleStatus.orientation,
 			color,
 			routeType,
 			isHighlighted
-		);
-		const updatedIcon = this.L.divIcon({
-			html: `<img alt="" src="data:image/svg+xml;charset=UTF-8,${encodeURIComponent(updatedIconSvg)}" />`,
-			iconSize: [iconWidth, iconHeight],
-			iconAnchor: [iconWidth / 2, iconHeight / 2],
-			className: ''
-		});
+		};
 
 		const current = marker.getLatLng();
 		animateMarkerTo(
@@ -539,7 +571,7 @@ export default class OpenStreetMapProvider {
 			(lat, lng) => marker.setLatLng([lat, lng]),
 			{ routePaths: this._getRoutePaths() }
 		);
-		marker.setIcon(updatedIcon);
+		this._setVehicleMarkerIcon(marker);
 		// setIcon doesn't touch stacking order, so update the offset directly to
 		// reflect the current highlight state (divIcon ignores zIndexOffset).
 		marker.setZIndexOffset(isHighlighted ? 2000 : 1000);
@@ -557,6 +589,32 @@ export default class OpenStreetMapProvider {
 			marker.vehicleData,
 			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
 		);
+	}
+
+	_setVehicleMarkerIcon(marker) {
+		const { orientation, color, routeType, isHighlighted } = marker.vehicleIconOptions;
+		const vehicleIconSvg = createVehicleIconSvg(
+			orientation,
+			color,
+			routeType,
+			isHighlighted,
+			this._darkTheme
+		);
+		const icon = this.L.divIcon({
+			html: `<img alt="" src="data:image/svg+xml;charset=UTF-8,${encodeURIComponent(vehicleIconSvg)}" />`,
+			iconSize: [iconWidth, iconHeight],
+			iconAnchor: [iconWidth / 2, iconHeight / 2],
+			className: ''
+		});
+		marker.setIcon(icon);
+	}
+
+	_refreshVehicleMarkerIcons() {
+		for (const marker of this.vehicleMarkers) {
+			if (marker.vehicleIconOptions) {
+				this._setVehicleMarkerIcon(marker);
+			}
+		}
 	}
 	removeVehicleMarker(marker) {
 		if (marker) {
@@ -686,9 +744,17 @@ export default class OpenStreetMapProvider {
 		return this.map.getZoom();
 	}
 
+	_unmountMarker(marker) {
+		if (marker.component) {
+			unmount(marker.component);
+			marker.component = null;
+		}
+	}
+
 	removeMarker(marker) {
-		if (!browser || !this.map || !marker) return;
-		this.map.removeLayer(marker);
+		if (!marker) return;
+		this._unmountMarker(marker);
+		this.map?.removeLayer(marker);
 
 		for (const [stopId, storedMarker] of this.markersMap.entries()) {
 			if (storedMarker === marker) {
@@ -699,11 +765,10 @@ export default class OpenStreetMapProvider {
 	}
 
 	clearAllStopMarkers() {
-		if (!browser || !this.map) return;
-
-		// Clear the main stop markers
+		// Clear the main stop markers and their mounted Svelte components.
 		for (const marker of this.markersMap.values()) {
-			this.map.removeLayer(marker);
+			this._unmountMarker(marker);
+			this.map?.removeLayer(marker);
 		}
 		this.markersMap.clear();
 	}
@@ -717,28 +782,25 @@ export default class OpenStreetMapProvider {
 	}
 
 	setTheme(theme) {
+		this._darkTheme = theme === 'dark';
 		if (!browser || !this.map) return;
+		this._refreshVehicleMarkerIcons();
 
-		let styleUrl;
-		if (theme === 'dark') {
-			styleUrl = 'https://tiles.openfreemap.org/styles/dark';
-		} else {
-			styleUrl = 'https://tiles.openfreemap.org/styles/positron';
-		}
+		const url = styleUrl(theme === 'dark' ? DARK_STYLE : LIGHT_STYLE);
 
 		// Rebuilding the MapLibre layer re-fetches the style, sprites, glyph fonts,
 		// and vector tiles. Skip it when the style is unchanged — otherwise the
 		// themeChange dispatched right after initMap tears down and rebuilds the
 		// layer with the identical style, doubling the map's cold-load network cost.
-		if (styleUrl === this.currentStyleUrl) return;
-		this.currentStyleUrl = styleUrl;
+		if (url === this.currentStyleUrl) return;
+		this.currentStyleUrl = url;
 
 		if (this.maplibreLayer) {
 			this.map.removeLayer(this.maplibreLayer);
 		}
 
 		this.maplibreLayer = this.L.maplibreGL({
-			style: styleUrl
+			style: url
 		}).addTo(this.map);
 	}
 
@@ -746,11 +808,8 @@ export default class OpenStreetMapProvider {
 	 * Creates a polyline from an encoded shape, returning `null` outside the
 	 * browser, before the map is initialized, or when the shape decodes to empty.
 	 *
-	 * Contract note: this method is synchronous (`Polyline|null`), whereas the
-	 * Google provider's createPolyline is async (`Promise<Polyline|null>`)
-	 * because it lazy-loads its geometry library. Both return `null` on decode
-	 * failure; callers that need provider-agnostic behavior should `await` the
-	 * result and guard against `null`.
+	 * This returns a synchronous `Polyline|null` handle, matching the other map
+	 * providers. It returns `null` on decode failure.
 	 */
 	createPolyline(points, options = {}) {
 		if (!browser || !this.map) return null;
@@ -822,6 +881,31 @@ export default class OpenStreetMapProvider {
 		polyline.arrowDecorator = arrowDecorator;
 
 		return polyline;
+	}
+
+	// Recolor in place so a theme switch preserves the camera, casing and reveal.
+	setPolylineColor(polyline, color) {
+		if (!polyline) return;
+		polyline.setStyle({ color: color || COLORS.POLYLINE });
+		if (polyline.arrowDecorator) {
+			const arrowColor = polylineArrowColor(color);
+			polyline.arrowDecorator.setPatterns([
+				{
+					offset: 0,
+					repeat: 125,
+					symbol: this.L.Symbol.arrowHead({
+						pixelSize: 12,
+						pathOptions: {
+							color: arrowColor,
+							fill: true,
+							fillColor: arrowColor,
+							fillOpacity: 0.85,
+							...(polyline.options.pane ? { pane: polyline.options.pane } : {})
+						}
+					})
+				}
+			]);
+		}
 	}
 
 	/**
@@ -939,6 +1023,96 @@ export default class OpenStreetMapProvider {
 		});
 
 		this.polylines = [];
+	}
+
+	/**
+	 * Draws an on-demand zone. Kept off this.polylines so route fitting and
+	 * clearAllPolylines never touch zones.
+	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
+	 * @param {{ color?: string, fillOpacity?: number, weight?: number, opacity?: number, halo?: { weight: number, opacity: number } | null, interactive?: boolean, onClick?: () => void }} style
+	 * @returns {any | null}
+	 */
+	createPolygon(geometry, style = {}) {
+		if (!browser || !this.map) return null;
+		const latLngs = polygonsOf(geometry).map((rings) =>
+			rings.map((ring) => ring.map(([lon, lat]) => [lat, lon]))
+		);
+		if (!latLngs.length) return null;
+
+		const halo = style.halo
+			? new this.L.Polygon(latLngs, this._zoneHaloOptions(style)).addTo(this.map)
+			: null;
+		const polygon = new this.L.Polygon(latLngs, this._zoneOptions(style)).addTo(this.map);
+		polygon._halo = halo;
+		if (style.interactive && style.onClick) {
+			polygon.on('click', (event) => {
+				// Keep the click from reaching the map (context menu, deselect).
+				this.L.DomEvent.stopPropagation(event);
+				style.onClick();
+			});
+		}
+		this.polygons.push(polygon);
+		return polygon;
+	}
+
+	_zoneOptions(style) {
+		return {
+			pane: ZONE_PANE,
+			color: style.color,
+			weight: style.weight ?? 2,
+			opacity: style.opacity ?? 1,
+			fillColor: style.color,
+			fillOpacity: style.fillOpacity ?? 0.2,
+			interactive: Boolean(style.interactive)
+		};
+	}
+
+	_zoneHaloOptions(style) {
+		return {
+			pane: ZONE_PANE,
+			color: style.color,
+			weight: style.halo.weight,
+			opacity: style.halo.opacity,
+			fill: false,
+			interactive: false
+		};
+	}
+
+	setPolygonStyle(polygon, style) {
+		if (!polygon) return;
+		const { color, weight, opacity, fillColor, fillOpacity } = this._zoneOptions(style);
+		polygon.setStyle({ color, weight, opacity, fillColor, fillOpacity });
+		if (polygon._halo && style.halo) {
+			polygon._halo.setStyle({
+				color: style.color,
+				weight: style.halo.weight,
+				opacity: style.halo.opacity
+			});
+		}
+	}
+
+	removePolygon(polygon) {
+		if (!polygon) return;
+		polygon._halo?.remove();
+		polygon.remove();
+		this.polygons = this.polygons.filter((item) => item !== polygon);
+	}
+
+	clearAllPolygons() {
+		for (const polygon of [...this.polygons]) this.removePolygon(polygon);
+	}
+
+	/**
+	 * @param {{ north: number, south: number, east: number, west: number }} bounds
+	 * @param {{ padding?: number | { top?: number, right?: number, bottom?: number, left?: number } }} [options]
+	 */
+	fitToBounds(bounds, options = {}) {
+		if (!browser || !this.map) return;
+		const latLngBounds = this.L.latLngBounds(
+			[bounds.south, bounds.west],
+			[bounds.north, bounds.east]
+		);
+		this.map.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true });
 	}
 
 	getPolylinesCount() {
@@ -1189,5 +1363,21 @@ export default class OpenStreetMapProvider {
 			south: sw.lat,
 			west: sw.lng
 		};
+	}
+
+	destroy() {
+		this.clearAllStopMarkers();
+		for (const marker of this.pinMarkers) this.removePinMarker(marker);
+		if (!this.map) return;
+		this.removeStopMarkers();
+		this.clearVehicleMarkers();
+		this.clearAllPolylines();
+		this.clearAllPolygons();
+		this.removeUserLocationMarker();
+		this.cleanupInfoWindow();
+		this.closeContextMenu();
+		this.map.remove?.();
+		this.map = null;
+		this.maplibreLayer = null;
 	}
 }

@@ -1,6 +1,8 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
-	import { fly } from 'svelte/transition';
+	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import * as Dialog from '$components/ui/dialog';
 	import {
 		tripOptions,
 		effectiveDistanceUnit,
@@ -15,7 +17,7 @@
 	import { getTodayDateForInput, getCurrentTimeForInput } from '$lib/dateTimeInput';
 	import { env } from '$env/dynamic/public';
 
-	let { onClose, onDone } = $props();
+	let { open = $bindable(false) } = $props();
 
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
@@ -29,6 +31,24 @@
 		resolveWalkDistanceForUnit($tripOptions.maxWalkDistance, $effectiveDistanceUnit)
 	);
 	let distanceUnit = $state($tripOptions.distanceUnit); // null = auto, 'metric', or 'imperial'
+
+	// Refresh draft state from the store each time the dialog opens so
+	// previously cancelled edits never leak into the next session.
+	$effect(() => {
+		if (!open) return;
+		untrack(() => {
+			departureType = $tripOptions.departureType;
+			departureTime = $tripOptions.departureTime || '';
+			departureDate = $tripOptions.departureDate || '';
+			wheelchair = $tripOptions.wheelchair;
+			optimize = $tripOptions.optimize;
+			distanceUnit = $tripOptions.distanceUnit;
+			maxWalkDistance = resolveWalkDistanceForUnit(
+				$tripOptions.maxWalkDistance,
+				$effectiveDistanceUnit
+			);
+		});
+	});
 
 	// Get the effective unit for display (resolves null to actual unit)
 	let displayUnit = $derived(distanceUnit ?? $effectiveDistanceUnit);
@@ -52,7 +72,7 @@
 	}
 
 	function handleCancel() {
-		onClose();
+		open = false;
 	}
 
 	function handleDone() {
@@ -70,7 +90,7 @@
 		);
 		tripOptions.setPersisted('distanceUnit', distanceUnit);
 
-		onDone();
+		open = false;
 	}
 
 	function selectDepartureType(type) {
@@ -99,28 +119,14 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<!-- Backdrop -->
-<div
-	class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center"
-	onclick={handleCancel}
-	onkeydown={(e) => e.key === 'Escape' && handleCancel()}
-	role="dialog"
-	aria-modal="true"
-	aria-labelledby="modal-title"
-	tabindex="-1"
->
-	<!-- Modal -->
-	<div
-		class="w-full max-w-md rounded-t-2xl bg-white dark:bg-gray-900 sm:rounded-2xl"
-		onclick={(e) => e.stopPropagation()}
-		onkeydown={(e) => e.stopPropagation()}
-		role="document"
-		transition:fly={{ y: 200, duration: 300 }}
+<Dialog.Root bind:open>
+	<Dialog.Content
+		showCloseButton={false}
+		class="flex max-h-[85vh] flex-col gap-0 overflow-hidden bg-white p-0 sm:max-w-md dark:bg-gray-900"
 	>
 		<!-- Header -->
-		<div
-			class="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700"
+		<Dialog.Header
+			class="mx-0 flex-row items-center justify-between space-y-0 border-b border-gray-200 px-4 py-3 dark:border-gray-700"
 		>
 			<button
 				type="button"
@@ -129,9 +135,9 @@
 			>
 				{$t('trip-planner.cancel')}
 			</button>
-			<h2 id="modal-title" class="text-base font-semibold text-gray-900 dark:text-white">
+			<Dialog.Title class="text-base font-semibold text-gray-900 dark:text-white">
 				{$t('trip-planner.trip_options')}
-			</h2>
+			</Dialog.Title>
 			<button
 				type="button"
 				onclick={handleDone}
@@ -139,14 +145,14 @@
 			>
 				{$t('trip-planner.done')}
 			</button>
-		</div>
+		</Dialog.Header>
 
 		<!-- Content -->
 		<div class="max-h-[70vh] overflow-y-auto p-4">
 			<!-- Departure Time Section -->
 			<div class="mb-6">
 				<h3
-					class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+					class="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400"
 				>
 					{$t('trip-planner.departure_time')}
 				</h3>
@@ -220,14 +226,14 @@
 							type="time"
 							bind:value={departureTime}
 							aria-label={$t('trip-planner.departure_time')}
-							class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+							class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-hidden dark:border-gray-600 dark:bg-gray-800 dark:text-white"
 						/>
 						<input
 							type="date"
 							bind:value={departureDate}
 							min={getTodayDateForInput(regionTz)}
 							aria-label={$t('trip-planner.departure_date')}
-							class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+							class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-hidden dark:border-gray-600 dark:bg-gray-800 dark:text-white"
 						/>
 					</div>
 				{/if}
@@ -255,7 +261,7 @@
 								: 'bg-gray-300 dark:bg-gray-600'}"
 						>
 							<span
-								class="absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 {wheelchair
+								class="absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 {wheelchair
 									? 'translate-x-5'
 									: 'translate-x-0'}"
 							></span>
@@ -270,7 +276,7 @@
 			<!-- Route Optimization Section -->
 			<div class="mb-6">
 				<h3
-					class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+					class="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400"
 				>
 					{$t('trip-planner.route_optimization')}
 				</h3>
@@ -320,7 +326,7 @@
 			<!-- Walking Distance Section -->
 			<div class="mb-6">
 				<h3
-					class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+					class="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400"
 				>
 					{$t('trip-planner.walking_distance')}
 				</h3>
@@ -335,7 +341,7 @@
 						<select
 							bind:value={maxWalkDistance}
 							aria-label={$t('trip-planner.max_walking_distance')}
-							class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+							class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-hidden dark:border-gray-600 dark:bg-gray-700 dark:text-white"
 						>
 							{#each walkDistanceOptions as option (option.value)}
 								<option value={option.value}>{option.label}</option>
@@ -348,7 +354,7 @@
 			<!-- Distance Unit Section -->
 			<div class="mb-2">
 				<h3
-					class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+					class="mb-2 text-xs font-medium tracking-wide text-gray-500 uppercase dark:text-gray-400"
 				>
 					{$t('trip-planner.distance_unit')}
 				</h3>
@@ -421,11 +427,11 @@
 				<button
 					type="button"
 					onclick={handleReset}
-					class="rounded text-sm font-medium text-gray-500 underline-offset-2 hover:text-gray-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-400 dark:hover:text-gray-200"
+					class="rounded text-sm font-medium text-gray-500 underline-offset-2 hover:text-gray-700 hover:underline focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden dark:text-gray-400 dark:hover:text-gray-200"
 				>
 					{$t('trip-planner.reset_to_defaults')}
 				</button>
 			</div>
 		</div>
-	</div>
-</div>
+	</Dialog.Content>
+</Dialog.Root>

@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Imala dhiyeenyaa haqi",
 		"recent_trip": "Imala dhiyeenyaa {from} irraa gara {to} fayyadami",
 		"recent_searches": "Barbaacha Dhiyeenyaa",
+		"clear_recent_searches": "Barbaacha Dhiheenyaa Haquu",
+		"clear_recent_searches_confirmation": "Barbaacha dhiheenyaa hunda haquu akka barbaaddu mirkaneeffatteettaa?",
 		"recents": "Kan Dhiyeenyaa",
 		"clear_all": "Hunda Haqi",
 		"request_failed": "Tajaajila karoorsa imalaa argachuun hin danda'amne. Maaloo irra deebi'ii yaali.",
+		"select_location_from_results": "Bakka imala kee karoorfachuu dura bu’aa barbaacha keessaa filadhu.",
+		"location_selection_failed": "Bakka sana mirkaneessuu hin dandeenye. Maaloo bu’aa barbaacha biraa filadhu.",
+		"no_matches": "Bu’aan hin argamne. Maaloo barbaacha biraa yaali.",
 		"invalid_shared_link": "Liinkiin imala qoodame kun sirrii hin fakkaatu. Imalicha irra deebi'ii karoorfadhu."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "Qorannoo cufi",
 		"submit": "Ergi",
 		"next": "Itti Aanu",
-		"submit_failed": "Deebii kee erguun hin danda'amne. Maaloo irra deebi'ii yaali."
+		"submit_failed": "Deebii kee erguun hin danda'amne. Maaloo irra deebi'ii yaali.",
+		"cancel": "Haqi",
+		"skip": "Darbi",
+		"submitted": "Qorannoon ergameera",
+		"thank_you": "Qorannoo kana irratti hirmaachuu keessaniif galatoomaa!"
 	},
 	"header": {
 		"home": "Mana",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Dhufaatii dabalataa fe'i",
 	"refresh": "Haaromsi",
 	"no_arrivals_found_in_next_minutes": "Daqiiqaa {minutes} itti aanu keessatti dhufaatiin hin argamne",
+	"no_arrivals_found_in_next_hours": "Sa'aatii {hours, plural, one {#} other {#}} itti aanu keessatti dhufaatiin hin argamne",
 	"no_more_arrivals_in_next_minutes": "Daqiiqaa {minutes} itti aanu keessatti dhufaataa dabalataa hin jiru",
+	"no_more_arrivals_in_next_hours": "Sa'aatii {hours, plural, one {#} other {#}} itti aanu keessatti dhufaataa dabalataa hin jiru",
 	"stop": "Dhaabbii",
 	"direction_bound": "gara {direction}",
 	"routes": "Sararawwan",
@@ -162,6 +173,7 @@
 		"route_load_failed": "Sarara kana fe'uun hin danda'amne.",
 		"route_shape_failed": "Sarara kana kaartaa irratti agarsiisuun hin danda'amne.",
 		"route_shape_partial": "Kutaa sarara kanaa tokko agarsiisuun hin danda'amne. Kaartaa irraa kutaan tokko hir'achuu danda'a.",
+		"search_failed": "Barbaacha xumuruun hin danda'amne.",
 		"favorite_saved": "Jaalatamootti kaa'ame.",
 		"favorite_removed": "Jaalatamoo keessaa baafame.",
 		"tap_to_retry": "Irra deebi'ii yaaluuf tuqi.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} daq"
 	},
 	"vehicle": {
-		"number": "Konkolaataa #",
-		"data_updated": "Odeeffannoon haaromfame",
 		"no_real_time_data": "Amma odeeffannoo yeroo qabatamaa konkolaataa kanaaf hin qabnu.",
-		"next_stop": "Dhaabbii itti aanu:",
 		"label": "Konkolaataa",
 		"to_headsign": "Konkolaataa gara {headsign} deemu"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Dhufaatii fi Ka'umsa"
+	},
+	"date_picker": {
+		"today": "Har'a"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Sagantaa Ilaali",
@@ -277,9 +289,7 @@
 		"available_languages": "Afaanota jiran"
 	},
 	"map": {
-		"find_my_location": "Bakka Koo Barbaadi",
-		"routes_shown": "Sararawwan agarsiifaman",
-		"live_vehicle_count": "{count} yeroo qabatamaa"
+		"find_my_location": "Bakka Koo Barbaadi"
 	},
 	"context-menu": {
 		"start_here": "As'itti eegali",

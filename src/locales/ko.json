@@ -58,9 +58,14 @@
 		"remove_recent_trip": "최근 여행 삭제",
 		"recent_trip": "{from}에서 {to}까지 최근 여행 사용",
 		"recent_searches": "최근 검색",
+		"clear_recent_searches": "최근 검색 삭제",
+		"clear_recent_searches_confirmation": "최근 검색을 모두 삭제하시겠습니까?",
 		"recents": "최근 기록",
 		"clear_all": "전체 삭제",
 		"request_failed": "여행 계획 서비스에 연결할 수 없습니다. 다시 시도해 주세요.",
+		"select_location_from_results": "여행을 계획하기 전에 검색 결과에서 장소를 선택하세요.",
+		"location_selection_failed": "해당 위치를 확인할 수 없습니다. 다른 검색 결과를 선택하세요.",
+		"no_matches": "일치하는 결과가 없습니다. 다른 검색을 시도하세요.",
 		"invalid_shared_link": "공유된 여행 링크가 올바르지 않습니다. 여행을 다시 계획해 주세요."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "설문 닫기",
 		"submit": "제출",
 		"next": "다음",
-		"submit_failed": "답변을 보내지 못했습니다. 다시 시도해 주세요."
+		"submit_failed": "답변을 보내지 못했습니다. 다시 시도해 주세요.",
+		"cancel": "취소",
+		"skip": "건너뛰기",
+		"submitted": "설문이 제출되었습니다",
+		"thank_you": "설문에 참여해 주셔서 감사합니다!"
 	},
 	"header": {
 		"home": "홈",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "도착 정보 더 보기",
 	"refresh": "새로고침",
 	"no_arrivals_found_in_next_minutes": "{minutes}분 이내 도착 예정이 없습니다",
+	"no_arrivals_found_in_next_hours": "{hours, plural, other {#시간}} 이내 도착 예정이 없습니다",
 	"no_more_arrivals_in_next_minutes": "앞으로 {minutes}분 이내에 더 이상 도착 예정이 없습니다",
+	"no_more_arrivals_in_next_hours": "앞으로 {hours, plural, other {#시간}} 이내에 더 이상 도착 예정이 없습니다",
 	"stop": "정류장",
 	"direction_bound": "{direction} 방면",
 	"routes": "노선",
@@ -162,6 +173,7 @@
 		"route_load_failed": "이 노선을 불러오지 못했습니다.",
 		"route_shape_failed": "이 노선을 지도에 표시하지 못했습니다.",
 		"route_shape_partial": "이 노선의 일부를 지도에 표시하지 못했습니다. 일부 구간이 빠져 있을 수 있습니다.",
+		"search_failed": "검색을 완료하지 못했습니다.",
 		"favorite_saved": "즐겨찾기에 추가되었습니다.",
 		"favorite_removed": "즐겨찾기에서 삭제되었습니다.",
 		"tap_to_retry": "다시 시도하려면 누르세요.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n}분"
 	},
 	"vehicle": {
-		"number": "차량 번호",
-		"data_updated": "데이터 업데이트",
 		"no_real_time_data": "현재 이 차량의 실시간 정보가 없습니다.",
-		"next_stop": "다음 정류장:",
 		"label": "차량",
 		"to_headsign": "{headsign} 방면 차량"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "도착 및 출발"
+	},
+	"date_picker": {
+		"today": "오늘"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "시간표 보기",
@@ -277,9 +289,7 @@
 		"available_languages": "사용 가능한 언어"
 	},
 	"map": {
-		"find_my_location": "내 위치 찾기",
-		"routes_shown": "표시된 노선",
-		"live_vehicle_count": "실시간 {count}대"
+		"find_my_location": "내 위치 찾기"
 	},
 	"context-menu": {
 		"start_here": "여기에서 출발",

@@ -58,9 +58,14 @@
 		"remove_recent_trip": "حذف سفر اخیر",
 		"recent_trip": "استفاده از سفر اخیر از {from} به {to}",
 		"recent_searches": "جستجوهای اخیر",
+		"clear_recent_searches": "پاک کردن جستجوهای اخیر",
+		"clear_recent_searches_confirmation": "آیا مطمئن هستید که می‌خواهید همه جستجوهای اخیر را پاک کنید؟",
 		"recents": "موارد اخیر",
 		"clear_all": "پاک کردن همه",
 		"request_failed": "دسترسی به سرویس برنامه‌ریزی سفر ممکن نشد. لطفاً دوباره تلاش کنید.",
+		"select_location_from_results": "پیش از برنامه‌ریزی سفر، مکانی را از نتایج جست‌وجو انتخاب کنید.",
+		"location_selection_failed": "نتوانستیم آن مکان را تأیید کنیم. لطفاً نتیجه جست‌وجوی دیگری را انتخاب کنید.",
+		"no_matches": "نتیجه‌ای پیدا نشد. جست‌وجوی دیگری را امتحان کنید.",
 		"invalid_shared_link": "این پیوند اشتراکی سفر معتبر به نظر نمی‌رسد. لطفاً دوباره سفر را برنامه‌ریزی کنید."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "بستن نظرسنجی",
 		"submit": "ارسال",
 		"next": "بعدی",
-		"submit_failed": "ارسال پاسخ شما ممکن نشد. لطفاً دوباره تلاش کنید."
+		"submit_failed": "ارسال پاسخ شما ممکن نشد. لطفاً دوباره تلاش کنید.",
+		"cancel": "لغو",
+		"skip": "رد شدن",
+		"submitted": "نظرسنجی ارسال شد",
+		"thank_you": "از شرکت شما در نظرسنجی سپاسگزاریم!"
 	},
 	"header": {
 		"home": "خانه",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "بارگذاری ورودی‌های بیشتر",
 	"refresh": "به‌روزرسانی",
 	"no_arrivals_found_in_next_minutes": "هیچ ورودی در {minutes} دقیقه آینده یافت نشد",
+	"no_arrivals_found_in_next_hours": "هیچ ورودی در {hours, plural, one {# ساعت} other {# ساعت}} آینده یافت نشد",
 	"no_more_arrivals_in_next_minutes": "هیچ ورودی بیشتری در {minutes} دقیقه آینده وجود ندارد",
+	"no_more_arrivals_in_next_hours": "هیچ ورودی بیشتری در {hours, plural, one {# ساعت} other {# ساعت}} آینده وجود ندارد",
 	"stop": "ایستگاه",
 	"direction_bound": "به سمت {direction}",
 	"routes": "خطوط",
@@ -162,6 +173,7 @@
 		"route_load_failed": "بارگذاری این خط ممکن نشد.",
 		"route_shape_failed": "ترسیم این خط روی نقشه ممکن نشد.",
 		"route_shape_partial": "بخشی از این خط ترسیم نشد. ممکن است قسمتی از مسیر روی نقشه نمایش داده نشود.",
+		"search_failed": "جستجو انجام نشد.",
 		"favorite_saved": "در علاقه‌مندی‌ها ذخیره شد.",
 		"favorite_removed": "از علاقه‌مندی‌ها حذف شد.",
 		"tap_to_retry": "برای تلاش دوباره ضربه بزنید.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} دقیقه"
 	},
 	"vehicle": {
-		"number": "شماره وسیله نقلیه",
-		"data_updated": "آخرین به‌روزرسانی",
 		"no_real_time_data": "اطلاعات لحظه‌ای برای این وسیله نقلیه در دسترس نیست.",
-		"next_stop": "ایستگاه بعدی:",
 		"label": "وسیله نقلیه",
 		"to_headsign": "وسیله نقلیه به مقصد {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "ورود و خروج"
+	},
+	"date_picker": {
+		"today": "امروز"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "مشاهده برنامه زمانی",
@@ -277,9 +289,7 @@
 		"available_languages": "زبان‌های موجود"
 	},
 	"map": {
-		"find_my_location": "موقعیت من را پیدا کن",
-		"routes_shown": "خطوط نمایش‌داده‌شده",
-		"live_vehicle_count": "{count} وسیله لحظه‌ای"
+		"find_my_location": "موقعیت من را پیدا کن"
 	},
 	"context-menu": {
 		"start_here": "شروع از اینجا",

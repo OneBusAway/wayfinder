@@ -1,9 +1,11 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import TripPlan from '../TripPlan.svelte';
 import * as navigation from '$app/navigation';
+import { recentTrips } from '$stores/recentTripsStore';
 
 vi.mock('$app/environment', () => ({
 	browser: true,
@@ -16,10 +18,6 @@ vi.mock('$app/navigation', () => ({
 	replaceState: vi.fn(),
 	pushState: vi.fn(),
 	goto: vi.fn()
-}));
-
-vi.mock('@fortawesome/svelte-fontawesome', () => ({
-	FontAwesomeIcon: vi.fn(() => ({ $$: { component: 'div' } }))
 }));
 
 /**
@@ -96,6 +94,256 @@ describe('TripPlan pin cleanup', () => {
 		expect(mapProvider.removePinMarker).toHaveBeenCalledWith(fromMarker);
 		expect(mapProvider.removePinMarker).toHaveBeenCalledWith(toMarker);
 	});
+
+	it('preserves trip URL query parameters when unmounted (e.g. responsive viewport switch)', async () => {
+		const tripUrl = '/?from=47.6%2C-122.3&to=47.7%2C-122.4&fromName=FromPlace&toName=ToPlace';
+		window.history.pushState({}, '', tripUrl);
+		vi.mocked(navigation.replaceState).mockClear();
+
+		const { unmount } = render(TripPlan, { props });
+		unmount();
+		await tick();
+
+		expect(navigation.replaceState).not.toHaveBeenCalled();
+	});
+});
+
+describe('TripPlan autocomplete dismissal', () => {
+	let mapProvider;
+	let props;
+
+	beforeEach(() => {
+		mapProvider = {
+			addPinMarker: vi.fn(),
+			removePinMarker: vi.fn(),
+			clearAllPolylines: vi.fn()
+		};
+		props = {
+			handleTripPlan: vi.fn(),
+			clearTripItineraries: vi.fn(),
+			mapProvider
+		};
+	});
+
+	afterEach(() => {
+		vi.clearAllMocks();
+		vi.useRealTimers();
+		delete global.fetch;
+	});
+
+	it('does not reopen results when a pending response resolves after Escape', async () => {
+		vi.useFakeTimers();
+		let resolveSuggestions;
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolveSuggestions = () =>
+						resolve({
+							ok: true,
+							json: () =>
+								Promise.resolve({
+									suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+								})
+						});
+				})
+		);
+		const { container, unmount } = render(TripPlan, { props });
+		const input = container.querySelector('#from-location-input');
+
+		await fireEvent.input(input, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(global.fetch).toHaveBeenCalledOnce();
+
+		await fireEvent.keyDown(input, { key: 'Escape' });
+		await tick();
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+		resolveSuggestions();
+		await vi.advanceTimersByTimeAsync(0);
+		for (let i = 0; i < 4; i += 1) {
+			await Promise.resolve();
+		}
+		await tick();
+
+		expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it('keeps each field loading until its own request completes', async () => {
+		vi.useFakeTimers();
+		const resolveSuggestions = [];
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolveSuggestions.push(() =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ suggestions: [] })
+						})
+					);
+				})
+		);
+		const { container, unmount } = render(TripPlan, { props });
+		const fromInput = container.querySelector('#from-location-input');
+		const toInput = container.querySelector('#to-location-input');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.input(toInput, { target: { value: 'University' } });
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect(global.fetch).toHaveBeenCalledTimes(2);
+		expect(screen.getAllByRole('status')).toHaveLength(2);
+
+		resolveSuggestions[0]();
+		await vi.advanceTimersByTimeAsync(0);
+		for (let i = 0; i < 4; i += 1) {
+			await Promise.resolve();
+		}
+		await tick();
+
+		expect(screen.getAllByRole('status')).toHaveLength(1);
+
+		resolveSuggestions[1]();
+		await vi.advanceTimersByTimeAsync(0);
+		for (let i = 0; i < 4; i += 1) {
+			await Promise.resolve();
+		}
+		await tick();
+
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it('drops a pending lookup when the locations are swapped', async () => {
+		vi.useFakeTimers();
+		let resolveSuggestions;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/oba/place-suggestions')) {
+				return new Promise((resolve) => {
+					resolveSuggestions = () =>
+						resolve({
+							ok: true,
+							json: () =>
+								Promise.resolve({
+									suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+								})
+						});
+				});
+			}
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ plan: { itineraries: [] } })
+			});
+		});
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(global.fetch).toHaveBeenCalledOnce();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.swap_locations' }));
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+		resolveSuggestions();
+		await vi.advanceTimersByTimeAsync(0);
+		for (let i = 0; i < 4; i += 1) {
+			await Promise.resolve();
+		}
+		await tick();
+
+		expect(fromInput).toHaveValue('47.70000, -122.40000');
+		expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it('stops loading when a map point replaces a field with a pending lookup', async () => {
+		vi.useFakeTimers();
+		let resolveSuggestions;
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolveSuggestions = () =>
+						resolve({
+							ok: true,
+							json: () =>
+								Promise.resolve({
+									suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+								})
+						});
+				})
+		);
+		const { unmount } = render(TripPlan, { props });
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(global.fetch).toHaveBeenCalledOnce();
+		expect(screen.getByRole('status')).toBeInTheDocument();
+
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', { detail: { type: 'from', lat: 47.6, lng: -122.3 } })
+		);
+		await tick();
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+		resolveSuggestions();
+		await vi.advanceTimersByTimeAsync(0);
+		for (let i = 0; i < 4; i += 1) {
+			await Promise.resolve();
+		}
+		await tick();
+
+		expect(fromInput).toHaveValue('47.60000, -122.30000');
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+		expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it('does not strand a loading field when the other field is typed during its debounce', async () => {
+		vi.useFakeTimers();
+		const resolveSuggestions = [];
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolveSuggestions.push(() =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ suggestions: [] })
+						})
+					);
+				})
+		);
+		const { container, unmount } = render(TripPlan, { props });
+		const fromInput = container.querySelector('#from-location-input');
+		const toInput = container.querySelector('#to-location-input');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(global.fetch).toHaveBeenCalledOnce();
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol Hill' } });
+		await vi.advanceTimersByTimeAsync(250);
+		await fireEvent.input(toInput, { target: { value: 'University' } });
+		await vi.advanceTimersByTimeAsync(500);
+
+		// The To debounce must not cancel the superseding From lookup.
+		expect(global.fetch).toHaveBeenCalledTimes(3);
+
+		for (const resolveSuggestion of resolveSuggestions) {
+			resolveSuggestion();
+		}
+		await vi.advanceTimersByTimeAsync(0);
+		for (let i = 0; i < 4; i += 1) {
+			await Promise.resolve();
+		}
+		await tick();
+
+		expect(screen.queryByRole('status')).not.toBeInTheDocument();
+		unmount();
+	});
 });
 
 describe('TripPlan shared URL round trip', () => {
@@ -162,14 +410,13 @@ describe('TripPlan shared URL round trip', () => {
 
 	it('clears trip params from the URL when an input is cleared', async () => {
 		mockPlanSuccess();
-		const { container, unmount } = render(TripPlan, { props });
+		const { unmount } = render(TripPlan, { props });
 
 		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
 		await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
 
 		const user = userEvent.setup();
-		const clearButtons = container.querySelectorAll('#from-location-input ~ button');
-		await user.click(clearButtons[0]);
+		await user.click(screen.getAllByRole('button', { name: 'search.clear' })[0]);
 
 		await waitFor(() => {
 			const url = navigation.replaceState.mock.calls.at(-1)[0];
@@ -177,6 +424,30 @@ describe('TripPlan shared URL round trip', () => {
 			expect(url.searchParams.has('to')).toBe(false);
 		});
 
+		unmount();
+	});
+
+	it('clears trip params from the URL while waiting for an edited location', async () => {
+		mockPlanSuccess();
+		const { unmount } = render(TripPlan, {
+			props: { ...props, tripPlanAttempted: true }
+		});
+
+		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+		await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Ballard' } });
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', {
+				detail: { type: 'to', lat: 47.8, lng: -122.5 }
+			})
+		);
+		await tick();
+
+		const url = navigation.replaceState.mock.calls.at(-1)[0];
+		expect(url.searchParams.has('from')).toBe(false);
+		expect(url.searchParams.has('to')).toBe(false);
 		unmount();
 	});
 
@@ -194,6 +465,135 @@ describe('TripPlan shared URL round trip', () => {
 		// A failed plan must not be treated as shareable/recent
 		expect(navigation.replaceState).not.toHaveBeenCalled();
 
+		unmount();
+	});
+
+	it('ignores an older plan response that resolves after a newer one', async () => {
+		const resolvePlans = [];
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolvePlans.push((itineraryId) =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ plan: { itineraries: [{ id: itineraryId }] } })
+						})
+					);
+				})
+		);
+		const { unmount } = render(TripPlan, { props });
+
+		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+		window.dispatchEvent(
+			new CustomEvent('loadSharedTrip', {
+				detail: { ...sharedTrip, fromPlace: 'Work', toPlace: 'Home' }
+			})
+		);
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+
+		resolvePlans[1]('newer');
+		await waitFor(() => expect(props.handleTripPlan).toHaveBeenCalledOnce());
+		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeEnabled();
+
+		resolvePlans[0]('older');
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(props.handleTripPlan).toHaveBeenCalledOnce();
+		expect(props.handleTripPlan).toHaveBeenCalledWith({
+			data: { plan: { itineraries: [{ id: 'newer' }] } }
+		});
+		unmount();
+	});
+
+	it('ignores a plan response that resolves after an input is cleared', async () => {
+		let resolvePlan;
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolvePlan = () =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ plan: { itineraries: [{ id: 'itin-1' }] } })
+						});
+				})
+		);
+		const { unmount } = render(TripPlan, { props });
+
+		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledOnce());
+
+		await fireEvent.click(screen.getAllByRole('button', { name: 'search.clear' })[0]);
+		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
+
+		resolvePlan();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(props.handleTripPlan).not.toHaveBeenCalled();
+		const url = new URL(navigation.replaceState.mock.calls.at(-1)[0]);
+		expect(url.searchParams.has('from')).toBe(false);
+		unmount();
+	});
+
+	it('re-plans when a location is picked on the map mid-plan and ignores the older response', async () => {
+		const resolvePlans = [];
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolvePlans.push((itineraryId) =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ plan: { itineraries: [{ id: itineraryId }] } })
+						})
+					);
+				})
+		);
+		const { unmount } = render(TripPlan, { props });
+
+		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledOnce());
+
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', { detail: { type: 'from', lat: 47.5, lng: -122.2 } })
+		);
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+		expect(global.fetch.mock.lastCall[0]).toMatch(/fromPlace=47\.50*%2C-122\.20*/);
+
+		resolvePlans[0]('older');
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(props.handleTripPlan).not.toHaveBeenCalled();
+
+		resolvePlans[1]('newer');
+		await waitFor(() => expect(props.handleTripPlan).toHaveBeenCalledOnce());
+		expect(props.handleTripPlan).toHaveBeenCalledWith({
+			data: { plan: { itineraries: [{ id: 'newer' }] } }
+		});
+		unmount();
+	});
+
+	it('keeps the route and a pending plan while an input is retyped', async () => {
+		let resolvePlan;
+		global.fetch = vi.fn(
+			() =>
+				new Promise((resolve) => {
+					resolvePlan = () =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ plan: { itineraries: [{ id: 'itin-1' }] } })
+						});
+				})
+		);
+		const { unmount } = render(TripPlan, { props });
+
+		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledOnce());
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+
+		expect(props.clearTripItineraries).not.toHaveBeenCalled();
+
+		resolvePlan();
+		await waitFor(() => expect(props.handleTripPlan).toHaveBeenCalledOnce());
 		unmount();
 	});
 
@@ -238,6 +638,771 @@ describe('TripPlan shared URL round trip', () => {
 		await waitFor(() => expect(setItemSpy).toHaveBeenCalled());
 
 		setItemSpy.mockRestore();
+		unmount();
+	});
+});
+
+describe('TripPlan pending location selection', () => {
+	let mapProvider;
+	let props;
+	let resolveGeocode;
+	let consoleSpy;
+
+	beforeEach(() => {
+		let markerId = 0;
+		mapProvider = {
+			addPinMarker: vi.fn(() => ({ id: `marker-${++markerId}` })),
+			removePinMarker: vi.fn(),
+			clearAllPolylines: vi.fn()
+		};
+		props = {
+			handleTripPlan: vi.fn(),
+			clearTripItineraries: vi.fn(),
+			mapProvider
+		};
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/oba/place-suggestions')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+						})
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location')) {
+				return new Promise((resolve) => {
+					resolveGeocode = () =>
+						resolve({
+							ok: true,
+							json: () =>
+								Promise.resolve({
+									location: { geometry: { location: { lat: 47.62, lng: -122.32 } } }
+								})
+						});
+				});
+			}
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ plan: { itineraries: [] } })
+			});
+		});
+	});
+
+	afterEach(() => {
+		consoleSpy?.mockRestore();
+		vi.clearAllMocks();
+		vi.useRealTimers();
+		delete global.fetch;
+	});
+
+	it('disables Plan until the picked suggestion finishes geocoding', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const planButton = screen.getByRole('button', { name: 'trip-planner.plan_your_trip' });
+		expect(planButton).toBeEnabled();
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		expect(planButton).toBeDisabled();
+
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(planButton).toBeEnabled();
+		expect(mapProvider.addPinMarker).toHaveBeenLastCalledWith(
+			{ lat: 47.62, lng: -122.32 },
+			'trip-planner.from'
+		);
+		unmount();
+	});
+
+	it('shows the picked suggestion when it matches the current location', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		for (let pass = 0; pass < 2; pass += 1) {
+			await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+			await vi.advanceTimersByTimeAsync(500);
+			await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+			resolveGeocode();
+			await vi.advanceTimersByTimeAsync(0);
+			await tick();
+
+			expect(fromInput).toHaveValue('Capitol Hill');
+		}
+		unmount();
+	});
+
+	it('ignores a pending geocode when the field is cleared', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		await fireEvent.click(screen.getAllByRole('button', { name: 'search.clear' })[0]);
+
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		// The superseded geocode must not repopulate the cleared field.
+		expect(fromInput).toHaveValue('');
+		unmount();
+	});
+
+	it('keeps Swap enabled mid-geocode and ignores the pending geocode once swapped', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput, toInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		const swapButton = screen.getByRole('button', { name: 'trip-planner.swap_locations' });
+		expect(swapButton).toBeEnabled();
+		await fireEvent.click(swapButton);
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		// Text typed but not picked is dropped, and the geocode for it must not
+		// resolve into either field.
+		expect(fromInput).toHaveValue('47.70000, -122.40000');
+		expect(toInput).toHaveValue('47.60000, -122.30000');
+		expect(mapProvider.addPinMarker).not.toHaveBeenCalledWith(
+			{ lat: 47.62, lng: -122.32 },
+			expect.anything()
+		);
+		unmount();
+	});
+
+	it('does not plan when a suggestion is picked before the trip was planned', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(fromInput).toHaveValue('Capitol Hill');
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		unmount();
+	});
+
+	it('re-plans after a location is picked while the first plan is in flight', async () => {
+		vi.useFakeTimers();
+		const resolvePlans = [];
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/otp/plan?')) {
+				return new Promise((resolve) => {
+					resolvePlans.push(() =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ plan: { itineraries: [] } })
+						})
+					);
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?')) {
+				return new Promise((resolve) => {
+					resolveGeocode = () =>
+						resolve({
+							ok: true,
+							json: () =>
+								Promise.resolve({
+									location: { geometry: { location: { lat: 47.62, lng: -122.32 } } }
+								})
+						});
+				});
+			}
+			return Promise.resolve({
+				ok: true,
+				json: () =>
+					Promise.resolve({
+						suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+					})
+			});
+		});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: false } });
+		await selectFromAndTo(mapProvider);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+		expect(resolvePlans).toHaveLength(1);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(resolvePlans).toHaveLength(2);
+		expect(
+			global.fetch.mock.calls.filter(([url]) => url.startsWith('/api/otp/plan?'))
+		).toHaveLength(2);
+		expect(global.fetch.mock.lastCall[0]).toMatch(/fromPlace=47\.620*%2C-122\.320*/);
+		unmount();
+	});
+
+	it('re-plans when a suggestion is picked once the trip has been planned', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		// Setting the locations on the map already re-planned the trip.
+		global.fetch.mockClear();
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		await vi.waitFor(() => {
+			expect(global.fetch).toHaveBeenCalledWith(
+				expect.stringMatching(/^\/api\/otp\/plan\?.*fromPlace=47\.620*%2C-122\.320*/)
+			);
+		});
+		unmount();
+	});
+
+	it('disables Plan while a field has text that was not picked', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const planButton = screen.getByRole('button', { name: 'trip-planner.plan_your_trip' });
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		expect(planButton).toBeDisabled();
+
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(planButton).toBeEnabled();
+		unmount();
+	});
+
+	it('does not plan on a form submit while a field has text that was not picked', async () => {
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		fromInput.form.requestSubmit();
+		await tick();
+
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		unmount();
+	});
+
+	it('shows a selection hint after autocomplete results are dismissed', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		expect(screen.queryByText('trip-planner.select_location_from_results')).not.toBeInTheDocument();
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.keyDown(fromInput, { key: 'Escape' });
+
+		expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+		expect(screen.getByText('trip-planner.select_location_from_results')).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
+		unmount();
+	});
+
+	it('keeps previous results clickable while the next autocomplete lookup is debounced', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+						})
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({ location: { geometry: { location: { lat: 47.6, lng: -122.3 } } } })
+				});
+			}
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ plan: { itineraries: [] } })
+			});
+		});
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		const option = await screen.findByRole('option', { name: 'Capitol Hill' });
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol H' } });
+		expect(screen.getByRole('option', { name: 'Capitol Hill' })).toBeInTheDocument();
+		await fireEvent.click(option);
+
+		expect(global.fetch).toHaveBeenCalledWith('/api/oba/geocode-location?query=Capitol%20Hill');
+		unmount();
+	});
+
+	it('shows no matches when autocomplete returns no results', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn(() =>
+			Promise.resolve({ ok: true, json: () => Promise.resolve({ suggestions: [] }) })
+		);
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'zzzz' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await tick();
+
+		expect(screen.getByText('trip-planner.no_matches')).toBeInTheDocument();
+		expect(screen.queryByText('trip-planner.select_location_from_results')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it('clears the location when a field is erased, like the clear button', async () => {
+		const { unmount } = render(TripPlan, { props });
+		const { fromMarker } = await selectFromAndTo(mapProvider);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: '' } });
+
+		expect(mapProvider.removePinMarker).toHaveBeenCalledWith(fromMarker);
+		expect(props.clearTripItineraries).toHaveBeenCalled();
+		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
+		unmount();
+	});
+
+	it('re-plans when a location is picked on the map once the trip has been planned', async () => {
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+
+		await selectFromAndTo(mapProvider);
+
+		expect(global.fetch).toHaveBeenCalledOnce();
+		expect(global.fetch.mock.lastCall[0]).toMatch(
+			/^\/api\/otp\/plan\?.*fromPlace=47\.60*%2C-122\.30*/
+		);
+		expect(props.clearTripItineraries).not.toHaveBeenCalled();
+		unmount();
+	});
+
+	it('waits to re-plan while the other field has text that was not picked', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		// Setting the locations on the map already re-planned the trip.
+		global.fetch.mockClear();
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', { detail: { type: 'to', lat: 47.8, lng: -122.5 } })
+		);
+		await tick();
+
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		expect(props.clearTripItineraries).toHaveBeenCalledOnce();
+
+		await vi.advanceTimersByTimeAsync(500);
+		await tick();
+		await fireEvent.click(screen.getByRole('option', { name: 'Capitol Hill' }));
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+		expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		unmount();
+	});
+
+	it('clears the stale itinerary and ignores an in-flight plan after a deferred re-plan', async () => {
+		vi.useFakeTimers();
+		let resolvePlan;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/otp/plan?')) {
+				return new Promise((resolve) => {
+					resolvePlan = () =>
+						resolve({
+							ok: true,
+							json: () => Promise.resolve({ plan: { itineraries: [{ id: 'stale-itinerary' }] } })
+						});
+				});
+			}
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ suggestions: [] })
+			});
+		});
+		props.clearTripItineraries = vi.fn(() => mapProvider.clearAllPolylines());
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		expect(resolvePlan).toBeTypeOf('function');
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Unpicked location' } });
+		await vi.advanceTimersByTimeAsync(500);
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', { detail: { type: 'to', lat: 47.8, lng: -122.5 } })
+		);
+		await tick();
+
+		expect(props.clearTripItineraries).toHaveBeenCalledOnce();
+		expect(mapProvider.clearAllPolylines).toHaveBeenCalledTimes(2);
+
+		resolvePlan();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+		expect(props.handleTripPlan).not.toHaveBeenCalled();
+		unmount();
+	});
+
+	it('shows a geocode error without starting another plan', async () => {
+		vi.useFakeTimers();
+		let geocodeAttempts = 0;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/otp/plan?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ plan: { itineraries: [] } })
+				});
+			}
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+						})
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?')) {
+				geocodeAttempts++;
+				return Promise.resolve({ ok: false, statusText: 'Not found' });
+			}
+			throw new Error(`Unexpected request: ${url}`);
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		global.fetch.mockClear();
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
+
+		await Promise.resolve();
+		await tick();
+		expect(screen.getByRole('alert')).toHaveTextContent('trip-planner.location_selection_failed');
+		expect(fromInput).toHaveValue('Capitol');
+		expect(geocodeAttempts).toBe(1);
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
+
+		unmount();
+	});
+
+	it('re-plans after the next location pick succeeds following a geocode failure', async () => {
+		vi.useFakeTimers();
+		let geocodeAttempts = 0;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/otp/plan?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ plan: { itineraries: [] } })
+				});
+			}
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+						})
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?')) {
+				geocodeAttempts++;
+				if (geocodeAttempts === 1) {
+					return Promise.resolve({ ok: false, statusText: 'Not found' });
+				}
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({ location: { geometry: { location: { lat: 47.62, lng: -122.32 } } } })
+				});
+			}
+			throw new Error(`Unexpected request: ${url}`);
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		global.fetch.mockClear();
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		await Promise.resolve();
+		await tick();
+		expect(screen.getByRole('alert')).toHaveTextContent('trip-planner.location_selection_failed');
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol H' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		await Promise.resolve();
+		await tick();
+		expect(geocodeAttempts).toBe(2);
+		expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		unmount();
+	});
+
+	it('re-plans after A is pending, B fails, and the next pick succeeds', async () => {
+		vi.useFakeTimers();
+		let resolveInitialPlan;
+		let geocodeA;
+		let planRequests = 0;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/otp/plan?')) {
+				planRequests++;
+				if (planRequests === 1) {
+					return new Promise((resolve) => {
+						resolveInitialPlan = () =>
+							resolve({ ok: true, json: () => Promise.resolve({ plan: { itineraries: [] } }) });
+					});
+				}
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ plan: { itineraries: [] } })
+				});
+			}
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				const query = new URL(url, 'http://localhost').searchParams.get('query');
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ suggestions: [{ displayText: query, name: query }] })
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?query=A')) {
+				return new Promise((resolve) => {
+					geocodeA = () => resolve({ ok: false, statusText: 'Not found' });
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?query=B')) {
+				return Promise.resolve({ ok: false, statusText: 'Not found' });
+			}
+			if (url.startsWith('/api/oba/geocode-location?query=C')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({ location: { geometry: { location: { lat: 47.62, lng: -122.32 } } } })
+				});
+			}
+			throw new Error(`Unexpected request: ${url}`);
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		expect(resolveInitialPlan).toBeTypeOf('function');
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'A' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'A' }));
+
+		await fireEvent.input(fromInput, { target: { value: 'B' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'B' }));
+		await Promise.resolve();
+		await tick();
+		expect(screen.getByRole('alert')).toHaveTextContent('trip-planner.location_selection_failed');
+		geocodeA();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+		expect(planRequests).toBe(1);
+
+		await fireEvent.input(fromInput, { target: { value: 'C' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'C' }));
+		await Promise.resolve();
+		await tick();
+		expect(planRequests).toBe(2);
+		unmount();
+	});
+
+	it('does not show an error when typing replaces a pending location selection', async () => {
+		vi.useFakeTimers();
+		let rejectGeocode;
+		global.fetch = vi.fn((url) => {
+			if (url.startsWith('/api/oba/place-suggestions?')) {
+				return Promise.resolve({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }]
+						})
+				});
+			}
+			if (url.startsWith('/api/oba/geocode-location?')) {
+				return new Promise((resolve) => {
+					rejectGeocode = () => resolve({ ok: false, statusText: 'Not found' });
+				});
+			}
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ plan: { itineraries: [] } })
+			});
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props });
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		await fireEvent.input(fromInput, { target: { value: 'Ballard' } });
+		rejectGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(fromInput).toHaveValue('Ballard');
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it('does not plan when a location is picked on the map before the trip was planned', async () => {
+		const { unmount } = render(TripPlan, { props });
+
+		await selectFromAndTo(mapProvider);
+
+		expect(global.fetch).not.toHaveBeenCalled();
+		unmount();
+	});
+
+	it('does not plan on Swap when the trip was never planned', async () => {
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.swap_locations' }));
+
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		unmount();
+	});
+
+	it('re-plans on Swap once the trip has been planned', async () => {
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		// Setting the locations on the map already re-planned the trip.
+		global.fetch.mockClear();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.swap_locations' }));
+
+		expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/otp/plan'));
+		unmount();
+	});
+
+	it('enables Plan and ignores the pending geocode once the location is picked on the map', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		const planButton = screen.getByRole('button', { name: 'trip-planner.plan_your_trip' });
+		expect(planButton).toBeDisabled();
+
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', { detail: { type: 'from', lat: 47.5, lng: -122.2 } })
+		);
+		await tick();
+		expect(planButton).toBeEnabled();
+
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(fromInput).toHaveValue('47.50000, -122.20000');
+		expect(mapProvider.addPinMarker).not.toHaveBeenCalledWith(
+			{ lat: 47.62, lng: -122.32 },
+			expect.anything()
+		);
+		unmount();
+	});
+
+	it('plans a recent trip picked mid-geocode and ignores the pending geocode', async () => {
+		vi.useFakeTimers();
+		recentTrips.clearAll();
+		recentTrips.addTrip({
+			fromPlace: 'Home',
+			toPlace: 'Work',
+			selectedFrom: { lat: 47.5, lng: -122.2 },
+			selectedTo: { lat: 47.8, lng: -122.5 }
+		});
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const [fromInput, toInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		await fireEvent.click(screen.getByRole('button', { name: /trip-planner\.recents/ }));
+		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.recent_trip' }));
+		expect(global.fetch).toHaveBeenLastCalledWith(expect.stringContaining('/api/otp/plan'));
+
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(fromInput).toHaveValue('Home');
+		expect(toInput).toHaveValue('Work');
+		expect(mapProvider.addPinMarker).not.toHaveBeenCalledWith(
+			{ lat: 47.62, lng: -122.32 },
+			expect.anything()
+		);
+		recentTrips.clearAll();
 		unmount();
 	});
 });

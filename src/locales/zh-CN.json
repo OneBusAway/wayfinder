@@ -58,9 +58,14 @@
 		"remove_recent_trip": "删除最近行程",
 		"recent_trip": "使用从 {from} 到 {to} 的最近行程",
 		"recent_searches": "最近搜索",
+		"clear_recent_searches": "清除最近搜索",
+		"clear_recent_searches_confirmation": "确定要清除所有最近搜索吗？",
 		"recents": "最近",
 		"clear_all": "全部清除",
 		"request_failed": "无法连接行程规划服务，请稍后重试。",
+		"select_location_from_results": "规划行程前，请从搜索结果中选择一个地点。",
+		"location_selection_failed": "无法确认该地点，请选择其他搜索结果。",
+		"no_matches": "未找到匹配项，请尝试其他搜索。",
 		"invalid_shared_link": "此行程分享链接似乎已失效，请重新规划行程。"
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "关闭问卷",
 		"submit": "提交",
 		"next": "下一题",
-		"submit_failed": "无法提交您的回答，请重试。"
+		"submit_failed": "无法提交您的回答，请重试。",
+		"cancel": "取消",
+		"skip": "跳过",
+		"submitted": "问卷已提交",
+		"thank_you": "感谢您参与问卷调查！"
 	},
 	"header": {
 		"home": "首页",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "加载更多到站信息",
 	"refresh": "刷新",
 	"no_arrivals_found_in_next_minutes": "未来{minutes}分钟内无到站信息",
+	"no_arrivals_found_in_next_hours": "未来{hours, plural, other {#小时}}内无到站信息",
 	"no_more_arrivals_in_next_minutes": "未来{minutes}分钟内无更多到站信息",
+	"no_more_arrivals_in_next_hours": "未来{hours, plural, other {#小时}}内无更多到站信息",
 	"stop": "站点",
 	"direction_bound": "{direction} 方向",
 	"routes": "线路",
@@ -162,6 +173,7 @@
 		"route_load_failed": "无法加载该线路。",
 		"route_shape_failed": "无法在地图上绘制该线路。",
 		"route_shape_partial": "该线路部分路段无法绘制，地图上可能缺少一段。",
+		"search_failed": "无法完成搜索。",
 		"favorite_saved": "已添加到收藏。",
 		"favorite_removed": "已从收藏中移除。",
 		"tap_to_retry": "点击重试。",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} 分钟"
 	},
 	"vehicle": {
-		"number": "车辆编号",
-		"data_updated": "数据更新于",
 		"no_real_time_data": "暂无该车辆的实时数据。",
-		"next_stop": "下一站：",
 		"label": "车辆",
 		"to_headsign": "开往 {headsign} 的车辆"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "到站与发车"
+	},
+	"date_picker": {
+		"today": "今天"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "查看时刻表",
@@ -277,9 +289,7 @@
 		"available_languages": "可用语言"
 	},
 	"map": {
-		"find_my_location": "查找我的位置",
-		"routes_shown": "显示的线路",
-		"live_vehicle_count": "实时 {count} 辆"
+		"find_my_location": "查找我的位置"
 	},
 	"context-menu": {
 		"start_here": "从这里出发",

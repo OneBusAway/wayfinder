@@ -58,9 +58,14 @@
 		"remove_recent_trip": "ናይ ቀረባ ግዜ መገሻ ኣወግድ",
 		"recent_trip": "ካብ {from} ናብ {to} ዝነበረ ናይ ቀረባ ግዜ መገሻ ተጠቐም",
 		"recent_searches": "ናይ ቀረባ ግዜ ድልያታት",
+		"clear_recent_searches": "ናይ ቀረባ ግዜ ድልያታት ደምስስ",
+		"clear_recent_searches_confirmation": "ኩሉ ናይ ቀረባ ግዜ ድልያታት ክትድምስስ ርግጸኛ ዲኻ?",
 		"recents": "ናይ ቀረባ ግዜ",
 		"clear_all": "ኩሉ ደምስስ",
 		"request_failed": "ናብ ኣገልግሎት ውጥን መገሻ ክንበጽሕ ኣይከኣልናን። በጃኻ ደጊምካ ፈትን።",
+		"select_location_from_results": "ቅድሚ ጉዕዞኻ ምድላው፡ ካብ ውጽኢት ምድላው ቦታ ምረጽ።",
+		"location_selection_failed": "ነቲ ቦታ ከነረጋግጾ ኣይከኣልናን። በጃኻ ካልእ ውጽኢት ምድላው ምረጽ።",
+		"no_matches": "ዝሰማማዕ ውጽኢት ኣይተረኽበን። ካልእ ምድላው ፈትን።",
 		"invalid_shared_link": "እዚ ዝተማቐለ መላግቦ መገሻ ዝተበላሸወ እዩ ዝመስል። መገሻኻ ደጊምካ ውጠን።"
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "መጽናዕቲ ዕጸው",
 		"submit": "ስደድ",
 		"next": "ቀጽል",
-		"submit_failed": "መልስኻ ክስደድ ኣይከኣለን። በጃኻ ደጊምካ ፈትን።"
+		"submit_failed": "መልስኻ ክስደድ ኣይከኣለን። በጃኻ ደጊምካ ፈትን።",
+		"cancel": "ሰርዝ",
+		"skip": "ሕለፍ",
+		"submitted": "መጽናዕቲ ተሰዲዱ",
+		"thank_you": "ኣብቲ መጽናዕቲ ስለ ዝተሳተፍኩም የቐንየልና!"
 	},
 	"header": {
 		"home": "መበገሲ",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "ተወሳኺ ምብጻሓት ጽዓን",
 	"refresh": "ኣሓድስ",
 	"no_arrivals_found_in_next_minutes": "ኣብ ዝመጽእ {minutes} ደቓይቕ ዝኾነ ምብጻሕ ኣይተረኽበን",
+	"no_arrivals_found_in_next_hours": "ኣብ ዝመጽእ {hours, plural, one {# ሰዓት} other {# ሰዓታት}} ዝኾነ ምብጻሕ ኣይተረኽበን",
 	"no_more_arrivals_in_next_minutes": "ኣብ ዝመጽእ {minutes} ደቓይቕ ዝኾነ ተወሳኺ ምብጻሕ የለን",
+	"no_more_arrivals_in_next_hours": "ኣብ ዝመጽእ {hours, plural, one {# ሰዓት} other {# ሰዓታት}} ዝኾነ ተወሳኺ ምብጻሕ የለን",
 	"stop": "መዕረፊ",
 	"direction_bound": "ናብ {direction} ዝኸይድ",
 	"routes": "መስመራት",
@@ -162,6 +173,7 @@
 		"route_load_failed": "እዚ መስመር ክጽዓን ኣይከኣለን።",
 		"route_shape_failed": "እዚ መስመር ኣብ ካርታ ክስኣል ኣይከኣለን።",
 		"route_shape_partial": "ክፋል እዚ መስመር ክስኣል ኣይከኣለን። ኣብ ካርታ ሓደ ክፋል ጎዲሉ ክኸውን ይኽእል።",
+		"search_failed": "እቲ ምድላይ ክዛዘም ኣይከኣለን።",
 		"favorite_saved": "ናብ ተፈተውቲ ተቐሚጡ።",
 		"favorite_removed": "ካብ ተፈተውቲ ተኣልዩ።",
 		"tap_to_retry": "ንምድጋም ጠውቕ።",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} ደቂቕ"
 	},
 	"vehicle": {
-		"number": "ተሽከርካሪ #",
-		"data_updated": "ሓበሬታ ተሓዲሱ",
 		"no_real_time_data": "ብቐጥታ ዝኾነ ሓበሬታ ናይዚ ተሽከርካሪ ሕጂ የብልናን።",
-		"next_stop": "ዝስዕብ መዕረፊ:",
 		"label": "ተሽከርካሪ",
 		"to_headsign": "ናብ {headsign} ዝኸይድ ተሽከርካሪ"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "ምብጻሕን ምብጋስን"
+	},
+	"date_picker": {
+		"today": "ሎምዓንቲ"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "መደብ ርአ",
@@ -277,9 +289,7 @@
 		"available_languages": "ዝርከቡ ቋንቋታት"
 	},
 	"map": {
-		"find_my_location": "ቦታይ ፈልጥ",
-		"routes_shown": "ዝረኣዩ መስመራት",
-		"live_vehicle_count": "{count} ብቐጥታ"
+		"find_my_location": "ቦታይ ፈልጥ"
 	},
 	"context-menu": {
 		"start_here": "ካብዚ ጀምር",

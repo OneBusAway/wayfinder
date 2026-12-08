@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Eliminar viaje reciente",
 		"recent_trip": "Usar el viaje reciente de {from} a {to}",
 		"recent_searches": "Búsquedas recientes",
+		"clear_recent_searches": "Borrar búsquedas recientes",
+		"clear_recent_searches_confirmation": "¿Seguro que quieres borrar todas las búsquedas recientes?",
 		"recents": "Recientes",
 		"clear_all": "Borrar todo",
 		"request_failed": "No pudimos conectar con el servicio de planificación de viajes. Inténtalo de nuevo.",
+		"select_location_from_results": "Elige una ubicación de los resultados de búsqueda antes de planificar tu viaje.",
+		"location_selection_failed": "No pudimos confirmar esa ubicación. Elige otro resultado de búsqueda.",
+		"no_matches": "No se encontraron coincidencias. Prueba otra búsqueda.",
 		"invalid_shared_link": "Este enlace de viaje compartido parece estar dañado. Intenta planificar el viaje de nuevo."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "Descartar encuesta",
 		"submit": "Enviar",
 		"next": "Siguiente",
-		"submit_failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo."
+		"submit_failed": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
+		"cancel": "Cancelar",
+		"skip": "Omitir",
+		"submitted": "Encuesta enviada",
+		"thank_you": "¡Gracias por responder la encuesta!"
 	},
 	"header": {
 		"home": "Inicio",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Cargar más llegadas",
 	"refresh": "Actualizar",
 	"no_arrivals_found_in_next_minutes": "No se encontraron llegadas en los próximos {minutes} minutos",
+	"no_arrivals_found_in_next_hours": "No se encontraron llegadas en {hours, plural, one {la próxima hora} other {las próximas # horas}}",
 	"no_more_arrivals_in_next_minutes": "No hay más llegadas en los próximos {minutes} minutos",
+	"no_more_arrivals_in_next_hours": "No hay más llegadas en {hours, plural, one {la próxima hora} other {las próximas # horas}}",
 	"stop": "Parada",
 	"direction_bound": "Dirección {direction}",
 	"routes": "Rutas",
@@ -162,6 +173,7 @@
 		"route_load_failed": "No se pudo cargar esta ruta.",
 		"route_shape_failed": "No se pudo dibujar esta ruta en el mapa.",
 		"route_shape_partial": "No se pudo dibujar una parte de esta ruta. Es posible que falte un tramo en el mapa.",
+		"search_failed": "No se pudo completar la búsqueda.",
 		"favorite_saved": "Se guardó en favoritos.",
 		"favorite_removed": "Se quitó de favoritos.",
 		"tap_to_retry": "Toca para reintentar.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} min"
 	},
 	"vehicle": {
-		"number": "Vehículo #",
-		"data_updated": "Datos actualizados",
 		"no_real_time_data": "Actualmente no tenemos datos en tiempo real para este vehículo.",
-		"next_stop": "Próxima parada:",
 		"label": "Vehículo",
 		"to_headsign": "Vehículo hacia {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Llegadas y Salidas"
+	},
+	"date_picker": {
+		"today": "Hoy"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Ver horario",
@@ -277,9 +289,7 @@
 		"available_languages": "Idiomas disponibles"
 	},
 	"map": {
-		"find_my_location": "Encontrar mi ubicación",
-		"routes_shown": "Rutas mostradas",
-		"live_vehicle_count": "{count} en vivo"
+		"find_my_location": "Encontrar mi ubicación"
 	},
 	"context-menu": {
 		"start_here": "Comenzar aquí",

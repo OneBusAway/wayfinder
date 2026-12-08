@@ -1,5 +1,12 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect } from 'vitest';
-import { collapseLayovers, filterDeparted, makeKey, visibleArrivals } from '../arrivalFiltering';
+import {
+	collapseLayovers,
+	dedupeTripVisits,
+	filterDeparted,
+	makeKey,
+	visibleArrivals
+} from '../arrivalFiltering';
 
 // Factory function for creating test arrival objects
 function makeArrival({
@@ -91,14 +98,25 @@ describe('filterDeparted', () => {
 		expect(result).toHaveLength(1); // schedule says future, so kept
 	});
 
-	it('uses arrival times for stopSequence === 0 to match ArrivalDeparture rendering', () => {
+	it('uses departure times for stopSequence === 0 so layover departures are kept until departure', () => {
 		// First-stop layover: arrival already happened, departure is still future.
-		// ArrivalDeparture coerces stopSequence 0 → 1 and shows arrival ETA, so
-		// the filter must drop this row or it stays as "arrived N min ago".
+		// ArrivalDeparture uses departure time for stopSequence: 0, so the filter must keep
+		// this row until its departure time passes.
 		const arrival = makeArrival({
 			stopSequence: 0,
 			scheduledArrivalTime: 60000 * 95,
 			scheduledDepartureTime: 60000 * 105,
+			predicted: false
+		});
+		const result = filterDeparted([arrival], now);
+		expect(result).toHaveLength(1);
+	});
+
+	it('drops a first-stop row when its departure time has also passed', () => {
+		const arrival = makeArrival({
+			stopSequence: 0,
+			scheduledArrivalTime: 60000 * 90,
+			scheduledDepartureTime: 60000 * 95,
 			predicted: false
 		});
 		const result = filterDeparted([arrival], now);
@@ -111,6 +129,30 @@ describe('filterDeparted', () => {
 			scheduledArrivalTime: 60000 * 105,
 			scheduledDepartureTime: 60000 * 110,
 			predicted: false
+		});
+		const result = filterDeparted([arrival], now);
+		expect(result).toHaveLength(1);
+	});
+
+	it('falls back to arrival time when departure time is 0 for stopSequence === 0', () => {
+		const arrival = makeArrival({
+			stopSequence: 0,
+			scheduledArrivalTime: 60000 * 105,
+			scheduledDepartureTime: 0,
+			predicted: false
+		});
+		const result = filterDeparted([arrival], now);
+		expect(result).toHaveLength(1);
+	});
+
+	it('prefers scheduled departure over past predicted arrival when predicted departure is 0 for stopSequence === 0', () => {
+		const arrival = makeArrival({
+			stopSequence: 0,
+			predicted: true,
+			predictedArrivalTime: 60000 * 95,
+			scheduledArrivalTime: 60000 * 95,
+			predictedDepartureTime: 0,
+			scheduledDepartureTime: 60000 * 105
 		});
 		const result = filterDeparted([arrival], now);
 		expect(result).toHaveLength(1);
@@ -140,7 +182,7 @@ describe('filterDeparted', () => {
 		expect(result).toHaveLength(1); // scheduled time is in the future, so kept
 	});
 
-	it('uses predictedArrivalTime for stopSequence === 0 when predicted is true', () => {
+	it('uses predictedDepartureTime for stopSequence === 0 when predicted is true', () => {
 		const arrival = makeArrival({
 			stopSequence: 0,
 			scheduledArrivalTime: 60000 * 105,
@@ -150,13 +192,26 @@ describe('filterDeparted', () => {
 			predicted: true
 		});
 		const result = filterDeparted([arrival], now);
-		expect(result).toHaveLength(0);
+		expect(result).toHaveLength(1);
 	});
 
-	it('falls back to scheduledArrivalTime for stopSequence === 0 when predictedArrivalTime is 0', () => {
+	it('drops stopSequence === 0 when predictedDepartureTime has passed', () => {
 		const arrival = makeArrival({
 			stopSequence: 0,
 			scheduledArrivalTime: 60000 * 105,
+			predictedArrivalTime: 60000 * 105,
+			scheduledDepartureTime: 60000 * 110,
+			predictedDepartureTime: 60000 * 95,
+			predicted: true
+		});
+		const result = filterDeparted([arrival], now);
+		expect(result).toHaveLength(0);
+	});
+
+	it('falls back to scheduledDepartureTime for stopSequence === 0 when predictedDepartureTime is 0', () => {
+		const arrival = makeArrival({
+			stopSequence: 0,
+			scheduledArrivalTime: 60000 * 95,
 			predictedArrivalTime: 0,
 			scheduledDepartureTime: 60000 * 110,
 			predictedDepartureTime: 0,
@@ -317,6 +372,61 @@ describe('collapseLayovers', () => {
 	});
 });
 
+describe('dedupeTripVisits', () => {
+	// Puget Sound occasionally returns the same trip visit twice: once for the
+	// real bus and once for a phantom vehicle whose id is the block id. Only
+	// the real bus has a GPS fix; the phantom's top-level lastUpdateTime is
+	// often the newer of the two, so it must not drive the choice.
+	function makeDuplicatePair() {
+		const phantom = makeArrival({
+			tripId: '1_800787261',
+			scheduledArrivalTime: t(1200),
+			vehicleId: '1_8246489',
+			lastUpdateTime: t(1191),
+			tripStatus: { vehicleId: '1_8246489', lastLocationUpdateTime: 0 }
+		});
+		const real = {
+			...phantom,
+			vehicleId: '1_8074',
+			lastUpdateTime: t(1188),
+			tripStatus: { vehicleId: '1_8074', lastLocationUpdateTime: t(1188) }
+		};
+		return { phantom, real };
+	}
+
+	it('keeps one row per trip visit, preferring the one with the latest GPS fix', () => {
+		const { phantom, real } = makeDuplicatePair();
+		expect(dedupeTripVisits([phantom, real])).toEqual([real]);
+		expect(dedupeTripVisits([real, phantom])).toEqual([real]);
+	});
+
+	it('keeps the first row when GPS fix times tie or are missing', () => {
+		const first = makeArrival({ scheduledArrivalTime: t(1200), vehicleId: '1_a' });
+		const second = { ...first, vehicleId: '1_b' };
+		expect(dedupeTripVisits([first, second])).toEqual([first]);
+	});
+
+	it('preserves order and leaves distinct visits alone', () => {
+		const { phantom, real } = makeDuplicatePair();
+		const before = makeArrival({ tripId: '1_before', scheduledArrivalTime: t(1195) });
+		const sameTripLaterStop = { ...real, stopSequence: real.stopSequence + 5 };
+		const after = makeArrival({ tripId: '1_after', scheduledArrivalTime: t(1210) });
+		expect(dedupeTripVisits([before, phantom, sameTripLaterStop, real, after])).toEqual([
+			before,
+			real,
+			sameTripLaterStop,
+			after
+		]);
+	});
+
+	it('returns an empty array for null or empty input and passes null rows through', () => {
+		expect(dedupeTripVisits(null)).toEqual([]);
+		expect(dedupeTripVisits([])).toEqual([]);
+		const row = makeArrival({ scheduledArrivalTime: t(1200) });
+		expect(dedupeTripVisits([null, row])).toEqual([null, row]);
+	});
+});
+
 describe('visibleArrivals', () => {
 	it('drops departed rows and then collapses layover pairs', () => {
 		const departed = makeArrival({ tripId: '1_gone', serviceDate, scheduledArrivalTime: t(1170) });
@@ -331,5 +441,15 @@ describe('visibleArrivals', () => {
 		const departed = makeArrival({ tripId: '1_gone', serviceDate, scheduledArrivalTime: t(1170) });
 		const { arrival, departure } = makeLayoverPair();
 		expect(visibleArrivals([departed, arrival, departure])).toEqual([departed, departure]);
+	});
+
+	it('removes duplicate trip visits so keyed lists never collide', () => {
+		const row = makeArrival({
+			scheduledArrivalTime: t(1200),
+			vehicleId: '1_a',
+			tripStatus: { lastLocationUpdateTime: 0 }
+		});
+		const fresher = { ...row, vehicleId: '1_b', tripStatus: { lastLocationUpdateTime: 2 } };
+		expect(visibleArrivals([row, fresher], t(1175))).toEqual([fresher]);
 	});
 });

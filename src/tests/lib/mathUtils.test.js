@@ -1,9 +1,12 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect } from 'vitest';
 import {
 	toDirection,
 	calculateMidpoint,
 	calculateBoundsFromAgencies,
-	calculateRadiusFromBounds
+	calculateRadiusFromBounds,
+	isValidCoordinate,
+	calcDistanceBetweenTwoPoints
 } from '$lib/mathUtils';
 
 describe('toDirection', () => {
@@ -154,6 +157,73 @@ describe('calculateMidpoint', () => {
 		const result = calculateMidpoint(null);
 		expect(result).toBeNull();
 	});
+
+	it('returns null when any stop has NaN coordinates', () => {
+		const stops = [
+			{ lat: NaN, lon: -122.3321 },
+			{ lat: 47.6092, lon: -122.3331 }
+		];
+		expect(calculateMidpoint(stops)).toBeNull();
+	});
+
+	it('returns null when any stop has undefined coordinates', () => {
+		const stops = [
+			{ lat: 47.6062, lon: -122.3321 },
+			{ lat: undefined, lon: -122.3331 }
+		];
+		expect(calculateMidpoint(stops)).toBeNull();
+	});
+
+	it('returns null when any stop has non-finite coordinates', () => {
+		const stops = [
+			{ lat: Infinity, lon: -122.3321 },
+			{ lat: 47.6092, lon: -122.3331 }
+		];
+		expect(calculateMidpoint(stops)).toBeNull();
+	});
+
+	it('returns null when a stop element is null or malformed', () => {
+		const stops = [{ lat: 47.6062, lon: -122.3321 }, null, {}];
+		expect(calculateMidpoint(stops)).toBeNull();
+	});
+
+	it('returns null when latitude or longitude is out of geographic range', () => {
+		// Out-of-range latitude in stop objects
+		expect(
+			calculateMidpoint([
+				{ lat: 120, lon: -122.3321 },
+				{ lat: 47.6092, lon: -122.3331 }
+			])
+		).toBeNull();
+		expect(
+			calculateMidpoint([
+				{ lat: -95, lon: -122.3321 },
+				{ lat: 47.6092, lon: -122.3331 }
+			])
+		).toBeNull();
+
+		// Out-of-range longitude in stop objects
+		expect(
+			calculateMidpoint([
+				{ lat: 47.6062, lon: 185 },
+				{ lat: 47.6092, lon: -122.3331 }
+			])
+		).toBeNull();
+		expect(
+			calculateMidpoint([
+				{ lat: 47.6062, lon: -190 },
+				{ lat: 47.6092, lon: -122.3331 }
+			])
+		).toBeNull();
+	});
+
+	it('accepts coordinates at the geographic range boundaries', () => {
+		const result = calculateMidpoint([
+			{ lat: 90, lon: 180 },
+			{ lat: -90, lon: -180 }
+		]);
+		expect(result).toEqual({ lat: 0, lon: 0 });
+	});
 });
 
 describe('calculateBoundsFromAgencies', () => {
@@ -274,6 +344,77 @@ describe('calculateBoundsFromAgencies', () => {
 		});
 	});
 
+	it('includes an agency on the equator', () => {
+		const result = calculateBoundsFromAgencies([{ lat: 0, lon: 36.8, latSpan: 1, lonSpan: 1 }]);
+
+		expect(result).toEqual({
+			north: 0.5,
+			south: -0.5,
+			east: 37.3,
+			west: 36.3
+		});
+	});
+
+	it('includes an agency on the prime meridian', () => {
+		const result = calculateBoundsFromAgencies([{ lat: 51.5, lon: 0, latSpan: 1, lonSpan: 2 }]);
+
+		expect(result).toEqual({
+			north: 52,
+			south: 51,
+			east: 1,
+			west: -1
+		});
+	});
+
+	it('includes an agency at the origin', () => {
+		const result = calculateBoundsFromAgencies([{ lat: 0, lon: 0, latSpan: 1, lonSpan: 1 }]);
+
+		expect(result).toEqual({
+			north: 0.5,
+			south: -0.5,
+			east: 0.5,
+			west: -0.5
+		});
+	});
+
+	it('includes a zero coverage span as a point', () => {
+		const result = calculateBoundsFromAgencies([{ lat: 0, lon: 0, latSpan: 0, lonSpan: 0 }]);
+
+		expect(result).toEqual({
+			north: 0,
+			south: 0,
+			east: 0,
+			west: 0
+		});
+	});
+
+	it('returns null when no agency has finite coordinates', () => {
+		const result = calculateBoundsFromAgencies([
+			{ lat: NaN, lon: 1, latSpan: 1, lonSpan: 1 },
+			{ lat: 1, lon: Infinity, latSpan: 1, lonSpan: 1 },
+			{ lat: '0', lon: 1, latSpan: 1, lonSpan: 1 },
+			{ lat: 1, lon: 1, latSpan: 1 },
+			null
+		]);
+
+		expect(result).toBeNull();
+	});
+
+	it('skips non-finite agencies and keeps valid ones, including zero coordinates', () => {
+		const result = calculateBoundsFromAgencies([
+			{ lat: Infinity, lon: 10, latSpan: 1, lonSpan: 1 },
+			{ lat: 0, lon: 0, latSpan: 2, lonSpan: 4 },
+			null
+		]);
+
+		expect(result).toEqual({
+			north: 1,
+			south: -1,
+			east: 2,
+			west: -2
+		});
+	});
+
 	it('handles real Puget Sound region data', () => {
 		// Realistic data from OBA Puget Sound region
 		const agencies = [
@@ -387,5 +528,52 @@ describe('calculateRadiusFromBounds', () => {
 		// Should be dominated by latitude span
 		expect(radius).toBeGreaterThan(275000); // meters
 		expect(radius).toBeLessThan(285000); // meters
+	});
+});
+
+describe('isValidCoordinate', () => {
+	it('returns true for valid coordinates', () => {
+		expect(isValidCoordinate(0, 0)).toBe(true);
+		expect(isValidCoordinate(47.6062, -122.3321)).toBe(true);
+		expect(isValidCoordinate(-90, -180)).toBe(true);
+		expect(isValidCoordinate(90, 180)).toBe(true);
+	});
+
+	it('returns false for out of bounds coordinates', () => {
+		expect(isValidCoordinate(90.1, 0)).toBe(false);
+		expect(isValidCoordinate(-90.1, 0)).toBe(false);
+		expect(isValidCoordinate(0, 180.1)).toBe(false);
+		expect(isValidCoordinate(0, -180.1)).toBe(false);
+	});
+
+	it('returns false for non-numeric or non-finite inputs', () => {
+		expect(isValidCoordinate(null, 0)).toBe(false);
+		expect(isValidCoordinate(0, null)).toBe(false);
+		expect(isValidCoordinate(undefined, 0)).toBe(false);
+		expect(isValidCoordinate(NaN, 0)).toBe(false);
+		expect(isValidCoordinate(Infinity, 0)).toBe(false);
+		expect(isValidCoordinate('47.6', '-122.3')).toBe(false);
+	});
+});
+
+describe('calcDistanceBetweenTwoPoints', () => {
+	it('calculates 0 distance between identical points', () => {
+		expect(calcDistanceBetweenTwoPoints(47.6062, -122.3321, 47.6062, -122.3321)).toBe(0);
+	});
+
+	it('calculates correct distance between two known points', () => {
+		// Seattle (47.6062, -122.3321) to Bellevue (47.6101, -122.2015) is ~9.8 km
+		const distance = calcDistanceBetweenTwoPoints(47.6062, -122.3321, 47.6101, -122.2015);
+		expect(distance).toBeGreaterThan(9.0);
+		expect(distance).toBeLessThan(10.5);
+	});
+
+	it('returns null if coordinates are invalid, null, undefined, or non-finite', () => {
+		expect(calcDistanceBetweenTwoPoints(null, null, 47.6062, -122.3321)).toBeNull();
+		expect(calcDistanceBetweenTwoPoints(undefined, -122.3321, 47.6062, -122.3321)).toBeNull();
+		expect(calcDistanceBetweenTwoPoints(47.6062, NaN, 47.6062, -122.3321)).toBeNull();
+		expect(calcDistanceBetweenTwoPoints(47.6062, -122.3321, Infinity, 0)).toBeNull();
+		expect(calcDistanceBetweenTwoPoints(95, 0, 47.6062, -122.3321)).toBeNull();
+		expect(calcDistanceBetweenTwoPoints(47.6062, -122.3321, 0, 200)).toBeNull();
 	});
 });

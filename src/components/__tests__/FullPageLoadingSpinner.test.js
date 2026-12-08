@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import FullPageLoadingSpinner from '../FullPageLoadingSpinner.svelte';
@@ -56,6 +57,14 @@ describe('FullPageLoadingSpinner', () => {
 		const status = screen.getByRole('status', { name: 'Loading' });
 		expect(status).toHaveAttribute('aria-live', 'polite');
 		expect(screen.getByText('Loading...')).toBeInTheDocument();
+	});
+
+	test('hides the decorative spinner SVG from assistive technology', () => {
+		render(FullPageLoadingSpinner);
+
+		const spinner = screen.getByRole('status', { name: 'Loading' }).querySelector('svg');
+		expect(spinner).toBeInTheDocument();
+		expect(spinner).toHaveAttribute('aria-hidden', 'true');
 	});
 
 	test('updates the visible text and aria-label when the locale changes to Spanish', async () => {

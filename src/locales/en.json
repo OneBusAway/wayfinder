@@ -30,6 +30,42 @@
 		"trip_itineraries": "Trip Itineraries",
 		"show_steps": "Show Steps",
 		"hide_steps": "Hide Steps",
+		"step": {
+			"depart": "Start on {street}",
+			"hard_left": "Turn sharp left on {street}",
+			"left": "Turn left on {street}",
+			"slightly_left": "Turn slightly left on {street}",
+			"continue": "Continue on {street}",
+			"slightly_right": "Turn slightly right on {street}",
+			"right": "Turn right on {street}",
+			"hard_right": "Turn sharp right on {street}",
+			"circle_clockwise": "Go clockwise around the roundabout on {street}",
+			"circle_counterclockwise": "Go counterclockwise around the roundabout on {street}",
+			"elevator": "Take the elevator to {street}",
+			"uturn_left": "Make a left U-turn on {street}",
+			"uturn_right": "Make a right U-turn on {street}",
+			"enter_station": "Enter the station at {street}",
+			"exit_station": "Exit the station at {street}",
+			"follow_signs": "Follow the signs to {street}"
+		},
+		"step_no_street": {
+			"depart": "Start",
+			"hard_left": "Turn sharp left",
+			"left": "Turn left",
+			"slightly_left": "Turn slightly left",
+			"continue": "Continue",
+			"slightly_right": "Turn slightly right",
+			"right": "Turn right",
+			"hard_right": "Turn sharp right",
+			"circle_clockwise": "Go clockwise around the roundabout",
+			"circle_counterclockwise": "Go counterclockwise around the roundabout",
+			"elevator": "Take the elevator",
+			"uturn_left": "Make a left U-turn",
+			"uturn_right": "Make a right U-turn",
+			"enter_station": "Enter the station",
+			"exit_station": "Exit the station",
+			"follow_signs": "Follow the signs"
+		},
 		"options": "Options",
 		"trip_options": "Trip Options",
 		"cancel": "Cancel",
@@ -58,10 +94,21 @@
 		"remove_recent_trip": "Remove recent trip",
 		"recent_trip": "Use recent trip from {from} to {to}",
 		"recent_searches": "Recent Searches",
+		"clear_recent_searches": "Clear recent searches",
+		"clear_recent_searches_confirmation": "Are you sure you want to clear all recent searches?",
 		"recents": "Recents",
 		"clear_all": "Clear All",
 		"request_failed": "We couldn't reach the trip planning service. Please try again.",
-		"invalid_shared_link": "This shared trip link looks broken. Try planning the trip again."
+		"select_location_from_results": "Choose a location from the search results before planning your trip.",
+		"location_selection_failed": "We couldn’t confirm that location. Please choose a different search result.",
+		"no_matches": "No matches found. Try a different search.",
+		"invalid_shared_link": "This shared trip link looks broken. Try planning the trip again.",
+
+		"pinned_trips": "Pinned Trips",
+		"pin_trip": "Pin trip from {from} to {to}",
+		"remove_pinned_trip": "Remove pinned trip",
+		"pinned_trip": "Use pinned trip from {from} to {to}",
+		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first."
 	},
 	"tabs": {
 		"stops-and-stations": "Stops and Stations",
@@ -107,7 +154,11 @@
 		"dismiss": "Dismiss survey",
 		"submit": "Submit",
 		"next": "Next",
-		"submit_failed": "Couldn't send your answer. Please try again."
+		"submit_failed": "Couldn't send your answer. Please try again.",
+		"cancel": "Cancel",
+		"skip": "Skip",
+		"submitted": "Survey Submitted",
+		"thank_you": "Thank you for taking the survey!"
 	},
 	"header": {
 		"home": "Home",
@@ -140,7 +191,9 @@
 		"depart_early": "Departed {delay} min early",
 		"departed_ontime": "Departed on time",
 		"scheduled_arrival": "Scheduled arriving at",
-		"scheduled_departure": "Scheduled departure"
+		"scheduled_departure": "Scheduled departure",
+		"arrived_at_time": "Arrived at {time}",
+		"departed_at_time": "Departed at {time}"
 	},
 	"alert": {
 		"more_info": "More info",
@@ -152,7 +205,9 @@
 	"load_more_arrivals": "Load more arrivals",
 	"refresh": "Refresh",
 	"no_arrivals_found_in_next_minutes": "No arrivals found in the next {minutes} minutes",
+	"no_arrivals_found_in_next_hours": "No arrivals found in the next {hours, plural, one {# hour} other {# hours}}",
 	"no_more_arrivals_in_next_minutes": "No more arrivals in the next {minutes} minutes",
+	"no_more_arrivals_in_next_hours": "No more arrivals in the next {hours, plural, one {# hour} other {# hours}}",
 	"stop": "Stop",
 	"direction_bound": "{direction} bound",
 	"routes": "Routes",
@@ -162,6 +217,7 @@
 		"route_load_failed": "Couldn't load this route.",
 		"route_shape_failed": "Couldn't draw this route on the map.",
 		"route_shape_partial": "Part of this route couldn't be drawn. The map may be missing a segment.",
+		"search_failed": "Couldn't complete your search.",
 		"favorite_saved": "Saved to favorites.",
 		"favorite_removed": "Removed from favorites.",
 		"tap_to_retry": "Tap to retry.",
@@ -181,15 +237,27 @@
 		"min_compact": "{n}m"
 	},
 	"vehicle": {
-		"number": "Vehicle #",
-		"data_updated": "Data updated",
 		"no_real_time_data": "We don't have real-time data for this vehicle now.",
-		"next_stop": "Next stop:",
+		"next_stop_label": "Next stop",
+		"towards": "Towards",
+		"live": "Live",
+		"on_time": "On time",
+		"min_late": "{n} min late",
+		"min_early": "{n} min early",
+		"last_seen": "Last seen {time}",
+		"scheduled": "Scheduled",
+		"arriving": "Now",
+		"id": "Vehicle {id}",
 		"label": "Vehicle",
 		"to_headsign": "Vehicle to {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Arrivals and Departures"
+	},
+	"date_picker": {
+		"choose_date": "Choose date",
+		"date": "Date",
+		"today": "Today"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "View Schedule",
@@ -201,9 +269,14 @@
 		"collapse_all_routes": "Collapse All Routes",
 		"route_schedules": "Route Schedules",
 		"no_schedules_available": "No schedules available for the selected date.",
+		"schedules_load_failed": "Couldn't load schedules for this date.",
 		"stop_id": "Stop ID",
 		"direction": "Direction",
-		"schedule_table_caption": "Departure times for {route}"
+		"no_direction": "None",
+		"schedule_table_caption": "Departure times for {route}",
+		"short_line": "Short line",
+		"short_line_to": "Short line to {destination}",
+		"short_line_notice": "Trips marked Short line end before the route's usual destination."
 	},
 	"direction": {
 		"N": "North",
@@ -267,6 +340,7 @@
 		"effect_no_effect": "No effect",
 		"effect_accessibility": "Accessibility issue"
 	},
+	"arrives_at": "Arrives {time}",
 	"view_stop_information": "View Stop Information",
 	"stop_details": {
 		"view_details": "View Details",
@@ -277,9 +351,7 @@
 		"available_languages": "Available languages"
 	},
 	"map": {
-		"find_my_location": "Find My Location",
-		"routes_shown": "Routes shown",
-		"live_vehicle_count": "{count} live"
+		"find_my_location": "Find My Location"
 	},
 	"context-menu": {
 		"start_here": "Start Here",
@@ -310,7 +382,46 @@
 		"no_stops": "No stop times available for this trip.",
 		"loading": "Loading trip details...",
 		"live_vehicle": "Live · vehicle {vehicleId}",
+		"previous_trip": "Vehicle is finishing a previous trip",
 		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}"
+	},
+	"ondemand": {
+		"card_title": "On-demand service",
+		"status_open": "Open",
+		"status_open_until": "Open · until {time}",
+		"status_open_now_until": "Open now · until {time}",
+		"status_opens": "Opens {when}",
+		"status_booking_opens": "Booking opens {when}",
+		"status_book_by": "Book by {when}",
+		"status_closed": "Closed",
+		"book_by_for_ride": "Book by {deadline} for a ride on {date}",
+		"no_notice_required": "No advance booking required",
+		"booking_closed": "Booking has closed for upcoming service",
+		"booking_unknown": "This agency has not published a booking deadline. Contact them to book.",
+		"tag_no_notice": "No notice needed",
+		"tag_same_day": "Same-day booking",
+		"tag_advance": "Advance booking",
+		"call": "Call {phone}",
+		"book_online": "Book online",
+		"open_agency_website": "Open agency website",
+		"more_information": "More information",
+		"where": "Where",
+		"service_area": "Service area",
+		"drop_off": "Drop-off",
+		"zone_count": "{count, plural, one {# zone} other {# zones}}",
+		"when": "When",
+		"all_service_hours": "All service hours",
+		"no_service": "No service",
+		"next_day": "(next day)",
+		"how_to_book": "How to book",
+		"not_available": "This on-demand service is not available in this region.",
+		"load_failed": "Couldn't load this on-demand service.",
+		"retry": "Try again",
+		"flex_only_empty_arrivals": "No scheduled departures here. On-demand service is available.",
+		"close": "Close",
+		"today_at": "today at {time}",
+		"tomorrow_at": "tomorrow at {time}",
+		"yesterday_at": "yesterday at {time}"
 	},
 	"skip_to_main_content": "Skip to main content"
 }

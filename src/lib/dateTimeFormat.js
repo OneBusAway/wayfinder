@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 export function getLocalTimeZone() {
 	return new Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
@@ -64,6 +65,26 @@ export const apiTimeFormat = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
+ * The wall-clock time of milliseconds since Unix epoch in a given time zone
+ *
+ * @param {number} ms - Milliseconds since Unix epoch
+ * @param {string} [timeZone=getLocalTimeZone()] - IANA timezone; an invalid one falls back to local
+ * @returns {Temporal.PlainTime}
+ */
+export function msToPlainTime(ms, timeZone = getLocalTimeZone()) {
+	const instant = Temporal.Instant.fromEpochMilliseconds(ms);
+	try {
+		return instant.toZonedDateTimeISO(timeZone).toPlainTime();
+	} catch (err) {
+		if (err instanceof RangeError) {
+			console.error(`msToPlainTime: invalid timezone "${timeZone}", falling back to local`);
+			return instant.toZonedDateTimeISO(getLocalTimeZone()).toPlainTime();
+		}
+		throw err;
+	}
+}
+
+/**
  * Format milliseconds since Unix epoch to a given time zone and format
  *
  * @example
@@ -83,18 +104,7 @@ export function msToTimeString(
 	dateTimeFormat = localTimeFormat
 ) {
 	if (!Number.isFinite(ms)) return 'N/A';
-	const instant = Temporal.Instant.fromEpochMilliseconds(ms);
-	try {
-		const plainTime = instant.toZonedDateTimeISO(timeZone).toPlainTime();
-		return dateTimeFormat.format(plainTimeToDate(plainTime));
-	} catch (err) {
-		if (err instanceof RangeError) {
-			console.error(`msToTimeString: invalid timezone "${timeZone}", falling back to local`);
-			const plainTime = instant.toZonedDateTimeISO(getLocalTimeZone()).toPlainTime();
-			return dateTimeFormat.format(plainTimeToDate(plainTime));
-		}
-		throw err;
-	}
+	return dateTimeFormat.format(plainTimeToDate(msToPlainTime(ms, timeZone)));
 }
 
 /**
@@ -108,8 +118,8 @@ export function msToTimeString(
  * @param {number} ms - Milliseconds since Unix epoch
  * @returns {string} Time in "HH:mm AM/PM" format
  */
-export function msToLocalArrivalDepartureTimeString(ms) {
-	return msToTimeString(ms, getLocalTimeZone(), fourDigitTimeFormat);
+export function msToLocalArrivalDepartureTimeString(ms, timeZone = getLocalTimeZone()) {
+	return msToTimeString(ms, timeZone || getLocalTimeZone(), fourDigitTimeFormat);
 }
 
 /**
@@ -130,6 +140,31 @@ export function formatSecondsFromMidnight(secondsSinceMidnight) {
 	// Use Date.UTC so the hour/minute values survive unchanged when
 	// utcTimeFormat (timeZone: 'UTC') re-interprets the timestamp in UTC
 	return utcTimeFormat.format(new Date(Date.UTC(1970, 0, 1, time.hour, time.minute, time.second)));
+}
+
+/**
+ * Format a scheduled stop time (seconds into a service day) as "HH:mm AM/PM"
+ * in the given time zone.
+ *
+ * OBA defines a schedule time as an offset from the start of the service day,
+ * and `serviceDate` is that start instant. Adding the offset to it yields the
+ * same epoch OBA reports for arrivals, including on DST-change days where the
+ * service day is 23 or 25 hours long, so scheduled and live times line up.
+ *
+ * @example
+ * // Service day starting 2026-10-27 00:00 America/Los_Angeles, 4:07 AM stop
+ * formatScheduleTimeFromSeconds(14820, 1793084400000, 'America/Los_Angeles')  // Returns '04:07 AM'
+ *
+ * @param {number} secondsSinceMidnight - Offset from the start of the service day
+ * @param {number | null | undefined} serviceDate - Service day start, ms since Unix epoch
+ * @param {string} [timeZone] - IANA timezone to display in (the region's); defaults to local
+ * @returns {string} Time in "HH:mm AM/PM" format, or '' when the offset is not a number
+ */
+export function formatScheduleTimeFromSeconds(secondsSinceMidnight, serviceDate, timeZone) {
+	if (!Number.isFinite(secondsSinceMidnight)) return '';
+	if (!Number.isFinite(serviceDate)) return formatSecondsFromMidnight(secondsSinceMidnight);
+
+	return msToLocalArrivalDepartureTimeString(serviceDate + secondsSinceMidnight * 1000, timeZone);
 }
 
 /**
@@ -368,7 +403,8 @@ export function formatLastUpdated(timestamp, translations) {
 	if (!Number.isFinite(timestamp)) return 'N/A';
 	const date = Temporal.Instant.fromEpochMilliseconds(timestamp);
 	const now = Temporal.Now.instant();
-	const { minutes, seconds } = now.since(date).round({ largestUnit: 'minute' });
+	const elapsed = now.since(date).round({ largestUnit: 'minute' });
+	const { minutes, seconds } = elapsed.sign < 0 ? { minutes: 0, seconds: 0 } : elapsed;
 
 	const minutesLabel = minutes === 1 ? translations.min : (translations.mins ?? translations.min);
 	const secondsLabel = seconds === 1 ? translations.sec : (translations.secs ?? translations.sec);
@@ -407,11 +443,16 @@ export function convertToISO8601(date, time, timeZone) {
 	const minute = parseInt(timeMatch[2], 10);
 	const period = timeMatch[3].toUpperCase();
 
+	if (hour < 1 || hour > 12) return null;
+
 	if (period === 'AM' && hour === 12) hour = 0;
 	else if (period === 'PM' && hour !== 12) hour += 12;
 
 	try {
-		const plainDateTime = Temporal.PlainDateTime.from({ year, month, day, hour, minute });
+		const plainDateTime = Temporal.PlainDateTime.from(
+			{ year, month, day, hour, minute },
+			{ overflow: 'reject' }
+		);
 		// toZonedDateTime resolves DST correctly for the target date
 		const zdt = plainDateTime.toZonedDateTime(timeZone || getLocalTimeZone());
 

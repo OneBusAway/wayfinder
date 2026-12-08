@@ -1,9 +1,20 @@
+/* eslint-disable no-restricted-syntax */
 /**
  * @type {Map<activeTripId, trip>}
  * for faster lookup
  */
 
 const activeTripMap = new Map();
+
+/**
+ * @type {Map<routeId, route>}
+ */
+const routeMap = new Map();
+
+/**
+ * @type {Map<stopId, stop>}
+ */
+const stopRefMap = new Map();
 
 /**
  * @type {Map<vehicleId, {marker, routeId}>}
@@ -54,6 +65,14 @@ function applyRouteVehicles(data, routeId, mapProvider, routeType, highlightedTr
 		if (!activeTripMap.has(trip.id)) {
 			activeTripMap.set(trip.id, trip);
 		}
+	}
+
+	for (const route of data.references.routes ?? []) {
+		routeMap.set(route.id, route);
+	}
+
+	for (const stop of data.references.stops ?? []) {
+		stopRefMap.set(stop.id, stop);
 	}
 
 	for (const tripStatus of data.list) {
@@ -128,27 +147,47 @@ const VEHICLE_POLL_INTERVAL_MS = 30000;
  *
  * @param {Array<{id: string, type?: number}>} routes
  * @param {Object} mapProvider
- * @param {{highlightedTripId?: string|null|(() => string|null), colorsByRouteId?: Map<string,{line:string}>, onCounts?: Function}} [options]
+ * @param {{highlightedTripId?: string|null|(() => string|null), colorsByRouteId?: Map<string,{line:string}>}} [options]
  * `highlightedTripId` may be a plain value (captured once, for callers that
  * genuinely never change it) or a getter function, resolved fresh on every
  * tick — the trip-expansion glow needs the latter: the poll is started once
  * per route-set redraw, but the highlighted trip changes independently of
  * that redraw (see StopRoutesLayer's second effect), so a value captured at
  * start time would go stale until the next redraw.
- * @returns {Promise<{intervalId: number, tick: () => Promise<void>}>} the
+ * @returns {Promise<{intervalId: number, tick: () => Promise<void>, refresh: () => void}>} the
  * poll's interval id, plus `tick` so a caller can force an immediate refresh
  * (e.g. to move the highlight glow right away) instead of waiting up to
- * VEHICLE_POLL_INTERVAL_MS for the next scheduled one.
+ * VEHICLE_POLL_INTERVAL_MS for the next scheduled one. `refresh` reapplies the
+ * last successful data with the current colors/highlight without a network
+ * request, so theme changes remain immediate even when offline.
  */
 export async function fetchAndUpdateVehiclesForRoutes(
 	routes,
 	mapProvider,
-	{ highlightedTripId = null, colorsByRouteId = new Map(), onCounts = null } = {}
+	{ highlightedTripId = null, colorsByRouteId = new Map() } = {}
 ) {
 	const resolveHighlightedTripId = () =>
 		typeof highlightedTripId === 'function' ? highlightedTripId() : highlightedTripId;
+	const lastData = new Map();
+	let tickGeneration = 0;
+	const refresh = () => {
+		for (const route of routes) {
+			const data = lastData.get(route.id);
+			if (data) {
+				applyRouteVehicles(
+					data,
+					route.id,
+					mapProvider,
+					route.type,
+					resolveHighlightedTripId(),
+					colorsByRouteId.get(route.id)?.line
+				);
+			}
+		}
+	};
 
 	const tick = async () => {
+		const generation = ++tickGeneration;
 		const results = await Promise.all(
 			routes.map((route) =>
 				fetchVehicles(route.id).catch((error) => {
@@ -157,10 +196,12 @@ export async function fetchAndUpdateVehiclesForRoutes(
 				})
 			)
 		);
+		// Interval and manual ticks can overlap. A superseded response must not
+		// move markers backwards, replace the refresh cache, or sweep newer data.
+		if (generation !== tickGeneration) return;
 
 		const activeKeys = new Set();
 		const polledRouteIds = new Set();
-		const counts = new Map();
 
 		routes.forEach((route, index) => {
 			const data = results[index];
@@ -180,9 +221,9 @@ export async function fetchAndUpdateVehiclesForRoutes(
 					resolveHighlightedTripId(),
 					colorsByRouteId.get(route.id)?.line
 				);
+				lastData.set(route.id, data);
 				polledRouteIds.add(route.id);
 				routeKeys.forEach((key) => activeKeys.add(key));
-				counts.set(route.id, routeKeys.size);
 			} catch (error) {
 				console.error(
 					'fetchAndUpdateVehiclesForRoutes: applying route vehicles failed',
@@ -193,7 +234,6 @@ export async function fetchAndUpdateVehiclesForRoutes(
 		});
 
 		removeInactiveMarkers(activeKeys, mapProvider, polledRouteIds);
-		if (onCounts) onCounts(counts);
 	};
 
 	try {
@@ -208,17 +248,17 @@ export async function fetchAndUpdateVehiclesForRoutes(
 		});
 	}, VEHICLE_POLL_INTERVAL_MS);
 
-	return { intervalId, tick };
+	return { intervalId, tick, refresh };
 }
 
 /**
- * Single-route wrapper, kept so SearchPane and RouteMap run through the same
+ * Single-route wrapper, kept so SearchPane runs through the same
  * code path. Signature and behavior are unchanged: unlike
  * `fetchAndUpdateVehiclesForRoutes`, this still resolves to a bare interval
- * id — SearchPane.svelte and RouteMap.svelte both do
+ * id — SearchPane.svelte does
  * `currentIntervalId = await fetchAndUpdateVehicles(...)` and later
  * `clearInterval(currentIntervalId)`, so returning `{ intervalId, tick }`
- * here instead would silently break both.
+ * here instead would silently break that caller.
  */
 export async function fetchAndUpdateVehicles(
 	routeId,
@@ -241,6 +281,8 @@ export async function fetchAndUpdateVehicles(
 export function clearVehicleMarkersMap() {
 	vehicleMarkersMap.clear();
 	activeTripMap.clear();
+	routeMap.clear();
+	stopRefMap.clear();
 }
 
 /**
@@ -266,11 +308,18 @@ export function removeVehicleMarkersForRoutes(routeIds, mapProvider) {
 }
 
 export function buildVehiclePopupData(vehicle, activeTrip, stopsMap) {
+	const route = routeMap.get(activeTrip?.routeId);
 	return {
-		nextDestination: activeTrip.tripHeadsign,
+		nextDestination: activeTrip?.tripHeadsign,
 		vehicleId: vehicle.vehicleId,
 		lastUpdateTime: vehicle.lastUpdateTime,
-		nextStopName: stopsMap.get(vehicle.nextStop)?.name,
-		predicted: vehicle.predicted
+		nextStopName: (stopsMap.get(vehicle.nextStop) ?? stopRefMap.get(vehicle.nextStop))?.name,
+		predicted: vehicle.predicted,
+		routeShortName: activeTrip?.routeShortName || route?.shortName || route?.longName,
+		routeColor: route?.color,
+		routeTextColor: route?.textColor,
+		routeType: route?.type,
+		scheduleDeviation: vehicle.scheduleDeviation,
+		nextStopTimeOffset: vehicle.nextStopTimeOffset
 	};
 }

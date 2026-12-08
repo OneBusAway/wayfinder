@@ -92,8 +92,33 @@
 	"PUBLIC_OBA_MAP_PROVIDER": {
 		"required": true,
 		"type": "enum",
-		"enum": ["osm", "google"],
-		"description": "Map provider: 'osm' for OpenStreetMap/Leaflet, 'google' for Google Maps"
+		"enum": ["osm", "google", "arcgis"],
+		"description": "Map provider: 'osm' for OpenStreetMap/Leaflet, 'google' for Google Maps, or 'arcgis' for ArcGIS"
+	},
+	"PUBLIC_ARCGIS_API_KEY": {
+		"required": false,
+		"type": "string",
+		"allowEmpty": true,
+		"description": "Optional ArcGIS API key; required for secured ArcGIS services"
+	},
+	"PUBLIC_ARCGIS_CUSTOM_BASEMAP_URL": {
+		"required": false,
+		"type": "url",
+		"allowEmpty": true,
+		"description": "Optional ArcGIS vector-tile basemap: a VectorTileServer URL, a style JSON URL, or a portal item link (ArcGIS Online or Enterprise)"
+	},
+	"PUBLIC_ARCGIS_CUSTOM_BASEMAP_DARK_URL": {
+		"required": false,
+		"type": "url",
+		"allowEmpty": true,
+		"description": "Optional dark-mode variant of PUBLIC_ARCGIS_CUSTOM_BASEMAP_URL; without it the custom basemap is the same in both themes"
+	},
+	"PUBLIC_ARCGIS_CUSTOM_BASEMAP_MODE": {
+		"required": false,
+		"type": "enum",
+		"enum": ["replace", "overlay"],
+		"allowEmpty": true,
+		"description": "'replace' (default) uses the custom basemap alone; 'overlay' draws it on top of the standard Esri basemap, for basemaps that cover only part of the region"
 	},
 	"PUBLIC_OBA_REGION_CENTER_LAT": {
 		"required": true,
@@ -149,6 +174,15 @@
 		"min": 0,
 		"max": 6,
 		"description": "First day of the week for calendar (0=MON, 1=TUE, ..., 6=SUN)"
+	},
+	"PUBLIC_OBA_AUTO_EXTEND_MAX_MINUTES": {
+		"required": false,
+		"type": "number",
+		"integer": true,
+		"min": 35,
+		"max": 720,
+		"allowEmpty": true,
+		"description": "Maximum time window in minutes to search for arrivals when a stop initially returns no departures (defaults to 720 / 12 hours)"
 	},
 	"COLOR_BRAND_PRIMARY": {
 		"required": true,
@@ -225,7 +259,19 @@
 	"PUBLIC_MAPLIBRE_STYLE": {
 		"required": false,
 		"type": "string",
-		"description": "Defines a style for MapLibre map. Defaults to positron if not set"
+		"description": "OpenFreeMap style the OSM map boots with. Defaults to positron. The light (positron) and dark (fiord) themes replace it at runtime"
+	},
+	"PUBLIC_METRICS_ENABLED": {
+		"required": false,
+		"type": "boolean",
+		"allowEmpty": true,
+		"description": "Whether to expose the Prometheus /metrics endpoint and observe request latency histograms"
+	},
+	"PUBLIC_METRICS_ORGANIZATION": {
+		"required": false,
+		"type": "string",
+		"allowEmpty": true,
+		"description": "Required when PUBLIC_METRICS_ENABLED=true. Must match the OBACloud Organization.name exactly."
 	},
 	"METRICS_PORT": {
 		"required": false,

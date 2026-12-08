@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { render, screen } from '@testing-library/svelte';
 import { describe, test, expect, vi } from 'vitest';
 import { faBus } from '@fortawesome/free-solid-svg-icons';
@@ -55,7 +56,7 @@ describe('StopMarker emphasis', () => {
 	// getComputedStyle assertion would be meaningless either way. What actually
 	// makes `:global(.dark) .highlight .direction-arrow { @apply text-brand; }`
 	// win is the caret's <svg> staying classless: an element's own directly
-	// matching class (e.g. a `dark:text-white` FontAwesomeIcon class landing on
+	// matching class (e.g. a `dark:text-white` class landing on
 	// the rendered <svg>) always beats a rule inherited from an ancestor,
 	// regardless of the ancestor's specificity. Lock down that markup contract.
 	test('highlighted caret svg has no color class of its own, so it inherits from .direction-arrow', () => {
@@ -96,5 +97,48 @@ describe('StopMarker emphasis', () => {
 			}
 		});
 		expect(screen.getByText('C, 22')).toBeInTheDocument();
+	});
+
+	test('disables the marker button when not interactive', () => {
+		renderMarker({ isInteractive: () => false });
+
+		const button = screen.getByRole('button', { name: stop.name });
+		expect(button).toBeDisabled();
+	});
+
+	test('removes the routes label from the tab order when not interactive', () => {
+		const withRoutes = { ...stop, routes: [{ shortName: 'C' }, { shortName: '22' }] };
+
+		render(StopMarker, {
+			props: {
+				stop: withRoutes,
+				icon: faBus,
+				onClick: vi.fn(),
+				showRoutesLabel: true,
+				isInteractive: () => false
+			}
+		});
+
+		const routesLabel = screen.getByRole('button', { name: 'Show all 2 routes' });
+		expect(routesLabel).toHaveAttribute('tabindex', '-1');
+	});
+
+	test('does not expand the routes label when not interactive', async () => {
+		const withRoutes = { ...stop, routes: [{ shortName: 'C' }, { shortName: '22' }] };
+
+		render(StopMarker, {
+			props: {
+				stop: withRoutes,
+				icon: faBus,
+				onClick: vi.fn(),
+				showRoutesLabel: true,
+				isInteractive: () => false
+			}
+		});
+
+		const routesLabel = screen.getByRole('button', { name: 'Show all 2 routes' });
+		await routesLabel.click();
+
+		expect(routesLabel).toHaveAttribute('aria-expanded', 'false');
 	});
 });

@@ -2,124 +2,82 @@
 	@component
 	Favorites map control: opens a panel with FavoritesList. Placement is owned by
 	the parent (in-flow below search on small screens; map top-right on desktop).
-
-	@prop {Function} [onStopClick] - Called with a stop favorite when selected
-	@prop {Function} [onRouteClick] - Called with a route favorite when selected
 -->
-<script>
-	import { tick } from 'svelte';
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
-	import { faStar } from '@fortawesome/free-solid-svg-icons';
-	import { t } from 'svelte-i18n';
-	import { favorites } from '$stores/favoritesStore';
+<script lang="ts">
+	import * as Popover from '$components/ui/popover/index';
+	import type { RouteFavorite, StopFavorite } from '$lib/types';
 	import FavoritesList from '$components/favorites/FavoritesList.svelte';
+	import { Star } from '@lucide/svelte';
+	import { favorites } from '$stores/favoritesStore';
+	import { t } from 'svelte-i18n';
 
-	let { onStopClick = null, onRouteClick = null } = $props();
+	interface Props {
+		/**
+		 * Called with a route favorite when selected
+		 */
+		onRouteClick?: (routeFavorite: RouteFavorite) => void;
+		/**
+		 * Called with a stop favorite when selected
+		 */
+		onStopClick?: (stopFavorite: StopFavorite) => void;
+	}
 
-	let open = $state(false);
-	let rootEl = $state(null);
-	let toggleBtn = $state(null);
-	let panelEl = $state(null);
-
-	const panelId = `favorites-floating-panel-${crypto.randomUUID()}`;
+	let { onStopClick, onRouteClick }: Props = $props();
 
 	let count = $derived($favorites.length);
-	let toggleLabel = $derived(open ? $t('favorites.close_panel') : $t('favorites.open_panel'));
+	let isOpen = $state(false);
+	let restoreFocus = true;
+	let toggleLabel = $derived(isOpen ? $t('favorites.close_panel') : $t('favorites.open_panel'));
 
-	async function toggle(event) {
-		event.stopPropagation();
-		open = !open;
-		if (open) {
-			await tick();
-			panelEl?.focus();
-		}
+	function closeWithoutFocus() {
+		restoreFocus = false;
+		isOpen = false;
 	}
 
-	function close({ restoreFocus = true } = {}) {
-		if (!open) return;
-		open = false;
-		if (restoreFocus) {
-			tick().then(() => toggleBtn?.focus());
-		}
-	}
-
-	function handleStopClick(item) {
-		close({ restoreFocus: false });
+	function handleStopClick(item: StopFavorite) {
+		closeWithoutFocus();
 		onStopClick?.(item);
 	}
 
-	function handleRouteClick(item) {
-		close({ restoreFocus: false });
+	function handleRouteClick(item: RouteFavorite) {
+		closeWithoutFocus();
 		onRouteClick?.(item);
 	}
 
-	function handleWindowClick(event) {
-		if (!open || !rootEl) return;
-
-		// contains() throws on a non-Node target (a click dispatched on window).
-		const target = event.target;
-		if (!(target instanceof Node)) return;
-
-		// Removing a row (or Clear All) detaches the very node that was clicked:
-		// the event path is fixed at dispatch time so the click still reaches this
-		// window listener, but with a target contains() reports as outside. A
-		// disconnected target came from inside the panel — don't treat it as an
-		// outside click.
-		if (!target.isConnected) return;
-
-		if (!rootEl.contains(target)) {
-			// The browser focuses a clicked element on mousedown, before this click
-			// reaches the window listener, so restoring focus here would yank the
-			// caret back out of whatever the user just clicked onto. Restore only
-			// when the click did not take focus itself: a click on the map leaves
-			// activeElement at <body>, and focus still inside the closing panel
-			// would be stranded when it unmounts.
-			const active = document.activeElement;
-			close({ restoreFocus: !active || active === document.body || rootEl.contains(active) });
-		}
-	}
-
-	function handleKeydown(event) {
-		if (event.key === 'Escape' && open) {
+	function handleCloseAutoFocus(event: Event) {
+		const shouldRestore = restoreFocus;
+		restoreFocus = true;
+		if (!shouldRestore) {
 			event.preventDefault();
-			close();
 		}
 	}
 </script>
 
-<svelte:window onclick={handleWindowClick} onkeydown={handleKeydown} />
-
-<div bind:this={rootEl} class="pointer-events-auto relative">
-	<button
-		bind:this={toggleBtn}
-		type="button"
-		onclick={toggle}
-		aria-expanded={open}
-		aria-controls={panelId}
-		aria-label={toggleLabel}
-		title={toggleLabel}
-		class="relative flex h-11 w-11 items-center justify-center rounded-xl border border-gray-300 bg-white/95 text-black shadow-md backdrop-blur-sm hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800/95 dark:text-white dark:hover:bg-gray-700"
-	>
-		<FontAwesomeIcon icon={faStar} />
-		{#if count > 0}
-			<span
-				class="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-accent px-1 text-[10px] font-bold text-white"
-			>
-				{count > 99 ? '99+' : count}
-			</span>
-		{/if}
-	</button>
-
-	{#if open}
-		<div
-			bind:this={panelEl}
-			id={panelId}
-			role="dialog"
+<div class="pointer-events-auto relative">
+	<Popover.Root bind:open={isOpen}>
+		<Popover.Trigger
+			aria-label={toggleLabel}
+			class="relative flex h-11 w-11 items-center justify-center rounded-xl border border-gray-300 bg-white/95 text-black shadow-md hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800/95 dark:text-white dark:hover:bg-gray-700"
+			title={toggleLabel}
+		>
+			<Star class="h-4 w-4" fill="currentColor" />
+			{#if count > 0}
+				<span
+					class="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-accent px-1 text-[10px] font-bold text-white"
+				>
+					{count > 99 ? '99+' : count}
+				</span>
+			{/if}
+		</Popover.Trigger>
+		<Popover.Content
+			align="end"
 			aria-label={$t('favorites.title')}
-			tabindex="-1"
-			class="absolute right-0 top-full z-40 mt-2 max-h-[min(24rem,70vh)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-gray-300 bg-white/95 p-3 shadow-lg outline-none backdrop-blur-sm dark:border-gray-600 dark:bg-gray-800/95"
+			class="max-h-[min(24rem,70vh)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border border-gray-300 bg-popover/95 p-3 backdrop-blur-xs dark:border-gray-600"
+			portalProps={{ disabled: true }}
+			role="dialog"
+			onCloseAutoFocus={handleCloseAutoFocus}
 		>
 			<FavoritesList onStopClick={handleStopClick} onRouteClick={handleRouteClick} />
-		</div>
-	{/if}
+		</Popover.Content>
+	</Popover.Root>
 </div>

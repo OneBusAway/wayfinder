@@ -1,8 +1,12 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { mount, unmount } from 'svelte';
 import OpenStreetMapProvider, {
 	toLeafletPadding
 } from '$lib/Provider/OpenStreetMapProvider.svelte.js';
 import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
+import { polylineArrowColor } from '$lib/colorUtils';
+import { square } from '../fixtures/onDemand.js';
 
 // Minimal Svelte component stubs — only imported by the module, never called
 // during these unit tests because we mock openStopMarker directly and never
@@ -25,6 +29,31 @@ vi.mock('$lib/MapHelpers/animateMarker', () => ({
 	animateMarkerTo: vi.fn(),
 	cancelMarkerAnimation: vi.fn()
 }));
+
+test('recolors a Leaflet route and its arrows while preserving the pane', () => {
+	const provider = new OpenStreetMapProvider(vi.fn());
+	provider.L = { Symbol: { arrowHead: vi.fn((options) => options) } };
+	const polyline = {
+		setStyle: vi.fn(),
+		options: { pane: 'promoted-route' },
+		arrowDecorator: { setPatterns: vi.fn() }
+	};
+	for (const color of ['#8099b3', '#003366']) {
+		provider.setPolylineColor(polyline, color);
+		expect(polyline.setStyle).toHaveBeenLastCalledWith({ color });
+		expect(polyline.arrowDecorator.setPatterns).toHaveBeenLastCalledWith([
+			expect.objectContaining({
+				symbol: expect.objectContaining({
+					pathOptions: expect.objectContaining({
+						color: polylineArrowColor(color),
+						fillColor: polylineArrowColor(color),
+						pane: 'promoted-route'
+					})
+				})
+			})
+		]);
+	}
+});
 
 vi.mock('polyline-encoded', () => ({
 	default: {
@@ -96,6 +125,15 @@ function makeFakeL(fakeMarker) {
 			this.getLatLngs = vi.fn(() => latlngs);
 			this.getBounds = vi.fn(() => ({}));
 		}),
+		Polygon: vi.fn(function FakePolygon(latlngs, options) {
+			this.latlngs = latlngs;
+			this.options = options;
+			this.addTo = vi.fn().mockReturnThis();
+			this.on = vi.fn();
+			this.setStyle = vi.fn();
+			this.remove = vi.fn();
+		}),
+		DomEvent: { stopPropagation: vi.fn() },
 		polylineDecorator: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), remove: vi.fn() })),
 		Symbol: { arrowHead: vi.fn(() => ({})) }
 	};
@@ -361,7 +399,7 @@ describe('addVehicleMarker — route color', () => {
 
 	test('passes the route color to the icon for a predicted vehicle', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, '#0a4ea2');
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false, false);
 	});
 
 	test('gray override still wins for a non-predicted vehicle', () => {
@@ -372,12 +410,18 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false, false);
 	});
 
 	test('null route color falls back to the icon default', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, null);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, false);
+	});
+
+	test('passes the current dark-map state to the icon', () => {
+		provider._darkTheme = true;
+		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
+		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, true);
 	});
 });
 
@@ -414,9 +458,9 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 
 		expect(removeLayer).toHaveBeenCalledWith({ existing: true });
 		expect(provider.L.maplibreGL).toHaveBeenCalledWith({
-			style: 'https://tiles.openfreemap.org/styles/dark'
+			style: 'https://tiles.openfreemap.org/styles/fiord'
 		});
-		expect(provider.currentStyleUrl).toBe('https://tiles.openfreemap.org/styles/dark');
+		expect(provider.currentStyleUrl).toBe('https://tiles.openfreemap.org/styles/fiord');
 	});
 
 	test('a repeated switch to the same theme is a no-op after the first change', () => {
@@ -428,6 +472,44 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 
 		expect(removeLayer).not.toHaveBeenCalled();
 		expect(provider.L.maplibreGL).not.toHaveBeenCalled();
+	});
+
+	test('refreshes the rendered vehicle SVG in both theme directions', async () => {
+		const marker = {
+			vehicleIconOptions: {
+				orientation: 90,
+				color: '#dddddd',
+				routeType: 3,
+				isHighlighted: true
+			},
+			setIcon: vi.fn()
+		};
+		provider.L.divIcon = vi.fn(() => ({}));
+		provider.vehicleMarkers = [marker];
+
+		const actual = await vi.importActual('$lib/MapHelpers/generateVehicleIcon');
+		createVehicleIconSvg.mockImplementation(actual.createVehicleIconSvg);
+		try {
+			for (const theme of ['dark', 'light']) {
+				provider.setTheme(theme);
+				const html = provider.L.divIcon.mock.calls.at(-1)[0].html;
+				const url = new DOMParser()
+					.parseFromString(html, 'text/html')
+					.querySelector('img')
+					.getAttribute('src');
+				const svg = new DOMParser().parseFromString(
+					decodeURIComponent(url.split(',')[1]),
+					'image/svg+xml'
+				);
+				expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
+				expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
+					theme === 'dark' ? '#ffffff' : '#000000'
+				);
+				expect(svg.querySelector('filter')).not.toBeNull();
+			}
+		} finally {
+			createVehicleIconSvg.mockImplementation(() => '<svg></svg>');
+		}
 	});
 
 	test('bails out before the map is initialized', () => {
@@ -917,6 +999,150 @@ describe('toLeafletPadding / fitToPolylines padding', () => {
 				paddingTopLeft: [40, 10],
 				paddingBottomRight: [20, 300]
 			})
+		);
+	});
+});
+
+describe('destroy', () => {
+	test('unmounts and clears the active stop popup before removing the map', () => {
+		const provider = new OpenStreetMapProvider(vi.fn());
+		const popup = { close: vi.fn() };
+		const popupComponent = {};
+		provider.map = { remove: vi.fn() };
+		provider.globalInfoWindow = popup;
+		provider.popupContentComponent = popupComponent;
+
+		provider.destroy();
+
+		expect(popup.close).toHaveBeenCalledOnce();
+		expect(unmount).toHaveBeenCalledWith(popupComponent);
+		expect(provider.globalInfoWindow).toBeNull();
+		expect(provider.popupContentComponent).toBeNull();
+	});
+});
+
+describe('mounted marker cleanup', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mount.mockImplementation(() => ({}));
+	});
+
+	test.each(['remove', 'clear', 'destroy'])(
+		'unmounts stop markers exactly once through %s',
+		(path) => {
+			const provider = new OpenStreetMapProvider(vi.fn());
+			provider.map = { getZoom: () => 14, removeLayer: vi.fn(), remove: vi.fn() };
+			provider.L = makeFakeL(makeFakeMarker());
+			const marker = provider.addMarker({
+				stop: { id: 'stop-1' },
+				position: { lat: 47, lng: -122 }
+			});
+			const component = mount.mock.results[0].value;
+			if (path === 'remove') provider.removeMarker(marker);
+			if (path === 'clear') provider.clearAllStopMarkers();
+			provider.destroy();
+			provider.destroy();
+			expect(unmount).toHaveBeenCalledOnce();
+			expect(unmount).toHaveBeenCalledWith(component);
+			expect(provider.markersMap.size).toBe(0);
+		}
+	);
+
+	test.each([true, false])('unmounts pins exactly once (explicit removal: %s)', (removeFirst) => {
+		const provider = new OpenStreetMapProvider(vi.fn());
+		provider.map = { remove: vi.fn() };
+		const fakeMarker = { ...makeFakeMarker(), remove: vi.fn() };
+		provider.L = makeFakeL(fakeMarker);
+		const marker = provider.addPinMarker({ lat: 47, lng: -122 }, 'A');
+		const component = mount.mock.results[0].value;
+		expect(provider.pinMarkers.has(marker)).toBe(true);
+		if (removeFirst) provider.removePinMarker(marker);
+		provider.destroy();
+		provider.destroy();
+		expect(unmount).toHaveBeenCalledOnce();
+		expect(unmount).toHaveBeenCalledWith(component);
+		expect(provider.pinMarkers.size).toBe(0);
+	});
+});
+
+describe('polygons', () => {
+	function makeProvider() {
+		const provider = new OpenStreetMapProvider(vi.fn());
+		provider.L = makeFakeL(makeFakeMarker());
+		provider.map = { hasLayer: () => true, removeLayer: vi.fn(), fitBounds: vi.fn() };
+		return provider;
+	}
+	const outer = square(-77.1, 38.8, -77.0, 38.9);
+	const hole = square(-77.06, 38.84, -77.04, 38.86).coordinates[0];
+	const geometry = { ...outer, coordinates: [...outer.coordinates, hole] };
+
+	test('draws lat/lng rings with holes on the zone pane', () => {
+		const provider = makeProvider();
+		const polygon = provider.createPolygon(geometry, {
+			color: '#78aa36',
+			fillOpacity: 0.2,
+			weight: 2,
+			opacity: 1
+		});
+		expect(polygon.latlngs[0][0][0]).toEqual([38.8, -77.1]);
+		expect(polygon.latlngs[0]).toHaveLength(2);
+		expect(polygon.options).toMatchObject({
+			pane: 'obaZones',
+			fillOpacity: 0.2,
+			interactive: false
+		});
+	});
+
+	test('draws a halo underneath and wires clicks only when interactive', () => {
+		const provider = makeProvider();
+		const onClick = vi.fn();
+		const polygon = provider.createPolygon(geometry, {
+			color: '#78aa36',
+			fillOpacity: 0,
+			weight: 4,
+			opacity: 1,
+			halo: { weight: 10, opacity: 0.25 },
+			interactive: true,
+			onClick
+		});
+		expect(polygon._halo.options).toMatchObject({
+			fill: false,
+			weight: 10,
+			opacity: 0.25,
+			interactive: false
+		});
+		const clickHandler = polygon.on.mock.calls.find(([event]) => event === 'click')[1];
+		const clickEvent = { originalEvent: {} };
+		clickHandler(clickEvent);
+		expect(provider.L.DomEvent.stopPropagation).toHaveBeenCalledWith(clickEvent);
+		expect(onClick).toHaveBeenCalled();
+	});
+
+	test('clearAllPolylines leaves polygons, clearAllPolygons removes them and their halos', () => {
+		const provider = makeProvider();
+		const polygon = provider.createPolygon(geometry, {
+			color: '#000000',
+			halo: { weight: 10, opacity: 0.25 }
+		});
+		provider.clearAllPolylines();
+		expect(polygon.remove).not.toHaveBeenCalled();
+		provider.clearAllPolygons();
+		expect(polygon.remove).toHaveBeenCalled();
+		expect(polygon._halo.remove).toHaveBeenCalled();
+		expect(provider.polygons).toEqual([]);
+	});
+
+	test('returns null for geometry with no drawable ring', () => {
+		expect(makeProvider().createPolygon({ type: 'Polygon', coordinates: [] }, {})).toBeNull();
+	});
+
+	test('fitToBounds frames the bounds with Leaflet padding', () => {
+		const provider = makeProvider();
+		provider.L.latLngBounds = vi.fn((a, b) => ({ a, b }));
+		provider.fitToBounds({ north: 38.9, south: 38.8, east: -77.0, west: -77.1 }, { padding: 40 });
+		expect(provider.map.fitBounds).toHaveBeenCalledWith(
+			{ a: [38.8, -77.1], b: [38.9, -77.0] },
+			expect.objectContaining({ padding: [40, 40] })
 		);
 	});
 });

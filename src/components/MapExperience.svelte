@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
 	import { pushState, replaceState, afterNavigate } from '$app/navigation';
 	import { page } from '$app/stores';
@@ -9,8 +10,10 @@
 	import FavoritesFloatingControl from '$components/favorites/FavoritesFloatingControl.svelte';
 	import { isLoading } from 'svelte-i18n';
 	import AlertsModal from '$components/navigation/AlertsModal.svelte';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, untrack } from 'svelte';
+	import { openOnDemandService } from '$lib/onDemand/navigation.js';
 	import StopBottomSheet from '$components/stops/StopBottomSheet.svelte';
+	import OnDemandServiceSheet from '$components/ondemand/OnDemandServiceSheet.svelte';
 	import CollapsedSearchField from '$components/search/CollapsedSearchField.svelte';
 	import TripPlanModal from '$components/trip-planner/TripPlanModal.svelte';
 	import { browser } from '$app/environment';
@@ -33,10 +36,12 @@
 	import { env } from '$env/dynamic/public';
 	import TripOptionsModal from '$components/trip-planner/TripOptionsModal.svelte';
 	import { showTripOptionsModal } from '$stores/tripOptionsStore';
+	import ClearRecentSearchesDialog from '$components/trip-planner/ClearRecentSearchesDialog.svelte';
 	import { mapStopPath } from '$lib/mapStopUrl.js';
 	import { removeAgencyPrefix } from '$lib/utils';
 	import { clearVehicleMarkersMap } from '$lib/vehicleUtils';
 	import { activeRoutesFromArrivals, assignRouteColors } from '$lib/activeRoutes.js';
+	import { msToPlainTime } from '$lib/dateTimeFormat';
 
 	// One-time snapshot at mount: on a cold /map/stops/{id} load, `data.stopData` is
 	// present, so boot the map centered on the stop (the selection effect then applies
@@ -55,6 +60,8 @@
 	// map loads stops, so region-center markers are never painted and then stuck.
 	const startInTripPlanMode =
 		browser && !!env.PUBLIC_OTP_SERVER_URL && hasTripParams(initialPage.url.searchParams);
+
+	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
 	let currentModal = $state(null);
 	let selectedTrip = $state(null);
@@ -84,8 +91,6 @@
 	let appliedStopId = null;
 	let mapWasReady = false;
 
-	let currentUserLocation = $state($userLocation);
-
 	const Modal = {
 		ROUTE: 'route',
 		ALL_ROUTES: 'allRoutes',
@@ -95,6 +100,7 @@
 	// Fraction of map height to lift a selected stop above center so the mobile
 	// bottom sheet (half detent, ~55% tall) doesn't cover it — lands it ~25% down.
 	const MOBILE_STOP_MAP_OFFSET_Y = 0.25;
+	const DESKTOP_MIN_WIDTH_PX = 768;
 
 	// The open stop is driven by page.state.stopData. A marker tap sets it via shallow
 	// pushState; a cold load / share seeds it from the server load's page.data in
@@ -131,7 +137,13 @@
 	let searchCollapsed = $state(false);
 	let sheetSnap = $state('half');
 	let stopSheetOpen = $derived(selectedStopId != null);
-	let showCollapsedSearch = $derived(stopSheetOpen && searchCollapsed);
+
+	// Like stops, the open on-demand service is driven by page.state (shallow
+	// routing); a cold load copies it across in afterNavigate below.
+	let selectedOnDemandServiceId = $derived($page.state?.onDemandServiceId ?? null);
+	let onDemandSheetOpen = $derived(!stopSheetOpen && selectedOnDemandServiceId != null);
+
+	let showCollapsedSearch = $derived((stopSheetOpen || onDemandSheetOpen) && searchCollapsed);
 
 	// Mobile: form + recent + results in the bottom sheet (#577). Desktop: form stays
 	// in SearchPane; sheet below is only for itinerary results after planning.
@@ -151,7 +163,18 @@
 		// $state.snapshot: the marker's stopData is a reactive proxy, and pushState
 		// structured-clones its state argument (DataCloneError on a proxy). Snapshot
 		// yields a plain, clone-safe copy.
+		// FIXME: navigation path not built with resolve()
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		pushState(mapStopPath(stopData.id), { stopData: $state.snapshot(stopData) });
+	}
+
+	// Map taps (markers and their popups) can't swap out an open stop — only the
+	// sheet's close button or the Plan a Trip tab dismisses it. Search results and
+	// favorites still go through handleStopMarkerSelect: those are deliberate picks,
+	// but the markers they drop on the map use this guarded handler.
+	function handleMapStopMarkerSelect(stopData) {
+		if (stopSheetOpen) return;
+		handleStopMarkerSelect(stopData);
 	}
 
 	/**
@@ -165,7 +188,8 @@
 		mapProvider.addMarker({
 			stop: favorite,
 			position: { lat: favorite.lat, lng: favorite.lon },
-			onClick: () => handleStopMarkerSelect(favorite)
+			onClick: () => handleMapStopMarkerSelect(favorite),
+			isInteractive: () => !selectedStopId || favorite.id === selectedStopId
 		});
 		handleStopMarkerSelect(favorite);
 	}
@@ -217,35 +241,12 @@
 			// or trip left behind only when one was active, but always clear currentModal
 			// (including ALL_ROUTES / TRIP_PLANNER, which draw no map overlays) and its
 			// selection state so no modal reappears when the stop sheet closes.
-			if (
-				currentModal === Modal.ROUTE ||
-				currentModal === Modal.TRIP_PLANNER ||
-				selectedRoute ||
-				isRouteSelected
-			) {
-				provider.clearAllPolylines();
-				provider.removeStopMarkers();
-				provider.clearVehicleMarkers();
-				if (currentIntervalId) {
-					clearInterval(currentIntervalId);
-					currentIntervalId = null;
-				}
-				selectedRoute = null;
-				isRouteSelected = false;
-				selectedTrip = null;
-				tripItineraries = [];
-				tripPlanError = null;
-			}
-			currentModal = null;
-			// The stop now owns the map, so any route/trip toast still on screen is
-			// stale — and tapping its Retry would tear down the stop's own markers
-			// and polylines. Unscoped: this supersedes whichever component raised it.
-			notifications.dismiss();
+			supersedeRouteAndTripSelection(provider);
 
-			searchCollapsed = true;
-			if (browser && window.innerWidth >= 768) sheetSnap = 'full';
+			openSheetChrome();
 
-			const offsetY = browser && window.innerWidth < 768 ? MOBILE_STOP_MAP_OFFSET_Y : 0;
+			const offsetY =
+				browser && window.innerWidth < DESKTOP_MIN_WIDTH_PX ? MOBILE_STOP_MAP_OFFSET_Y : 0;
 			// mapWasReady is false only on the very first framing (cold load) → snap
 			// instantly; later in-app selections animate.
 			provider.flyTo(data.lat, data.lon, 16, { offsetY, animate: mapWasReady });
@@ -257,12 +258,7 @@
 			loadSurveys(data, getUserId());
 			analytics.reportStopViewed(
 				id,
-				analyticsDistanceToStop(
-					currentUserLocation.lat,
-					currentUserLocation.lng,
-					data.lat,
-					data.lon
-				)
+				analyticsDistanceToStop($userLocation.lat, $userLocation.lng, data.lat, data.lon)
 			);
 		} else {
 			// Closed (back button or close): tear down the stop overlay.
@@ -304,11 +300,61 @@
 		mapWasReady = true;
 	});
 
+	// Tear down the map overlays a route or trip left behind only when one was
+	// active, but always clear currentModal (including ALL_ROUTES / TRIP_PLANNER,
+	// which draw no overlays) so no modal reappears when the sheet that superseded
+	// it closes. Shared by the stop and on-demand sheets.
+	function supersedeRouteAndTripSelection(provider) {
+		if (
+			currentModal === Modal.ROUTE ||
+			currentModal === Modal.TRIP_PLANNER ||
+			selectedRoute ||
+			isRouteSelected
+		) {
+			provider.clearAllPolylines();
+			provider.removeStopMarkers();
+			provider.clearVehicleMarkers();
+			if (currentIntervalId) {
+				clearInterval(currentIntervalId);
+				currentIntervalId = null;
+			}
+			selectedRoute = null;
+			isRouteSelected = false;
+			selectedTrip = null;
+			tripItineraries = [];
+			tripPlanError = null;
+		}
+		currentModal = null;
+		// The sheet now owns the map, so any route/trip toast still on screen is
+		// stale — and tapping its Retry would tear down the sheet's own markers
+		// and polylines. Unscoped: this supersedes whichever component raised it.
+		notifications.dismiss();
+	}
+
+	// Keyed on the service id only (the rest is untracked), so a route picked while
+	// the sheet is open isn't torn down again; handleRouteSelected closes the sheet.
+	$effect(() => {
+		const serviceId = selectedOnDemandServiceId; // track
+		const provider = mapProvider; // track
+		if (serviceId == null || !provider) return;
+		untrack(() => {
+			supersedeRouteAndTripSelection(provider);
+			openSheetChrome();
+		});
+	});
+
+	// Collapse the search field behind a selection sheet; on desktop (md+) the
+	// sheet is a fixed side panel, so open it fully instead of at the half detent.
+	function openSheetChrome() {
+		searchCollapsed = true;
+		if (browser && window.innerWidth >= DESKTOP_MIN_WIDTH_PX) sheetSnap = 'full';
+	}
+
 	function handleViewAllRoutes() {
 		currentModal = Modal.ALL_ROUTES;
 		// On desktop (md+) the sheet is a fixed side panel rather than a mobile
 		// bottom sheet, so open it fully instead of at the half detent.
-		if (browser && window.innerWidth >= 768) {
+		if (browser && window.innerWidth >= DESKTOP_MIN_WIDTH_PX) {
 			sheetSnap = 'full';
 		}
 	}
@@ -324,7 +370,9 @@
 	}
 
 	function closePane() {
-		if (stopSheetOpen) {
+		if (stopSheetOpen || onDemandSheetOpen) {
+			// FIXME: navigation path not built with resolve()
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			pushState('/', {}); // selection effect runs the map/stop teardown
 			return;
 		}
@@ -375,7 +423,10 @@
 			};
 
 			if (selectedStopData && mapProvider && mapProvider.updatePopupContent) {
-				const arrivalTime = event.detail.predictedArrivalTime || event.detail.scheduledArrivalTime;
+				// PopupContent takes seconds since midnight, not an epoch time.
+				const arrival = event.detail.predictedArrivalTime || event.detail.scheduledArrivalTime;
+				const time = arrival ? msToPlainTime(arrival, regionTz) : null;
+				const arrivalTime = time ? time.hour * 3600 + time.minute * 60 + time.second : null;
 				mapProvider.updatePopupContent(selectedStopData, arrivalTime);
 			}
 		} else {
@@ -402,7 +453,9 @@
 	 * @param {number} routeData.currentIntervalId - The current interval ID.
 	 */
 	function handleRouteSelected(routeData) {
-		if (stopSheetOpen) pushState('/', {});
+		// FIXME: navigation path not built with resolve()
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		if (stopSheetOpen || onDemandSheetOpen) pushState('/', {});
 		selectedRoute = routeData.route;
 		polylines = routeData.polylines;
 		stops = routeData.stops;
@@ -411,7 +464,7 @@
 		isRouteSelected = true;
 		// On desktop (md+) the sheet is a fixed side panel rather than a mobile
 		// bottom sheet, so open it fully instead of at the half detent.
-		if (browser && window.innerWidth >= 768) {
+		if (browser && window.innerWidth >= DESKTOP_MIN_WIDTH_PX) {
 			sheetSnap = 'full';
 		}
 		analytics.reportRouteClicked(selectedRoute.id);
@@ -426,9 +479,15 @@
 		selectedRoute = null;
 	}
 
+	/** True while itinerary results, a plan error, or the planner modal are on screen. */
+	function hasTripPlanResults() {
+		return (
+			tripItineraries.length > 0 || tripPlanError != null || currentModal === Modal.TRIP_PLANNER
+		);
+	}
+
 	function clearTripItineraries() {
-		const hadTripUi =
-			tripItineraries.length > 0 || tripPlanError != null || currentModal === Modal.TRIP_PLANNER;
+		const hadTripUi = hasTripPlanResults();
 		tripItineraries = [];
 		tripPlanError = null;
 		tripPlanAttempted = false;
@@ -448,8 +507,18 @@
 		clearTripItineraries();
 	}
 
-	/** Exit mobile plan sheet and return to Stops. */
+	/**
+	 * Close the mobile plan sheet.
+	 * After a plan, match desktop: drop pins and itineraries, keep the Plan tab
+	 * and the From/To fields (the form lives in this sheet on a narrow viewport).
+	 * With nothing planned, leave trip planning and return to Stops.
+	 */
 	function closeMobilePlanSheet() {
+		if (hasTripPlanResults()) {
+			closeTripPlanModal();
+			return;
+		}
+
 		if (browser) {
 			window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
 			window.dispatchEvent(new CustomEvent('openStopsTab'));
@@ -558,6 +627,9 @@
 			if ($page.data?.stopData && !$page.state?.stopData) {
 				replaceState('', { stopData: $page.data.stopData });
 			}
+			if ($page.data?.onDemandServiceId && !$page.state?.onDemandServiceId) {
+				replaceState('', { onDemandServiceId: $page.data.onDemandServiceId });
+			}
 		}, 0);
 	});
 
@@ -590,15 +662,15 @@
 	<meta name="apple-mobile-web-app-title" content={PUBLIC_OBA_REGION_NAME} />
 </svelte:head>
 
-{#if showAlertModal}
-	<AlertsModal {alert} />
+{#if alert}
+	<AlertsModal bind:open={showAlertModal} {alert} />
 {/if}
 
 {#if $isLoading}
 	<p>Loading...</p>
 {:else}
 	<h1 class="sr-only">{PUBLIC_OBA_REGION_NAME}</h1>
-	<div class="pointer-events-none absolute bottom-0 left-0 right-0 top-0 z-40">
+	<div class="pointer-events-none absolute top-0 right-0 bottom-0 left-0 z-40">
 		<!-- Top spacing is padding (not margin) so h-full keeps the column's bottom
 		     edge — where the sheet anchors — exactly at the viewport bottom. Below md,
 		     horizontal margins live on the search wrapper and on each pane (not the
@@ -610,6 +682,7 @@
 				{/if}
 				<SearchPane
 					{mapProvider}
+					isStopInteractive={(stop) => !selectedStopId || stop.id === selectedStopId}
 					cssClasses="pointer-events-auto"
 					collapsed={showCollapsedSearch || hideSearchForMobilePlan}
 					embedTripPlan={!mobilePlanSheetOpen}
@@ -617,9 +690,11 @@
 					{handleViewAllRoutes}
 					{clearPolylines}
 					{handleTripPlan}
+					{tripPlanAttempted}
 					{handleStopMarkerSelect}
+					{handleMapStopMarkerSelect}
 					{clearTripItineraries}
-					onCollapse={stopSheetOpen ? collapseSearch : null}
+					onCollapse={stopSheetOpen || onDemandSheetOpen ? collapseSearch : null}
 				>
 					{#snippet childContent()}
 						<SurveyLauncher />
@@ -632,7 +707,7 @@
 			     Wrapper stays pointer-events transparent (and shrink-wrapped) so it
 			     cannot steal map pans; the control itself opts back in. -->
 			<div
-				class="relative z-30 mx-2 mt-2 w-fit self-end md:absolute md:right-4 md:top-4 md:mx-0 md:mt-0"
+				class="relative z-30 mx-2 mt-2 w-fit self-end md:absolute md:top-4 md:right-4 md:mx-0 md:mt-0"
 			>
 				<FavoritesFloatingControl
 					onStopClick={handleFavoriteStopClick}
@@ -648,7 +723,15 @@
 						{tripSelected}
 						{handleUpdateRouteMap}
 						{routeColors}
+						onOnDemandServiceSelect={openOnDemandService}
 						bind:arrivalsAndDeparturesResponse={stopArrivals}
+						bind:snap={sheetSnap}
+					/>
+				{:else if onDemandSheetOpen}
+					<OnDemandServiceSheet
+						serviceId={selectedOnDemandServiceId}
+						{closePane}
+						{mapProvider}
 						bind:snap={sheetSnap}
 					/>
 				{:else if currentModal === Modal.ROUTE}
@@ -659,7 +742,7 @@
 					<TripPlanModal
 						{mapProvider}
 						showForm={true}
-						hasPlanned={tripPlanAttempted}
+						{tripPlanAttempted}
 						{handleTripPlan}
 						{clearTripItineraries}
 						itineraries={tripItineraries}
@@ -682,28 +765,23 @@
 		</div>
 	</div>
 
-	{#if $showSurveyModal}
-		<SurveyModal />
-	{/if}
+	<SurveyModal bind:open={$showSurveyModal} />
 
-	{#if $showTripOptionsModal}
-		<TripOptionsModal
-			onClose={() => showTripOptionsModal.set(false)}
-			onDone={() => showTripOptionsModal.set(false)}
-		/>
-	{/if}
+	<TripOptionsModal bind:open={$showTripOptionsModal} />
+	<ClearRecentSearchesDialog />
 
 	<MapContainer
 		{selectedTrip}
 		{selectedRoute}
 		stop={selectedStopData}
-		{handleStopMarkerSelect}
+		handleStopMarkerSelect={handleMapStopMarkerSelect}
 		{isRouteSelected}
 		{showRouteMap}
 		{initialCoords}
 		{startInTripPlanMode}
 		{activeRoutes}
 		{routeColors}
+		{stopSheetOpen}
 		bind:mapProvider
 	/>
 {/if}

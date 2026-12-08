@@ -1,20 +1,23 @@
-<script>
+<script lang="ts">
+	import * as Popover from '$components/ui/popover/index';
+	import { Button } from '$components/ui/button/';
 	import { languages } from '$lib/i18n';
 	import { locale, t } from 'svelte-i18n';
 	import { browser } from '$app/environment';
 	import { env } from '$env/dynamic/public';
 
+	type Language = (typeof languages)[number];
+
 	let isOpen = $state(false);
-	let menuRef = $state(null);
 
 	// Safe wrapper for $t() to handle cases where i18n locale is not yet initialized
 	// example: during error page hydration. Falls back to the translation key.
-	function safeTranslate(key, options) {
+	function safeTranslate(key: string, options: Parameters<typeof $t>[1] | undefined = undefined) {
 		try {
 			const tFn = $t;
 			return typeof tFn === 'function' ? tFn(key, options) : key;
 		} catch (e) {
-			console.warn(`[i18n fallback] Error translating ${key}:`, e.message);
+			console.warn(`[i18n fallback] Error translating ${key}:`, (e as Error).message);
 			return key;
 		}
 	}
@@ -22,7 +25,7 @@
 	// Format language based on format string
 	// Supported formats: "native", "english", "native-english", "english-native", "code"
 	// If native and english names are the same, avoid redundant display (e.g., "English (English)")
-	function formatLanguage(lang, format) {
+	function formatLanguage(lang: Language, format: string) {
 		// Check if native and english names are the same
 		const isSame = lang.nativeName === lang.englishName;
 
@@ -54,7 +57,7 @@
 	const menuFormat = env.PUBLIC_LANGUAGE_SWITCHER_MENU_FORMAT || 'native-english';
 
 	// Get language name for a locale code, handling locale variants (e.g., 'en-US' -> 'en')
-	function getLanguageNameForLocale(localeCode, format = buttonFormat) {
+	function getLanguageNameForLocale(localeCode: string, format = buttonFormat) {
 		if (!localeCode) return 'EN';
 
 		// Extract base language code (e.g., 'en-US' -> 'en', 'zh-CN' -> 'zh-CN')
@@ -88,93 +91,71 @@
 		return unsubscribe;
 	});
 
-	function handleLanguageSelect(langCode) {
+	function handleLanguageSelect(langCode: string) {
 		if (browser) {
 			locale.set(langCode);
 			try {
 				localStorage.setItem('locale', langCode);
 			} catch (e) {
-				console.warn('Unable to save language preference to localStorage:', e.message);
+				console.warn('Unable to save language preference to localStorage:', (e as Error).message);
 			}
 		}
 		isOpen = false;
 	}
-
-	$effect(() => {
-		if (!isOpen) return;
-
-		const handleClickOutside = (e) => {
-			if (menuRef && !menuRef.contains(e.target)) {
-				isOpen = false;
-			}
-		};
-
-		// Delay adding listener to avoid immediate close from the click that opened it
-		const timeoutId = setTimeout(() => {
-			document.addEventListener('click', handleClickOutside);
-		}, 0);
-
-		return () => {
-			clearTimeout(timeoutId);
-			document.removeEventListener('click', handleClickOutside);
-		};
-	});
 </script>
 
 {#if isEnabled}
-	<div class="relative" bind:this={menuRef}>
-		<button
-			type="button"
-			onclick={() => (isOpen = !isOpen)}
-			aria-label={safeTranslate('language_switcher.select_language', {
-				values: { language: getLanguageNameForLocale(currentLocale, buttonFormat) }
-			})}
-			aria-expanded={isOpen}
-			aria-haspopup="listbox"
-			class="flex h-8 items-center justify-center gap-1 rounded-md border bg-surface/80 px-2 font-semibold text-surface-foreground dark:bg-surface-dark dark:text-surface-foreground-dark"
-		>
-			<svg
-				class="h-4 w-4"
-				fill="none"
-				stroke="currentColor"
-				viewBox="0 0 24 24"
-				xmlns="http://www.w3.org/2000/svg"
+	<div class="relative">
+		<Popover.Root bind:open={isOpen}>
+			<Popover.Trigger
+				aria-label={safeTranslate('language_switcher.select_language', {
+					values: { language: getLanguageNameForLocale(currentLocale, buttonFormat) }
+				})}
 			>
-				<path
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					stroke-width="2"
-					d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"
-				></path>
-			</svg>
-			<span class="hidden sm:inline">{getLanguageNameForLocale(currentLocale, buttonFormat)}</span>
-		</button>
-
-		{#if isOpen}
-			<div
-				class="absolute end-0 top-full z-[9999] mt-1 max-h-[400px] overflow-y-auto rounded-md border border-gray-300 bg-surface shadow-lg dark:border-gray-600 dark:bg-surface-dark"
-			>
-				<div
-					role="listbox"
-					aria-label={safeTranslate('language_switcher.available_languages')}
-					class="flex flex-col py-1"
-				>
-					{#each languages as lang}
-						<button
-							type="button"
-							role="option"
-							aria-selected={lang.code === currentLocale}
-							onclick={() => handleLanguageSelect(lang.code)}
-							class="block w-full whitespace-nowrap px-4 py-2 text-left text-sm font-semibold text-surface-foreground hover:bg-gray-100 dark:text-surface-foreground-dark dark:hover:bg-gray-700 {lang.code ===
-							currentLocale
-								? 'bg-gray-100 dark:bg-gray-700'
-								: ''}"
+				{#snippet child({ props })}
+					<Button {...props} aria-haspopup="listbox" size="sm" variant="outline">
+						<svg
+							fill="none"
+							stroke="currentColor"
+							viewBox="0 0 24 24"
+							xmlns="http://www.w3.org/2000/svg"
 						>
-							{formatLanguage(lang, menuFormat)}
-						</button>
-					{/each}
-				</div>
-			</div>
-		{/if}
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"
+							></path>
+						</svg>
+						<span class="hidden sm:inline"
+							>{getLanguageNameForLocale(currentLocale, buttonFormat)}</span
+						>
+					</Button>
+				{/snippet}
+			</Popover.Trigger>
+			<Popover.Content
+				align="end"
+				aria-label={safeTranslate('language_switcher.available_languages')}
+				class="max-h-[400px] w-auto gap-0 overflow-y-auto border border-gray-300 bg-surface p-0 py-1 dark:border-gray-600 dark:bg-surface-dark"
+				portalProps={{ disabled: true }}
+				role="listbox"
+				sideOffset={6}
+			>
+				{#each languages as lang (lang.code)}
+					<button
+						aria-selected={lang.code === currentLocale ? true : undefined}
+						role="option"
+						type="button"
+						onclick={() => handleLanguageSelect(lang.code)}
+						class="block w-full px-4 py-2 text-justify text-sm font-semibold whitespace-nowrap text-surface-foreground hover:bg-gray-100 dark:text-surface-foreground-dark dark:hover:bg-gray-700 {lang.code ===
+						currentLocale
+							? 'bg-gray-100 dark:bg-gray-700'
+							: ''}"
+					>
+						{formatLanguage(lang, menuFormat)}
+					</button>
+				{/each}
+			</Popover.Content>
+		</Popover.Root>
 	</div>
 {/if}

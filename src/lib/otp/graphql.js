@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { error } from '@sveltejs/kit';
 import { convertToISO8601 } from '$lib/dateTimeFormat';
 
@@ -38,14 +39,69 @@ query planTrip(
             lon
             arrival { scheduledTime estimated { time } }
           }
+          intermediatePlaces {
+            name
+            lat
+            lon
+            arrival { scheduledTime estimated { time } }
+            departure { scheduledTime estimated { time } }
+          }
           route { shortName longName color textColor }
           legGeometry { points }
-          steps { relativeDirection streetName distance absoluteDirection }
+          steps { relativeDirection streetName bogusName distance absoluteDirection }
         }
       }
     }
   }
 }`;
+
+/**
+ * @typedef {Object} GraphQLPlanPlace
+ * @property {string|null} [name]
+ * @property {number|null} [lat]
+ * @property {number|null} [lon]
+ * @property {{ scheduledTime?: string|null, estimated?: { time?: string|null }|null }|null} [departure]
+ * @property {{ scheduledTime?: string|null, estimated?: { time?: string|null }|null }|null} [arrival]
+ */
+
+/**
+ * @typedef {Object} GraphQLPlanLeg
+ * @property {string} mode
+ * @property {number|{total?: number|null}|null} [duration]
+ * @property {number} distance
+ * @property {string|null} [headsign]
+ * @property {boolean|null} [interlineWithPreviousLeg]
+ * @property {GraphQLPlanPlace|null} [from]
+ * @property {GraphQLPlanPlace|null} [to]
+ * @property {(GraphQLPlanPlace|null)[]|null} [intermediatePlaces] - Null for non-transit legs
+ * @property {{ shortName?: string|null, longName?: string|null, color?: string|null, textColor?: string|null }|null} [route]
+ * @property {{ points?: string|null }|null} [legGeometry]
+ * @property {import('$lib/types').ItineraryStep[]|null} [steps]
+ */
+
+/**
+ * @typedef {Object} GraphQLPlanNode
+ * @property {string} start
+ * @property {string} end
+ * @property {GraphQLPlanLeg[]} legs
+ */
+
+/**
+ * @typedef {Object} GraphQLPlanResponse
+ * @property {{ planConnection?: { edges?: { node: GraphQLPlanNode }[]|null }|null }|null} [data]
+ * @property {{ message?: string|null }[]|null} [errors]
+ */
+
+/**
+ * A LegTime as epoch milliseconds, preferring the real-time estimate.
+ *
+ * @param {GraphQLPlanPlace['arrival']} legTime
+ * @returns {number|undefined}
+ */
+function legTimeToMs(legTime) {
+	const time = legTime?.estimated?.time || legTime?.scheduledTime;
+	return time ? new Date(time).getTime() : undefined;
+}
 
 /**
  * Convert comma-separated mode string (e.g. "TRANSIT,WALK") to GraphQL modes input.
@@ -154,14 +210,13 @@ export function buildGraphQLQueryBody(params) {
  * ({ plan: { itineraries: [...] } }) so downstream components can consume
  * either API version without changes.
  *
- * @param {Object} graphqlData - Raw JSON from the OTP GraphQL endpoint
- *   (may contain .data, .errors, or both)
- * @returns {{ plan: { itineraries: Array } } | { error: { id: string, msg: string } }}
+ * @param {GraphQLPlanResponse} graphqlData - Raw response from OTP GraphQL.
+ * @returns {import('$lib/types').TripPlanResponse}
  */
 export function mapGraphQLResponse(graphqlData) {
 	// GraphQL can return both data and errors for partial results;
 	// only treat as an error when there is no usable data at all.
-	if (graphqlData.errors && !graphqlData.data) {
+	if (graphqlData.errors?.length && !graphqlData.data) {
 		return {
 			error: {
 				id: 'GRAPHQL_ERROR',
@@ -172,7 +227,7 @@ export function mapGraphQLResponse(graphqlData) {
 
 	// Log partial errors — these might indicate deprecations, rate limits,
 	// or incomplete results
-	if (graphqlData.errors && graphqlData.data) {
+	if (graphqlData.errors?.length && graphqlData.data) {
 		console.warn(
 			'GraphQL returned partial errors alongside data:',
 			graphqlData.errors.map((e) => e.message).join('; ')
@@ -224,6 +279,16 @@ export function mapGraphQLResponse(graphqlData) {
 
 			if (fromTime) mapped.startTime = new Date(fromTime).getTime();
 			if (toTime) mapped.endTime = new Date(toTime).getTime();
+			if (leg.intermediatePlaces?.length) {
+				// Same shape as OTP 1.x `intermediateStops` (times in epoch ms)
+				mapped.intermediateStops = leg.intermediatePlaces.filter(Boolean).map((place) => ({
+					name: place.name,
+					lat: place.lat,
+					lon: place.lon,
+					arrival: legTimeToMs(place.arrival),
+					departure: legTimeToMs(place.departure)
+				}));
+			}
 			if (leg.route) {
 				mapped.routeShortName = leg.route.shortName;
 				mapped.routeLongName = leg.route.longName;

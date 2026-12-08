@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Удалить недавнюю поездку",
 		"recent_trip": "Использовать недавнюю поездку из «{from}» в «{to}»",
 		"recent_searches": "Недавние запросы",
+		"clear_recent_searches": "Очистить недавние запросы",
+		"clear_recent_searches_confirmation": "Вы уверены, что хотите очистить все недавние запросы?",
 		"recents": "Недавние",
 		"clear_all": "Очистить всё",
 		"request_failed": "Не удалось связаться со службой планирования поездок. Пожалуйста, попробуйте ещё раз.",
+		"select_location_from_results": "Выберите место из результатов поиска перед планированием поездки.",
+		"location_selection_failed": "Не удалось подтвердить это место. Выберите другой результат поиска.",
+		"no_matches": "Совпадений не найдено. Попробуйте другой запрос.",
 		"invalid_shared_link": "Похоже, эта ссылка на поездку повреждена. Попробуйте спланировать поездку заново."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "Закрыть опрос",
 		"submit": "Отправить",
 		"next": "Далее",
-		"submit_failed": "Не удалось отправить ответ. Пожалуйста, попробуйте ещё раз."
+		"submit_failed": "Не удалось отправить ответ. Пожалуйста, попробуйте ещё раз.",
+		"cancel": "Отмена",
+		"skip": "Пропустить",
+		"submitted": "Опрос отправлен",
+		"thank_you": "Спасибо за участие в опросе!"
 	},
 	"header": {
 		"home": "Главная",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Загрузить больше прибытий",
 	"refresh": "Обновить",
 	"no_arrivals_found_in_next_minutes": "Нет прибытий в ближайшие {minutes} минут",
+	"no_arrivals_found_in_next_hours": "Нет прибытий в {hours, plural, one {ближайший # час} few {ближайшие # часа} many {ближайшие # часов} other {ближайшие # часа}}",
 	"no_more_arrivals_in_next_minutes": "Нет больше прибытий в ближайшие {minutes} минут",
+	"no_more_arrivals_in_next_hours": "Нет больше прибытий в {hours, plural, one {ближайший # час} few {ближайшие # часа} many {ближайшие # часов} other {ближайшие # часа}}",
 	"stop": "Остановка",
 	"direction_bound": "Направление {direction}",
 	"routes": "Маршруты",
@@ -162,6 +173,7 @@
 		"route_load_failed": "Не удалось загрузить маршрут.",
 		"route_shape_failed": "Не удалось отобразить маршрут на карте.",
 		"route_shape_partial": "Часть маршрута не удалось отобразить. На карте может не хватать участка.",
+		"search_failed": "Не удалось выполнить поиск.",
 		"favorite_saved": "Добавлено в избранное.",
 		"favorite_removed": "Удалено из избранного.",
 		"tap_to_retry": "Нажмите, чтобы повторить.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} мин"
 	},
 	"vehicle": {
-		"number": "Транспорт №",
-		"data_updated": "Данные обновлены",
 		"no_real_time_data": "Данные в реальном времени для этого транспорта сейчас недоступны.",
-		"next_stop": "Следующая остановка:",
 		"label": "Транспорт",
 		"to_headsign": "Транспорт до «{headsign}»"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Прибытие и отправление"
+	},
+	"date_picker": {
+		"today": "Сегодня"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Посмотреть расписание",
@@ -277,9 +289,7 @@
 		"available_languages": "Доступные языки"
 	},
 	"map": {
-		"find_my_location": "Найти моё местоположение",
-		"routes_shown": "Маршруты на карте",
-		"live_vehicle_count": "{count} онлайн"
+		"find_my_location": "Найти моё местоположение"
 	},
 	"context-menu": {
 		"start_here": "Начать отсюда",

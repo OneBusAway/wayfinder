@@ -3,14 +3,14 @@ import 'temporal-polyfill/global';
 import { vi } from 'vitest';
 
 // Mock ResizeObserver
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
+global.ResizeObserver = vi.fn(() => ({
 	observe: vi.fn(),
 	unobserve: vi.fn(),
 	disconnect: vi.fn()
 }));
 
 // Mock IntersectionObserver
-global.IntersectionObserver = vi.fn().mockImplementation(() => ({
+global.IntersectionObserver = vi.fn(() => ({
 	observe: vi.fn(),
 	unobserve: vi.fn(),
 	disconnect: vi.fn()
@@ -46,8 +46,16 @@ vi.mock('$env/dynamic/public', () => ({
 		PUBLIC_ANALYTICS_PROVIDER: 'none',
 		PUBLIC_ANALYTICS_DOMAIN: '',
 		PUBLIC_ANALYTICS_API_HOST: '',
-		PUBLIC_ANALYTICS_WEBSITE_ID: ''
+		PUBLIC_ANALYTICS_WEBSITE_ID: '',
+		PUBLIC_ARCGIS_API_KEY: '',
+		PUBLIC_ARCGIS_CUSTOM_BASEMAP_URL: '',
+		PUBLIC_ARCGIS_CUSTOM_BASEMAP_DARK_URL: '',
+		PUBLIC_ARCGIS_CUSTOM_BASEMAP_MODE: ''
 	}
+}));
+
+vi.mock('$env/static/private', () => ({
+	PRIVATE_OBA_API_KEY: 'test-api-key'
 }));
 
 // Mock environment variables
@@ -81,7 +89,9 @@ vi.mock('svelte-i18n', () => ({
 }));
 
 // Mock i18n.js file
-vi.mock('$lib/i18n', () => ({}));
+vi.mock('$lib/i18n', () => ({
+	isRTL: vi.fn(() => false)
+}));
 
 // Mock SvelteKit app stores
 vi.mock('$app/stores', () => ({

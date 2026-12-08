@@ -1,11 +1,10 @@
-<script>
+<script lang="ts">
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import LoadingSpinner from '$components/LoadingSpinner.svelte';
 	import ItineraryDetails from './ItineraryDetails.svelte';
 	import ItineraryTab from './ItineraryTab.svelte';
 	import TripPlan from './TripPlan.svelte';
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
-	import { faX } from '@fortawesome/free-solid-svg-icons';
+	import { X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
 	import { onDestroy, onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
@@ -14,58 +13,70 @@
 	import { notifications } from '$stores/notificationStore';
 	import { panelFitPadding } from '$lib/mapFitPadding.js';
 	import { calculateMidpoint } from '$lib/mathUtils.js';
+	import type {
+		Itinerary,
+		ItineraryLeg,
+		MapProvider,
+		TripPlanError,
+		TripPlanResponse
+	} from '$lib/types';
 
-	/**
-	 * @typedef {Object} Props
-	 * @property {import('$lib/types').MapProvider} mapProvider
-	 * @property {any} [itineraries]
-	 * @property {string | null} [error]
-	 * @property {boolean} [loading]
-	 * @property {Function} closePane
-	 * @property {('peek'|'half'|'full')} [snap]
-	 * @property {boolean} [showForm] - When true (mobile plan sheet), embed From/To form in this sheet
-	 * @property {boolean} [hasPlanned] - True after the rider submits a plan (even if zero results)
-	 * @property {Function} [handleTripPlan] - Required when showForm is true
-	 * @property {Function} [clearTripItineraries] - Required when showForm is true
-	 */
+	// Opaque provider handle, only ever passed back to `removePolyline`.
+	type Polyline = NonNullable<Awaited<ReturnType<MapProvider['createPolyline']>>>;
 
-	/** @type {Props} */
+	interface Props {
+		// Required when `showForm` is true
+		clearTripItineraries?: () => void;
+		closePane: () => void;
+		error?: TripPlanError | null;
+		// Required when `showForm` is true
+		handleTripPlan?: (tripPlanData: { data: TripPlanResponse }) => void;
+		itineraries?: Itinerary[];
+		loading?: boolean;
+		mapProvider: MapProvider;
+		// When true (mobile plan sheet), embed From/To form in this sheet
+		showForm?: boolean;
+		snap?: 'peek' | 'half' | 'full';
+		// True after the rider submits a plan (even if zero results)
+		tripPlanAttempted?: boolean;
+	}
+
 	let {
-		mapProvider,
-		itineraries = [],
-		error = null,
-		loading = false,
+		clearTripItineraries,
 		closePane,
-		snap = $bindable('half'),
+		error = null,
+		handleTripPlan,
+		itineraries = [],
+		loading = false,
+		mapProvider,
 		showForm = false,
-		hasPlanned = false,
-		handleTripPlan = null,
-		clearTripItineraries = null
-	} = $props();
+		snap = $bindable('half'),
+		tripPlanAttempted = false
+	}: Props = $props();
 
-	let expandedSteps = $state({});
+	let expandedSteps: Record<number, boolean> = $state({});
 	let activeTab = $state(0);
-	let itineraryTabsContainer = $state(null);
-	let prevItinerariesRef = $state(null);
+	let itineraryTabsContainer: HTMLElement | null = $state(null);
+	let prevItinerariesRef: Itinerary[] | null = $state(null);
 	// Id of the toast this modal raised, so closing it clears only its own.
-	let notificationId = null;
-	let sheetElement = $state(null);
+	let notificationId: number | null = null;
+	let sheetElement: HTMLElement | null = $state(null);
 
-	function toggleSteps(index) {
+	function toggleSteps(index: number) {
 		expandedSteps[index] = !expandedSteps[index];
 		expandedSteps = { ...expandedSteps };
 	}
 
-	function setActiveTab(index) {
+	function setActiveTab(index: number) {
 		activeTab = index;
 		drawRoute();
 	}
 
-	let currPolylines = [];
+	let currPolylines: Polyline[] = [];
 	let drawToken = 0;
 
 	// Build per-leg polyline style based on mode and route color
-	function getLegPolylineStyle(leg) {
+	function getLegPolylineStyle(leg: ItineraryLeg) {
 		if (leg.mode === 'WALK') {
 			return {
 				color: '#888888',
@@ -100,7 +111,7 @@
 
 		let drawnCount = 0;
 		let legCount = 0;
-		const drawn = [];
+		const drawn: Polyline[] = [];
 
 		for (const leg of itineraries[activeTab].legs) {
 			// Counted before the geometry check: a leg with no geometry at all is
@@ -160,7 +171,8 @@
 			// calculateMidpoint a NaN it happily averages into a NaN flyTo.
 			const legs = itineraries[activeTab].legs;
 			const endpoints = [legs[0]?.from, legs.at(-1)?.to].filter(
-				(point) => Number.isFinite(point?.lat) && Number.isFinite(point?.lon)
+				(point): point is { lat: number; lon: number } =>
+					Number.isFinite(point?.lat) && Number.isFinite(point?.lon)
 			);
 			const midpoint = calculateMidpoint(endpoints);
 			if (midpoint) {
@@ -172,9 +184,8 @@
 	/**
 	 * Converts vertical wheel input into horizontal scrolling for the itinerary tabs.
 	 * Only active on screens at or above the md breakpoint (768px).
-	 * @param {WheelEvent} e
 	 */
-	function handleWheel(e) {
+	function handleWheel(e: WheelEvent) {
 		if (!browser || !itineraryTabsContainer) return;
 
 		// Only apply on large screens (md breakpoint and above)
@@ -194,22 +205,46 @@
 		}
 	});
 
-	$effect(() => {
-		// Reset choice when itinerary results change
-		if (itineraries !== prevItinerariesRef && itineraries?.length > 0) {
-			prevItinerariesRef = itineraries;
-			activeTab = 0;
-			drawRoute();
-		}
-	});
-
-	onDestroy(() => {
+	/**
+	 * Stop a route draw that has not finished and remove the lines it already added.
+	 * The mobile plan sheet stays mounted when results are dismissed, so destroy-time
+	 * cleanup alone cannot stop this draw.
+	 */
+	function cancelRouteDraw() {
 		drawToken++;
+		// Only the ArcGIS provider keeps view padding that needs resetting.
+		mapProvider.resetPadding?.();
 		// Partial-shape warnings auto-dismiss, but clear ours immediately on close
 		// so it doesn't linger over the next view.
 		notifications.dismiss(notificationId);
+		notificationId = null;
 		// currPolylines only ever holds polylines already awaited in drawRoute.
 		currPolylines.forEach((polyline) => mapProvider.removePolyline(polyline));
+		currPolylines = [];
+	}
+
+	$effect(() => {
+		if (itineraries === prevItinerariesRef) return;
+
+		if (itineraries?.length > 0) {
+			prevItinerariesRef = itineraries;
+			activeTab = 0;
+			drawRoute();
+			return;
+		}
+
+		// Results were cleared while this sheet stayed open.
+		if (prevItinerariesRef?.length) {
+			prevItinerariesRef = itineraries;
+			cancelRouteDraw();
+			return;
+		}
+
+		prevItinerariesRef = itineraries;
+	});
+
+	onDestroy(() => {
+		cancelRouteDraw();
 
 		if (browser && itineraryTabsContainer) {
 			itineraryTabsContainer.removeEventListener('wheel', handleWheel);
@@ -218,8 +253,9 @@
 
 	let headerTitle = $derived(showForm ? $t('tabs.plan_trip') : $t('trip-planner.trip_itineraries'));
 	let hasResults = $derived(itineraries.length > 0);
-	// "No itineraries" empty state only after a plan attempt, not while editing.
-	let showEmptyState = $derived(!loading && !hasResults && (!showForm || hasPlanned));
+	// "No itineraries" empty state only after a plan attempt. It stays while the
+	// rider edits the form and goes away when the trip is cleared.
+	let showEmptyState = $derived(!loading && !hasResults && (!showForm || tripPlanAttempted));
 </script>
 
 <BottomSheet bind:snap bind:element={sheetElement}>
@@ -234,7 +270,7 @@
 				use:keybinding={{ code: 'Escape' }}
 				class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-gray-200 text-sm text-black hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
 			>
-				<FontAwesomeIcon icon={faX} />
+				<X class="h-4 w-4" />
 				<span class="sr-only">{$t('sheet.close')}</span>
 			</button>
 		</div>
@@ -246,7 +282,7 @@
 				? 'border-b border-gray-200 pb-4 dark:border-gray-700'
 				: ''}
 		>
-			<TripPlan {mapProvider} {handleTripPlan} {clearTripItineraries} />
+			<TripPlan {mapProvider} {handleTripPlan} {tripPlanAttempted} {clearTripItineraries} />
 		</div>
 	{/if}
 
@@ -256,6 +292,8 @@
 
 	{#if hasResults}
 		<div class="itinerary-tabs" bind:this={itineraryTabsContainer}>
+			<!-- FIXME: each block has no key -->
+			<!-- eslint-disable-next-line svelte/require-each-key -->
 			{#each itineraries as itinerary, index}
 				<ItineraryTab {index} {activeTab} {setActiveTab} {itinerary} />
 			{/each}

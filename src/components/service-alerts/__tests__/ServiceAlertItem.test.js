@@ -1,11 +1,8 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import ServiceAlertItem from '../ServiceAlertItem.svelte';
-
-vi.mock('@fortawesome/svelte-fontawesome', () => ({
-	FontAwesomeIcon: vi.fn(() => ({ $$: { component: 'div' } }))
-}));
 
 // Local i18n mock that interpolates {values} so we can assert severity lands
 // in the accessible name (the global vitest-setup mock returns the bare key).
@@ -67,6 +64,30 @@ describe('ServiceAlertItem', () => {
 
 	beforeEach(() => {
 		openModal = vi.fn();
+	});
+
+	it('renders a minimal notice and opens it without summary, description, or windows', async () => {
+		const user = userEvent.setup();
+		const alert = {};
+		render(ServiceAlertItem, { props: { alert, openModal } });
+
+		const button = screen.getByRole('button', {
+			name: 'Open info service alert details: Service Alert'
+		});
+		expect(button).toHaveTextContent('info');
+		await user.click(button);
+		expect(openModal).toHaveBeenCalledWith(alert);
+	});
+
+	it('uses the description when a summary is absent', () => {
+		render(ServiceAlertItem, {
+			props: { alert: { description: { value: 'Temporary stop closure' } }, openModal }
+		});
+		expect(
+			screen.getByRole('button', {
+				name: 'Open info service alert details: Temporary stop closure'
+			})
+		).toBeInTheDocument();
 	});
 
 	afterEach(() => {

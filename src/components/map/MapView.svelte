@@ -1,4 +1,6 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
+	// @ts-check
 	import { browser } from '$app/environment';
 	import { onMount, onDestroy } from 'svelte';
 	import {
@@ -11,24 +13,33 @@
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
-	import RouteLegend from './RouteLegend.svelte';
+	import OnDemandZonesLayer from './OnDemandZonesLayer.svelte';
 
 	import { isMapLoaded } from '$src/stores/mapStore';
 	import { userLocation } from '$src/stores/userLocationStore';
 	/**
+	 * @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse.Data.Entry.ArrivalsAndDeparture} ArrivalAndDeparture
+	 * @typedef {import('$lib/activeRoutes.js').ActiveRoute} ActiveRoute
+	 * @typedef {import('$lib/activeRoutes.js').RouteColors} RouteColors
+	 * @typedef {{ id: string, shortName?: string }} SelectedRoute
+	 *
 	 * @typedef {Object} Props
-	 * @property {any} [selectedTrip]
-	 * @property {any} [selectedRoute]
-	 * @property {boolean} [showRoute]
+	 * @property {(stop: import('$lib/types').Stop) => void} handleStopMarkerSelect
+	 * @property {ArrivalAndDeparture | null} [selectedTrip]
+	 * @property {SelectedRoute | null} [selectedRoute]
+	 * @property {boolean} [isRouteSelected]
 	 * @property {boolean} [showRouteMap]
 	 * @property {import('$lib/types').MapProvider | null} [mapProvider]
 	 * @property {import('$lib/types').Stop | null} [stop] - Currently selected stop to preserve visual context
 	 * @property {{ lat: number, lng: number } | null} [initialCoords] - Optional initial coordinates from URL params
+	 * @property {ActiveRoute[]} [activeRoutes]
+	 * @property {Map<string, RouteColors>} [routeColors]
 	 * @property {boolean} [startInTripPlanMode] - Seeds the map's starting mode as trip-plan (not just the initial
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
 	 */
-
-	/** @type {Props} */
+	/**
+	 * @type {Props}
+	 */
 	let {
 		handleStopMarkerSelect,
 		selectedTrip = null,
@@ -52,7 +63,6 @@
 	);
 
 	let routeStopIds = $state(new Map());
-	let liveCounts = $state(new Map());
 
 	// The layer only draws once the arrivals belong to this stop, so gate everything
 	// on there actually being routes. A stop with no arrivals in-window keeps
@@ -72,10 +82,11 @@
 
 	$effect(() => {
 		if (!mapInstance) return;
-		if (routeLayerActive) {
+		const selectedStop = stop;
+		if (routeLayerActive && selectedStop) {
 			// Non-selected stops collapse to quiet dots so the selected stop and the
 			// drawn routes are the only loud things on the map.
-			mapInstance.setStopEmphasis(emphasisByStopId, 'muted', stop.id);
+			mapInstance.setStopEmphasis(emphasisByStopId, 'muted', selectedStop.id);
 			mapInstance.setBasemapDimmed(true);
 		} else {
 			mapInstance.resetStopEmphasis();
@@ -84,8 +95,10 @@
 	});
 
 	let isTripPlanModeActive = $state(startInTripPlanMode);
+	/** @type {import('$lib/types').MapProvider | null} */
 	let mapInstance = $state(null);
 	let mapElement = $state();
+	/** @type {import('$lib/types').Stop[]} */
 	let allStops = $state([]);
 	// its is the gps state
 	let trackingStatus = $state('idle');
@@ -97,7 +110,12 @@
 	let lastTrackingPoint = null;
 
 	// O(1) lookup for existing stops
+	/** @type {Map<string, import('$lib/types').Stop>} */
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	let allStopsMap = new Map();
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	let stopsCache = new Map();
 
 	const Modes = {
@@ -106,9 +124,16 @@
 		ROUTE: 'route'
 	};
 
+	// Bumped each time the map settles, so the on-demand zones layer refetches.
+	let viewportTick = $state(0);
 	let mapMode = $state(startInTripPlanMode ? Modes.TRIP_PLAN : Modes.NORMAL);
+	/** @type {ReturnType<typeof setTimeout> | null} */
 	let modeChangeTimeout = null;
+	/** @type {number | null} */
 	let pendingMarkerBatch = null;
+	/** @type {ReturnType<typeof debounce> | null} */
+	let debouncedLoadMarkers = null;
+	let isDestroyed = false;
 
 	$effect(() => {
 		let newMode;
@@ -156,6 +181,7 @@
 				batchAddMarkers(stops);
 
 				const center = mapInstance.getCenter();
+				if (!center) return;
 				const zoomLevel = mapInstance.getZoom();
 				loadStopsAndAddMarkers(center.lat, center.lng, false, zoomLevel)
 					.then(() => batchAddMarkers(allStops))
@@ -169,6 +195,10 @@
 		previousMapMode = mode;
 	});
 
+	/**
+	 * @param {number} zoomLevel
+	 * @param {{ north: number, south: number, east: number, west: number }} boundingBox
+	 */
 	function cacheKey(zoomLevel, boundingBox) {
 		const multiplier = 100; // 2 decimal places
 		const north = Math.round(boundingBox.north * multiplier);
@@ -179,6 +209,9 @@
 		return `${north}_${south}_${east}_${west}_${zoomLevel}`;
 	}
 
+	/**
+	 * @returns {{ north: number, south: number, east: number, west: number } | null}
+	 */
 	function getBoundingBox() {
 		if (!mapProvider) {
 			throw new Error('Map provider is not initialized');
@@ -186,9 +219,19 @@
 		return mapProvider.getBoundingBox();
 	}
 
+	/**
+	 * @param {number} lat
+	 * @param {number} lng
+	 * @param {number} zoomLevel
+	 * @param {boolean} [firstCall]
+	 * @returns {Promise<import('onebusaway-sdk/resources/stops-for-location').StopsForLocationListResponse | null>}
+	 */
 	async function loadStopsForLocation(lat, lng, zoomLevel, firstCall = false) {
+		const normalizedLng = (((lng % 360) + 540) % 360) - 180;
 		if (firstCall) {
-			const response = await fetch(`/api/oba/stops-for-location?lat=${lat}&lng=${lng}&radius=2500`);
+			const response = await fetch(
+				`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&radius=2500`
+			);
 			if (!response.ok) {
 				throw new Error('Failed to fetch locations');
 			}
@@ -196,6 +239,16 @@
 		}
 
 		const boundingBox = getBoundingBox();
+		if (!boundingBox) {
+			// A provider can briefly have no valid extent while initializing or
+			// tearing down. Never turn that into a Null Island stop request.
+			return null;
+		}
+		const latSpan = boundingBox.north - boundingBox.south;
+		const lngSpan =
+			boundingBox.east < boundingBox.west
+				? 360 + boundingBox.east - boundingBox.west
+				: boundingBox.east - boundingBox.west;
 		const key = cacheKey(zoomLevel, boundingBox);
 
 		if (stopsCache.has(key)) {
@@ -206,7 +259,7 @@
 		}
 
 		const response = await fetch(
-			`/api/oba/stops-for-location?lat=${lat}&lng=${lng}&latSpan=${boundingBox.north - boundingBox.south}&lngSpan=${boundingBox.east - boundingBox.west}&radius=1500`
+			`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&latSpan=${latSpan}&lngSpan=${lngSpan}&radius=1500`
 		);
 
 		if (!response.ok) {
@@ -214,12 +267,13 @@
 		}
 
 		const stopsForLocation = await response.json();
-		stopsCache.set(key, stopsForLocation);
+		if (!isDestroyed) stopsCache.set(key, stopsForLocation);
 
 		return stopsForLocation;
 	}
 
 	async function initMap() {
+		if (!mapProvider) return;
 		try {
 			// Use URL-provided coordinates if available, otherwise use region center
 			const mapCenterLat = initialCoords?.lat ?? Number(initialLat);
@@ -229,6 +283,7 @@
 				lat: mapCenterLat,
 				lng: mapCenterLng
 			});
+			if (isDestroyed) return;
 
 			mapInstance = mapProvider;
 
@@ -241,15 +296,20 @@
 			// stops here would race with the itinerary and leave stray markers on the map.
 			if (!startInTripPlanMode) {
 				await loadStopsAndAddMarkers(mapCenterLat, mapCenterLng, true);
+				viewportTick += 1;
 			}
 
-			const debouncedLoadMarkers = debounce(async () => {
-				if (mapMode !== Modes.NORMAL) {
+			if (isDestroyed) return;
+
+			debouncedLoadMarkers = debounce(async () => {
+				if (isDestroyed || mapMode !== Modes.NORMAL || !mapInstance) {
 					return;
 				}
 
 				const center = mapInstance.getCenter();
+				if (!center) return;
 				const zoomLevel = mapInstance.getZoom();
+				viewportTick += 1;
 				await loadStopsAndAddMarkers(center.lat, center.lng, false, zoomLevel);
 			}, 300);
 
@@ -267,8 +327,16 @@
 		}
 	}
 
+	/**
+	 * @param {number} lat
+	 * @param {number} lng
+	 * @param {boolean} [firstCall]
+	 * @param {number} [zoomLevel]
+	 * @returns {Promise<void>}
+	 */
 	async function loadStopsAndAddMarkers(lat, lng, firstCall = false, zoomLevel = 15) {
 		const stopsData = await loadStopsForLocation(lat, lng, zoomLevel, firstCall);
+		if (isDestroyed || !stopsData) return;
 		const newStops = stopsData.data.list;
 		const routeReference = stopsData.data.references.routes || [];
 
@@ -276,10 +344,14 @@
 
 		// merge the stops routeIds with the route data and deduplicate efficiently
 		newStops.forEach((stop) => {
-			if (!allStopsMap.has(stop.id)) {
-				stop.routes =
-					stop.routeIds?.map((routeId) => routeLookup.get(routeId)).filter(Boolean) || [];
-				allStopsMap.set(stop.id, stop);
+			/** @type {import('$lib/types').Stop} */
+			const stopWithRoutes = stop;
+			if (!allStopsMap.has(stopWithRoutes.id)) {
+				stopWithRoutes.routes =
+					stopWithRoutes.routeIds
+						?.map((routeId) => routeLookup.get(routeId))
+						.filter((route) => route !== undefined) || [];
+				allStopsMap.set(stopWithRoutes.id, stopWithRoutes);
 			}
 		});
 
@@ -297,12 +369,16 @@
 	}
 
 	// Batch operation to add multiple markers efficiently
+	/** @param {import('$lib/types').Stop[]} stops */
 	function batchAddMarkers(stops) {
-		if (!mapInstance || mapMode !== Modes.NORMAL) {
+		if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) {
 			return;
 		}
 
-		const stopsToAdd = stops.filter((s) => !mapInstance.hasMarker(s.id));
+		const activeMap = mapInstance;
+		if (!activeMap) return;
+
+		const stopsToAdd = stops.filter((s) => !activeMap.hasMarker(s.id));
 
 		if (stopsToAdd.length === 0) {
 			return;
@@ -316,15 +392,16 @@
 		// the frame runs so a pending batch cannot repaint stops after trip mode clears them.
 		pendingMarkerBatch = requestAnimationFrame(() => {
 			pendingMarkerBatch = null;
-			if (!mapInstance || mapMode !== Modes.NORMAL) {
+			if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) {
 				return;
 			}
 			stopsToAdd.forEach((s) => addMarker(s));
 		});
 	}
 
+	/** @param {import('$lib/types').Stop} s */
 	function addMarker(s) {
-		if (!mapInstance || mapMode !== Modes.NORMAL) {
+		if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) {
 			return;
 		}
 
@@ -334,6 +411,7 @@
 
 		// Check if this marker should be highlighted (if it's the currently selected stop)
 		const shouldHighlight = stop && s.id === stop.id;
+		const isInteractive = () => !stop || stop.id === s.id;
 
 		// Seeded here rather than patched after batchAddMarkers, which defers creation
 		// into a rAF — a later setStopEmphasis() would iterate a markersMap that doesn't
@@ -346,6 +424,7 @@
 			position: { lat: s.lat, lng: s.lon },
 			stop: s,
 			isHighlighted: shouldHighlight,
+			isInteractive,
 			emphasis: shouldHighlight ? 'full' : (tier?.emphasis ?? 'full'),
 			// Gated the same way as emphasis: a selected stop always renders as a full
 			// pin, so a leftover ring color here would be dead data — but leaving it
@@ -359,8 +438,10 @@
 		return markerObj;
 	}
 
+	/** @param {Event} event */
 	function handleThemeChange(event) {
-		const { darkMode } = event.detail;
+		if (!(event instanceof CustomEvent) || !mapInstance) return;
+		const { darkMode } = /** @type {CustomEvent<{ darkMode: boolean }>} */ (event).detail;
 		mapInstance.setTheme(darkMode ? 'dark' : 'light');
 	}
 
@@ -552,10 +633,15 @@
 	}
 
 	// Store event handlers for proper cleanup
-	let planTripHandler, tabSwitchHandler;
+	/** @type {(() => void) | null} */
+	let planTripHandler = null;
+	/** @type {(() => void) | null} */
+	let tabSwitchHandler = null;
 
 	onMount(async () => {
+		isDestroyed = false;
 		await initMap();
+		if (isDestroyed) return;
 		isMapLoaded.set(true);
 		if (browser) {
 			const darkMode = document.documentElement.classList.contains('dark');
@@ -595,6 +681,7 @@
 		}
 
 		clearAllMarkers();
+		mapProvider?.destroy?.();
 
 		allStopsMap.clear();
 		stopsCache.clear();
@@ -604,6 +691,14 @@
 <div class="map-container">
 	<div id="map" bind:this={mapElement}></div>
 
+	{#if mapInstance}
+		<OnDemandZonesLayer
+			mapProvider={mapInstance}
+			active={mapMode === Modes.NORMAL}
+			{viewportTick}
+		/>
+	{/if}
+
 	{#if mapInstance && stop && activeRoutes.length > 0}
 		<StopRoutesLayer
 			mapProvider={mapInstance}
@@ -612,7 +707,6 @@
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
 			bind:routeStopIds
-			bind:liveCounts
 		/>
 	{/if}
 
@@ -622,11 +716,6 @@
 	{#if selectedTrip && showRouteMap && !stop}
 		<RouteMap mapProvider={mapInstance} tripId={selectedTrip?.tripId} currentSelectedStop={stop} />
 	{/if}
-
-	<!-- The `stop ? … : []` ternary is defensive, not load-bearing: upstream,
-	     MapExperience already gates activeRoutes on arrivalsMatchSelection, so
-	     activeRoutes is guaranteed empty whenever stop is null. -->
-	<RouteLegend routes={stop ? activeRoutes : []} {routeColors} {liveCounts} />
 </div>
 
 <div class="controls">

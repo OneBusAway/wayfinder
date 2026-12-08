@@ -1,56 +1,75 @@
-<script>
-	import { Modal, Button } from 'flowbite-svelte';
-	import { getLocaleFromNavigator } from 'svelte-i18n';
-	import { t } from 'svelte-i18n';
+<script lang="ts">
+	import * as Dialog from '$components/ui/dialog';
+	import { Button } from '$components/ui/button';
+	import type { transit_realtime } from 'gtfs-realtime-bindings';
+	import { getLocaleFromNavigator, locale, t } from 'svelte-i18n';
+	import { httpUrlOrNull } from '$lib/urls';
 
-	let showModal = $state(true);
+	interface Props {
+		alert: transit_realtime.IAlert;
+		open?: boolean;
+	}
 
-	let { alert } = $props();
+	let { alert, open = $bindable(false) }: Props = $props();
 
-	const currentLanguage = String(getLocaleFromNavigator()).split('-')[0];
+	let currentLanguage = $derived(
+		String($locale || getLocaleFromNavigator() || 'en')
+			.split('-')[0]
+			.toLowerCase()
+	);
 
-	function getTranslation(translations) {
+	function getTranslation(translations: transit_realtime.TranslatedString.ITranslation[]): string {
 		if (!translations || translations.length === 0) {
 			return '';
 		}
 		return (
-			translations.find((t) => t.language === currentLanguage)?.text ||
-			translations.find((t) => t.language === 'en')?.text ||
+			translations.find((tr) => tr.language?.split('-')[0]?.toLowerCase() === currentLanguage)
+				?.text ||
+			translations.find((tr) => tr.language?.split('-')[0]?.toLowerCase() === 'en')?.text ||
 			translations[0]?.text ||
 			''
 		);
 	}
+
 	function getHeaderTextTranslation() {
-		return getTranslation(alert.headerText?.translation || []);
+		return getTranslation(alert?.headerText?.translation || []);
 	}
 
 	function getBodyTextTranslation() {
-		return getTranslation(alert.descriptionText?.translation || []);
+		return getTranslation(alert?.descriptionText?.translation || []);
 	}
 
 	function getUrlTranslation() {
-		return getTranslation(alert.url?.translation || []);
+		return getTranslation(alert?.url?.translation || []).trim();
 	}
+
+	let alertUrl = $derived(httpUrlOrNull(getUrlTranslation()));
 </script>
 
-<Modal title={getHeaderTextTranslation()} bind:open={showModal} autoclose>
-	<p class="text-base leading-relaxed text-gray-500 dark:text-gray-200">
-		{getBodyTextTranslation()}
-	</p>
-	{#snippet footer()}
-		<div class="flex-1 text-right">
+<Dialog.Root bind:open>
+	<Dialog.Content class="flex max-h-[min(640px,85vh)] flex-col">
+		<Dialog.Header>
+			<Dialog.Title>
+				{getHeaderTextTranslation()}
+			</Dialog.Title>
+		</Dialog.Header>
+		<Dialog.Description class="-mx-4 overflow-y-auto px-4">
+			{getBodyTextTranslation()}
+		</Dialog.Description>
+		<Dialog.Footer>
 			<Button
-				class="bg-gray-300 text-black hover:bg-gray-400 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-				on:click={() => (showModal = false)}
+				variant="outline"
+				onclick={() => {
+					open = false;
+				}}
 			>
 				{$t('alert.close')}
 			</Button>
-			<Button
-				class="bg-brand-accent text-white hover:bg-brand-accent-dark dark:bg-brand-accent dark:text-white dark:hover:bg-brand-accent-dark"
-				on:click={() => window.open(getUrlTranslation(), '_blank')}
-			>
-				{$t('alert.more_info')}
-			</Button>
-		</div>
-	{/snippet}
-</Modal>
+			{#if alertUrl}
+				<Button onclick={() => window.open(alertUrl, '_blank', 'noopener,noreferrer')}>
+					{$t('alert.more_info')}
+				</Button>
+			{/if}
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

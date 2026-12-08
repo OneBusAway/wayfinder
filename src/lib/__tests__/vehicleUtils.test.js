@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax */
 import { describe, it, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	buildVehiclePopupData,
@@ -72,7 +73,248 @@ describe('buildVehiclePopupData', () => {
 			predicted: false
 		});
 	});
+
+	it('extracts fields from the correct sources when vehicle and activeTrip share properties', () => {
+		const vehicle = {
+			vehicleId: 'v-789',
+			lastUpdateTime: 1600000200,
+			predicted: true,
+			tripHeadsign: 'Wrong Destination' // Testing asymmetry
+		};
+		const activeTrip = {
+			tripHeadsign: 'Right Destination',
+			vehicleId: 'wrong-id', // Testing asymmetry
+			lastUpdateTime: 999999999,
+			predicted: false
+		};
+		const stopsMap = new Map();
+
+		const result = buildVehiclePopupData(vehicle, activeTrip, stopsMap);
+
+		expect(result).toEqual({
+			nextDestination: 'Right Destination',
+			vehicleId: 'v-789',
+			lastUpdateTime: 1600000200,
+			nextStopName: undefined,
+			predicted: true
+		});
+	});
+
+	it('returns undefined nextDestination safely when activeTrip is undefined', () => {
+		const vehicle = {
+			vehicleId: 'v-999',
+			lastUpdateTime: 1600000300,
+			predicted: false
+		};
+		const activeTrip = undefined;
+		const stopsMap = new Map();
+
+		const result = buildVehiclePopupData(vehicle, activeTrip, stopsMap);
+
+		expect(result).toEqual({
+			nextDestination: undefined,
+			vehicleId: 'v-999',
+			lastUpdateTime: 1600000300,
+			nextStopName: undefined,
+			predicted: false
+		});
+	});
+
+	it('passes through schedule deviation and next stop offset from the vehicle status', () => {
+		const vehicle = { vehicleId: 'v-1', scheduleDeviation: 240, nextStopTimeOffset: 90 };
+
+		const result = buildVehiclePopupData(vehicle, undefined, new Map());
+
+		expect(result.scheduleDeviation).toBe(240);
+		expect(result.nextStopTimeOffset).toBe(90);
+	});
+
+	describe('with route references from a polled route', () => {
+		const provider = {
+			addVehicleMarker: vi.fn(() => ({})),
+			updateVehicleMarker: vi.fn(),
+			removeVehicleMarker: vi.fn()
+		};
+
+		async function pollWithRoutes(routes) {
+			const data = tripsResponse('route-1', [{ tripId: 'trip-1', vehicleId: 'v-1' }]);
+			data.data.references.routes = routes;
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
+			const poll = await fetchAndUpdateVehiclesForRoutes([{ id: 'route-1' }], provider);
+			clearInterval(poll.intervalId);
+		}
+
+		afterEach(() => {
+			clearVehicleMarkersMap();
+			vi.unstubAllGlobals();
+		});
+
+		it('adds route name, colors and type from the cached route', async () => {
+			await pollWithRoutes([
+				{ id: 'route-1', shortName: '1 Line', color: '28813F', textColor: 'FFFFFF', type: 0 }
+			]);
+
+			const result = buildVehiclePopupData({ vehicleId: 'v-1' }, { routeId: 'route-1' }, new Map());
+
+			expect(result).toMatchObject({
+				routeShortName: '1 Line',
+				routeColor: '28813F',
+				routeTextColor: 'FFFFFF',
+				routeType: 0
+			});
+		});
+
+		it('prefers the trip route short name, then falls back to the route long name', async () => {
+			await pollWithRoutes([{ id: 'route-1', longName: 'Link Light Rail' }]);
+
+			const fromTrip = buildVehiclePopupData(
+				{},
+				{ routeId: 'route-1', routeShortName: 'Express' },
+				new Map()
+			);
+			const fromRoute = buildVehiclePopupData({}, { routeId: 'route-1' }, new Map());
+
+			expect(fromTrip.routeShortName).toBe('Express');
+			expect(fromRoute.routeShortName).toBe('Link Light Rail');
+		});
+
+		it('falls back to referenced stops when stopsMap lacks the next stop', async () => {
+			const data = tripsResponse('route-1', [{ tripId: 'trip-1', vehicleId: 'v-1' }]);
+			data.data.references.stops = [{ id: 'stop-9', name: 'Beacon Hill' }];
+			vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
+			const poll = await fetchAndUpdateVehiclesForRoutes([{ id: 'route-1' }], provider);
+			clearInterval(poll.intervalId);
+
+			const fromRefs = buildVehiclePopupData({ nextStop: 'stop-9' }, undefined, new Map());
+			const fromMap = buildVehiclePopupData(
+				{ nextStop: 'stop-9' },
+				undefined,
+				new Map([['stop-9', { name: 'Beacon Hill Station' }]])
+			);
+
+			expect(fromRefs.nextStopName).toBe('Beacon Hill');
+			expect(fromMap.nextStopName).toBe('Beacon Hill Station');
+		});
+
+		it('forgets cached routes after clearVehicleMarkersMap', async () => {
+			await pollWithRoutes([{ id: 'route-1', shortName: '1 Line' }]);
+			clearVehicleMarkersMap();
+
+			const result = buildVehiclePopupData({}, { routeId: 'route-1' }, new Map());
+
+			expect(result.routeShortName).toBeUndefined();
+		});
+	});
 });
+
+test('refreshes cached vehicles with new colors without fetching, and retains them on later polls', async () => {
+	clearVehicleMarkersMap();
+	const provider = {
+		addVehicleMarker: vi.fn(() => ({})),
+		updateVehicleMarker: vi.fn(),
+		removeVehicleMarker: vi.fn()
+	};
+	const colors = new Map([['route-1', { line: '#003366' }]]);
+	const data = tripsResponse('route-1', [{ tripId: 'trip-1', vehicleId: 'v-1' }]);
+	vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => data }));
+	const poll = await fetchAndUpdateVehiclesForRoutes([{ id: 'route-1' }], provider, {
+		colorsByRouteId: colors,
+		highlightedTripId: 'trip-1'
+	});
+	try {
+		for (const color of ['#8099b3', '#003366']) {
+			colors.set('route-1', { line: color });
+			fetch.mockClear();
+			poll.refresh();
+			expect(fetch).not.toHaveBeenCalled();
+			expect(provider.updateVehicleMarker).toHaveBeenLastCalledWith(
+				provider.addVehicleMarker.mock.results[0].value,
+				expect.objectContaining({ predicted: true }),
+				expect.objectContaining({ id: 'trip-1' }),
+				undefined,
+				true,
+				color
+			);
+			await poll.tick();
+			expect(provider.updateVehicleMarker.mock.calls.at(-1)[5]).toBe(color);
+		}
+		// An empty successful poll must discard the old payload so refreshing
+		// after a theme change cannot resurrect vehicles that have left service.
+		fetch.mockResolvedValue({ ok: true, json: async () => tripsResponse('route-1', []) });
+		await poll.tick();
+		provider.addVehicleMarker.mockClear();
+		provider.updateVehicleMarker.mockClear();
+		poll.refresh();
+		expect(provider.addVehicleMarker).not.toHaveBeenCalled();
+		expect(provider.updateVehicleMarker).not.toHaveBeenCalled();
+	} finally {
+		clearInterval(poll.intervalId);
+		clearVehicleMarkersMap();
+		vi.unstubAllGlobals();
+	}
+});
+
+test.each(['older first', 'newer first'])(
+	'ignores superseded polls and retains the latest positions for refresh (%s)',
+	async (completionOrder) => {
+		clearVehicleMarkersMap();
+		const provider = {
+			addVehicleMarker: vi.fn(() => ({})),
+			updateVehicleMarker: vi.fn(),
+			removeVehicleMarker: vi.fn()
+		};
+		const olderData = tripsResponse('route-1', [{ tripId: 'trip-1', vehicleId: 'v-1' }]);
+		const newerData = tripsResponse('route-1', [
+			{ tripId: 'trip-1', vehicleId: 'v-1' },
+			{ tripId: 'trip-2', vehicleId: 'v-2' }
+		]);
+		newerData.data.list[0].status.position.lat = 48;
+		const response = (data) => ({ ok: true, json: async () => data });
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(olderData)));
+		const poll = await fetchAndUpdateVehiclesForRoutes([{ id: 'route-1' }], provider);
+		try {
+			let finishOlder;
+			let finishNewer;
+			fetch.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						finishOlder = resolve;
+					})
+			);
+			fetch.mockImplementationOnce(
+				() =>
+					new Promise((resolve) => {
+						finishNewer = resolve;
+					})
+			);
+			const older = poll.tick();
+			const newer = poll.tick();
+			const finishLatest = async () => {
+				finishNewer(response(newerData));
+				await newer;
+				expect(provider.updateVehicleMarker.mock.calls.at(-1)[1].position.lat).toBe(48);
+			};
+			if (completionOrder === 'newer first') await finishLatest();
+			provider.addVehicleMarker.mockClear();
+			provider.updateVehicleMarker.mockClear();
+			provider.removeVehicleMarker.mockClear();
+			finishOlder(response(olderData));
+			await older;
+			expect(provider.addVehicleMarker).not.toHaveBeenCalled();
+			expect(provider.updateVehicleMarker).not.toHaveBeenCalled();
+			expect(provider.removeVehicleMarker).not.toHaveBeenCalled();
+			if (completionOrder === 'older first') await finishLatest();
+			provider.updateVehicleMarker.mockClear();
+			poll.refresh();
+			expect(provider.updateVehicleMarker).toHaveBeenCalledTimes(2);
+			expect(provider.updateVehicleMarker.mock.calls[0][1].position.lat).toBe(48);
+		} finally {
+			clearInterval(poll.intervalId);
+			clearVehicleMarkersMap();
+			vi.unstubAllGlobals();
+		}
+	}
+);
 
 // This suite used to drive the now-deleted single-route `updateVehicleMarkers`
 // wrapper directly. That wrapper had zero production callers (SearchPane and
@@ -388,34 +630,6 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 		expect(provider.removeVehicleMarker).not.toHaveBeenCalled();
 	});
 
-	test('reports a live vehicle count per route', async () => {
-		const provider = makeMultiRouteProvider();
-		global.fetch = vi.fn(async (url) => {
-			const routeId = url.split('/').pop();
-			const count = routeId === 'r_a' ? 2 : 1;
-			const vehicles = Array.from({ length: count }, (_, i) => ({
-				tripId: `t_${routeId}_${i}`,
-				vehicleId: `v_${routeId}_${i}`
-			}));
-			return { ok: true, json: async () => tripsResponse(routeId, vehicles) };
-		});
-		const onCounts = vi.fn();
-
-		const { intervalId } = await fetchAndUpdateVehiclesForRoutes(
-			[
-				{ id: 'r_a', type: 3 },
-				{ id: 'r_b', type: 3 }
-			],
-			provider,
-			{ onCounts }
-		);
-		clearInterval(intervalId);
-
-		const counts = onCounts.mock.calls.at(-1)[0];
-		expect(counts.get('r_a')).toBe(2);
-		expect(counts.get('r_b')).toBe(1);
-	});
-
 	// A physical vehicle can move between routes across a shift (e.g. a driver
 	// swap). `applyRouteVehicles` re-stamps `existing.routeId` on marker reuse
 	// specifically so ownership transfers to whichever route reports the
@@ -470,8 +684,8 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 	// Only the fetch is isolated per route inside Promise.all. If
 	// applyRouteVehicles throws synchronously for one route (e.g. a
 	// map-provider bug in addVehicleMarker), that must not skip the routes
-	// ordered after it in the forEach, nor abort removeInactiveMarkers/onCounts
-	// for the tick.
+	// ordered after it in the forEach, nor abort removeInactiveMarkers for the
+	// tick.
 	test('a route whose applyRouteVehicles throws does not block other routes from updating', async () => {
 		const provider = makeMultiRouteProvider();
 		provider.addVehicleMarker.mockImplementation((status) => {
@@ -486,15 +700,13 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 					tripsResponse(routeId, [{ tripId: `t_${routeId}`, vehicleId: `v_${routeId}` }])
 			};
 		});
-		const onCounts = vi.fn();
 
 		const { intervalId } = await fetchAndUpdateVehiclesForRoutes(
 			[
 				{ id: 'r_a', type: 3 },
 				{ id: 'r_b', type: 3 }
 			],
-			provider,
-			{ onCounts }
+			provider
 		);
 		clearInterval(intervalId);
 
@@ -502,9 +714,6 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 			(call) => call[0].vehicleId === 'v_r_b'
 		);
 		expect(calledForB).toBe(true);
-
-		const counts = onCounts.mock.calls.at(-1)[0];
-		expect(counts.get('r_b')).toBe(1);
 	});
 });
 

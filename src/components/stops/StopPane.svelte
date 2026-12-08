@@ -1,15 +1,19 @@
+<!-- eslint-disable svelte/block-lang -->
 <script>
+	// @ts-check
 	import ArrivalDeparture from '$components/ArrivalDeparture.svelte';
 	import TripDetailsPane from '$components/oba/TripDetailsPane.svelte';
 	import Accordion from '$components/containers/SingleSelectAccordion.svelte';
 	import AccordionItem from '$components/containers/AccordionItem.svelte';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
 	import ServiceAlerts from '$components/service-alerts/ServiceAlerts.svelte';
+	import OnDemandStopCard from '$components/stops/OnDemandStopCard.svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
+	import { env } from '$env/dynamic/public';
 	import '$lib/i18n.js';
 	import { isLoading, t } from 'svelte-i18n';
 	import { submitHeroQuestion, skipSurvey } from '$lib/Surveys/surveyUtils';
-	import { surveyStore, showSurveyModal, markSurveyAnswered } from '$stores/surveyStore';
+	import { surveyStore, markSurveyAnswered } from '$stores/surveyStore';
 	import { getUserId } from '$lib/utils/user';
 	import SurveyBanner from '$components/surveys/SurveyBanner.svelte';
 	import analytics from '$lib/Insights';
@@ -19,13 +23,26 @@
 	import { fade } from 'svelte/transition';
 
 	/**
+	 * @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse} ArrivalAndDepartureListResponse
+	 * @typedef {import('$lib/activeRoutes').RouteColors} RouteColors
+	 * @typedef {import('$lib/types').Stop} Stop
+	 *
+	 * @typedef {ArrivalAndDepartureListResponse['data']['entry']['arrivalsAndDepartures'][number]} ArrivalsAndDeparture
+	 * @typedef {ArrivalAndDepartureListResponse['data']['entry'] & { stopId?: string }} ArrivalsEntry
+	 * @typedef {string | string[]} SurveyAnswer
+	 * @typedef {import('$stores/surveyStore').SurveyQuestion} SurveyQuestion
+	 * @typedef {import('$stores/surveyStore').Survey} StopSurvey
+	 * @typedef {{ question_id: SurveyQuestion['id'], question_label: string, question_type: string, answer: SurveyAnswer }} SurveyAnswerResponse
+	 *
 	 * @typedef {Object} Props
-	 * @property {any} stop
-	 * @property {Function} [handleUpdateRouteMap]
-	 * @property {Function} [tripSelected]
+	 * @property {Stop} stop
+	 * @property {((event: { detail: { show: boolean } }) => void) | null} [handleUpdateRouteMap]
+	 * @property {((event: { detail: ArrivalsAndDeparture | null }) => void) | null} [tripSelected]
 	 * @property {boolean} [showHeroCard] - Render the brand-accent hero card above the arrivals list
-	 * @property {any} [arrivalsAndDeparturesResponse]
-	 * @property {Map<string, any>} [routeColors]
+	 * @property {ArrivalAndDepartureListResponse | null} [arrivalsAndDeparturesResponse]
+	 * @property {boolean} [loading]
+	 * @property {Map<string, RouteColors> | null} [routeColors]
+	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Open an on-demand service in place
 	 */
 
 	/** @type {Props} */
@@ -38,7 +55,8 @@
 		// Exposed so a parent (e.g. the bottom-sheet toolbar refresh button) can
 		// reflect whether a fetch — initial, manual, or the 30s poll — is in flight.
 		loading = $bindable(false),
-		routeColors = null
+		routeColors = null,
+		onOnDemandServiceSelect = null
 	} = $props();
 
 	// Time window (in minutes) for upcoming arrivals. Defaults to the OBA
@@ -46,20 +64,37 @@
 	// app's incrementMinutesAfter() behavior.
 	const DEFAULT_MINUTES_AFTER = 35;
 	const MINUTES_AFTER_INCREMENT = 30;
+	const DEFAULT_AUTO_EXTEND_MAX_MINUTES = 720;
+
+	function getMaxAutoExtendMinutes() {
+		const parsed = Number(env.PUBLIC_OBA_AUTO_EXTEND_MAX_MINUTES);
+		return Number.isInteger(parsed) && parsed > 0
+			? Math.min(parsed, DEFAULT_AUTO_EXTEND_MAX_MINUTES)
+			: DEFAULT_AUTO_EXTEND_MAX_MINUTES;
+	}
 
 	// Seed from any server-rendered response so the standalone page shows arrivals
 	// immediately instead of flashing the first-load skeleton. No clock is passed
 	// so server and client render the same seed; departed rows fall away on the
 	// first client poll.
+	/** @type {ArrivalsEntry | null} */
 	let arrivalsAndDepartures = $state(
 		withVisibleArrivals(arrivalsAndDeparturesResponse?.data?.entry)
 	);
 	let error = $state();
+	let autoExtending = $state(shouldAutoExtendOnSeed(arrivalsAndDeparturesResponse, stop));
 	// Seed alerts from the same server-rendered response so they show on first
 	// render instead of waiting for the initial client fetch to complete.
+	/** @type {import('$lib/types').ServiceAlert[]} */
 	let serviceAlerts = $state(
 		filterActiveAlerts(arrivalsAndDeparturesResponse?.data?.references?.situations ?? [])
 	);
+	// Bound from OnDemandStopCard; a flex-only stop has no arrivals but is not empty.
+	/** @type {import('$lib/onDemand/models').OnDemandService[]} */
+	let onDemandServices = $state([]);
+	// Only a stop with no fixed routes may say it has no scheduled departures; a
+	// stop that also has routes just has none in the current window.
+	let isFlexOnlyStop = $derived(onDemandServices.length > 0 && !stop?.routeIds?.length);
 	let minutesAfter = $state(DEFAULT_MINUTES_AFTER);
 	let loadingMore = $state(false);
 	let noMoreArrivals = $state(false);
@@ -67,14 +102,21 @@
 	// polls animate new/departed items via the keyed {#each} block.
 	let isFirstLoad = $state(true);
 
+	/** @type {NodeJS.Timeout | null} */
 	let interval = null;
+	/** @type {StopSurvey | null} */
+	// FIXME: $state synced by $effect, use writable $derived
+	/** @type {StopSurvey | null} */
+	// eslint-disable-next-line svelte/prefer-writable-derived
 	let currentStopSurvey = $state(null);
+	/** @type {SurveyQuestion[]} */
 	let remainingSurveyQuestions = $state([]);
 
 	// Furthest arrival time (ms) observed when we last concluded "no more arrivals".
 	// A later poll that surfaces an arrival beyond this clears the stale hint.
 	let noMoreArrivalsBoundary = 0;
 
+	/** @type {AbortController | null} */
 	let abortController = null;
 
 	/**
@@ -82,7 +124,7 @@
 	 * predicted time and falling back to the scheduled time. Comparing this
 	 * across window widenings is more robust than a raw count: an arrival
 	 * departing the front of the list no longer masks a genuinely later one.
-	 * @param {any[]} [arrivals]
+	 * @param {ArrivalsAndDeparture[] | null} [arrivals]
 	 * @returns {number}
 	 */
 	function furthestArrivalTime(arrivals) {
@@ -97,20 +139,75 @@
 	 * Copies a response entry with its arrival list reduced to the rows the
 	 * rider should see (see visibleArrivals). Returns null for a missing entry
 	 * so the first-load skeleton renders.
-	 * @param {any} [entry]
+	 * @param {ArrivalsEntry | null} [entry]
 	 * @param {number} [now]
+	 * @returns {ArrivalsEntry | null}
 	 */
 	function withVisibleArrivals(entry, now) {
 		if (!entry) return null;
-		return { ...entry, arrivalsAndDepartures: visibleArrivals(entry.arrivalsAndDepartures, now) };
+		return {
+			...entry,
+			arrivalsAndDepartures: /** @type {ArrivalsAndDeparture[]} */ (
+				visibleArrivals(entry.arrivalsAndDepartures, now)
+			)
+		};
+	}
+
+	/**
+	 * Returns true if the server-rendered seed response is empty for a stop with routes,
+	 * indicating the client should auto-extend upon mounting.
+	 * @param {ArrivalAndDepartureListResponse | null} response
+	 * @param {Stop | null | undefined} currentStop
+	 */
+	function shouldAutoExtendOnSeed(response, currentStop) {
+		return Boolean(
+			response?.data?.entry &&
+				(response?.data?.entry?.arrivalsAndDepartures?.length ?? 0) === 0 &&
+				(currentStop?.routeIds?.length ?? 0) > 0
+		);
+	}
+
+	/**
+	 * Formats a localized time-window message in whole hours or minutes.
+	 * @param {string} hoursKey
+	 * @param {string} minutesKey
+	 * @param {number} minutes
+	 */
+	function formatTimeWindowMessage(hoursKey, minutesKey, minutes) {
+		return minutes >= 60 && minutes % 60 === 0
+			? $t(hoursKey, { values: { hours: minutes / 60 } })
+			: $t(minutesKey, { values: { minutes } });
+	}
+
+	/**
+	 * Returns the next time-window increment for empty-result auto-extension,
+	 * or null if the window has reached the cap. Mimics the mobile app behavior.
+	 * @param {number} minutes
+	 * @returns {number | null}
+	 */
+	function getAutoExtensionIncrement(minutes) {
+		const maxMinutes = getMaxAutoExtendMinutes();
+		if (minutes >= maxMinutes) return null;
+		const increment = minutes < 240 ? 60 : 120;
+		return Math.min(increment, maxMinutes - minutes);
 	}
 
 	/**
 	 * Fetches arrivals for the stop within the current `minutesAfter` window.
+	 * When `allowAutoExtend` is true and the fetch returns no arrivals, it automatically
+	 * widens `minutesAfter` and re-fetches (up to the configured maximum window) before
+	 * concluding that no arrivals are available.
+	 * @param {string} stopID
+	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean }} [options]
 	 * @returns {Promise<number|null>} the number of arrivals fetched, or `null`
-	 * when the request was aborted or failed (count is then unknown).
+	 *     when the request was aborted or failed (count is then unknown).
 	 */
-	async function loadData(stopID) {
+	async function loadData(stopID, { allowAutoExtend = false, preserveWindow = false } = {}) {
+		// Do not let routine background polling abort an in-flight auto-extension loop
+		if (autoExtending && !allowAutoExtend) {
+			return null;
+		}
+
 		// Cancel the previous request if it exists
 		if (abortController) {
 			abortController.abort();
@@ -120,27 +217,64 @@
 
 		loading = true;
 		try {
-			const response = await fetch(
-				`/api/oba/arrivals-and-departures-for-stop/${stopID}?minutesAfter=${minutesAfter}`,
-				{
-					signal: controller.signal
-				}
-			);
+			const isExhaustedEmpty =
+				!allowAutoExtend &&
+				!preserveWindow &&
+				noMoreArrivals &&
+				(arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) === 0;
+			let currentMinutes = isExhaustedEmpty ? DEFAULT_MINUTES_AFTER : minutesAfter;
+			let data;
+			let entry;
+			let count = 0;
 
-			if (!response.ok) {
-				throw new Error('Unable to fetch arrival/departure data');
+			while (true) {
+				const response = await fetch(
+					`/api/oba/arrivals-and-departures-for-stop/${stopID}?minutesAfter=${currentMinutes}`,
+					{
+						signal: controller.signal
+					}
+				);
+
+				if (!response.ok) {
+					throw new Error('Unable to fetch arrival/departure data');
+				}
+
+				data = await response.json();
+				entry = withVisibleArrivals(data?.data?.entry, Date.now());
+				count = entry?.arrivalsAndDepartures?.length ?? 0;
+
+				// Immediately commit the response for this stop so alerts, hero,
+				// and stop info reflect the current stop, and previous stop arrivals
+				// are cleared before widening.
+				arrivalsAndDeparturesResponse = data;
+				arrivalsAndDepartures = entry;
+				serviceAlerts = filterActiveAlerts(data?.data?.references?.situations || []);
+
+				const nextIncrement =
+					allowAutoExtend && stop?.routeIds?.length > 0
+						? getAutoExtensionIncrement(currentMinutes)
+						: null;
+
+				if (count > 0 || nextIncrement === null) {
+					if (!isExhaustedEmpty || count > 0) {
+						minutesAfter = currentMinutes;
+					}
+					error = null;
+					if (count === 0 && currentMinutes >= getMaxAutoExtendMinutes()) {
+						noMoreArrivals = true;
+						noMoreArrivalsBoundary = 0;
+					}
+					break;
+				}
+
+				autoExtending = true;
+				currentMinutes += nextIncrement;
 			}
 
-			const data = await response.json();
-			arrivalsAndDeparturesResponse = data;
-			arrivalsAndDepartures = withVisibleArrivals(data.data.entry, Date.now());
-			serviceAlerts = filterActiveAlerts(data.data.references.situations || []);
-			error = null; // Clear previous errors if successful
 			if (isFirstLoad) {
 				await tick();
 				isFirstLoad = false;
 			}
-			const count = arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0;
 			// Clear a stale "no more arrivals" hint only when a refresh actually
 			// surfaces an arrival further out than the window we'd exhausted — a
 			// poll returning the same (or nearer) arrivals must leave the hint up.
@@ -152,32 +286,60 @@
 			}
 			return count;
 		} catch (err) {
+			// @ts-expect-error Errors must be typechecked at runtime w/ `instanceof`
 			if (err.name !== 'AbortError') {
 				error = 'Unable to fetch arrival/departure data';
 			}
 			return null;
 		} finally {
-			// Only the most recent request should control the loading flag.
+			// Only the most recent request should control the loading and autoExtending flags.
 			if (abortController === controller) {
 				loading = false;
+				autoExtending = false;
 			}
 		}
 	}
-	function resetDataFetchInterval(stopID) {
-		if (interval) clearInterval(interval);
 
-		const promise = loadData(stopID);
+	let fetchGeneration = 0;
+	let isDestroyed = false;
 
-		interval = setInterval(() => {
-			loadData(stopID);
-		}, 30000);
+	/**
+	 * @param {string} stopID
+	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean }} [options]
+	 */
+	function resetDataFetchInterval(
+		stopID,
+		{ allowAutoExtend = false, preserveWindow = false } = {}
+	) {
+		if (interval) {
+			clearInterval(interval);
+			interval = null;
+		}
+
+		const currentGen = ++fetchGeneration;
+		const promise = loadData(stopID, { allowAutoExtend, preserveWindow });
+
+		// Once the fetch settles, schedule the 30s timer so subsequent polls
+		// are timed from the completion of the request
+		promise.finally(() => {
+			if (!isDestroyed && currentGen === fetchGeneration && stop?.id === stopID) {
+				if (interval) clearInterval(interval);
+				interval = setInterval(() => {
+					const shouldAutoExtend =
+						!noMoreArrivals &&
+						(arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) === 0 &&
+						(stop?.routeIds?.length ?? 0) > 0;
+					loadData(stopID, { allowAutoExtend: shouldAutoExtend });
+				}, 30000);
+			}
+		});
 
 		return promise;
 	}
 
 	// Manual refresh for the toolbar button: fetch now and restart the poll timer.
 	export function refresh() {
-		if (stop?.id) resetDataFetchInterval(stop.id);
+		if (stop?.id) resetDataFetchInterval(stop.id, { allowAutoExtend: true, preserveWindow: true });
 	}
 
 	// Widen the arrivals window and refetch. If the count doesn't grow, surface a
@@ -191,7 +353,10 @@
 
 		// Reset the poll timer so a background refresh doesn't abort this request
 		// mid-flight (which would make us wrongly report "no more arrivals").
-		const count = await resetDataFetchInterval(stop.id);
+		const count = await resetDataFetchInterval(stop.id, {
+			allowAutoExtend: false,
+			preserveWindow: true
+		});
 
 		loadingMore = false;
 		// Only conclude "no more arrivals" from a request that actually completed.
@@ -212,9 +377,16 @@
 		untrack(() => {
 			minutesAfter = DEFAULT_MINUTES_AFTER;
 			noMoreArrivals = false;
+			noMoreArrivalsBoundary = 0;
 			isFirstLoad = true;
-			clearInterval(interval);
-			resetDataFetchInterval(stopID);
+			if (arrivalsAndDepartures && arrivalsAndDepartures.stopId !== stopID) {
+				arrivalsAndDepartures = null;
+				arrivalsAndDeparturesResponse = null;
+				serviceAlerts = [];
+			}
+			autoExtending = shouldAutoExtendOnSeed(arrivalsAndDeparturesResponse, stop);
+			if (interval != null) clearInterval(interval);
+			resetDataFetchInterval(stopID, { allowAutoExtend: true });
 
 			// StopPane is not remounted when the user selects a different stop
 			// (see the {#key stop.id} around SurveyBanner below), so the survey
@@ -222,12 +394,13 @@
 			// returns after the first submit/dismiss of the session.
 			showHeroQuestion = true;
 			heroAnswer = '';
-			nextSurveyQuestion = false;
+			surveyModalOpen = false;
 			surveyPublicIdentifier = null;
 		});
 	});
 
 	onDestroy(() => {
+		isDestroyed = true;
 		if (interval) clearInterval(interval);
 		// Abort any in-flight request so it can't mutate state after unmount.
 		if (abortController) abortController.abort();
@@ -241,8 +414,11 @@
 		new Map((arrivalsAndDeparturesResponse?.data?.references?.routes ?? []).map((r) => [r.id, r]))
 	);
 
+	/**
+	 * @param {{ activeData: ArrivalsAndDeparture | null }} event
+	 */
 	function handleAccordionSelectionChanged(event) {
-		const data = event.activeData; // this is the ArrivalDeparture object plumbed into the AccordionItem
+		const data = event.activeData;
 		const show = !!data;
 		if (tripSelected) {
 			tripSelected({ detail: data });
@@ -253,8 +429,9 @@
 		analytics.reportArrivalClicked('Clicked on arrival/departure');
 	}
 
+	/** @type {SurveyAnswer} */
 	let heroAnswer = '';
-	let nextSurveyQuestion = $state(false);
+	let surveyModalOpen = $state(false);
 	let surveyPublicIdentifier = $state(null);
 	let showHeroQuestion = $state(true);
 
@@ -264,15 +441,19 @@
 	}
 
 	async function handleSurveyButtonClick() {
-		let heroQuestion = currentStopSurvey.questions[0];
-		remainingSurveyQuestions = currentStopSurvey.questions.slice(1);
+		const survey = currentStopSurvey;
+		if (!survey) return;
+
+		let heroQuestion = survey.questions[0];
+		remainingSurveyQuestions = survey.questions.slice(1);
 
 		if (heroQuestion.content.type !== 'label' && heroAnswerIsEmpty()) {
 			return;
 		}
 
+		/** @type {{ survey_id: StopSurvey['id'], user_identifier: ReturnType<typeof getUserId>, stop_identifier: Stop['id'], stop_latitude: Stop['lat'], stop_longitude: Stop['lon'], responses: SurveyAnswerResponse[] }} */
 		let surveyResponse = {
-			survey_id: currentStopSurvey.id,
+			survey_id: survey.id,
 			user_identifier: getUserId(),
 			stop_identifier: stop.id,
 			stop_latitude: stop.lat,
@@ -297,13 +478,10 @@
 		}
 
 		// Only advance the flow once the hero answer is actually recorded.
-		if (remainingSurveyQuestions.length > 0) {
-			showSurveyModal.set(true);
-		}
-		nextSurveyQuestion = true;
+		surveyModalOpen = remainingSurveyQuestions.length > 0;
 
 		showHeroQuestion = false;
-		markSurveyAnswered(currentStopSurvey.id);
+		markSurveyAnswered(survey.id);
 	}
 
 	function handleSkip() {
@@ -313,6 +491,7 @@
 
 	// SurveyBanner resolves the answer (string, or string[] for checkboxes)
 	// before reporting it, so this no longer digs into the DOM event.
+	/** @param {SurveyAnswer} answer */
 	function handleHeroQuestionChange(answer) {
 		heroAnswer = answer;
 	}
@@ -365,6 +544,8 @@
 
 							{#if tripSelected}
 								<div class="mt-auto flex justify-end gap-2">
+									<!-- FIXME: navigation path not built with resolve() -->
+									<!-- eslint-disable svelte/no-navigation-without-resolve -->
 									<a
 										href={`/stops/${stop.id}`}
 										class="inline-block rounded-lg border border-brand-accent bg-brand-accent px-3 py-1 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand-accent-dark"
@@ -377,6 +558,7 @@
 									>
 										{$isLoading ? '' : $t('schedule_for_stop.view_schedule')}
 									</a>
+									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 								</div>
 							{/if}
 						</div>
@@ -385,9 +567,15 @@
 
 				{#if serviceAlerts?.length}
 					<div class="mb-4">
-						<ServiceAlerts bind:serviceAlerts stopId={stop.id} routeIds={stop.routeIds ?? []} />
+						<ServiceAlerts {serviceAlerts} stopId={stop.id} routeIds={stop.routeIds ?? []} />
 					</div>
 				{/if}
+
+				<OnDemandStopCard
+					{stop}
+					onSelectService={onOnDemandServiceSelect}
+					bind:services={onDemandServices}
+				/>
 
 				{#if showHeroQuestion && currentStopSurvey}
 					<!-- Keyed on the stop: StopBottomSheet is not remounted when the
@@ -395,41 +583,50 @@
 					     stop's expanded/answer state would carry over. -->
 					{#key stop.id}
 						<SurveyBanner
-							{currentStopSurvey}
-							{handleSkip}
-							{handleSurveyButtonClick}
-							{handleHeroQuestionChange}
-							remainingQuestionsLength={(currentStopSurvey?.questions?.length ?? 1) - 1}
+							onHeroQuestionChange={handleHeroQuestionChange}
+							onSkip={handleSkip}
+							onSubmit={handleSurveyButtonClick}
+							stopSurvey={currentStopSurvey}
 						/>
 					{/key}
 				{/if}
-				{#if nextSurveyQuestion}
-					<SurveyModal
-						currentSurvey={currentStopSurvey}
-						{stop}
-						skipHeroQuestion={true}
-						surveyPublicId={surveyPublicIdentifier}
-					/>
-				{/if}
+				<SurveyModal
+					bind:open={surveyModalOpen}
+					{stop}
+					skipHeroQuestion={true}
+					surveyPublicId={surveyPublicIdentifier}
+				/>
 
 				{#snippet loadMoreButton(emptyResults = false)}
 					<div class="flex flex-col items-center gap-2">
 						{#if emptyResults}
-							<p class="text-sm text-gray-600 dark:text-gray-400">
-								{$t('no_arrivals_found_in_next_minutes', { values: { minutes: minutesAfter } })}
-							</p>
+							{#if !autoExtending}
+								<p class="text-sm text-gray-600 dark:text-gray-400">
+									{isFlexOnlyStop
+										? $t('ondemand.flex_only_empty_arrivals')
+										: formatTimeWindowMessage(
+												'no_arrivals_found_in_next_hours',
+												'no_arrivals_found_in_next_minutes',
+												minutesAfter
+											)}
+								</p>
+							{/if}
 						{:else if noMoreArrivals}
 							<p class="text-sm text-gray-600 dark:text-gray-400">
-								{$t('no_more_arrivals_in_next_minutes', { values: { minutes: minutesAfter } })}
+								{formatTimeWindowMessage(
+									'no_more_arrivals_in_next_hours',
+									'no_more_arrivals_in_next_minutes',
+									minutesAfter
+								)}
 							</p>
 						{/if}
 						<button
 							type="button"
 							onclick={loadMoreArrivals}
-							disabled={loadingMore}
+							disabled={loadingMore || autoExtending}
 							class="inline-flex items-center gap-2 rounded-lg border border-brand-accent bg-brand-accent px-4 py-2 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand disabled:cursor-not-allowed disabled:opacity-60"
 						>
-							{loadingMore ? $t('loading') : $t('load_more_arrivals')}
+							{loadingMore || autoExtending ? $t('loading') : $t('load_more_arrivals')}
 						</button>
 					</div>
 				{/snippet}
@@ -462,6 +659,7 @@
 											{stop}
 											tripId={arrival.tripId}
 											serviceDate={arrival.serviceDate}
+											vehicleId={arrival.vehicleId}
 										/>
 									</AccordionItem>
 								</div>

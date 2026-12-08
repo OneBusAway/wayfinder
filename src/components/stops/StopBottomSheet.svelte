@@ -1,3 +1,4 @@
+<!-- eslint-disable svelte/block-lang -->
 <!--
     @component
     Shows a stop's arrivals and departures in a draggable bottom sheet so the map
@@ -5,27 +6,38 @@
     replaced by a condensed header (stop name; stop number, direction and routes)
     with a Close button, plus a Refresh / Stop Info action row, inside the
     drag-handle row.
-
-    @prop {Object} stop - Stop object containing stop details
-    @prop {('peek'|'half'|'full')} snap - Bindable current snap point of the sheet
-    @prop {Function} closePane - Called when the close button is tapped (or Escape is pressed)
-    @prop {Function} tripSelected - Forwarded to StopPane; called when a trip is selected
-    @prop {Function} handleUpdateRouteMap - Forwarded to StopPane; called when the route map needs updating
-    @prop {any} arrivalsAndDeparturesResponse - Bindable; the latest arrivals response, bound up to MapExperience so the map can draw the routes behind it
-    @prop {Map<string, any>} [routeColors] - Resolved by MapExperience; one color per route, forwarded to the arrival badges
 -->
 
 <script>
+	// @ts-check
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import StopPane from '$components/stops/StopPane.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
-	import { faCircleInfo, faX, faArrowsRotate } from '@fortawesome/free-solid-svg-icons';
+	import { Info, RefreshCw, X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
 	import '$lib/i18n.js';
 	import { isLoading, t } from 'svelte-i18n';
 	import { directionLabel, removeAgencyPrefix, routeShortNamesForStop } from '$lib/utils';
 
+	/**
+	 * @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse} ArrivalsResponse
+	 * @typedef {import('$lib/activeRoutes').RouteColors} RouteColors
+	 * @typedef {import('$lib/types').Stop} Stop
+	 *
+	 * @typedef {ArrivalsResponse['data']['entry']['arrivalsAndDepartures'][number]} Arrival
+	 *
+	 * @typedef {Object} Props
+	 * @property {Stop} stop - Stop to display
+	 * @property {() => void} closePane - Called by the Close button or Escape key
+	 * @property {((event: { detail: Arrival | null }) => void) | null} [tripSelected] - Forwarded to StopPane; null detail clears the selection
+	 * @property {((event: { detail: { show: boolean } }) => void) | null} [handleUpdateRouteMap] - Forwarded to StopPane to toggle the route map
+	 * @property {'peek' | 'half' | 'full'} [snap] - Bindable current snap point; defaults to half
+	 * @property {ArrivalsResponse | null} [arrivalsAndDeparturesResponse] - Bindable latest arrivals response, shared with the map
+	 * @property {Map<string, RouteColors> | null} [routeColors] - Resolved route colors, forwarded to arrival badges
+	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Forwarded to StopPane; opens an on-demand service in place
+	 */
+
+	/** @type {Props} */
 	let {
 		stop,
 		closePane,
@@ -35,11 +47,13 @@
 		// Bound up to MapExperience so the map layer can draw the routes behind
 		// these arrivals without issuing a second fetch.
 		arrivalsAndDeparturesResponse = $bindable(null),
-		routeColors = null
+		routeColors = null,
+		onOnDemandServiceSelect = null
 	} = $props();
 
 	// Bound from StopPane so the toolbar refresh button can spin while any fetch
 	// (initial, manual, or the 30s poll) is in flight, and trigger a manual one.
+	/** @type {ReturnType<typeof StopPane> | null} */
 	let stopPane = $state(null);
 	let stopPaneLoading = $state(false);
 
@@ -77,7 +91,7 @@
 					use:keybinding={{ code: 'Escape' }}
 					class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-200 text-sm text-black hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
 				>
-					<FontAwesomeIcon icon={faX} />
+					<X class="h-4 w-4" />
 					<span class="sr-only">{$isLoading ? '' : $t('sheet.close')}</span>
 				</button>
 			</div>
@@ -93,7 +107,7 @@
 					class="flex h-10 w-12 items-center justify-center rounded-xl border border-gray-300 text-black hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:text-white dark:hover:bg-gray-700"
 				>
 					<span class="flex" class:animate-spin={stopPaneLoading}>
-						<FontAwesomeIcon icon={faArrowsRotate} />
+						<RefreshCw class="h-4 w-4" />
 					</span>
 				</button>
 				<FavoriteToggle
@@ -105,13 +119,16 @@
 					lat={stop.lat}
 					lon={stop.lon}
 				/>
+				<!-- FIXME: navigation path not built with resolve() -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
 					href={`/stops/${stop.id}`}
 					class="flex h-10 items-center gap-2 rounded-xl border border-gray-300 px-4 text-base font-semibold text-black hover:bg-gray-100 dark:border-gray-600 dark:text-white dark:hover:bg-gray-700"
 				>
-					<FontAwesomeIcon icon={faCircleInfo} />
+					<Info class="h-4 w-4" />
 					{$isLoading ? '' : $t('stop_details.stop_info')}
 				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</div>
 		</div>
 	{/snippet}
@@ -125,5 +142,6 @@
 		bind:arrivalsAndDeparturesResponse
 		bind:loading={stopPaneLoading}
 		{routeColors}
+		{onOnDemandServiceSelect}
 	/>
 </BottomSheet>

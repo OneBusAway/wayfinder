@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Alisin ang kamakailang biyahe",
 		"recent_trip": "Gamitin ang kamakailang biyahe mula sa {from} papuntang {to}",
 		"recent_searches": "Mga Kamakailang Paghahanap",
+		"clear_recent_searches": "I-clear ang mga kamakailang paghahanap",
+		"clear_recent_searches_confirmation": "Sigurado ka bang gusto mong i-clear ang lahat ng kamakailang paghahanap?",
 		"recents": "Kamakailan",
 		"clear_all": "I-clear Lahat",
 		"request_failed": "Hindi namin maabot ang serbisyo sa pagpaplano ng biyahe. Pakisubukang muli.",
+		"select_location_from_results": "Pumili ng lokasyon mula sa mga resulta ng paghahanap bago planuhin ang iyong biyahe.",
+		"location_selection_failed": "Hindi namin makumpirma ang lokasyong iyon. Pumili ng ibang resulta ng paghahanap.",
+		"no_matches": "Walang nahanap na tugma. Subukan ang ibang paghahanap.",
 		"invalid_shared_link": "Mukhang sira ang na-share na link ng biyaheng ito. Subukang planuhin muli ang biyahe."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "I-dismiss ang survey",
 		"submit": "Isumite",
 		"next": "Susunod",
-		"submit_failed": "Hindi naipadala ang iyong sagot. Pakisubukang muli."
+		"submit_failed": "Hindi naipadala ang iyong sagot. Pakisubukang muli.",
+		"cancel": "Kanselahin",
+		"skip": "Laktawan",
+		"submitted": "Naisumite ang survey",
+		"thank_you": "Salamat sa pagsagot sa survey!"
 	},
 	"header": {
 		"home": "Home",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Mag-load pa ng mga pagdating",
 	"refresh": "I-refresh",
 	"no_arrivals_found_in_next_minutes": "Walang nahanap na pagdating sa susunod na {minutes} minuto",
+	"no_arrivals_found_in_next_hours": "Walang nahanap na pagdating sa susunod na {hours, plural, one {# oras} other {# oras}}",
 	"no_more_arrivals_in_next_minutes": "Wala nang karagdagang pagdating sa susunod na {minutes} minuto",
+	"no_more_arrivals_in_next_hours": "Wala nang karagdagang pagdating sa susunod na {hours, plural, one {# oras} other {# oras}}",
 	"stop": "Hintuan",
 	"direction_bound": "Papuntang {direction}",
 	"routes": "Mga ruta",
@@ -162,6 +173,7 @@
 		"route_load_failed": "Hindi ma-load ang rutang ito.",
 		"route_shape_failed": "Hindi maiguhit ang rutang ito sa mapa.",
 		"route_shape_partial": "May bahagi ng rutang ito na hindi naiguhit. Maaaring may kulang na segment sa mapa.",
+		"search_failed": "Hindi makumpleto ang paghahanap.",
 		"favorite_saved": "Na-save sa mga paborito.",
 		"favorite_removed": "Inalis sa mga paborito.",
 		"tap_to_retry": "I-tap para subukang muli.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} min"
 	},
 	"vehicle": {
-		"number": "Sasakyan #",
-		"data_updated": "Na-update ang data",
 		"no_real_time_data": "Wala kaming real-time na data para sa sasakyang ito ngayon.",
-		"next_stop": "Susunod na hintuan:",
 		"label": "Sasakyan",
 		"to_headsign": "Sasakyang papuntang {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Mga Pagdating at Pag-alis"
+	},
+	"date_picker": {
+		"today": "Ngayon"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Tingnan ang iskedyul",
@@ -277,9 +289,7 @@
 		"available_languages": "Mga available na wika"
 	},
 	"map": {
-		"find_my_location": "Hanapin ang Aking Lokasyon",
-		"routes_shown": "Mga ipinapakitang ruta",
-		"live_vehicle_count": "{count} live"
+		"find_my_location": "Hanapin ang Aking Lokasyon"
 	},
 	"context-menu": {
 		"start_here": "Magsimula dito",

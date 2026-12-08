@@ -58,9 +58,14 @@
 		"remove_recent_trip": "Retire vwayaj resan an",
 		"recent_trip": "Sèvi ak vwayaj resan an soti nan {from} pou ale nan {to}",
 		"recent_searches": "Rechèch Resan",
+		"clear_recent_searches": "Efase Rechèch Resan",
+		"clear_recent_searches_confirmation": "Èske ou sèten ou vle efase tout rechèch resan yo?",
 		"recents": "Resan yo",
 		"clear_all": "Efase Tout",
 		"request_failed": "Nou pa t rive kontakte sèvis planifikasyon vwayaj la. Tanpri eseye ankò.",
+		"select_location_from_results": "Chwazi yon kote nan rezilta rechèch yo anvan ou planifye vwayaj ou.",
+		"location_selection_failed": "Nou pa t kapab konfime kote sa a. Tanpri chwazi yon lòt rezilta rechèch.",
+		"no_matches": "Pa gen rezilta. Eseye yon lòt rechèch.",
 		"invalid_shared_link": "Lyen vwayaj pataje sa a sanble kase. Eseye planifye vwayaj la ankò."
 	},
 	"tabs": {
@@ -107,7 +112,11 @@
 		"dismiss": "Fèmen sondaj la",
 		"submit": "Voye",
 		"next": "Pwochen",
-		"submit_failed": "Nou pa t ka voye repons ou an. Tanpri eseye ankò."
+		"submit_failed": "Nou pa t ka voye repons ou an. Tanpri eseye ankò.",
+		"cancel": "Anile",
+		"skip": "Sote",
+		"submitted": "Sondaj la voye",
+		"thank_you": "Mèsi paske w te reponn sondaj la!"
 	},
 	"header": {
 		"home": "Akèy",
@@ -152,7 +161,9 @@
 	"load_more_arrivals": "Chaje plis arive",
 	"refresh": "Aktyalize",
 	"no_arrivals_found_in_next_minutes": "Pa gen arive nan {minutes} minit kap vini yo",
+	"no_arrivals_found_in_next_hours": "Pa gen arive nan {hours, plural, one {# lè} other {# lè}} kap vini yo",
 	"no_more_arrivals_in_next_minutes": "Pa gen plis arive nan {minutes} minit kap vini yo",
+	"no_more_arrivals_in_next_hours": "Pa gen plis arive nan {hours, plural, one {# lè} other {# lè}} kap vini yo",
 	"stop": "Arè",
 	"direction_bound": "Direksyon {direction}",
 	"routes": "Wout",
@@ -162,6 +173,7 @@
 		"route_load_failed": "Nou pa t ka chaje wout sa a.",
 		"route_shape_failed": "Nou pa t ka trase wout sa a sou kat la.",
 		"route_shape_partial": "Nou pa t ka trase yon pati nan wout sa a. Petèt gen yon segman ki manke sou kat la.",
+		"search_failed": "Nou pa t ka fini rechèch la.",
 		"favorite_saved": "Anrejistre nan favori yo.",
 		"favorite_removed": "Retire nan favori yo.",
 		"tap_to_retry": "Peze pou eseye ankò.",
@@ -181,15 +193,15 @@
 		"min_compact": "{n} min"
 	},
 	"vehicle": {
-		"number": "Machin #",
-		"data_updated": "Done mete ajou",
 		"no_real_time_data": "Nou pa gen done an tan reyèl pou machin sa a kounye a.",
-		"next_stop": "Pwochen arè:",
 		"label": "Machin",
 		"to_headsign": "Machin pou {headsign}"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Arive ak Depa"
+	},
+	"date_picker": {
+		"today": "Jodi a"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Gade Orè",
@@ -277,9 +289,7 @@
 		"available_languages": "Lang ki disponib"
 	},
 	"map": {
-		"find_my_location": "Jwenn kote mwen ye",
-		"routes_shown": "Wout ki afiche",
-		"live_vehicle_count": "{count} an tan reyèl"
+		"find_my_location": "Jwenn kote mwen ye"
 	},
 	"context-menu": {
 		"start_here": "Kòmanse isit",
