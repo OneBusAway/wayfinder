@@ -51,6 +51,7 @@ export default class GoogleMapProvider {
 		this.userLocationMarker = null;
 		this._darkTheme = false;
 		this._dimmed = false;
+		this.userTrackingPolyline = null;
 	}
 
 	async initMap(element, options) {
@@ -598,7 +599,10 @@ export default class GoogleMapProvider {
 	 * move the existing one, so successive location fixes can't leave a trail of
 	 * stale blue dots behind.
 	 */
+
 	addUserLocationMarker(latLng) {
+		if (!this.map) return null;
+
 		if (this.userLocationMarker) {
 			this.userLocationMarker.setPosition(latLng);
 			return this.userLocationMarker;
@@ -623,8 +627,47 @@ export default class GoogleMapProvider {
 
 	removeUserLocationMarker() {
 		if (!this.userLocationMarker) return;
+
 		this.userLocationMarker.setMap(null);
 		this.userLocationMarker = null;
+	}
+
+	createUserTrackingPolyline(points) {
+		if (typeof window === 'undefined' || !this.map || !window.google?.maps?.Polyline) {
+			return null;
+		}
+		if (!Array.isArray(points) || points.length < 2) return null;
+
+		if (this.userTrackingPolyline) {
+			this.userTrackingPolyline.setPath(points);
+			return this.userTrackingPolyline;
+		}
+
+		this.userTrackingPolyline = new google.maps.Polyline({
+			map: this.map,
+			path: points,
+			geodesic: true,
+			strokeColor: '#007BFF',
+			strokeOpacity: 0.9,
+			strokeWeight: 5
+		});
+
+		return this.userTrackingPolyline;
+	}
+
+	updateUserTrackingPolyline(points) {
+		if (!this.map || !this.userTrackingPolyline || !Array.isArray(points)) {
+			return;
+		}
+
+		this.userTrackingPolyline.setPath(points);
+	}
+
+	removeUserTrackingPolyline() {
+		if (!this.userTrackingPolyline) return;
+
+		this.userTrackingPolyline.setMap(null);
+		this.userTrackingPolyline = null;
 	}
 
 	/**

@@ -87,6 +87,15 @@
 	let mapInstance = $state(null);
 	let mapElement = $state();
 	let allStops = $state([]);
+	// its is the gps state
+	let trackingStatus = $state('idle');
+	let trackingPoints = $state([]);
+	let trackingDistanceMeters = $state(0);
+	let trackingError = $state('');
+
+	let trackingWatchId = null;
+	let lastTrackingPoint = null;
+
 	// O(1) lookup for existing stops
 	let allStopsMap = new Map();
 	let stopsCache = new Map();
@@ -355,10 +364,191 @@
 		mapInstance.setTheme(darkMode ? 'dark' : 'light');
 	}
 
+	function clearTrackingWatch() {
+		if (trackingWatchId !== null && browser && navigator.geolocation) {
+			navigator.geolocation.clearWatch(trackingWatchId);
+			trackingWatchId = null;
+		}
+	}
+
+	function handleTrackingPosition(position) {
+		// Ignoreing callbacks
+		if (trackingStatus !== 'tracking' || !mapInstance) return;
+
+		const { latitude, longitude, accuracy } = position.coords;
+
+		if (
+			!Number.isFinite(latitude) ||
+			!Number.isFinite(longitude) ||
+			latitude < -90 ||
+			latitude > 90 ||
+			longitude < -180 ||
+			longitude > 180
+		) {
+			return;
+		}
+
+		// Ignoring highly inaccurate GPS readings.
+		if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) return;
+
+		const point = {
+			lat: latitude,
+			lng: longitude
+		};
+
+		// Updating the live locations marker on every accepted gps fix.
+		mapInstance.addUserLocationMarker(point);
+		userLocation.set(point);
+
+		if (lastTrackingPoint) {
+			const distance = calculateDistanceMeters(lastTrackingPoint, point);
+
+			// small falctuation removed
+			if (distance < 3) return;
+
+			trackingDistanceMeters += distance;
+		} else {
+			// fixing a new tracking seg
+			mapInstance.setCenter(point);
+		}
+
+		// storeing accepted coordinates.
+		const previousRoutePoint = trackingPoints[trackingPoints.length - 1];
+
+		if (!previousRoutePoint || calculateDistanceMeters(previousRoutePoint, point) >= 3) {
+			trackingPoints = [...trackingPoints, point];
+
+			if (trackingPoints.length >= 2) {
+				mapInstance.createUserTrackingPolyline(trackingPoints);
+			}
+		}
+
+		lastTrackingPoint = point;
+	}
+
+	function handleTrackingError(error) {
+		console.error('GPS tracking error:', error);
+
+		clearTrackingWatch();
+
+		trackingStatus = 'paused';
+		lastTrackingPoint = null;
+		switch (error.code) {
+			case error.PERMISSION_DENIED:
+				trackingError = 'Location permission denied. Allow location access in your browser.';
+				break;
+
+			case error.POSITION_UNAVAILABLE:
+				trackingError = 'Your current location is unavailable.';
+				break;
+
+			case error.TIMEOUT:
+				trackingError = 'GPS request timed out. Try resuming tracking.';
+				break;
+
+			default:
+				trackingError = 'An unknown GPS error occurred.';
+		}
+	}
+
+	function startTracking(reset = false) {
+		if (!browser || !mapInstance) return;
+
+		if (!navigator.geolocation) {
+			trackingError = 'Geolocation is not supported by your browser.';
+			return;
+		}
+
+		if (trackingWatchId !== null) return;
+
+		if (reset) {
+			trackingPoints = [];
+			trackingDistanceMeters = 0;
+			lastTrackingPoint = null;
+
+			mapInstance.removeUserTrackingPolyline();
+		}
+
+		trackingError = '';
+		trackingStatus = 'tracking';
+
+		try {
+			trackingWatchId = navigator.geolocation.watchPosition(
+				handleTrackingPosition,
+				handleTrackingError,
+				{
+					enableHighAccuracy: true,
+					maximumAge: 1000,
+					timeout: 15000
+				}
+			);
+		} catch (error) {
+			console.error('Unable to start GPS tracking:', error);
+			trackingStatus = 'paused';
+			trackingError = 'Unable to start GPS tracking.';
+		}
+	}
+
+	function pauseTracking() {
+		if (trackingStatus !== 'tracking') return;
+
+		clearTrackingWatch();
+
+		trackingStatus = 'paused';
+
+		lastTrackingPoint = null;
+	}
+
+	function resumeTracking() {
+		if (trackingStatus !== 'paused') return;
+
+		startTracking();
+	}
+
+	function stopTracking() {
+		clearTrackingWatch();
+
+		trackingStatus = 'stopped';
+		lastTrackingPoint = null;
+		trackingError = '';
+	}
+
 	function handleLocationObtained(latitude, longitude) {
-		mapInstance.setCenter({ lat: latitude, lng: longitude });
-		mapInstance.addUserLocationMarker({ lat: latitude, lng: longitude });
-		userLocation.set({ lat: latitude, lng: longitude });
+		if (!mapInstance) return;
+
+		const point = { lat: latitude, lng: longitude };
+		mapInstance.setCenter(point);
+		mapInstance.addUserLocationMarker(point);
+		userLocation.set(point);
+	}
+
+	/**
+	 * Calculating  distance between the two GPS coordinates  using Haversine formula.
+	 * @returns {number} Distance in meters
+	 */
+	function calculateDistanceMeters(pointA, pointB) {
+		const earthRadius = 6371000;
+
+		const toRadians = (degrees) => (degrees * Math.PI) / 180;
+
+		const lat1 = toRadians(pointA.lat);
+		const lat2 = toRadians(pointB.lat);
+
+		const deltaLat = toRadians(pointB.lat - pointA.lat);
+		const deltaLng = toRadians(pointB.lng - pointA.lng);
+
+		const a =
+			Math.sin(deltaLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2;
+
+		return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+	}
+
+	function formatTrackingDistance(meters) {
+		if (meters < 1000) {
+			return `${Math.round(meters)} m`;
+		}
+
+		return `${(meters / 1000).toFixed(2)} km`;
 	}
 
 	// Store event handlers for proper cleanup
@@ -387,6 +577,7 @@
 	});
 
 	onDestroy(() => {
+		clearTrackingWatch();
 		if (browser) {
 			window.removeEventListener('themeChange', handleThemeChange);
 
@@ -440,6 +631,49 @@
 
 <div class="controls">
 	<LocationButton {handleLocationObtained} />
+
+	<div class="tracking-controls">
+		{#if trackingStatus === 'idle' || trackingStatus === 'stopped'}
+			<button class="tracking-button" onclick={() => startTracking(true)} disabled={!mapInstance}>
+				<icon name="play" size="sm"> </icon>
+				Start tracking
+			</button>
+		{:else if trackingStatus === 'tracking'}
+			<button class="tracking-button" onclick={pauseTracking}>
+				<icon name="pause" size="sm"> </icon>
+				Pause
+			</button>
+
+			<button class="tracking-button stop-button" onclick={stopTracking}>
+				<icon name="square" size="sm"> </icon>
+				Stop
+			</button>
+		{:else if trackingStatus === 'paused'}
+			<button class="tracking-button" onclick={resumeTracking}>
+				<icon name="play" size="sm"> </icon>
+
+				Resume
+			</button>
+
+			<button class="tracking-button stop-button" onclick={stopTracking}>
+				<icon name="square" size="sm"> </icon>
+				Stop
+			</button>
+		{/if}
+
+		{#if trackingStatus !== 'idle'}
+			<div class="tracking-distance">
+				<icon name="route" size="sm"></icon>
+				{formatTrackingDistance(trackingDistanceMeters)}
+			</div>
+		{/if}
+
+		{#if trackingError}
+			<p class="tracking-error" role="alert">
+				{trackingError}
+			</p>
+		{/if}
+	</div>
 </div>
 
 <style>
@@ -452,5 +686,69 @@
 	#map {
 		height: 100%;
 		width: 100%;
+	}
+	.controls {
+		position: absolute;
+		right: 16px;
+		bottom: 16px;
+		z-index: 1000;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 10px;
+	}
+
+	.tracking-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		max-width: 280px;
+	}
+
+	.tracking-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		padding: 10px 14px;
+		border: 1px solid #444;
+		border-radius: 8px;
+		background: #171717;
+		color: white;
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.tracking-button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.stop-button {
+		background: #991b1b;
+		border-color: #991b1b;
+	}
+
+	.tracking-distance {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 9px 12px;
+		border-radius: 8px;
+		background: #171717;
+		color: white;
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.tracking-error {
+		width: 100%;
+		margin: 0;
+		color: #dc2626;
+		font-size: 12px;
+		text-align: right;
 	}
 </style>

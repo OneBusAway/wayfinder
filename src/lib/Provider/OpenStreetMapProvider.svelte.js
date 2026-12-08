@@ -77,6 +77,7 @@ export default class OpenStreetMapProvider {
 		this.contextMenuPopup = null;
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
+		this.userTrackingPolyline = null;
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
 		this._fitToken = 0;
@@ -626,8 +627,47 @@ export default class OpenStreetMapProvider {
 
 	removeUserLocationMarker() {
 		if (!browser || !this.map || !this.userLocationMarker) return;
+
 		this.map.removeLayer(this.userLocationMarker);
 		this.userLocationMarker = null;
+	}
+
+	createUserTrackingPolyline(points) {
+		if (!browser || !this.map || !this.L?.polyline) return null;
+		if (!Array.isArray(points) || points.length < 2) return null;
+
+		const latLngs = points.map(({ lat, lng }) => [lat, lng]);
+
+		if (this.userTrackingPolyline) {
+			this.userTrackingPolyline.setLatLngs(latLngs);
+			return this.userTrackingPolyline;
+		}
+
+		this.userTrackingPolyline = this.L.polyline(latLngs, {
+			color: '#007BFF',
+			weight: 5,
+			opacity: 0.9,
+			lineCap: 'round',
+			lineJoin: 'round'
+		}).addTo(this.map);
+
+		return this.userTrackingPolyline;
+	}
+
+	updateUserTrackingPolyline(points) {
+		if (!browser || !this.map || !this.userTrackingPolyline || !Array.isArray(points)) {
+			return;
+		}
+
+		const latLngs = points.map(({ lat, lng }) => [lat, lng]);
+		this.userTrackingPolyline.setLatLngs(latLngs);
+	}
+
+	removeUserTrackingPolyline() {
+		if (!browser || !this.map || !this.userTrackingPolyline) return;
+
+		this.map.removeLayer(this.userTrackingPolyline);
+		this.userTrackingPolyline = null;
 	}
 
 	setCenter(latLng) {

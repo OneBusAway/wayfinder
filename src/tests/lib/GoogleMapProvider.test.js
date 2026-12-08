@@ -450,8 +450,15 @@ function setupGoogleMapsForPolylines() {
 	const PolylineMock = vi.fn(function GooglePolyline(options) {
 		this.options = options;
 		this.setMap = vi.fn();
+
+		// GPS tracking methods
+		this.setPath = vi.fn((nextPath) => {
+			this.options.path = nextPath;
+		});
+
 		this.setOptions = vi.fn((nextOptions) => Object.assign(this.options, nextOptions));
 	});
+
 	global.google = {
 		maps: {
 			geometry: {
@@ -467,9 +474,74 @@ function setupGoogleMapsForPolylines() {
 			SymbolPath: { FORWARD_CLOSED_ARROW: 1 }
 		}
 	};
+
 	return { PolylineMock };
 }
+describe('user tracking polyline', () => {
+	let provider;
+	let PolylineMock;
 
+	const points = [
+		{ lat: 47.6, lng: -122.3 },
+		{ lat: 47.61, lng: -122.31 }
+	];
+
+	beforeEach(() => {
+		({ PolylineMock } = setupGoogleMapsForPolylines());
+
+		provider = new GoogleMapProvider('test-key', vi.fn());
+		provider.map = {};
+	});
+
+	test('creates a tracking polyline', () => {
+		const line = provider.createUserTrackingPolyline(points);
+
+		expect(PolylineMock).toHaveBeenCalledOnce();
+		expect(line.options.path).toEqual(points);
+		expect(line.options.map).toBe(provider.map);
+		expect(provider.userTrackingPolyline).toBe(line);
+		expect(provider.polylines).toHaveLength(0);
+	});
+
+	test('updates the existing tracking polyline', () => {
+		const line = provider.createUserTrackingPolyline(points);
+		const nextPoints = [...points, { lat: 47.62, lng: -122.32 }];
+
+		provider.updateUserTrackingPolyline(nextPoints);
+
+		expect(line.setPath).toHaveBeenCalledWith(nextPoints);
+		expect(PolylineMock).toHaveBeenCalledOnce();
+	});
+
+	test('reuses existing polyline when create is called again', () => {
+		const line = provider.createUserTrackingPolyline(points);
+		const nextPoints = [...points, { lat: 47.62, lng: -122.32 }];
+
+		expect(provider.createUserTrackingPolyline(nextPoints)).toBe(line);
+		expect(line.setPath).toHaveBeenCalledWith(nextPoints);
+		expect(PolylineMock).toHaveBeenCalledOnce();
+	});
+
+	test('removes the tracking polyline', () => {
+		const line = provider.createUserTrackingPolyline(points);
+
+		provider.removeUserTrackingPolyline();
+
+		expect(line.setMap).toHaveBeenCalledWith(null);
+		expect(provider.userTrackingPolyline).toBeNull();
+	});
+
+	test('rejects fewer than two points', () => {
+		expect(provider.createUserTrackingPolyline([points[0]])).toBeNull();
+		expect(PolylineMock).not.toHaveBeenCalled();
+	});
+
+	test('does not add tracking line to transit polylines', () => {
+		provider.createUserTrackingPolyline(points);
+
+		expect(provider.polylines).toHaveLength(0);
+	});
+});
 describe('createPolyline casing', () => {
 	function makeProvider() {
 		const provider = new GoogleMapProvider('test-key', vi.fn());
