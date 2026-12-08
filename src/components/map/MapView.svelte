@@ -101,12 +101,23 @@
 	/** @type {import('$lib/types').Stop[]} */
 	let allStops = $state([]);
 	// its is the gps state
+	/**
+	 * @typedef {{ lat: number, lng: number }} TrackingPoint
+	 */
+
+	// GPS tracking state
 	let trackingStatus = $state('idle');
+
+	/** @type {TrackingPoint[]} */
 	let trackingPoints = $state([]);
+
 	let trackingDistanceMeters = $state(0);
 	let trackingError = $state('');
 
+	/** @type {number | null} */
 	let trackingWatchId = null;
+
+	/** @type {TrackingPoint | null} */
 	let lastTrackingPoint = null;
 
 	// O(1) lookup for existing stops
@@ -451,7 +462,7 @@
 			trackingWatchId = null;
 		}
 	}
-
+	/** @param {GeolocationPosition} position */
 	function handleTrackingPosition(position) {
 		// Ignoreing callbacks
 		if (trackingStatus !== 'tracking' || !mapInstance) return;
@@ -499,14 +510,18 @@
 		if (!previousRoutePoint || calculateDistanceMeters(previousRoutePoint, point) >= 3) {
 			trackingPoints = [...trackingPoints, point];
 
-			if (trackingPoints.length >= 2) {
+			if (
+				trackingPoints.length >= 2 &&
+				'createUserTrackingPolyline' in mapInstance &&
+				typeof mapInstance.createUserTrackingPolyline === 'function'
+			) {
 				mapInstance.createUserTrackingPolyline(trackingPoints);
 			}
 		}
 
 		lastTrackingPoint = point;
 	}
-
+	/** @param {{ code: number, message: string }} error */
 	function handleTrackingError(error) {
 		console.error('GPS tracking error:', error);
 
@@ -547,7 +562,12 @@
 			trackingDistanceMeters = 0;
 			lastTrackingPoint = null;
 
-			mapInstance.removeUserTrackingPolyline();
+			if (
+				'removeUserTrackingPolyline' in mapInstance &&
+				typeof mapInstance.removeUserTrackingPolyline === 'function'
+			) {
+				mapInstance.removeUserTrackingPolyline();
+			}
 		}
 
 		trackingError = '';
@@ -593,6 +613,10 @@
 		lastTrackingPoint = null;
 		trackingError = '';
 	}
+	/**
+	 * @param {number} latitude
+	 * @param {number} longitude
+	 */
 
 	function handleLocationObtained(latitude, longitude) {
 		if (!mapInstance) return;
@@ -604,12 +628,14 @@
 	}
 
 	/**
-	 * Calculating  distance between the two GPS coordinates  using Haversine formula.
-	 * @returns {number} Distance in meters
+	 * Calculating distance between two GPS coordinates using Haversine formula.
+	 * @param {TrackingPoint} pointA
+	 * @param {TrackingPoint} pointB
+	 * @returns {number}
 	 */
 	function calculateDistanceMeters(pointA, pointB) {
 		const earthRadius = 6371000;
-
+		/** @param {number} degrees */
 		const toRadians = (degrees) => (degrees * Math.PI) / 180;
 
 		const lat1 = toRadians(pointA.lat);
@@ -623,7 +649,7 @@
 
 		return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 	}
-
+	/** @param {number} meters */
 	function formatTrackingDistance(meters) {
 		if (meters < 1000) {
 			return `${Math.round(meters)} m`;
