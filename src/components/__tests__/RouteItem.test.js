@@ -165,22 +165,58 @@ describe('RouteItem', () => {
 		expect(routeNameElement).toHaveClass('text-lg', 'font-semibold');
 	});
 
-	test('handles route with empty or missing properties gracefully', () => {
-		const handleModalRouteClick = vi.fn();
-		const emptyRoute = {
-			id: 'empty_route',
-			color: '000000'
-		};
+	test.each([
+		['a short name alone', { id: '1_40', shortName: '40' }, '40'],
+		[
+			'a prefixed short name with blank details',
+			{ id: '1_40', shortName: ' Metro_40 ', longName: '  ', description: null },
+			'40'
+		],
+		['a short name ending in an underscore', { id: '1_40', shortName: '40_' }, '40_'],
+		[
+			'a long name over a description',
+			{ id: '1_40', shortName: '40', longName: ' Uptown ', description: 'Downtown' },
+			'40 - Uptown'
+		],
+		[
+			'a description when the long name is blank',
+			{ id: '1_40', shortName: '40', longName: '  ', description: ' Downtown ' },
+			'40 - Downtown'
+		],
+		['a long name without agency metadata', { id: '1_40', longName: 'Express' }, 'Express'],
+		[
+			'a description with null agency metadata',
+			{ id: '1_40', description: 'Local', agencyInfo: null },
+			'Local'
+		],
+		[
+			'a detail with a blank agency name',
+			{ id: '1_40', shortName: '', longName: 'Local', agencyInfo: { name: '  ' } },
+			'Local'
+		],
+		[
+			'a detail with an agency but no agency name',
+			{ id: '1_40', longName: 'Local', agencyInfo: {} },
+			'Local'
+		],
+		[
+			'an agency prefix when the short name is blank',
+			{ id: '1_40', shortName: '  ', description: 'Local', agencyInfo: { name: ' Metro ' } },
+			'Metro - Local'
+		],
+		['a prefixed ID when names are missing', { id: '1_40_North' }, '40_North'],
+		[
+			'an unprefixed ID when names are blank',
+			{ id: '40', shortName: null, longName: '', description: '  ', agencyInfo: { name: 'Metro' } },
+			'40'
+		],
+		['an ID ending in an underscore', { id: '40_' }, '40_'],
+		['an unnamed label when even the ID is blank', { id: '  ' }, 'Unnamed route']
+	])('displays %s', (_case, route, name) => {
+		render(RouteItem, { props: { route, handleModalRouteClick: vi.fn() } });
 
-		// This should not throw an error
-		expect(() => {
-			render(RouteItem, {
-				props: {
-					route: emptyRoute,
-					handleModalRouteClick
-				}
-			});
-		}).not.toThrow();
+		expect(screen.getByRole('button', { name })).toBeVisible();
+		expect(screen.getByText(name)).toBeVisible();
 	});
 
 	test('is keyboard accessible', async () => {
