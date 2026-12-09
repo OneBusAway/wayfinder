@@ -474,8 +474,7 @@ describe('loadSurveys & malformed payload guards', () => {
 	it('getShowSurveyOnAllStops skips a route-restricted survey', () => {
 		const routeSurvey = {
 			show_on_stops: true,
-			visible_route_list: ['1_44'],
-			visible_stop_list: []
+			visible_route_list: ['1_44']
 		};
 		expect(getShowSurveyOnAllStops([routeSurvey])).toBeNull();
 	});
