@@ -85,6 +85,7 @@ export default class OpenStreetMapProvider {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.pinMarkers = new Set();
 		this.maplibreLayer = env.PUBLIC_MAPLIBRE_STYLE || LIGHT_STYLE;
+		this._darkTheme = this.maplibreLayer === DARK_STYLE;
 		// bookkeeping, not read reactively
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.markersMap = new Map();
@@ -689,12 +690,19 @@ export default class OpenStreetMapProvider {
 		this.map.removeLayer(this.userLocationMarker);
 		this.userLocationMarker = null;
 	}
-
 	createUserTrackingPolyline(points) {
 		if (!browser || !this.map || !this.L?.polyline) return null;
-		if (!Array.isArray(points) || points.length < 2) return null;
+		if (!Array.isArray(points) || points.length === 0) return null;
 
-		const latLngs = points.map(({ lat, lng }) => [lat, lng]);
+		// Support both legacy flat points and independent segments.
+		const segments = Array.isArray(points[0]) ? points : [points];
+		const validSegments = segments.filter(
+			(segment) => Array.isArray(segment) && segment.length >= 2
+		);
+
+		if (validSegments.length === 0) return null;
+
+		const latLngs = validSegments.map((segment) => segment.map(({ lat, lng }) => [lat, lng]));
 
 		if (this.userTrackingPolyline) {
 			this.userTrackingPolyline.setLatLngs(latLngs);
@@ -713,12 +721,8 @@ export default class OpenStreetMapProvider {
 	}
 
 	updateUserTrackingPolyline(points) {
-		if (!browser || !this.map || !this.userTrackingPolyline || !Array.isArray(points)) {
-			return;
-		}
-
-		const latLngs = points.map(({ lat, lng }) => [lat, lng]);
-		this.userTrackingPolyline.setLatLngs(latLngs);
+		if (!browser || !this.map || !this.userTrackingPolyline) return;
+		this.createUserTrackingPolyline(points);
 	}
 
 	removeUserTrackingPolyline() {

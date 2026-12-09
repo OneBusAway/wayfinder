@@ -84,6 +84,7 @@ export default class ArcGISMapProvider {
 		this.polylines = [];
 		this.polygons = [];
 		this.userLocationMarker = null;
+		this.userTrackingPolylines = [];
 		this.popupContentComponent = null;
 		this.contextMenuComponent = null;
 		this.activePopupComponent = null;
@@ -662,6 +663,62 @@ export default class ArcGISMapProvider {
 	setCenter(latLng) {
 		if (this.view) this.view.center = [latLng.lng, latLng.lat];
 	}
+	createUserTrackingPolyline(segments) {
+		if (!this.userLocationLayer || !Array.isArray(segments)) return null;
+
+		// Support both legacy flat points and independent tracking segments.
+		const normalizedSegments = Array.isArray(segments[0]) ? segments : [segments];
+		const validSegments = normalizedSegments.filter(
+			(segment) => Array.isArray(segment) && segment.length >= 2
+		);
+
+		validSegments.forEach((segment, index) => {
+			const paths = [segment.map(({ lat, lng }) => [lng, lat])];
+
+			if (this.userTrackingPolylines[index]) {
+				this.userTrackingPolylines[index].geometry = new this.Polyline({
+					paths,
+					spatialReference: { wkid: 4326 }
+				});
+			} else {
+				const graphic = new this.Graphic({
+					geometry: new this.Polyline({
+						paths,
+						spatialReference: { wkid: 4326 }
+					}),
+					symbol: new this.SimpleLineSymbol({
+						color: '#007BFF',
+						width: 5,
+						style: 'solid'
+					})
+				});
+
+				this.userLocationLayer.add(graphic);
+				this.userTrackingPolylines.push(graphic);
+			}
+		});
+
+		while (this.userTrackingPolylines.length > validSegments.length) {
+			const obsolete = this.userTrackingPolylines.pop();
+			this.userLocationLayer.remove(obsolete);
+		}
+
+		return this.userTrackingPolylines;
+	}
+
+	updateUserTrackingPolyline(segments) {
+		return this.createUserTrackingPolyline(segments);
+	}
+
+	removeUserTrackingPolyline() {
+		if (!this.userTrackingPolylines) return;
+
+		this.userTrackingPolylines.forEach((graphic) => {
+			this.userLocationLayer?.remove(graphic);
+		});
+
+		this.userTrackingPolylines = [];
+	}
 
 	getCenter() {
 		if (!this.view?.center) return null;
@@ -1137,6 +1194,7 @@ export default class ArcGISMapProvider {
 		for (const marker of [...this.pinMarkers]) this.removePinMarker(marker);
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.removeUserTrackingPolyline();
 		this.removeUserLocationMarker();
 		this.overlayContainer?.remove();
 		this.overlayContainer = null;

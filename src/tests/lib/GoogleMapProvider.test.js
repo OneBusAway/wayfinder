@@ -672,6 +672,61 @@ describe('user tracking polyline', () => {
 		expect(line.setMap).toHaveBeenCalledWith(null);
 		expect(provider.userTrackingPolyline).toBeNull();
 	});
+	test('creates separate polylines for independent tracking segments', () => {
+		const firstSegment = points;
+		const secondSegment = [
+			{ lat: 47.62, lng: -122.32 },
+			{ lat: 47.63, lng: -122.33 }
+		];
+
+		provider.createUserTrackingPolyline([firstSegment, secondSegment]);
+
+		expect(PolylineMock).toHaveBeenCalledTimes(2);
+		expect(PolylineMock.mock.calls[0][0].path).toEqual(firstSegment);
+		expect(PolylineMock.mock.calls[1][0].path).toEqual(secondSegment);
+		expect(provider.userTrackingPolylines).toHaveLength(2);
+		expect(provider.userTrackingPolyline).toBe(provider.userTrackingPolylines[0]);
+	});
+
+	test('updates existing independent tracking segments', () => {
+		const firstSegment = points;
+		const secondSegment = [
+			{ lat: 47.62, lng: -122.32 },
+			{ lat: 47.63, lng: -122.33 }
+		];
+
+		provider.createUserTrackingPolyline([firstSegment, secondSegment]);
+
+		const updatedFirstSegment = [...firstSegment, { lat: 47.61, lng: -122.31 }];
+		const updatedSecondSegment = [...secondSegment, { lat: 47.64, lng: -122.34 }];
+
+		provider.updateUserTrackingPolyline([updatedFirstSegment, updatedSecondSegment]);
+
+		expect(provider.userTrackingPolylines[0].setPath).toHaveBeenCalledWith(updatedFirstSegment);
+		expect(provider.userTrackingPolylines[1].setPath).toHaveBeenCalledWith(updatedSecondSegment);
+		expect(PolylineMock).toHaveBeenCalledTimes(2);
+	});
+
+	test('removes all independent tracking polylines', () => {
+		provider.createUserTrackingPolyline([
+			points,
+			[
+				{ lat: 47.62, lng: -122.32 },
+				{ lat: 47.63, lng: -122.33 }
+			]
+		]);
+
+		const lines = [...provider.userTrackingPolylines];
+
+		provider.removeUserTrackingPolyline();
+
+		expect(lines).toHaveLength(2);
+		lines.forEach((line) => {
+			expect(line.setMap).toHaveBeenCalledWith(null);
+		});
+		expect(provider.userTrackingPolylines).toEqual([]);
+		expect(provider.userTrackingPolyline).toBeNull();
+	});
 
 	test('rejects fewer than two points', () => {
 		expect(provider.createUserTrackingPolyline([points[0]])).toBeNull();

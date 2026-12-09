@@ -108,8 +108,8 @@
 	// GPS tracking state
 	let trackingStatus = $state('idle');
 
-	/** @type {TrackingPoint[]} */
-	let trackingPoints = $state([]);
+	/** @type {TrackingPoint[][]} */
+	let trackingSegments = $state([[]]);
 
 	let trackingDistanceMeters = $state(0);
 	let trackingError = $state('');
@@ -492,6 +492,7 @@
 		mapInstance.addUserLocationMarker(point);
 		userLocation.set(point);
 
+		mapInstance.setCenter(point);
 		if (lastTrackingPoint) {
 			const distance = calculateDistanceMeters(lastTrackingPoint, point);
 
@@ -499,29 +500,28 @@
 			if (distance < 3) return;
 
 			trackingDistanceMeters += distance;
-		} else {
-			// fixing a new tracking seg
-			mapInstance.setCenter(point);
 		}
 
 		// storeing accepted coordinates.
-		const previousRoutePoint = trackingPoints[trackingPoints.length - 1];
+		// Add the point to the current segment only.
+		const currentSegment = trackingSegments[trackingSegments.length - 1];
+		const previousRoutePoint = currentSegment[currentSegment.length - 1];
 
 		if (!previousRoutePoint || calculateDistanceMeters(previousRoutePoint, point) >= 3) {
-			trackingPoints = [...trackingPoints, point];
+			trackingSegments = [...trackingSegments.slice(0, -1), [...currentSegment, point]];
 
 			if (
-				trackingPoints.length >= 2 &&
+				trackingSegments.some((segment) => segment.length >= 2) &&
 				'createUserTrackingPolyline' in mapInstance &&
 				typeof mapInstance.createUserTrackingPolyline === 'function'
 			) {
-				mapInstance.createUserTrackingPolyline(trackingPoints);
+				mapInstance.createUserTrackingPolyline(trackingSegments);
 			}
 		}
 
 		lastTrackingPoint = point;
 	}
-	/** @param {{ code: number, message: string }} error */
+	/** @param {GeolocationPositionError} error */
 	function handleTrackingError(error) {
 		console.error('GPS tracking error:', error);
 
@@ -530,15 +530,15 @@
 		trackingStatus = 'paused';
 		lastTrackingPoint = null;
 		switch (error.code) {
-			case error.PERMISSION_DENIED:
+			case 1:
 				trackingError = 'Location permission denied. Allow location access in your browser.';
 				break;
 
-			case error.POSITION_UNAVAILABLE:
+			case 2:
 				trackingError = 'Your current location is unavailable.';
 				break;
 
-			case error.TIMEOUT:
+			case 3:
 				trackingError = 'GPS request timed out. Try resuming tracking.';
 				break;
 
@@ -558,7 +558,7 @@
 		if (trackingWatchId !== null) return;
 
 		if (reset) {
-			trackingPoints = [];
+			trackingSegments = [[]];
 			trackingDistanceMeters = 0;
 			lastTrackingPoint = null;
 
@@ -568,6 +568,8 @@
 			) {
 				mapInstance.removeUserTrackingPolyline();
 			}
+		} else if (trackingSegments[trackingSegments.length - 1].length > 0) {
+			trackingSegments = [...trackingSegments, []];
 		}
 
 		trackingError = '';
@@ -689,6 +691,11 @@
 	});
 
 	onDestroy(() => {
+		isDestroyed = true;
+		isMapLoaded.set(false);
+
+		debouncedLoadMarkers?.cancel();
+		debouncedLoadMarkers = null;
 		clearTrackingWatch();
 		if (browser) {
 			window.removeEventListener('themeChange', handleThemeChange);
