@@ -150,8 +150,67 @@ describe('ViewAllRoutesModal', () => {
 			.filter((btn) => btn.className.includes('route-item'));
 		expect(routeButtons).toHaveLength(mockRoutesListData.length);
 		expect(global.fetch).toHaveBeenCalledTimes(2);
+		expect(screen.getByPlaceholderText('Search for routes')).toHaveFocus();
 
 		consoleSpy.mockRestore();
+	});
+
+	test('shows error state and restores focus to Try again on malformed 200 response or repeated failure', async () => {
+		const user = userEvent.setup();
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(vi.fn());
+
+		global.fetch
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => {
+					throw new SyntaxError('Unexpected end of JSON input');
+				}
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({})
+			});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const retryButton = await screen.findByRole('button', { name: 'Try again' });
+		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load routes. Please try again.");
+		expect(consoleSpy).toHaveBeenCalledWith('Error fetching routes:', expect.any(SyntaxError));
+
+		retryButton.focus();
+		await user.click(retryButton);
+
+		const retryAfterMalformed = await screen.findByRole('button', { name: 'Try again' });
+		expect(retryAfterMalformed).toHaveFocus();
+		expect(consoleSpy).toHaveBeenCalledWith('Error fetching routes:', expect.any(TypeError));
+
+		consoleSpy.mockRestore();
+	});
+
+	test('shows empty message when API succeeds with an empty routes array', async () => {
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: [] })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		await waitFor(() => {
+			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
+		});
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(screen.getByText('No routes found')).toBeInTheDocument();
 	});
 
 	test('handles network error gracefully', async () => {
