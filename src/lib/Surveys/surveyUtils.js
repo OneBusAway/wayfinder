@@ -21,8 +21,12 @@ export async function loadSurveys(stop = null, userId = null) {
 			selectedSurvey = getMapSurvey(validSurveys);
 		}
 
-		// This is the case when there's multiple surveys and we need to prioritize the one-time survey over the always visible one
-		selectedSurvey = getPrioritySurvey(validSurveys, selectedSurvey);
+		// Prioritize a one-time survey only among surveys that target this context, so a
+		// stop-only or route-restricted survey cannot override the map or another stop.
+		const contextSurveys = stop
+			? validSurveys.filter((survey) => surveyShownOnStop(survey, stop))
+			: validSurveys.filter((survey) => survey.show_on_map);
+		selectedSurvey = getPrioritySurvey(contextSurveys, selectedSurvey);
 		surveyStore.set(selectedSurvey);
 	} catch (error) {
 		console.error('Error loading surveys:', error);
@@ -111,9 +115,30 @@ export function getValidStopSurvey(surveys, stop) {
 	return null;
 }
 
+function surveyShownOnStop(survey, stop) {
+	if (!survey.show_on_stops) return false;
+	const visibleStops = survey.visible_stop_list;
+	const visibleRoutes = survey.visible_route_list;
+	if (Array.isArray(visibleStops) && visibleStops.length) return visibleStops.includes(stop.id);
+	if (Array.isArray(visibleRoutes) && visibleRoutes.length) {
+		return (
+			Array.isArray(stop.routeIds) &&
+			stop.routeIds.some((routeId) => visibleRoutes.includes(routeId))
+		);
+	}
+	return true;
+}
+
 export function getShowSurveyOnAllStops(surveys) {
 	if (!Array.isArray(surveys)) return null;
-	return surveys.find((survey) => survey.show_on_stops && !survey.visible_stop_list) || null;
+	return (
+		surveys.find(
+			(survey) =>
+				survey.show_on_stops &&
+				!survey.visible_stop_list?.length &&
+				!survey.visible_route_list?.length
+		) || null
+	);
 }
 
 export function getMapSurvey(surveys) {

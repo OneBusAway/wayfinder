@@ -430,4 +430,53 @@ describe('loadSurveys & malformed payload guards', () => {
 		expect(getMapSurvey(null)).toBeNull();
 		expect(getPrioritySurvey(null, null)).toBeNull();
 	});
+
+	it('does not show a stop-only survey on the map', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({
+						surveys: [
+							{
+								id: 'stop-only',
+								show_on_stops: true,
+								show_on_map: false,
+								always_visible: false
+							}
+						]
+					}),
+					{ status: 200 }
+				)
+		);
+
+		await loadSurveys(null);
+		expect(get(surveyStore)).toBeNull();
+	});
+
+	it('ignores surveys that target another stop or another route', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({
+						surveys: [
+							{ id: 'other-stop', show_on_stops: true, visible_stop_list: ['1_A'] },
+							{ id: 'other-route', show_on_stops: true, visible_route_list: ['1_44'] }
+						]
+					}),
+					{ status: 200 }
+				)
+		);
+
+		await loadSurveys({ id: '1_B', routeIds: ['1_99'] });
+		expect(get(surveyStore)).toBeNull();
+	});
+
+	it('getShowSurveyOnAllStops skips a route-restricted survey', () => {
+		const routeSurvey = {
+			show_on_stops: true,
+			visible_route_list: ['1_44'],
+			visible_stop_list: []
+		};
+		expect(getShowSurveyOnAllStops([routeSurvey])).toBeNull();
+	});
 });
