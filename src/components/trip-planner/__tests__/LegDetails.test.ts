@@ -46,4 +46,19 @@ describe('LegDetails', () => {
 
 		expect(badge.querySelector('svg')).not.toBeInTheDocument();
 	});
+
+	test('labels a route that has only a long name', () => {
+		const leg: ItineraryLeg = {
+			distance: 14000,
+			duration: 2100,
+			headsign: 'Bainbridge Island',
+			mode: 'FERRY',
+			routeLongName: 'Seattle - Bainbridge Island'
+		};
+		const { getByText } = render(LegDetails, {
+			props: { expandedSteps: {}, index: 0, leg, toggleSteps: vi.fn() }
+		});
+
+		expect(getByText('Seattle - Bainbridge Island')).toBeInTheDocument();
+	});
 });

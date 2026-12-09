@@ -43,6 +43,7 @@
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 	let isWalking = $derived(leg.mode === 'WALK');
 	let intermediateStops = $derived(isWalking ? [] : (leg.intermediateStops ?? []));
+	let routeLabel = $derived(isWalking ? '' : leg.routeShortName || leg.routeLongName);
 
 	// Route color properties (from OTP API)
 	let hasRouteColor = $derived(!isWalking && !!leg.routeColor);
@@ -155,9 +156,9 @@
 	<div class="ml-4 flex-1 pt-1">
 		<!-- Header: Headsign + route badge -->
 		<div class="flex flex-wrap items-center gap-2">
-			{#if !isWalking && leg.routeShortName}
+			{#if routeLabel}
 				<span class={colorStyles.badgeClass} style={colorStyles.badgeStyle}>
-					{leg.routeShortName}
+					{routeLabel}
 				</span>
 			{/if}
 			<span class="font-semibold text-gray-900 dark:text-white">{leg.headsign}</span>
