@@ -112,6 +112,19 @@ describe('search endpoint', () => {
 		expect(json.stops).toHaveLength(2);
 	});
 
+	it.each([[''], ['   '], ['\n\t']])(
+		'returns an empty result for %j without calling upstream',
+		async (query) => {
+			const response = await makeRequest(query);
+			const json = await response.json();
+
+			expect(response.status).toBe(200);
+			expect(json).toEqual({ routes: [], stops: [], location: null, query: '' });
+			expect(mockRoutesForLocation).not.toHaveBeenCalled();
+			expect(mockStopsForLocation).not.toHaveBeenCalled();
+		}
+	);
+
 	it('returns 500 with error message when search fails', async () => {
 		mockRoutesForLocation.mockRejectedValue(new Error('Network failure'));
 
