@@ -263,6 +263,7 @@
 		"view_schedule": "View Schedule",
 		"no_am_schedules_available": "No AM schedules available",
 		"no_pm_schedules_available": "No PM schedules available",
+		"after_midnight": "After midnight",
 		"minutes": "Minutes",
 		"hour": "Hour",
 		"show_all_routes": "Show All Routes",

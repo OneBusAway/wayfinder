@@ -24,11 +24,13 @@
 		const stopTimes = Object.entries(schedule.stopTimes);
 
 		const amTimes = stopTimes.filter(([hour]) => +hour < 12);
-		const pmTimes = stopTimes.filter(([hour]) => +hour >= 12);
+		const pmTimes = stopTimes.filter(([hour]) => +hour >= 12 && +hour < 24);
+		const afterMidnightTimes = stopTimes.filter(([hour]) => +hour >= 24);
 
 		return {
 			amTimes,
-			pmTimes
+			pmTimes,
+			afterMidnightTimes
 		};
 	}
 
@@ -189,5 +191,58 @@
 				{/each}
 			{/if}
 		</tbody>
+		{#if scheduleData.afterMidnightTimes.length > 0}
+			<tbody>
+				<tr class="bg-gray-50 hover:bg-gray-100 dark:hover:bg-gray-900">
+					<th
+						colspan="2"
+						scope="rowgroup"
+						class="px-6 py-3 text-left font-semibold text-gray-700 dark:bg-gray-800 dark:text-white"
+						>{$isLoading ? '' : $t('schedule_for_stop.after_midnight')}</th
+					>
+				</tr>
+				{#each scheduleData.afterMidnightTimes as [hour, times] (hour)}
+					{@const clockHour = +hour % 24}
+					<tr class="hover:bg-gray-100 dark:hover:bg-gray-800">
+						<td
+							class="border px-6 py-3 text-center text-lg font-semibold dark:border-gray-700 dark:text-white"
+							title="Full Time: {clockHour}:{formatMinute(times[0].arrivalMinute)}"
+						>
+							{convert24HourTo12Hour(clockHour)}
+							<span class="text-sm text-gray-600 dark:text-gray-100"
+								>{clockHour < 12 ? 'AM' : 'PM'}</span
+							>
+						</td>
+						<td
+							class="flex items-start gap-3 border px-6 py-3 text-lg dark:border-gray-700 dark:text-white"
+						>
+							{#each times as stopTime, index (index)}
+								{#if stopTime.isShortLine}
+									<span
+										class="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-950 shadow-xs dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
+										data-short-line="true"
+									>
+										<span>{formatMinute(stopTime.arrivalMinute)}</span>
+										<span
+											class="border-l border-amber-300 pl-1.5 text-xs font-medium dark:border-amber-700"
+										>
+											{$isLoading
+												? ''
+												: $t('schedule_for_stop.short_line_to', {
+														values: { destination: stopTime.destination }
+													})}
+										</span>
+									</span>
+								{:else}
+									<span class="rounded bg-gray-50 px-2 py-1 dark:bg-gray-800">
+										{formatMinute(stopTime.arrivalMinute)}
+									</span>
+								{/if}
+							{/each}
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		{/if}
 	</table>
 </div>
