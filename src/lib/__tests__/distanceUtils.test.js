@@ -143,6 +143,12 @@ describe('distanceUtils', () => {
 				expect(formatDistance(5000, UNIT_METRIC, mockTranslator)).toBe('5 km');
 			});
 
+			it('uses the locale decimal separator', () => {
+				expect(formatDistance(1500, UNIT_METRIC, mockTranslator, 'es')).toBe('1,5 km');
+				expect(formatDistance(2414, UNIT_IMPERIAL, mockTranslator, 'fr')).toBe('1,5 miles');
+				expect(formatDistance(1500, UNIT_METRIC, mockTranslator, 'en')).toBe('1.5 km');
+			});
+
 			it('rounds kilometers to 1 decimal place', () => {
 				expect(formatDistance(1234, UNIT_METRIC, mockTranslator)).toBe('1.2 km');
 				expect(formatDistance(1567, UNIT_METRIC, mockTranslator)).toBe('1.6 km');

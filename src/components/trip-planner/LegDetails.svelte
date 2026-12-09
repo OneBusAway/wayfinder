@@ -14,7 +14,7 @@
 		Ruler
 	} from '@lucide/svelte';
 	import AppIcon from '$components/icons/AppIcon.svelte';
-	import { t } from 'svelte-i18n';
+	import { locale, t } from 'svelte-i18n';
 	import { formatDistance } from '$lib/distanceUtils';
 	import { effectiveDistanceUnit } from '$stores/tripOptionsStore';
 	import { getLegModeIcon } from './legModeIcon';
@@ -196,7 +196,7 @@
 				<Ruler class="h-3.5 w-3.5 shrink-0 text-gray-400" />
 				<span
 					>{$t('trip-planner.distance')}
-					{formatDistance(leg.distance, $effectiveDistanceUnit, $t)}</span
+					{formatDistance(leg.distance, $effectiveDistanceUnit, $t, $locale)}</span
 				>
 			</div>
 			<div class="flex items-center gap-2.5">
@@ -245,7 +245,7 @@
 							<div class="mt-1 flex flex-wrap gap-x-4 text-gray-500 dark:text-gray-400">
 								<span class="flex items-center gap-1.5">
 									<Ruler class="h-3.5 w-3.5 shrink-0" />
-									{formatDistance(step.distance, $effectiveDistanceUnit, $t)}
+									{formatDistance(step.distance, $effectiveDistanceUnit, $t, $locale)}
 								</span>
 								<span class="flex items-center gap-1.5">
 									<CircleArrowRight class="rotate-rtl h-3.5 w-3.5 shrink-0" />
