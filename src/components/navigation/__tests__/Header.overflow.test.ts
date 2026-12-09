@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-syntax */
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import Header from '../Header.svelte';
@@ -12,7 +11,7 @@ vi.mock('$env/static/public', () => ({
 		'{"header.home": "/", "header.about": "/about", "header.contact": "/contact", "header.fares_and_tolls": "/fares"}'
 }));
 
-globalThis.__SHOW_REGION_NAME_IN_NAV_BAR__ = false;
+(globalThis as unknown as Record<string, boolean>).__SHOW_REGION_NAME_IN_NAV_BAR__ = false;
 
 vi.mock('$lib/ThemeSwitch/ThemeSwitcher.svelte', () => ({ default: () => '' }));
 vi.mock('../OverflowMenu.svelte', () => ({ default: () => '' }));
@@ -24,25 +23,27 @@ vi.mock('$env/dynamic/public', () => ({
 	env: { PUBLIC_LANGUAGE_SWITCHER_ENABLED: 'true' }
 }));
 
-const messages = {
+const messages: Record<string, string> = {
 	'header.home': 'Home',
 	'header.about': 'About',
 	'header.contact': 'Contact',
 	'header.fares_and_tolls': 'Fares & Tolls'
 };
 
+type Translate = (key: string, options?: { default?: string }) => string;
+
 vi.mock('svelte-i18n', () => ({
 	locale: {
-		subscribe: (fn) => {
+		subscribe: (fn: (locale: string) => void) => {
 			fn('en');
-			return () => {};
+			return () => undefined;
 		},
-		set: () => {}
+		set: () => undefined
 	},
 	t: {
-		subscribe: (fn) => {
-			fn((key, options) => messages[key] ?? options?.default ?? key);
-			return () => {};
+		subscribe: (fn: (translate: Translate) => void) => {
+			fn((key: string, options?: { default?: string }) => messages[key] ?? options?.default ?? key);
+			return () => undefined;
 		}
 	}
 }));
@@ -53,29 +54,33 @@ vi.mock('svelte-i18n', () => ({
 const LOGO_WIDTH = 100;
 const SWITCHER_WIDTH = 200;
 let navWidth = 500;
-let resizeCallbacks = [];
+let resizeCallbacks: (() => void)[] = [];
 
-function mockLayout() {
-	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function () {
+function mockLayout(): void {
+	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+		this: HTMLElement
+	) {
 		if (this.tagName === 'IMG') return LOGO_WIDTH;
 		if (this.classList.contains('flex-shrink-0') && !this.querySelector('img'))
 			return SWITCHER_WIDTH;
 		if (this.parentElement === document.body) return 80;
 		return 0;
 	});
-	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function () {
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+		this: HTMLElement
+	) {
 		return this.tagName === 'NAV' || this.tagName === 'HEADER' ? navWidth : 0;
 	});
 }
 
 // jsdom never loads the image, so fire its load event to let the Header
 // measure the logo and run its shrink and grow-back logic.
-async function renderWithLoadedLogo() {
+async function renderWithLoadedLogo(): Promise<void> {
 	render(Header);
 	await fireEvent.load(screen.getByRole('presentation'));
 }
 
-function visibleNavLinks() {
+function visibleNavLinks(): string[] {
 	return ['Home', 'About', 'Contact', 'Fares & Tolls'].filter((name) =>
 		screen.queryByRole('link', { name })
 	);
@@ -85,10 +90,10 @@ describe('Header overflow with the language switcher', () => {
 	beforeEach(() => {
 		navWidth = 500;
 		resizeCallbacks = [];
-		global.ResizeObserver = vi.fn().mockImplementation((cb) => {
-			resizeCallbacks.push(cb);
+		globalThis.ResizeObserver = vi.fn().mockImplementation((cb: ResizeObserverCallback) => {
+			resizeCallbacks.push(() => cb([], {} as ResizeObserver));
 			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
-		});
+		}) as unknown as typeof ResizeObserver;
 		mockLayout();
 	});
 
