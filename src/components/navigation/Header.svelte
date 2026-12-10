@@ -75,6 +75,18 @@
 		});
 	}
 
+	// Space left for nav links: the nav width minus the logo container, the
+	// padding, and the language switcher with its gap. Every recalculation in
+	// checkOverflow() goes through here so none of them drops the switcher.
+	function computeAvailableWidth(
+		navWidth: number,
+		logoContainerWidth: number,
+		switcherWidth: number
+	): number {
+		const switcherGap = switcherWidth > 0 ? GAP_WIDTH : 0;
+		return navWidth - logoContainerWidth - EXTRA_PADDING - switcherWidth - switcherGap;
+	}
+
 	function checkOverflow() {
 		if (!navContainerEl || linkWidths.length === 0) return;
 
@@ -94,10 +106,7 @@
 				: (baseLogoWidth * logoHeight) / DEFAULT_LOGO_HEIGHT;
 		const logoContainerWidth =
 			currentLogoWidth + regionNameWidth + logoContainerGap + logoContainerPadding;
-		// Account for language switcher width
-		const languageSwitcherGap = languageSwitcherWidth > 0 ? GAP_WIDTH : 0;
-		let availableWidth =
-			navWidth - logoContainerWidth - EXTRA_PADDING - languageSwitcherWidth - languageSwitcherGap;
+		let availableWidth = computeAvailableWidth(navWidth, logoContainerWidth, languageSwitcherWidth);
 
 		const newVisibleLinks: MeasuredLink[] = [];
 		const newOverflowLinks: MeasuredLink[] = [];
@@ -129,14 +138,22 @@
 					const shrunkLogoWidth = (baseLogoWidth * logoHeight) / DEFAULT_LOGO_HEIGHT;
 					const newLogoContainerWidth =
 						shrunkLogoWidth + regionNameWidth + logoContainerGap + logoContainerPadding;
-					availableWidth = navWidth - newLogoContainerWidth - EXTRA_PADDING;
+					availableWidth = computeAvailableWidth(
+						navWidth,
+						newLogoContainerWidth,
+						languageSwitcherWidth
+					);
 				}
 			} else if (availableWidth > firstLinkSpace + 50 && logoHeight < DEFAULT_LOGO_HEIGHT) {
 				// Room to grow logo back
 				logoHeight = DEFAULT_LOGO_HEIGHT;
 				const newLogoContainerWidth =
 					baseLogoWidth + regionNameWidth + logoContainerGap + logoContainerPadding;
-				availableWidth = navWidth - newLogoContainerWidth - EXTRA_PADDING;
+				availableWidth = computeAvailableWidth(
+					navWidth,
+					newLogoContainerWidth,
+					languageSwitcherWidth
+				);
 			}
 		}
 
