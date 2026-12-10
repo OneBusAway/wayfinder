@@ -105,6 +105,9 @@
 	// click took over (after one of its awaits) and bail instead of fighting the
 	// newer route for the camera, stop markers, and vehicle polling.
 	let routeLoadToken = 0;
+	// Aborts the route load in flight so a superseded request stops at the
+	// network rather than running on to touch the map after the user moved on.
+	let routeAbortController: AbortController | null = null;
 	// Id of the toast the current route load raised, so we only ever clear our
 	// own and never one owned by another component.
 	let notificationId: number | null = null;
@@ -114,6 +117,7 @@
 	let isContextMenuTrigger = false;
 
 	function handleLocationClick(location: GeocodingResult) {
+		cancelRouteLoad();
 		clearResults();
 		const lat = location.geometry.location.lat;
 		const lng = location.geometry.location.lng;
@@ -122,6 +126,7 @@
 	}
 
 	function handleStopClick(stop: Stop) {
+		cancelRouteLoad();
 		clearResults();
 
 		const markerOptions = {
@@ -182,7 +187,12 @@
 	}
 
 	async function handleRouteClick(route: Route) {
-		const loadToken = ++routeLoadToken;
+		// Supersede whatever load was already running: the token bump stops its
+		// awaits from touching the map, and the abort stops the request itself.
+		cancelRouteLoad();
+		const loadToken = routeLoadToken;
+		const abortController = new AbortController();
+		routeAbortController = abortController;
 		// Drop our prior retriable toast so a stale Retry for a previous route
 		// can't wipe markers/polylines after the user has moved on.
 		notifications.dismiss(notificationId);
@@ -193,7 +203,9 @@
 		clearVehicleMarkersMap();
 		clearResults();
 		try {
-			const response = await fetch(`/api/oba/stops-for-route/${route.id}`);
+			const response = await fetch(`/api/oba/stops-for-route/${route.id}`, {
+				signal: abortController.signal
+			});
 			if (loadToken !== routeLoadToken) return;
 
 			if (!response.ok) {
@@ -282,9 +294,16 @@
 
 			handleRouteSelected(routeData);
 		} catch (error) {
+			// An aborted load was replaced on purpose, so the action that replaced
+			// it owns the map and there is nothing to report or retry.
+			if (abortController.signal.aborted) return;
 			console.error('Error fetching route data:', error);
 			if (loadToken === routeLoadToken) {
 				notificationId = notifyRouteLoadFailed(() => handleRouteClick(route));
+			}
+		} finally {
+			if (routeAbortController === abortController) {
+				routeAbortController = null;
 			}
 		}
 	}
@@ -300,6 +319,18 @@
 		stops = results.stops;
 		location = results.location;
 		query = results.query;
+	}
+
+	/**
+	 * Cancels the route load in flight, if any. The token bump makes every await
+	 * in that load bail, and the abort stops the response from arriving at all.
+	 * Anything that takes the map over from a route calls this: a stop or
+	 * location pick, a tab switch, and unmount.
+	 */
+	function cancelRouteLoad() {
+		routeLoadToken += 1;
+		routeAbortController?.abort();
+		routeAbortController = null;
 	}
 
 	function clearResults() {
@@ -338,6 +369,9 @@
 
 	function handleTabSwitch() {
 		if (isContextMenuTrigger) return;
+
+		// Leaving the stops tab takes the map away from any route being loaded.
+		cancelRouteLoad();
 
 		if (activeTab === 'plan') {
 			window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
@@ -442,6 +476,7 @@
 	});
 
 	onDestroy(() => {
+		cancelRouteLoad();
 		notifications.dismiss(notificationId);
 		if (unsubscribeMapLoaded) {
 			unsubscribeMapLoaded();

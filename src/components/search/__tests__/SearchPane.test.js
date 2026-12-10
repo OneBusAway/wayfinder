@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { createMockStore } from '../../../tests/helpers/test-utils.js';
+import { notifyRouteLoadFailed } from '$lib/routeNotifications';
 import * as navigation from '$app/navigation';
 import SearchPane from '../SearchPane.svelte';
 
@@ -24,6 +25,11 @@ vi.mock('$lib/Insights', () => ({
 	default: {
 		reportSearchQuery: vi.fn()
 	}
+}));
+
+vi.mock('$lib/routeNotifications', () => ({
+	notifyRouteLoadFailed: vi.fn(() => 1),
+	notifyPartialRouteShape: vi.fn(() => 2)
 }));
 
 vi.mock('$lib/vehicleUtils', () => ({
@@ -672,6 +678,115 @@ describe('SearchPane', () => {
 			mockProps.clearTripItineraries.mockClear();
 			openStopsHandler();
 			expect(mockProps.clearTripItineraries).toHaveBeenCalledOnce();
+		});
+	});
+
+	describe('Superseded route loads', () => {
+		/**
+		 * Searches for one route and starts its load without settling the request,
+		 * the way a slow stops-for-route response leaves it. Returns the signal the
+		 * load handed to fetch, a resolver for the response, and a function that
+		 * settles it as a real fetch would: rejected with an AbortError once the
+		 * signal aborts.
+		 */
+		async function startRouteLoad(user) {
+			let routeSignal;
+			let settle;
+			global.fetch = vi
+				.fn()
+				.mockResolvedValueOnce({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							routes: [
+								{ id: 'route-44', nullSafeShortName: '44', description: 'Express', type: 3 }
+							],
+							query: 'Route 44'
+						})
+				})
+				.mockImplementationOnce((_url, options) => {
+					routeSignal = options?.signal;
+					return new Promise((resolve, reject) => {
+						settle = { resolve, reject };
+						options?.signal?.addEventListener('abort', () => {
+							const error = new Error('The operation was aborted.');
+							error.name = 'AbortError';
+							reject(error);
+						});
+					});
+				});
+
+			const view = render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'Route 44');
+			await user.click(screen.getByRole('button', { name: /search/i }));
+			await user.click(await screen.findByRole('button', { name: /route 44/i }));
+
+			return { routeSignal, settle, view };
+		}
+
+		const routeBody = {
+			data: {
+				entry: { polylines: [{ points: 'abc' }], stopGroupings: [] },
+				references: {
+					stops: [{ id: 'stop-1', name: 'Stop 1', lat: 47.6, lon: -122.3 }],
+					routes: [{ id: 'route-44' }]
+				}
+			}
+		};
+
+		test('switching tabs aborts the route load in flight and reports nothing', async () => {
+			const user = userEvent.setup();
+			const { routeSignal } = await startRouteLoad(user);
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.mocked(notifyRouteLoadFailed).mockClear();
+			expect(routeSignal.aborted).toBe(false);
+
+			await user.click(screen.getByRole('tab', { name: 'Plan Trip' }));
+			await user.click(screen.getByRole('tab', { name: 'Stops & Stations' }));
+
+			expect(routeSignal.aborted).toBe(true);
+			// The request rejects with an AbortError; a cancelled load is not a
+			// failure the user should see a retry toast for.
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			expect(notifyRouteLoadFailed).not.toHaveBeenCalled();
+			expect(consoleSpy).not.toHaveBeenCalled();
+			consoleSpy.mockRestore();
+		});
+
+		test('unmounting the pane aborts the route load in flight', async () => {
+			const user = userEvent.setup();
+			const { routeSignal, settle, view } = await startRouteLoad(user);
+			const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.mocked(notifyRouteLoadFailed).mockClear();
+
+			view.unmount();
+
+			expect(routeSignal.aborted).toBe(true);
+			await Promise.resolve();
+			expect(settle.reject).toEqual(expect.any(Function));
+			expect(notifyRouteLoadFailed).not.toHaveBeenCalled();
+			expect(consoleSpy).not.toHaveBeenCalled();
+			consoleSpy.mockRestore();
+		});
+
+		test('a superseded load whose response still arrives leaves the map alone', async () => {
+			const user = userEvent.setup();
+			const { settle } = await startRouteLoad(user);
+
+			await user.click(screen.getByRole('tab', { name: 'Plan Trip' }));
+			await user.click(screen.getByRole('tab', { name: 'Stops & Stations' }));
+
+			mockMapProvider.createPolyline.mockClear();
+			mockMapProvider.addStopRouteMarker.mockClear();
+			mockProps.handleRouteSelected.mockClear();
+
+			// A response that ignores the abort: only the token guard can stop it.
+			settle.resolve({ ok: true, json: () => Promise.resolve(routeBody) });
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			expect(mockMapProvider.createPolyline).not.toHaveBeenCalled();
+			expect(mockMapProvider.addStopRouteMarker).not.toHaveBeenCalled();
+			expect(mockProps.handleRouteSelected).not.toHaveBeenCalled();
 		});
 	});
 });
