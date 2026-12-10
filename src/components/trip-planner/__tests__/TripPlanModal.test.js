@@ -39,6 +39,94 @@ function makeMapProvider() {
 	};
 }
 
+describe('TripPlanModal leg expansion', () => {
+	const showSteps = 'trip-planner.show_steps';
+	const hideSteps = 'trip-planner.hide_steps';
+	const stops = 'trip_details.collapsed_stops';
+
+	function makeResults() {
+		return [
+			makeItinerary(
+				[
+					makeLeg({ mode: 'WALK', steps: [{ streetName: 'Pine Street' }] }),
+					makeLeg({ intermediateStops: [{ name: 'Pine Station' }] })
+				],
+				600
+			),
+			makeItinerary(
+				[
+					makeLeg({ intermediateStops: [{ name: 'Oak Station' }] }),
+					makeLeg({ mode: 'WALK', steps: [{ streetName: 'Oak Street' }] })
+				],
+				900
+			)
+		];
+	}
+
+	function expectCollapsed() {
+		expect(screen.getByRole('button', { name: showSteps })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: stops, expanded: false })).toBeInTheDocument();
+	}
+
+	async function expandLegs(user) {
+		await user.click(screen.getByRole('button', { name: showSteps }));
+		expect(screen.getByRole('button', { name: hideSteps })).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: stops, expanded: false }));
+		expect(screen.getByRole('button', { name: stops, expanded: true })).toBeInTheDocument();
+	}
+
+	it('collapses both leg types on tab changes and keeps them open on the active tab', async () => {
+		const user = userEvent.setup();
+		render(TripPlanModal, {
+			props: { mapProvider: makeMapProvider(), itineraries: makeResults(), closePane: vi.fn() }
+		});
+		const firstTab = screen.getByRole('button', { name: /^10 time\.min/ });
+		const secondTab = screen.getByRole('button', { name: /^15 time\.min/ });
+
+		expectCollapsed();
+		await expandLegs(user);
+		await user.click(firstTab);
+		expect(screen.getByRole('button', { name: hideSteps })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: stops, expanded: true })).toBeInTheDocument();
+
+		await user.click(secondTab);
+		expectCollapsed();
+		await expandLegs(user);
+		await user.click(firstTab);
+		expectCollapsed();
+	});
+
+	it.each([false, true])(
+		'collapses legs on new results in the mounted mobile sheet (clear first: %s)',
+		async (clearFirst) => {
+			const user = userEvent.setup();
+			const { rerender } = render(TripPlanModal, {
+				props: {
+					mapProvider: makeMapProvider(),
+					itineraries: makeResults(),
+					closePane: vi.fn(),
+					showForm: true,
+					handleTripPlan: vi.fn(),
+					clearTripItineraries: vi.fn()
+				}
+			});
+			await user.click(screen.getByRole('button', { name: /^15 time\.min/ }));
+			await expandLegs(user);
+
+			if (clearFirst) {
+				await rerender({ itineraries: [], tripPlanAttempted: true });
+				expect(screen.getByText('trip-planner.no_itineraries_found')).toBeInTheDocument();
+			}
+
+			await rerender({ itineraries: makeResults() });
+			expect(screen.getByRole('button', { name: /^10 time\.min/ })).toHaveClass(
+				'itinerary-tab--active'
+			);
+			expectCollapsed();
+		}
+	);
+});
+
 describe('TripPlanModal map fit', () => {
 	let mapProvider;
 

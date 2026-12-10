@@ -68,6 +68,9 @@
 	}
 
 	function setActiveTab(index: number) {
+		if (index !== activeTab) {
+			expandedSteps = {};
+		}
 		activeTab = index;
 		drawRoute();
 	}
@@ -225,6 +228,7 @@
 
 	$effect(() => {
 		if (itineraries === prevItinerariesRef) return;
+		expandedSteps = {};
 
 		if (itineraries?.length > 0) {
 			prevItinerariesRef = itineraries;
