@@ -777,7 +777,7 @@ describe('serverCache', () => {
 		});
 
 		it("concurrent cold-start callers share the first caller's deadline", async () => {
-			vi.useFakeTimers();
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 			mockAgenciesWithCoverageList.mockImplementation(() => new Promise(() => {}));
 

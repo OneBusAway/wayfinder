@@ -148,7 +148,7 @@ async function waitForInFlightFetch() {
 	try {
 		await withTimeout(
 			initializationPromise,
-			Math.max(0, fetchDeadline - Date.now()),
+			Math.max(0, fetchDeadline - performance.now()),
 			'OBA routes fetch'
 		);
 	} catch {
@@ -211,7 +211,7 @@ export async function preloadRoutesData(forceRefresh = false) {
 	// Start a new refresh
 	cacheState = 'loading';
 	timedOut = false;
-	fetchDeadline = now + FETCH_TIMEOUT;
+	fetchDeadline = performance.now() + FETCH_TIMEOUT;
 	initializationPromise = fetchRoutesData()
 		.then((result) => {
 			// OBA answering with no routes while we hold some is an outage, not real data
