@@ -49,7 +49,7 @@ let cacheTimestamp = null;
 /** @type {CacheState} */
 let cacheState = 'uninitialized';
 
-/** @type {Promise<Route[] | null> | null} */
+/** @type {Promise<void> | null} */
 let initializationPromise = null;
 
 /** @type {boolean} */
@@ -58,14 +58,18 @@ let timedOut = false;
 // Cache TTL: 1 hour
 const CACHE_TTL = 3600000;
 
-// Maximum wait for OBA during cold start before unblocking requests
+// Maximum wait for OBA before unblocking requests. Every caller waiting on the
+// same fetch shares one deadline, so none waits longer than this.
 const FETCH_TIMEOUT = 15_000;
 
-// After a cold-start timeout, minimum gap before retrying
+// After a failed or timed-out fetch, minimum gap before trying again
 const ERROR_RETRY_DELAY = 30_000;
 
 /** @type {number | null} */
 let lastErrorTime = null;
+
+/** When the in-flight fetch's waiting callers give up (ms since epoch) */
+let fetchDeadline = 0;
 
 /**
  * Races a promise against a timeout. The timeout timer is always cleared
@@ -85,8 +89,10 @@ function withTimeout(promise, ms, label) {
 }
 
 /**
- * Fetches routes data from the OBA API
- * @returns {Promise<Route[] | null>}
+ * Fetches agencies and their routes from the OBA API. Nothing is cached here:
+ * the caller decides whether the result is good enough to replace the cache.
+ * @returns {Promise<{ agencies: Agency[], bounds: Bounds, routes: Route[] } | null>}
+ *   null if any request failed
  */
 async function fetchRoutesData() {
 	try {
@@ -107,9 +113,6 @@ async function fetchRoutesData() {
 			);
 		}
 
-		agenciesCache = agencies;
-		boundsCache = calculateBoundsFromAgencies(agencies);
-
 		const routesPromises = agencies.map(async (agency) => {
 			const routesResponse = await oba.routesForAgency.list(agency.agencyId);
 			const routes = routesResponse.data.list;
@@ -125,7 +128,7 @@ async function fetchRoutesData() {
 		});
 
 		const routes = await Promise.all(routesPromises);
-		return routes.flat();
+		return { agencies, bounds: calculateBoundsFromAgencies(agencies), routes: routes.flat() };
 	} catch (error) {
 		console.error('Error fetching routes:', {
 			error: error.message,
@@ -137,15 +140,46 @@ async function fetchRoutesData() {
 }
 
 /**
+ * Waits for the in-flight fetch until its shared deadline. The fetch itself
+ * keeps running after a timeout and fills the cache when it finishes.
+ * @returns {Promise<void>}
+ */
+async function waitForInFlightFetch() {
+	try {
+		await withTimeout(
+			initializationPromise,
+			Math.max(0, fetchDeadline - Date.now()),
+			'OBA routes fetch'
+		);
+	} catch {
+		// Only the timeout can reject: a failed fetch resolves to null.
+		// The first caller to give up records it; the rest stay quiet.
+		if (!timedOut) {
+			console.warn(
+				`[serverCache] Routes fetch still running after ${FETCH_TIMEOUT}ms — not waiting for it`
+			);
+			cacheState = 'error';
+			lastErrorTime = Date.now();
+			timedOut = true;
+		}
+	}
+}
+
+/**
  * Preloads routes data into cache with TTL support.
  *
  * Stale-while-revalidate: when cached data exists but is past TTL, a background
  * refresh is kicked off and the caller returns immediately so HTTP requests are
- * not blocked. On a cold start (no data at all) the caller waits up to
- * FETCH_TIMEOUT milliseconds before proceeding without data, preventing an
+ * not blocked. On a cold start (no data at all) or a forced refresh, callers
+ * wait for the fetch until FETCH_TIMEOUT after it started, preventing an
  * indefinitely-hanging handle hook when the OBA server is slow or unavailable.
  *
- * @param {boolean} [forceRefresh=false] - Force refresh even if cache is valid
+ * A failed refresh, or one that returns no routes when routes are cached, keeps
+ * the cached data. After a failure, refreshes pause for ERROR_RETRY_DELAY and
+ * any stale data is served meanwhile.
+ *
+ * @param {boolean} [forceRefresh=false] - Refresh even if the cache is valid or
+ *   within the error cooldown
  * @returns {Promise<void>}
  */
 export async function preloadRoutesData(forceRefresh = false) {
@@ -158,8 +192,7 @@ export async function preloadRoutesData(forceRefresh = false) {
 	}
 
 	// Error cooldown: after a failed fetch don't immediately hammer OBA again.
-	// Stale data (kept on a failed refresh) is served meanwhile.
-	if (lastErrorTime !== null && now - lastErrorTime < ERROR_RETRY_DELAY) {
+	if (!forceRefresh && lastErrorTime !== null && now - lastErrorTime < ERROR_RETRY_DELAY) {
 		console.debug('[serverCache] Within error cooldown — skipping refresh');
 		return;
 	}
@@ -170,68 +203,58 @@ export async function preloadRoutesData(forceRefresh = false) {
 		if (timedOut || (routesCache && !forceRefresh)) {
 			return;
 		}
-		// Cold start or forced refresh: wait for the in-flight fetch, capped like
-		// the caller that started it so no request blocks on a slow OBA.
-		await withTimeout(initializationPromise, FETCH_TIMEOUT, 'OBA routes fetch').catch(() => {});
+		// Cold start or forced refresh: wait, but no longer than the caller that started it
+		await waitForInFlightFetch();
 		return;
 	}
 
 	// Start a new refresh
 	cacheState = 'loading';
 	timedOut = false;
-	const promise = fetchRoutesData()
-		.then((routes) => {
-			if (routes) {
-				routesCache = routes;
+	fetchDeadline = now + FETCH_TIMEOUT;
+	initializationPromise = fetchRoutesData()
+		.then((result) => {
+			// OBA answering with no routes while we hold some is an outage, not real data
+			const emptyRefresh = result?.routes.length === 0 && routesCache?.length > 0;
+			if (result && !emptyRefresh) {
+				routesCache = result.routes;
+				agenciesCache = result.agencies;
+				boundsCache = result.bounds;
 				cacheTimestamp = Date.now();
 				cacheState = 'loaded';
 				lastErrorTime = null;
 			} else {
-				// Keep any stale routes: a failed refresh shouldn't take them away.
+				if (emptyRefresh) {
+					console.warn(
+						`[serverCache] Refresh returned no routes — keeping ${routesCache.length} cached routes`
+					);
+				}
+				// Keep any cached data: a failed refresh shouldn't take it away.
 				cacheState = 'error';
 				lastErrorTime = Date.now();
 			}
-
-			return routes;
 		})
 		.catch((error) => {
 			console.error('Error in preloadRoutesData:', error);
 			cacheState = 'error';
-			return null;
+			lastErrorTime = Date.now();
 		})
 		.finally(() => {
 			initializationPromise = null;
 			timedOut = false;
 		});
 
-	initializationPromise = promise;
-
 	// Stale-while-revalidate: background refresh started, return immediately
 	if (routesCache && !forceRefresh) {
 		return;
 	}
 
-	// Cold start: wait for initial data, but cap the wait so the handle hook
-	// cannot block all requests indefinitely when OBA is slow or unreachable.
-	try {
-		await withTimeout(promise, FETCH_TIMEOUT, 'OBA routes fetch');
-	} catch (err) {
-		if (err.message?.includes('timed out')) {
-			console.warn(
-				'[serverCache] Routes fetch timed out — requests will proceed without cached data'
-			);
-		} else {
-			console.error('[serverCache] Routes fetch failed during cold start:', err);
-		}
-
-		cacheState = 'error';
-		lastErrorTime = Date.now();
-		timedOut = true;
-		// Do NOT clear initializationPromise — the in-flight fetch continues in the
-		// background. Subsequent callers see timedOut=true and return immediately,
-		// preventing a second parallel fetch. When the background fetch eventually
-		// resolves it will populate the cache and reset timedOut via .finally().
-	}
+	// Cold start or forced refresh: wait for the data, capped so the handle hook
+	// cannot block all requests when OBA is slow or unreachable. On timeout,
+	// initializationPromise is kept: later callers see timedOut and return
+	// immediately instead of starting a second fetch, and .finally() resets
+	// both once the background fetch settles.
+	await waitForInFlightFetch();
 }
 
 /**
@@ -287,4 +310,5 @@ export function clearCache() {
 	initializationPromise = null;
 	lastErrorTime = null;
 	timedOut = false;
+	fetchDeadline = 0;
 }

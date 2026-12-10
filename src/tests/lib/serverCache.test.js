@@ -201,9 +201,8 @@ describe('serverCache', () => {
 		it('should handle API errors gracefully', async () => {
 			mockAgenciesWithCoverageList.mockRejectedValue(new Error('API Error'));
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
-				'$lib/serverCache.js'
-			);
+			const { preloadRoutesData, getRoutesCache, getCacheState } =
+				await import('$lib/serverCache.js');
 
 			// Should not throw
 			await expect(preloadRoutesData()).resolves.not.toThrow();
@@ -469,9 +468,8 @@ describe('serverCache', () => {
 			// Never-resolving fetch simulates a hung OBA server
 			mockAgenciesWithCoverageList.mockImplementation(() => new Promise(() => {}));
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
-				'$lib/serverCache.js'
-			);
+			const { preloadRoutesData, getRoutesCache, getCacheState } =
+				await import('$lib/serverCache.js');
 
 			const preloadPromise = preloadRoutesData();
 			// Fire the 15-second timeout
@@ -536,9 +534,8 @@ describe('serverCache', () => {
 		it('stale-while-revalidate: returns immediately with stale data while background refresh runs', async () => {
 			vi.useFakeTimers();
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
-				'$lib/serverCache.js'
-			);
+			const { preloadRoutesData, getRoutesCache, getCacheState } =
+				await import('$lib/serverCache.js');
 
 			// Populate cache with a successful fetch
 			await preloadRoutesData();
@@ -572,9 +569,8 @@ describe('serverCache', () => {
 					})
 			);
 
-			const { preloadRoutesData, getCacheState, getRoutesCache } = await import(
-				'$lib/serverCache.js'
-			);
+			const { preloadRoutesData, getCacheState, getRoutesCache } =
+				await import('$lib/serverCache.js');
 
 			const preloadPromise = preloadRoutesData();
 			// Fire the 15-second cold-start timeout
@@ -669,20 +665,25 @@ describe('serverCache', () => {
 			consoleErrorSpy.mockRestore();
 			vi.useRealTimers();
 		});
-		it('failed background refresh keeps the stale routes and waits out the cooldown', async () => {
+		it('failed background refresh keeps the stale data and waits out the cooldown', async () => {
 			vi.useFakeTimers();
 			const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			const { preloadRoutesData, getRoutesCache } = await import('$lib/serverCache.js');
+			const { preloadRoutesData, getRoutesCache, getAgenciesCache, getBoundsCache } =
+				await import('$lib/serverCache.js');
 			await preloadRoutesData();
 			const staleRoutes = getRoutesCache();
+			const staleAgencies = getAgenciesCache();
+			const staleBounds = getBoundsCache();
 
 			vi.advanceTimersByTime(3_600_001);
 			mockAgenciesWithCoverageList.mockRejectedValue(new Error('OBA down'));
 			await preloadRoutesData();
 			await vi.advanceTimersByTimeAsync(0);
 
-			expect(getRoutesCache()).toEqual(staleRoutes);
+			expect(getRoutesCache()).toBe(staleRoutes);
+			expect(getAgenciesCache()).toBe(staleAgencies);
+			expect(getBoundsCache()).toBe(staleBounds);
 
 			// Within the cooldown: no new refresh, even though the data is still stale
 			await preloadRoutesData();
@@ -691,33 +692,112 @@ describe('serverCache', () => {
 			// After the cooldown: retries in the background
 			vi.advanceTimersByTime(30_001);
 			await preloadRoutesData();
+			await vi.advanceTimersByTimeAsync(0);
 			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(3);
+			expect(getRoutesCache()).toBe(staleRoutes);
 
 			errorSpy.mockRestore();
 			vi.useRealTimers();
 		});
 
-		it('concurrent cold-start callers are capped at FETCH_TIMEOUT too', async () => {
+		it('refresh that returns no routes keeps the stale data and waits out the cooldown', async () => {
+			vi.useFakeTimers();
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+			const { preloadRoutesData, getRoutesCache, getAgenciesCache, getBoundsCache, getCacheState } =
+				await import('$lib/serverCache.js');
+			await preloadRoutesData();
+			const staleRoutes = getRoutesCache();
+			const staleAgencies = getAgenciesCache();
+			const staleBounds = getBoundsCache();
+
+			vi.advanceTimersByTime(3_600_001);
+			mockAgenciesWithCoverageList.mockResolvedValue({ data: { list: [] } });
+			await preloadRoutesData();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(getRoutesCache()).toBe(staleRoutes);
+			expect(getAgenciesCache()).toBe(staleAgencies);
+			expect(getBoundsCache()).toBe(staleBounds);
+			expect(getCacheState()).toBe('error');
+			expect(warnSpy).toHaveBeenCalledWith(
+				'[serverCache] Refresh returned no routes — keeping 3 cached routes'
+			);
+
+			await preloadRoutesData();
+			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(2);
+
+			warnSpy.mockRestore();
+			vi.useRealTimers();
+		});
+
+		it('refresh that returns no routes is accepted when the cache is already empty', async () => {
+			vi.useFakeTimers();
+			mockAgenciesWithCoverageList.mockResolvedValue({ data: { list: [] } });
+
+			const { preloadRoutesData, getRoutesCache, getCacheState } =
+				await import('$lib/serverCache.js');
+			await preloadRoutesData();
+			const emptyRoutes = getRoutesCache();
+			expect(emptyRoutes).toEqual([]);
+
+			vi.advanceTimersByTime(3_600_001);
+			await preloadRoutesData();
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(getRoutesCache()).not.toBe(emptyRoutes);
+			expect(getCacheState()).toBe('loaded');
+
+			vi.useRealTimers();
+		});
+
+		it('forceRefresh bypasses the error cooldown', async () => {
+			const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+			mockAgenciesWithCoverageList.mockRejectedValueOnce(new Error('OBA down'));
+
+			const { preloadRoutesData, getRoutesCache, getCacheState } =
+				await import('$lib/serverCache.js');
+			await preloadRoutesData();
+			expect(getCacheState()).toBe('error');
+
+			await preloadRoutesData(true);
+
+			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(2);
+			expect(getCacheState()).toBe('loaded');
+			expect(getRoutesCache()).toHaveLength(3);
+
+			errorSpy.mockRestore();
+		});
+
+		it("concurrent cold-start callers share the first caller's deadline", async () => {
 			vi.useFakeTimers();
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 			mockAgenciesWithCoverageList.mockImplementation(() => new Promise(() => {}));
 
-			const { preloadRoutesData } = await import('$lib/serverCache.js');
+			const { preloadRoutesData, getCacheState } = await import('$lib/serverCache.js');
 
-			const first = preloadRoutesData();
-			await vi.advanceTimersByTimeAsync(1_000);
+			let firstDone = false;
+			const first = preloadRoutesData().then(() => (firstDone = true));
+			await vi.advanceTimersByTimeAsync(14_000);
 
+			// Joins 1s before the deadline: waits 1s, not a fresh 15s
 			let secondDone = false;
 			const second = preloadRoutesData().then(() => (secondDone = true));
 
-			await vi.advanceTimersByTimeAsync(14_999);
+			await vi.advanceTimersByTimeAsync(999);
+			expect(firstDone).toBe(false);
 			expect(secondDone).toBe(false);
 
 			await vi.advanceTimersByTimeAsync(1);
 			await first;
 			await second;
 			expect(secondDone).toBe(true);
+			expect(getCacheState()).toBe('error');
 			expect(mockAgenciesWithCoverageList).toHaveBeenCalledTimes(1);
+			expect(warnSpy).toHaveBeenCalledTimes(1);
+			expect(warnSpy).toHaveBeenCalledWith(
+				'[serverCache] Routes fetch still running after 15000ms — not waiting for it'
+			);
 
 			warnSpy.mockRestore();
 			vi.useRealTimers();
