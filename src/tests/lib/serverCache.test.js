@@ -201,8 +201,9 @@ describe('serverCache', () => {
 		it('should handle API errors gracefully', async () => {
 			mockAgenciesWithCoverageList.mockRejectedValue(new Error('API Error'));
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } =
-				await import('$lib/serverCache.js');
+			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
+				'$lib/serverCache.js'
+			);
 
 			// Should not throw
 			await expect(preloadRoutesData()).resolves.not.toThrow();
@@ -468,8 +469,9 @@ describe('serverCache', () => {
 			// Never-resolving fetch simulates a hung OBA server
 			mockAgenciesWithCoverageList.mockImplementation(() => new Promise(() => {}));
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } =
-				await import('$lib/serverCache.js');
+			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
+				'$lib/serverCache.js'
+			);
 
 			const preloadPromise = preloadRoutesData();
 			// Fire the 15-second timeout
@@ -534,8 +536,9 @@ describe('serverCache', () => {
 		it('stale-while-revalidate: returns immediately with stale data while background refresh runs', async () => {
 			vi.useFakeTimers();
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } =
-				await import('$lib/serverCache.js');
+			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
+				'$lib/serverCache.js'
+			);
 
 			// Populate cache with a successful fetch
 			await preloadRoutesData();
@@ -569,8 +572,9 @@ describe('serverCache', () => {
 					})
 			);
 
-			const { preloadRoutesData, getCacheState, getRoutesCache } =
-				await import('$lib/serverCache.js');
+			const { preloadRoutesData, getCacheState, getRoutesCache } = await import(
+				'$lib/serverCache.js'
+			);
 
 			const preloadPromise = preloadRoutesData();
 			// Fire the 15-second cold-start timeout
@@ -669,8 +673,9 @@ describe('serverCache', () => {
 			vi.useFakeTimers();
 			const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			const { preloadRoutesData, getRoutesCache, getAgenciesCache, getBoundsCache } =
-				await import('$lib/serverCache.js');
+			const { preloadRoutesData, getRoutesCache, getAgenciesCache, getBoundsCache } = await import(
+				'$lib/serverCache.js'
+			);
 			await preloadRoutesData();
 			const staleRoutes = getRoutesCache();
 			const staleAgencies = getAgenciesCache();
@@ -735,8 +740,9 @@ describe('serverCache', () => {
 			vi.useFakeTimers();
 			mockAgenciesWithCoverageList.mockResolvedValue({ data: { list: [] } });
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } =
-				await import('$lib/serverCache.js');
+			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
+				'$lib/serverCache.js'
+			);
 			await preloadRoutesData();
 			const emptyRoutes = getRoutesCache();
 			expect(emptyRoutes).toEqual([]);
@@ -755,8 +761,9 @@ describe('serverCache', () => {
 			const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 			mockAgenciesWithCoverageList.mockRejectedValueOnce(new Error('OBA down'));
 
-			const { preloadRoutesData, getRoutesCache, getCacheState } =
-				await import('$lib/serverCache.js');
+			const { preloadRoutesData, getRoutesCache, getCacheState } = await import(
+				'$lib/serverCache.js'
+			);
 			await preloadRoutesData();
 			expect(getCacheState()).toBe('error');
 
