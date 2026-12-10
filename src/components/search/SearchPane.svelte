@@ -325,7 +325,7 @@
 	 * Cancels the route load in flight, if any. The token bump makes every await
 	 * in that load bail, and the abort stops the response from arriving at all.
 	 * Anything that takes the map over from a route calls this: a stop or
-	 * location pick, a tab switch, and unmount.
+	 * location pick, entering or leaving a tab, Clear results, and unmount.
 	 */
 	function cancelRouteLoad() {
 		routeLoadToken += 1;
@@ -348,6 +348,16 @@
 		currentIntervalId = null;
 	}
 
+	/**
+	 * Clear results takes the map back from a route being loaded, so the load is
+	 * cancelled first. This stays out of clearResults: handleRouteClick calls
+	 * that right after starting its own load.
+	 */
+	function handleClearResults() {
+		cancelRouteLoad();
+		clearResults();
+	}
+
 	function handlePlanTripTabClick() {
 		const event = new CustomEvent('planTripTabClicked');
 		window.dispatchEvent(event);
@@ -356,6 +366,10 @@
 	function handleTabChange(value: string) {
 		switch (value) {
 			case 'plan':
+				// Entering Plan takes the map over just as leaving it does: a route
+				// load still in flight must not draw, poll or open the route modal
+				// behind the trip plan.
+				cancelRouteLoad();
 				handlePlanTripTabClick();
 				break;
 			case 'stops':
@@ -399,6 +413,9 @@
 	async function handleContextMenuTripPlan(
 		e: CustomEvent<{ lat: number; lng: number; type: 'from' | 'to' }>
 	) {
+		// The context menu opens Plan without going through the tab handler, so
+		// the route load in flight is cancelled here too.
+		cancelRouteLoad();
 		isContextMenuTrigger = true;
 		activeTab = 'plan';
 		try {
@@ -534,7 +551,7 @@
 			{#if query}
 				<p class="py-2 text-sm text-gray-700 dark:text-gray-400">
 					{$t('search.results_for')} "{query}".
-					<Button class="h-auto p-0" onclick={clearResults} variant="link">
+					<Button class="h-auto p-0" onclick={handleClearResults} variant="link">
 						{$t('search.clear_results')}
 					</Button>
 				</p>
