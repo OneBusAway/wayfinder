@@ -277,12 +277,7 @@
 			// null/false while currentModal stays ROUTE, leaving RouteModal rendering with
 			// a null route. A normal stop close leaves currentModal null.
 			if (currentModal !== Modal.ROUTE) {
-				provider.clearVehicleMarkers();
-				// clearVehicleMarkers only detaches the markers from the map. The module
-				// -level vehicleMarkersMap still holds them, so the next selection would
-				// find stale entries via .has() and update detached markers that never
-				// render. RouteMap's onDestroy already pairs these two calls.
-				clearVehicleMarkersMap();
+				clearVehicleOverlays(provider);
 				// closePane() short-circuits for the stop case (pushState + return), and the
 				// accordion never fires its collapse callback because StopPane is destroyed
 				// rather than collapsed. So if the rider had a row expanded, these three are
@@ -300,6 +295,17 @@
 		mapWasReady = true;
 	});
 
+	/**
+	 * Detach vehicle markers from the map and reset the module-level tracking map
+	 * so subsequent selections add fresh markers instead of updating detached ones
+	 * (RouteMap's onDestroy already pairs these two calls).
+	 * @param {Object} provider
+	 */
+	function clearVehicleOverlays(provider) {
+		provider.clearVehicleMarkers();
+		clearVehicleMarkersMap();
+	}
+
 	// Tear down the map overlays a route or trip left behind only when one was
 	// active, but always clear currentModal (including ALL_ROUTES / TRIP_PLANNER,
 	// which draw no overlays) so no modal reappears when the sheet that superseded
@@ -313,7 +319,7 @@
 		) {
 			provider.clearAllPolylines();
 			provider.removeStopMarkers();
-			provider.clearVehicleMarkers();
+			clearVehicleOverlays(provider);
 			if (currentIntervalId) {
 				clearInterval(currentIntervalId);
 				currentIntervalId = null;
@@ -381,7 +387,7 @@
 			mapProvider.clearAllPolylines();
 			mapProvider.removeStopMarkers();
 			mapProvider.cleanupInfoWindow();
-			mapProvider.clearVehicleMarkers();
+			clearVehicleOverlays(mapProvider);
 			clearInterval(currentIntervalId);
 			currentIntervalId = null;
 		}
