@@ -129,6 +129,19 @@ describe('getValidStopSurvey', () => {
 		const result = getValidStopSurvey(surveys, stop);
 		expect(result).toBeNull();
 	});
+
+	it('should match on either visible_stop_list or visible_route_list when both are set', () => {
+		const survey = {
+			id: 1,
+			show_on_stops: true,
+			visible_stop_list: ['1_A'],
+			visible_route_list: ['1_44']
+		};
+
+		expect(getValidStopSurvey([survey], { id: '1_A', routeIds: [] })).toEqual(survey);
+		expect(getValidStopSurvey([survey], { id: '1_B', routeIds: ['1_44'] })).toEqual(survey);
+		expect(getValidStopSurvey([survey], { id: '1_C', routeIds: ['1_99'] })).toBeNull();
+	});
 });
 
 describe('getShowSurveyOnAllStops', () => {
@@ -140,6 +153,26 @@ describe('getShowSurveyOnAllStops', () => {
 
 		const result = getShowSurveyOnAllStops(surveys);
 		expect(result).toEqual(surveys[0]);
+	});
+
+	it('should treat empty visible_stop_list and visible_route_list arrays as unrestricted', () => {
+		const allStopsSurvey = {
+			id: 1,
+			show_on_stops: true,
+			visible_stop_list: [],
+			visible_route_list: []
+		};
+
+		expect(getShowSurveyOnAllStops([allStopsSurvey])).toEqual(allStopsSurvey);
+	});
+
+	it('should ignore surveys restricted by visible_route_list', () => {
+		const surveys = [
+			{ id: 1, show_on_stops: true, visible_stop_list: null, visible_route_list: ['1_44'] },
+			{ id: 2, show_on_stops: true, visible_stop_list: [], visible_route_list: ['1_55'] }
+		];
+
+		expect(getShowSurveyOnAllStops(surveys)).toBeNull();
 	});
 
 	it('should return null if no survey meets the criteria', () => {
@@ -429,5 +462,197 @@ describe('loadSurveys & malformed payload guards', () => {
 		expect(getShowSurveyOnAllStops(undefined)).toBeNull();
 		expect(getMapSurvey(null)).toBeNull();
 		expect(getPrioritySurvey(null, null)).toBeNull();
+	});
+});
+
+describe('loadSurveys targeting & prioritization', () => {
+	const mockSurveyFetch = (surveys) => {
+		vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+			new Response(JSON.stringify({ surveys }), { status: 200 })
+		);
+	};
+
+	beforeEach(() => {
+		surveyStore.set(null);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('does not show a stop-only one-time survey on the map view', async () => {
+		const stopOnlySurvey = {
+			id: 1,
+			show_on_stops: true,
+			show_on_map: false,
+			visible_stop_list: ['1_A'],
+			always_visible: false
+		};
+		const mapAlwaysVisibleSurvey = {
+			id: 2,
+			show_on_stops: false,
+			show_on_map: true,
+			always_visible: true
+		};
+
+		mockSurveyFetch([stopOnlySurvey]);
+		await loadSurveys(null, 'user-1');
+		expect(get(surveyStore)).toBeNull();
+
+		mockSurveyFetch([stopOnlySurvey, mapAlwaysVisibleSurvey]);
+		await loadSurveys(null, 'user-1');
+		expect(get(surveyStore)).toEqual(mapAlwaysVisibleSurvey);
+	});
+
+	it('does not show a stop-targeted one-time survey at an unrelated stop', async () => {
+		const stop1ASurvey = {
+			id: 1,
+			show_on_stops: true,
+			show_on_map: false,
+			visible_stop_list: ['1_A'],
+			always_visible: false
+		};
+
+		mockSurveyFetch([stop1ASurvey]);
+		await loadSurveys({ id: '1_B', routeIds: [] }, 'user-1');
+		expect(get(surveyStore)).toBeNull();
+	});
+
+	it('does not let a map-only one-time survey override a valid stop-targeted survey', async () => {
+		const mapOnlyOneTime = {
+			id: 1,
+			show_on_map: true,
+			show_on_stops: false,
+			always_visible: false
+		};
+		const stopTargetedAlwaysVisible = {
+			id: 2,
+			show_on_map: false,
+			show_on_stops: true,
+			visible_stop_list: ['1_A'],
+			always_visible: true
+		};
+
+		mockSurveyFetch([mapOnlyOneTime, stopTargetedAlwaysVisible]);
+		await loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+		expect(get(surveyStore)).toEqual(stopTargetedAlwaysVisible);
+	});
+
+	it('does not show a route-restricted survey on a stop that does not serve that route', async () => {
+		const route44Survey = {
+			id: 1,
+			show_on_stops: true,
+			show_on_map: false,
+			visible_stop_list: null,
+			visible_route_list: ['1_44'],
+			always_visible: false
+		};
+		const allStopsSurvey = {
+			id: 2,
+			show_on_stops: true,
+			show_on_map: false,
+			visible_stop_list: null,
+			visible_route_list: null,
+			always_visible: true
+		};
+
+		mockSurveyFetch([route44Survey]);
+		await loadSurveys({ id: '1_B', routeIds: ['1_99'] }, 'user-1');
+		expect(get(surveyStore)).toBeNull();
+
+		mockSurveyFetch([route44Survey, allStopsSurvey]);
+		await loadSurveys({ id: '1_B', routeIds: ['1_99'] }, 'user-1');
+		expect(get(surveyStore)).toEqual(allStopsSurvey);
+
+		mockSurveyFetch([route44Survey, allStopsSurvey]);
+		await loadSurveys({ id: '1_B', routeIds: ['1_44'] }, 'user-1');
+		expect(get(surveyStore)).toEqual(route44Survey);
+	});
+
+	it('keeps a survey setting both visible_stop_list and visible_route_list when stop matches the route', async () => {
+		const allStopsAlwaysVisible = {
+			id: 1,
+			show_on_stops: true,
+			visible_stop_list: null,
+			visible_route_list: null,
+			always_visible: true
+		};
+		const stopOrRouteSurvey = {
+			id: 2,
+			show_on_stops: true,
+			visible_stop_list: ['1_A'],
+			visible_route_list: ['1_44'],
+			always_visible: true
+		};
+
+		mockSurveyFetch([allStopsAlwaysVisible, stopOrRouteSurvey]);
+		await loadSurveys({ id: '1_B', routeIds: ['1_44'] }, 'user-1');
+		expect(get(surveyStore)).toEqual(stopOrRouteSurvey);
+	});
+
+	it('prioritizes a one-time survey over an always-visible survey within the same context', async () => {
+		const mapAlwaysVisible = {
+			id: 1,
+			show_on_map: true,
+			show_on_stops: false,
+			always_visible: true
+		};
+		const mapOneTime = {
+			id: 2,
+			show_on_map: true,
+			show_on_stops: false,
+			always_visible: false
+		};
+
+		mockSurveyFetch([mapAlwaysVisible, mapOneTime]);
+		await loadSurveys(null, 'user-1');
+		expect(get(surveyStore)).toEqual(mapOneTime);
+
+		const stopAlwaysVisible = {
+			id: 3,
+			show_on_stops: true,
+			visible_stop_list: ['1_A'],
+			always_visible: true
+		};
+		const allStopsOneTime = {
+			id: 4,
+			show_on_stops: true,
+			visible_stop_list: null,
+			visible_route_list: null,
+			always_visible: false
+		};
+		const stopOneTime = {
+			id: 5,
+			show_on_stops: true,
+			visible_stop_list: ['1_A'],
+			always_visible: false
+		};
+
+		mockSurveyFetch([stopAlwaysVisible, allStopsOneTime, stopOneTime]);
+		await loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+		expect(get(surveyStore)).toEqual(stopOneTime);
+
+		mockSurveyFetch([stopAlwaysVisible, allStopsOneTime]);
+		await loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+		expect(get(surveyStore)).toEqual(allStopsOneTime);
+	});
+
+	it('respects stop/map context when getPrioritySurvey is called directly with context', () => {
+		const mapOneTime = { id: 1, show_on_map: true, show_on_stops: false, always_visible: false };
+		const stopAlwaysVisible = {
+			id: 2,
+			show_on_map: false,
+			show_on_stops: true,
+			visible_stop_list: ['1_A'],
+			always_visible: true
+		};
+
+		expect(
+			getPrioritySurvey([mapOneTime, stopAlwaysVisible], stopAlwaysVisible, {
+				id: '1_A',
+				routeIds: []
+			})
+		).toEqual(stopAlwaysVisible);
+		expect(getPrioritySurvey([stopAlwaysVisible], null, null)).toBeNull();
 	});
 });
