@@ -52,10 +52,10 @@ describe('ItineraryTab', () => {
 		expect(arrowCount).toBe(1);
 	});
 
-	test('does not start with an arrow when the first mode has no icon', () => {
-		const { arrowCount, iconCount } = renderTab('AIRPLANE', 'WALK');
+	test('shows a generic icon for a mode it does not know', () => {
+		const { arrowCount, transitIcons } = renderTab('HOVERCRAFT', 'WALK');
 
-		expect(iconCount).toBe(1);
-		expect(arrowCount).toBe(0);
+		expect(transitIcons).toEqual(['route']);
+		expect(arrowCount).toBe(1);
 	});
 });

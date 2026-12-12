@@ -29,7 +29,10 @@ describe('LegDetails', () => {
 		['MONORAIL', 'train-subway'],
 		['CABLE_CAR', 'cable-car'],
 		['GONDOLA', 'cable-car'],
-		['FUNICULAR', 'cable-car']
+		['FUNICULAR', 'cable-car'],
+		['COACH', 'bus'],
+		['AIRPLANE', 'plane'],
+		['BICYCLE', 'bicycle']
 	])('shows the mode icon for a %s leg', (mode, iconName) => {
 		const badge = renderLeg(mode);
 
@@ -43,10 +46,22 @@ describe('LegDetails', () => {
 		expect(badge.querySelector('svg')).not.toHaveAttribute('data-icon');
 	});
 
-	test('leaves the badge empty for a mode it does not know', () => {
-		const badge = renderLeg('AIRPLANE');
+	test('shows a generic icon for a mode it does not know', () => {
+		const badge = renderLeg('HOVERCRAFT');
 
-		expect(badge.querySelector('svg')).not.toBeInTheDocument();
+		expect(badge.querySelector('svg')).toHaveAttribute('data-icon', 'route');
+	});
+
+	test.each([
+		['TROLLEYBUS', 'bg-green-100'],
+		['COACH', 'bg-green-100'],
+		['MONORAIL', 'bg-purple-100'],
+		['CABLE_CAR', 'bg-amber-100'],
+		['GONDOLA', 'bg-amber-100'],
+		['FUNICULAR', 'bg-amber-100'],
+		['AIRPLANE', 'bg-sky-100']
+	])('colours a %s leg', (mode, className) => {
+		expect(renderLeg(mode)).toHaveClass(className);
 	});
 
 	test('labels a route that has only a long name', () => {

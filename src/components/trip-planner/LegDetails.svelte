@@ -60,6 +60,8 @@
 					bgColor: 'bg-blue-100 dark:bg-blue-900/50'
 				};
 			case 'BUS':
+			case 'TROLLEYBUS':
+			case 'COACH':
 				return {
 					iconColor: 'text-brand-accent',
 					bgColor: 'bg-green-100 dark:bg-green-900/50'
@@ -77,6 +79,7 @@
 				};
 			case 'LIGHT_RAIL':
 			case 'SUBWAY':
+			case 'MONORAIL':
 				return {
 					iconColor: 'text-purple-600',
 					bgColor: 'bg-purple-100 dark:bg-purple-900/50'
@@ -85,6 +88,18 @@
 				return {
 					iconColor: 'text-orange-600',
 					bgColor: 'bg-orange-100 dark:bg-orange-900/50'
+				};
+			case 'CABLE_CAR':
+			case 'GONDOLA':
+			case 'FUNICULAR':
+				return {
+					iconColor: 'text-amber-600',
+					bgColor: 'bg-amber-100 dark:bg-amber-900/50'
+				};
+			case 'AIRPLANE':
+				return {
+					iconColor: 'text-sky-600',
+					bgColor: 'bg-sky-100 dark:bg-sky-900/50'
 				};
 			default:
 				return {
@@ -142,14 +157,12 @@
 		class="relative z-10 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full shadow-md ring-4 ring-white dark:ring-gray-900 {colorStyles.iconClass}"
 		style={colorStyles.iconStyle}
 	>
-		{#if modeIcon}
-			<!-- Lucide walking icon sizes by box; FA transit glyphs size by font-size. -->
-			<AppIcon
-				icon={modeIcon}
-				class="{colorStyles.iconColorClass} {isWalking ? 'h-5 w-5' : 'text-lg'}"
-				style={colorStyles.iconColor ? `color: ${colorStyles.iconColor}` : ''}
-			/>
-		{/if}
+		<!-- Lucide walking icon sizes by box; FA transit glyphs size by font-size. -->
+		<AppIcon
+			icon={modeIcon}
+			class="{colorStyles.iconColorClass} {isWalking ? 'h-5 w-5' : 'text-lg'}"
+			style={colorStyles.iconColor ? `color: ${colorStyles.iconColor}` : ''}
+		/>
 	</div>
 
 	<!-- Content -->
