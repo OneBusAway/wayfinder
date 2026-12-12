@@ -118,6 +118,7 @@ function makeFakeL(fakeMarker) {
 	return {
 		divIcon: vi.fn(() => ({})),
 		marker: vi.fn(() => fakeMarker),
+
 		Polyline: vi.fn(function FakePolyline(latlngs, options) {
 			this.options = options;
 			this.addTo = vi.fn().mockReturnThis();
@@ -125,6 +126,14 @@ function makeFakeL(fakeMarker) {
 			this.getLatLngs = vi.fn(() => latlngs);
 			this.getBounds = vi.fn(() => ({}));
 		}),
+
+		polyline: vi.fn((latlngs, options) => ({
+			latlngs,
+			options,
+			addTo: vi.fn().mockReturnThis(),
+			setLatLngs: vi.fn()
+		})),
+
 		Polygon: vi.fn(function FakePolygon(latlngs, options) {
 			this.latlngs = latlngs;
 			this.options = options;
@@ -133,8 +142,14 @@ function makeFakeL(fakeMarker) {
 			this.setStyle = vi.fn();
 			this.remove = vi.fn();
 		}),
+
 		DomEvent: { stopPropagation: vi.fn() },
-		polylineDecorator: vi.fn(() => ({ addTo: vi.fn().mockReturnThis(), remove: vi.fn() })),
+
+		polylineDecorator: vi.fn(() => ({
+			addTo: vi.fn().mockReturnThis(),
+			remove: vi.fn()
+		})),
+
 		Symbol: { arrowHead: vi.fn(() => ({})) }
 	};
 }
@@ -1144,5 +1159,65 @@ describe('polygons', () => {
 			{ a: [38.8, -77.1], b: [38.9, -77.0] },
 			expect.objectContaining({ padding: [40, 40] })
 		);
+	});
+});
+describe('user tracking polyline', () => {
+	let provider;
+	let removeLayer;
+
+	const firstSegment = [
+		{ lat: 47.6, lng: -122.3 },
+		{ lat: 47.61, lng: -122.31 }
+	];
+
+	const secondSegment = [
+		{ lat: 47.62, lng: -122.32 },
+		{ lat: 47.63, lng: -122.33 }
+	];
+
+	beforeEach(() => {
+		provider = new OpenStreetMapProvider(vi.fn());
+		provider.L = makeFakeL(makeFakeMarker());
+		removeLayer = vi.fn();
+		provider.map = { removeLayer };
+	});
+
+	test('creates a tracking polyline with independent segments', () => {
+		const line = provider.createUserTrackingPolyline([firstSegment, secondSegment]);
+
+		expect(provider.L.polyline).toHaveBeenCalledOnce();
+		expect(provider.L.polyline.mock.calls[0][0]).toEqual([
+			firstSegment.map(({ lat, lng }) => [lat, lng]),
+			secondSegment.map(({ lat, lng }) => [lat, lng])
+		]);
+		expect(line).toBe(provider.userTrackingPolyline);
+	});
+
+	test('updates existing tracking segments', () => {
+		const line = provider.createUserTrackingPolyline([firstSegment]);
+
+		const updatedFirstSegment = [...firstSegment, { lat: 47.64, lng: -122.34 }];
+
+		provider.updateUserTrackingPolyline([updatedFirstSegment, secondSegment]);
+
+		expect(line.setLatLngs).toHaveBeenCalledWith([
+			updatedFirstSegment.map(({ lat, lng }) => [lat, lng]),
+			secondSegment.map(({ lat, lng }) => [lat, lng])
+		]);
+		expect(provider.L.polyline).toHaveBeenCalledOnce();
+	});
+
+	test('removes the tracking polyline', () => {
+		const line = provider.createUserTrackingPolyline([firstSegment]);
+
+		provider.removeUserTrackingPolyline();
+
+		expect(removeLayer).toHaveBeenCalledWith(line);
+		expect(provider.userTrackingPolyline).toBeNull();
+	});
+
+	test('rejects segments with fewer than two points', () => {
+		expect(provider.createUserTrackingPolyline([[firstSegment[0]]])).toBeNull();
+		expect(provider.L.polyline).not.toHaveBeenCalled();
 	});
 });

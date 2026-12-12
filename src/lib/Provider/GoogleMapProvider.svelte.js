@@ -64,6 +64,7 @@ export default class GoogleMapProvider {
 		this.userLocationMarker = null;
 		this._darkTheme = false;
 		this._dimmed = false;
+		this.userTrackingPolyline = null;
 	}
 
 	async initMap(element, options) {
@@ -664,7 +665,10 @@ export default class GoogleMapProvider {
 	 * move the existing one, so successive location fixes can't leave a trail of
 	 * stale blue dots behind.
 	 */
+
 	addUserLocationMarker(latLng) {
+		if (!this.map) return null;
+
 		if (this.userLocationMarker) {
 			this.userLocationMarker.setPosition(latLng);
 			return this.userLocationMarker;
@@ -689,10 +693,72 @@ export default class GoogleMapProvider {
 
 	removeUserLocationMarker() {
 		if (!this.userLocationMarker) return;
+
 		this.userLocationMarker.setMap(null);
 		this.userLocationMarker = null;
 	}
 
+	createUserTrackingPolyline(points) {
+		if (typeof window === 'undefined' || !this.map || !window.google?.maps?.Polyline) {
+			return null;
+		}
+
+		if (!Array.isArray(points) || points.length === 0) return null;
+
+		// Support both the legacy flat array and multiple independent segments.
+		const segments = Array.isArray(points[0]) ? points : [points];
+		const validSegments = segments.filter(
+			(segment) => Array.isArray(segment) && segment.length >= 2
+		);
+
+		if (validSegments.length === 0) return null;
+
+		this.userTrackingPolylines ??= [];
+
+		validSegments.forEach((segment, index) => {
+			if (this.userTrackingPolylines[index]) {
+				this.userTrackingPolylines[index].setPath(segment);
+			} else {
+				this.userTrackingPolylines[index] = new google.maps.Polyline({
+					map: this.map,
+					path: segment,
+					geodesic: true,
+					strokeColor: '#007BFF',
+					strokeOpacity: 0.9,
+					strokeWeight: 5
+				});
+			}
+		});
+
+		// Remove any obsolete segments.
+		while (this.userTrackingPolylines.length > validSegments.length) {
+			const obsoletePolyline = this.userTrackingPolylines.pop();
+			obsoletePolyline.setMap(null);
+		}
+
+		// Preserve the original property for backward compatibility.
+		this.userTrackingPolyline = this.userTrackingPolylines[0] ?? null;
+
+		return this.userTrackingPolyline;
+	}
+
+	updateUserTrackingPolyline(points) {
+		this.createUserTrackingPolyline(points);
+	}
+
+	removeUserTrackingPolyline() {
+		if (!this.userTrackingPolylines) {
+			this.userTrackingPolyline = null;
+			return;
+		}
+
+		this.userTrackingPolylines.forEach((polyline) => {
+			polyline.setMap(null);
+		});
+
+		this.userTrackingPolylines = [];
+		this.userTrackingPolyline = null;
+	}
 	/**
 	 * Creates a polyline from an encoded shape, returning `null` when the shape
 	 * can't be decoded (uniform with the OSM provider).
