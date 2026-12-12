@@ -13,6 +13,9 @@ export async function POST({ request, params }) {
 
 	try {
 		const { id } = params;
+		if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(id)) {
+			return json({ error: 'Invalid survey response ID' }, { status: 400 });
+		}
 		const body = await request.text();
 
 		const url = buildURL(baseURL, `/survey_responses/${id}`);
