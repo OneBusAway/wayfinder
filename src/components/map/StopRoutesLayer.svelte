@@ -14,6 +14,7 @@
     @prop {Map<string, RouteColors>} routeColors
     @prop {string|null} promotedRouteId - the expanded arrival's route, drawn on top
     @prop {string|null} highlightedTripId - the expanded arrival's trip; its vehicle glows
+    @prop {string|null} highlightedVehicleId - the expanded arrival's vehicle, if it has one
     @prop {Map<string,string>} routeStopIds - bindable out: stop id -> ring-dot color
 -->
 <script>
@@ -35,6 +36,7 @@
 		routeColors = new Map(),
 		promotedRouteId = null,
 		highlightedTripId = null,
+		highlightedVehicleId = null,
 		routeStopIds = $bindable(new Map())
 	} = $props();
 
@@ -68,6 +70,9 @@
 	// poll started by the main redraw effect below resolves; read by the
 	// promotion effect so expanding a trip moves the amber glow right away.
 	let vehicleTick = null;
+	// Reapplies the last polled vehicles with the current highlight, without a
+	// network call, so a failed tick cannot leave the glow on the old bus.
+	let vehicleRefresh = null;
 	// Incremented per load so a superseded selection's in-flight fetches bail out
 	// instead of drawing over the newer one.
 	let loadToken = 0;
@@ -401,6 +406,7 @@
 			vehicleIntervalId = null;
 		}
 		vehicleTick = null;
+		vehicleRefresh = null;
 	}
 
 	function teardown() {
@@ -547,9 +553,10 @@
 		polledRouteIds = new Set(routes.map((route) => route.id));
 		fetchAndUpdateVehiclesForRoutes(routes, mapProvider, {
 			highlightedTripId: () => untrack(() => highlightedTripId),
+			highlightedVehicleId: () => untrack(() => highlightedVehicleId),
 			colorsByRouteId: colors
 		})
-			.then(({ intervalId, tick }) => {
+			.then(({ intervalId, tick, refresh }) => {
 				// A newer load took over while this poll was starting; don't leak it.
 				if (token !== loadToken) {
 					clearInterval(intervalId);
@@ -557,14 +564,15 @@
 				}
 				vehicleIntervalId = intervalId;
 				vehicleTick = tick;
+				vehicleRefresh = refresh;
 			})
 			.catch((error) => {
 				console.error('StopRoutesLayer: vehicle poll failed', error);
 			});
 	});
 
-	// Narrowly scoped: tracks only promotedRouteId and highlightedTripId, the
-	// two props the main redraw effect above deliberately excludes. This is
+	// Narrowly scoped: tracks only promotedRouteId and the two highlight props,
+	// which the main redraw effect above deliberately excludes. This is
 	// what actually makes trip expansion move the promoted pane and the
 	// highlight glow — every other read in here is wrapped in untrack() so
 	// this effect can never fire a redraw, a shape refetch, or a poll restart;
@@ -575,6 +583,7 @@
 		// live, inside vehicleUtils' tick(), via the getter closure passed to
 		// fetchAndUpdateVehiclesForRoutes above.
 		void highlightedTripId;
+		void highlightedVehicleId;
 
 		untrack(() => {
 			// No-op before the first draw has landed: mapProvider may still be
@@ -613,10 +622,12 @@
 				reassertLinePaintOrder();
 			}
 
-			// Force an immediate refresh rather than waiting up to 30s for the
-			// next scheduled poll, so the amber glow moves right away. Guarded
-			// because the poll's setup promise may not have resolved yet (e.g.
-			// this effect's first run, racing the main effect's initial draw).
+			// Move the amber glow right away from the last polled data, then force
+			// an immediate poll rather than waiting up to 30s for the next one, so
+			// positions catch up too. Guarded because the poll's setup promise may
+			// not have resolved yet (e.g. this effect's first run, racing the main
+			// effect's initial draw).
+			vehicleRefresh?.();
 			vehicleTick?.();
 		});
 	});

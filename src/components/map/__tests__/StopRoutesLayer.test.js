@@ -5,7 +5,9 @@ import StopRoutesLayer from '../StopRoutesLayer.svelte';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
 
 vi.mock('$lib/vehicleUtils.js', () => ({
-	fetchAndUpdateVehiclesForRoutes: vi.fn().mockResolvedValue({ intervalId: 42, tick: vi.fn() }),
+	fetchAndUpdateVehiclesForRoutes: vi
+		.fn()
+		.mockResolvedValue({ intervalId: 42, tick: vi.fn(), refresh: vi.fn() }),
 	removeVehicleMarkersForRoutes: vi.fn()
 }));
 vi.mock('$lib/routeNotifications', () => ({
@@ -775,6 +777,34 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 		expect(tick).toHaveBeenCalled();
 		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
 		expect(global.fetch.mock.calls.length).toBe(fetchCallsBefore);
+	});
+
+	test('changing highlightedVehicleId on the same trip moves the glow from cached data before polling', async () => {
+		const mapProvider = makeProvider();
+		const { rerender } = render(StopRoutesLayer, {
+			props: {
+				mapProvider,
+				activeRoutes: routes,
+				routeColors: colors,
+				highlightedTripId: 't_22',
+				highlightedVehicleId: 'v_1'
+			}
+		});
+		await vi.waitFor(() => expect(fetchAndUpdateVehiclesForRoutes).toHaveBeenCalled());
+		const { tick, refresh } = await fetchAndUpdateVehiclesForRoutes.mock.results[0].value;
+		await flush();
+		tick.mockClear();
+		refresh.mockClear();
+
+		await rerender({ highlightedVehicleId: 'v_2' });
+		await flush();
+
+		// refresh needs no network, so the glow moves even if this tick's fetch fails.
+		expect(refresh).toHaveBeenCalledTimes(1);
+		expect(tick).toHaveBeenCalledTimes(1);
+		expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(tick.mock.invocationCallOrder[0]);
+		const { highlightedVehicleId } = fetchAndUpdateVehiclesForRoutes.mock.calls[0][2];
+		expect(highlightedVehicleId()).toBe('v_2');
 	});
 
 	// promotedRouteId can legitimately name a route whose shape fetch failed —

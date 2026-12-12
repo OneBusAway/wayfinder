@@ -67,7 +67,8 @@
 					includeTrip: 'true',
 					includeSchedule: 'true',
 					includeStatus: 'true',
-					...(selectedServiceDate != null ? { serviceDate: String(selectedServiceDate) } : {})
+					...(selectedServiceDate != null ? { serviceDate: String(selectedServiceDate) } : {}),
+					...(selectedVehicleId ? { vehicleId: selectedVehicleId } : {})
 				}).toString();
 
 				const response = await fetch(`/api/oba/trip-details/${selectedTripId}?${query}`, {

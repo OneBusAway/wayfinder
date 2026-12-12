@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { error } from '@sveltejs/kit';
 
 const retrieve = vi.hoisted(() => vi.fn());
 
@@ -42,5 +43,35 @@ describe('GET /api/oba/trip-details/[tripId]', () => {
 			includeSchedule: 'true',
 			includeStatus: 'true'
 		});
+	});
+
+	it('forwards vehicleId', async () => {
+		await GET(tripDetailsEvent('trip-1014', '?vehicleId=1_8074'));
+
+		expect(retrieve).toHaveBeenCalledWith('trip-1014', {
+			includeTrip: 'true',
+			includeSchedule: 'true',
+			includeStatus: 'true',
+			vehicleId: '1_8074'
+		});
+	});
+
+	it('retries without vehicleId when the vehicle is not found', async () => {
+		retrieve.mockImplementationOnce(() => error(404));
+
+		const response = await GET(tripDetailsEvent('trip-1014', '?vehicleId=1_8074'));
+
+		expect(retrieve).toHaveBeenCalledTimes(2);
+		expect(retrieve.mock.calls[1][1]).not.toHaveProperty('vehicleId');
+		expect(response.status).toBe(200);
+	});
+
+	it('does not retry other errors', async () => {
+		retrieve.mockImplementation(() => error(502));
+
+		await expect(GET(tripDetailsEvent('trip-1014', '?vehicleId=1_8074'))).rejects.toMatchObject({
+			status: 502
+		});
+		expect(retrieve).toHaveBeenCalledTimes(1);
 	});
 });
