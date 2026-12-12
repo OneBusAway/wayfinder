@@ -85,6 +85,29 @@ describe('ViewAllRoutesModal', () => {
 		).toHaveLength(mockRoutesListData.length);
 	});
 
+	test('finds and selects a route with only a short name', async () => {
+		const user = userEvent.setup();
+		const shortOnlyRoute = { id: '1_40', shortName: '40' };
+
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: [...mockRoutesListData, shortOnlyRoute] })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		await user.type(await screen.findByRole('textbox', { name: 'Search for routes' }), '40');
+		await user.click(screen.getByRole('button', { name: '40' }));
+
+		expect(mockHandleModalRouteClick).toHaveBeenCalledTimes(1);
+		expect(mockHandleModalRouteClick).toHaveBeenCalledWith(shortOnlyRoute);
+	});
+
 	test('handles API error gracefully', async () => {
 		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
