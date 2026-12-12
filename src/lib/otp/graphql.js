@@ -105,9 +105,7 @@ function legTimeToMs(legTime) {
 
 /**
  * Convert comma-separated mode string (e.g. "TRANSIT,WALK") to GraphQL modes input.
- * When "TRANSIT" is present, expands to BUS, RAIL, FERRY, and TRAM.
- * SUBWAY is intentionally excluded from the "TRANSIT" umbrella but can be
- * specified individually (e.g., "SUBWAY,WALK") for servers that support it.
+ * When "TRANSIT" is present, transit modes are left unset so OTP uses all of them.
  * Individual transit modes can also be specified directly for finer control.
  *
  * @param {string} modeString - Comma-separated transport modes
@@ -126,11 +124,7 @@ function convertModesToGraphQL(modeString) {
 
 	const result = { direct };
 
-	if (hasTransit) {
-		result.transit = {
-			transit: [{ mode: 'BUS' }, { mode: 'RAIL' }, { mode: 'FERRY' }, { mode: 'TRAM' }]
-		};
-	} else {
+	if (!hasTransit) {
 		const transitModes = [];
 		for (const mode of modes) {
 			if (['BUS', 'RAIL', 'FERRY', 'TRAM', 'SUBWAY'].includes(mode)) {

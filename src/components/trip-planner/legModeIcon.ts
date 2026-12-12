@@ -22,6 +22,7 @@ export function getLegModeIcon(mode: string): typeof Footprints | IconDefinition
 		case 'WALK':
 			return Footprints;
 		case 'BUS':
+		case 'TROLLEYBUS':
 			return faBus;
 		case 'TRAIN':
 		case 'RAIL':
@@ -31,6 +32,7 @@ export function getLegModeIcon(mode: string): typeof Footprints | IconDefinition
 		case 'LIGHT_RAIL':
 		case 'TRAM':
 		case 'SUBWAY':
+		case 'MONORAIL':
 			return faTrainSubway;
 		case 'CABLE_CAR':
 		case 'GONDOLA':
