@@ -17,6 +17,8 @@ vi.mock('svelte-i18n', () => ({
 					'search.clear': 'Clear',
 					'search.search_for_routes': 'Search for routes',
 					'search.no_routes_found': 'No routes found',
+					'search.routes_load_failed': "Couldn't load routes. Please try again.",
+					'search.retry': 'Try again',
 					loading: 'loading'
 				};
 				return translations[key] || key;
@@ -102,14 +104,113 @@ describe('ViewAllRoutesModal', () => {
 			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
 		});
 
-		// Should handle error and not display routes
+		// Should handle error, surface alert, and not display routes
 		expect(consoleSpy).toHaveBeenCalledWith('Failed to fetch routes:', 'Failed to fetch routes');
+		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load routes. Please try again.");
+		expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
 		const routeButtons = screen
 			.queryAllByRole('button')
 			.filter((btn) => btn.className.includes('route-item'));
 		expect(routeButtons).toHaveLength(0);
 
 		consoleSpy.mockRestore();
+	});
+
+	test('retries loading routes when Try again is clicked after a failure', async () => {
+		const user = userEvent.setup();
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(vi.fn());
+
+		global.fetch
+			.mockResolvedValueOnce({
+				ok: false,
+				status: 503,
+				json: async () => ({ error: 'Routes data is loading, please retry' })
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({ routes: mockRoutesListData })
+			});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const retryButton = await screen.findByRole('button', { name: 'Try again' });
+		await user.click(retryButton);
+
+		await waitFor(() => {
+			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		});
+
+		const routeButtons = screen
+			.getAllByRole('button')
+			.filter((btn) => btn.className.includes('route-item'));
+		expect(routeButtons).toHaveLength(mockRoutesListData.length);
+		expect(global.fetch).toHaveBeenCalledTimes(2);
+		expect(screen.getByPlaceholderText('Search for routes')).toHaveFocus();
+
+		consoleSpy.mockRestore();
+	});
+
+	test('shows error state and restores focus to Try again on malformed 200 response or repeated failure', async () => {
+		const user = userEvent.setup();
+		const consoleSpy = vi.spyOn(console, 'error').mockImplementation(vi.fn());
+
+		global.fetch
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => {
+					throw new SyntaxError('Unexpected end of JSON input');
+				}
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({})
+			});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		const retryButton = await screen.findByRole('button', { name: 'Try again' });
+		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load routes. Please try again.");
+		expect(consoleSpy).toHaveBeenCalledWith('Error fetching routes:', expect.any(SyntaxError));
+
+		retryButton.focus();
+		await user.click(retryButton);
+
+		const retryAfterMalformed = await screen.findByRole('button', { name: 'Try again' });
+		expect(retryAfterMalformed).toHaveFocus();
+		expect(consoleSpy).toHaveBeenCalledWith('Error fetching routes:', expect.any(TypeError));
+
+		consoleSpy.mockRestore();
+	});
+
+	test('shows empty message when API succeeds with an empty routes array', async () => {
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			json: async () => ({ routes: [] })
+		});
+
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane
+			}
+		});
+
+		await waitFor(() => {
+			expect(screen.queryByText(/loading/i)).not.toBeInTheDocument();
+		});
+
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(screen.getByText('No routes found')).toBeInTheDocument();
 	});
 
 	test('handles network error gracefully', async () => {

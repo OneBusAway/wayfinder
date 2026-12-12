@@ -13,7 +13,7 @@
 	import * as InputGroup from '$components/ui/input-group';
 	import { Search, X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { filterAndSortRoutes } from '$lib/routeUtils';
 	import type { FormEventHandler } from 'svelte/elements';
@@ -43,7 +43,10 @@
 	let routes = $state<Route[]>([]);
 	let query = $state('');
 	let loading = $state(false);
+	let loadError = $state(false);
 	let queryInput = $state<HTMLInputElement | null>(null);
+	let retryButton = $state<HTMLButtonElement | null>(null);
+	let emptyStateEl = $state<HTMLDivElement | null>(null);
 
 	const filteredRoutes = $derived<Route[]>(filterAndSortRoutes(routes, query) as Route[]);
 
@@ -54,20 +57,42 @@
 	async function fetchRoutes() {
 		try {
 			loading = true;
+			loadError = false;
 			const response = await fetch('/api/oba/routes');
-			const data: RoutesResponse = await response.json();
 
-			if (response.ok) {
-				routes = data.routes ?? [];
-			} else {
-				console.error('Failed to fetch routes:', data.error);
+			if (!response.ok) {
+				const data: RoutesResponse = await response.json().catch(() => ({}));
+				console.error('Failed to fetch routes:', data?.error ?? response.statusText);
+				loadError = true;
 				routes = [];
+				return;
 			}
+
+			const data: RoutesResponse = await response.json();
+			if (!Array.isArray(data?.routes)) {
+				throw new TypeError('Invalid routes payload');
+			}
+			routes = data.routes;
 		} catch (error) {
 			console.error('Error fetching routes:', error);
+			loadError = true;
 			routes = [];
 		} finally {
 			loading = false;
+		}
+	}
+
+	// Retrying unmounts the retry button while loading, so restore focus once
+	// the resulting state renders rather than dropping it to the document body.
+	async function handleRetry() {
+		await fetchRoutes();
+		await tick();
+		if (loadError) {
+			retryButton?.focus();
+		} else if (routes.length > 0) {
+			queryInput?.focus();
+		} else {
+			emptyStateEl?.focus();
 		}
 	}
 
@@ -105,9 +130,19 @@
 
 	{#if loading}
 		<LoadingSpinner />
-	{/if}
-
-	{#if routes.length > 0}
+	{:else if loadError}
+		<div
+			role="alert"
+			class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-950/30"
+		>
+			<p class="text-sm font-medium text-red-800 dark:text-red-200">
+				{$t('search.routes_load_failed')}
+			</p>
+			<Button type="button" variant="outline" bind:ref={retryButton} onclick={handleRetry}>
+				{$t('search.retry')}
+			</Button>
+		</div>
+	{:else if routes.length > 0}
 		<div>
 			<div class="sticky top-0 z-10 bg-surface py-2 dark:bg-surface-dark">
 				<label for="route-query" class="sr-only">{$t('search.search_for_routes')}</label>
@@ -148,6 +183,14 @@
 					</div>
 				{/if}
 			</div>
+		</div>
+	{:else}
+		<div
+			bind:this={emptyStateEl}
+			tabindex="-1"
+			class="flex items-center justify-center p-6 text-center text-sm text-gray-500 outline-none dark:text-gray-400"
+		>
+			{$t('search.no_routes_found')}
 		</div>
 	{/if}
 </BottomSheet>
