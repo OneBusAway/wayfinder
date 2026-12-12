@@ -23,6 +23,8 @@ import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 import { resolveCustomBasemap } from '$lib/arcgisBasemap';
 import { mount, unmount } from 'svelte';
 
+/** @typedef {import('@arcgis/core/Graphic.js').default & { _halo?: import('@arcgis/core/Graphic.js').default | null, _onZoneClick?: (() => void) | null }} ArcGISPolygonHandle */
+
 const DEFAULT_BASEMAP = 'streets-navigation-vector';
 const DARK_BASEMAP = 'dark-gray-vector';
 
@@ -906,6 +908,7 @@ export default class ArcGISMapProvider {
 	 * clockwise exterior rings and counter-clockwise holes.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
 	 * @param {{ color?: string, fillOpacity?: number, weight?: number, opacity?: number, halo?: { weight: number, opacity: number } | null, interactive?: boolean, onClick?: () => void }} style
+	 * @returns {ArcGISPolygonHandle | null}
 	 */
 	createPolygon(geometry, style = {}) {
 		if (!this.zoneLayer) return null;

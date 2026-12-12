@@ -22,6 +22,8 @@ import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
 import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 
+/** @typedef {google.maps.Polygon & { _halo?: google.maps.Polygon | null }} GooglePolygonHandle */
+
 // Google orders polylines by zIndex rather than by pane. Same contract as the
 // OSM panes: every casing below every colored stroke, promoted above its peers.
 const ROUTE_LAYER_Z_INDEX = {
@@ -871,6 +873,7 @@ export default class GoogleMapProvider {
 	 * counter-clockwise and holes clockwise.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
 	 * @param {{ color?: string, fillOpacity?: number, weight?: number, opacity?: number, halo?: { weight: number, opacity: number } | null, interactive?: boolean, onClick?: () => void }} style
+	 * @returns {GooglePolygonHandle | null}
 	 */
 	createPolygon(geometry, style = {}) {
 		if (!this.map || !window.google?.maps) return null;
