@@ -13,14 +13,16 @@
 export const ROUTE_PANE = {
 	CASING: 'obaRouteCasing',
 	LINE: 'obaRoute',
-	PROMOTED: 'obaRoutePromoted'
+	PROMOTED: 'obaRoutePromoted',
+	PROGRESS: 'obaRouteProgress'
 };
 
 /** Leaflet pane z-indexes. Below markerPane (600) so markers stay on top. */
 export const ROUTE_PANE_Z_INDEX = {
 	[ROUTE_PANE.CASING]: 402,
 	[ROUTE_PANE.LINE]: 403,
-	[ROUTE_PANE.PROMOTED]: 404
+	[ROUTE_PANE.PROMOTED]: 404,
+	[ROUTE_PANE.PROGRESS]: 405
 };
 
 /**

@@ -351,7 +351,17 @@
 		"available_languages": "Available languages"
 	},
 	"map": {
-		"find_my_location": "Find My Location"
+		"find_my_location": "Find My Location",
+		"tracking_start": "Start tracking",
+		"tracking_pause": "Pause",
+		"tracking_resume": "Resume",
+		"tracking_stop": "Stop",
+		"tracking_error_permission_denied": "Location permission denied. Allow location access in your browser.",
+		"tracking_error_unavailable": "Your current location is unavailable.",
+		"tracking_error_timeout": "GPS request timed out. Try resuming tracking.",
+		"tracking_error_unknown": "An unknown GPS error occurred.",
+		"tracking_error_unsupported": "Geolocation is not supported by your browser.",
+		"tracking_error_start": "Unable to start GPS tracking."
 	},
 	"context-menu": {
 		"start_here": "Start Here",

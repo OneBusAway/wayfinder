@@ -289,7 +289,17 @@
 		"available_languages": "Lang ki disponib"
 	},
 	"map": {
-		"find_my_location": "Jwenn kote mwen ye"
+		"find_my_location": "Jwenn kote mwen ye",
+		"tracking_start": "Kòmanse swiv",
+		"tracking_pause": "Pòz",
+		"tracking_resume": "Kontinye",
+		"tracking_stop": "Sispann",
+		"tracking_error_permission_denied": "Yo refize pèmisyon kote a. Pèmèt aksè kote nan navigatè ou a.",
+		"tracking_error_unavailable": "Kote ou ye kounye a pa disponib.",
+		"tracking_error_timeout": "Demann GPS la pran twòp tan. Eseye rekòmanse swivi a.",
+		"tracking_error_unknown": "Gen yon erè GPS nou pa konnen ki rive.",
+		"tracking_error_unsupported": "Navigatè ou a pa sipòte jeolokalizasyon.",
+		"tracking_error_start": "Li pa posib pou kòmanse swivi GPS la."
 	},
 	"context-menu": {
 		"start_here": "Kòmanse isit",

@@ -1,13 +1,20 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	import { attachRoutesToStops } from '$lib/utils';
-	import { calculateMidpoint } from '$lib/mathUtils';
+	import { calculateMidpoint, decodeRoutePolyline, calculateRouteProgress } from '$lib/mathUtils';
 	import { clearVehicleMarkersMap, fetchAndUpdateVehiclesForRoutes } from '$lib/vehicleUtils';
 	import { mapContrastColor } from '$lib/colorUtils';
 	import { onMount, onDestroy } from 'svelte';
 	import { notifyRouteLoadFailed, notifyRouteShapeFailed } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
-	let { mapProvider, tripId, currentSelectedStop = null } = $props();
+	let {
+		mapProvider,
+		tripId,
+		currentSelectedStop = null,
+		trackingLocation = null,
+		trackingStatus = 'idle',
+		trackingSession = 0
+	} = $props();
 	let shapeId = null;
 	let tripData = null;
 	let shapeData = null;
@@ -23,6 +30,10 @@
 	let routeId = null;
 	let rawRouteColor = null;
 	let polyline = null;
+	/** @type {Array<{lat: number, lng: number}>} */
+	let decodedRoutePoints = $state([]);
+	let previousRouteProgress = 0;
+	let previousTrackingSession = 0;
 	let refreshVehicles = null;
 	// bookkeeping, not read reactively
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -48,6 +59,29 @@
 		updateRouteColors();
 	}
 
+	$effect(() => {
+		if (!isMounted || !mapProvider) return;
+
+		if (trackingSession !== previousTrackingSession) {
+			previousTrackingSession = trackingSession;
+			previousRouteProgress = 0;
+			mapProvider.removeRouteProgressPolyline?.();
+		}
+
+		if (trackingStatus !== 'tracking' || !trackingLocation || decodedRoutePoints.length < 2) return;
+
+		const progress = calculateRouteProgress(
+			decodedRoutePoints,
+			trackingLocation,
+			previousRouteProgress
+		);
+
+		if (!progress) return;
+
+		previousRouteProgress = progress.progress;
+		mapProvider.updateRouteProgressPolyline?.(progress.points);
+	});
+
 	// A retry restarts the load, so it has to become the promise onDestroy
 	// awaits — otherwise teardown races an in-flight retry and the retry's
 	// camera moves land after the next view has taken over the map.
@@ -57,6 +91,7 @@
 
 	onDestroy(async () => {
 		isMounted = false;
+		mapProvider.removeRouteProgressPolyline?.();
 		// Drop our own toast: a stale Retry could otherwise clear map content
 		// owned by the next view.
 		notifications.dismiss(notificationId);
@@ -94,6 +129,10 @@
 			return;
 		}
 
+		decodedRoutePoints = [];
+		previousRouteProgress = 0;
+		mapProvider.removeRouteProgressPolyline?.();
+
 		try {
 			clearInterval(currentIntervalId);
 			refreshVehicles = null;
@@ -127,6 +166,8 @@
 					}
 					shapeData = await shapeResponse.json();
 					const shapePoints = shapeData?.data?.entry?.points;
+					decodedRoutePoints = decodeRoutePolyline(shapePoints);
+					previousRouteProgress = 0;
 					// createPolyline returns null when the encoded shape fails to decode.
 					polyline = shapePoints
 						? await mapProvider.createPolyline(shapePoints, {

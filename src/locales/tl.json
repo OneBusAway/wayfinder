@@ -289,7 +289,17 @@
 		"available_languages": "Mga available na wika"
 	},
 	"map": {
-		"find_my_location": "Hanapin ang Aking Lokasyon"
+		"find_my_location": "Hanapin ang Aking Lokasyon",
+		"tracking_start": "Simulan ang pagsubaybay",
+		"tracking_pause": "I-pause",
+		"tracking_resume": "Ipagpatuloy",
+		"tracking_stop": "Ihinto",
+		"tracking_error_permission_denied": "Tinanggihan ang pahintulot sa lokasyon. Payagan ang browser na i-access ang iyong lokasyon.",
+		"tracking_error_unavailable": "Hindi available ang kasalukuyan mong lokasyon.",
+		"tracking_error_timeout": "Nag-time out ang kahilingan sa GPS. Subukang ipagpatuloy ang pagsubaybay.",
+		"tracking_error_unknown": "May hindi kilalang error sa GPS.",
+		"tracking_error_unsupported": "Hindi sinusuportahan ng browser mo ang geolocation.",
+		"tracking_error_start": "Hindi masimulan ang pagsubaybay sa GPS."
 	},
 	"context-menu": {
 		"start_here": "Magsimula dito",

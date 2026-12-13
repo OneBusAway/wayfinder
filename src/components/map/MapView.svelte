@@ -8,6 +8,7 @@
 		PUBLIC_OBA_REGION_CENTER_LNG as initialLng
 	} from '$env/static/public';
 	import { env } from '$env/dynamic/public';
+	import { t } from 'svelte-i18n';
 
 	import { debounce } from '$lib/utils';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
@@ -107,6 +108,10 @@
 
 	// GPS tracking state
 	let trackingStatus = $state('idle');
+	/** @type {TrackingPoint | null} */
+	let trackingLocation = $state(null);
+	let trackingSession = $state(0);
+	let isDarkTheme = $state(false);
 
 	/** @type {TrackingPoint[][]} */
 	let trackingSegments = $state([[]]);
@@ -453,6 +458,7 @@
 	function handleThemeChange(event) {
 		if (!(event instanceof CustomEvent) || !mapInstance) return;
 		const { darkMode } = /** @type {CustomEvent<{ darkMode: boolean }>} */ (event).detail;
+		isDarkTheme = darkMode;
 		mapInstance.setTheme(darkMode ? 'dark' : 'light');
 	}
 
@@ -487,6 +493,8 @@
 			lat: latitude,
 			lng: longitude
 		};
+
+		trackingLocation = point;
 
 		// Updating the live locations marker on every accepted gps fix.
 		mapInstance.addUserLocationMarker(point);
@@ -531,19 +539,19 @@
 		lastTrackingPoint = null;
 		switch (error.code) {
 			case 1:
-				trackingError = 'Location permission denied. Allow location access in your browser.';
+				trackingError = 'map.tracking_error_permission_denied';
 				break;
 
 			case 2:
-				trackingError = 'Your current location is unavailable.';
+				trackingError = 'map.tracking_error_unavailable';
 				break;
 
 			case 3:
-				trackingError = 'GPS request timed out. Try resuming tracking.';
+				trackingError = 'map.tracking_error_timeout';
 				break;
 
 			default:
-				trackingError = 'An unknown GPS error occurred.';
+				trackingError = 'map.tracking_error_unknown';
 		}
 	}
 
@@ -551,7 +559,7 @@
 		if (!browser || !mapInstance) return;
 
 		if (!navigator.geolocation) {
-			trackingError = 'Geolocation is not supported by your browser.';
+			trackingError = 'map.tracking_error_unsupported';
 			return;
 		}
 
@@ -561,6 +569,9 @@
 			trackingSegments = [[]];
 			trackingDistanceMeters = 0;
 			lastTrackingPoint = null;
+			trackingLocation = null;
+			trackingSession += 1;
+			mapInstance.removeRouteProgressPolyline?.();
 
 			if (
 				'removeUserTrackingPolyline' in mapInstance &&
@@ -588,7 +599,7 @@
 		} catch (error) {
 			console.error('Unable to start GPS tracking:', error);
 			trackingStatus = 'paused';
-			trackingError = 'Unable to start GPS tracking.';
+			trackingError = 'map.tracking_error_start';
 		}
 	}
 
@@ -612,8 +623,11 @@
 		clearTrackingWatch();
 
 		trackingStatus = 'stopped';
+		trackingLocation = null;
 		lastTrackingPoint = null;
 		trackingError = '';
+
+		mapInstance?.removeRouteProgressPolyline?.();
 	}
 	/**
 	 * @param {number} latitude
@@ -739,6 +753,13 @@
 			{routeColors}
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
+			progressTripId={highlightedTripId}
+			progressServiceDate={highlightedTripId === selectedTrip?.tripId
+				? (selectedTrip?.serviceDate ?? null)
+				: null}
+			{trackingLocation}
+			{trackingStatus}
+			{trackingSession}
 			bind:routeStopIds
 		/>
 	{/if}
@@ -747,39 +768,46 @@
 	     wipe the stop-selection layer. While a stop is selected, StopRoutesLayer
 	     owns the map instead and expansion just promotes a route. -->
 	{#if selectedTrip && showRouteMap && !stop}
-		<RouteMap mapProvider={mapInstance} tripId={selectedTrip?.tripId} currentSelectedStop={stop} />
+		<RouteMap
+			mapProvider={mapInstance}
+			tripId={selectedTrip?.tripId}
+			currentSelectedStop={stop}
+			{trackingLocation}
+			{trackingStatus}
+			{trackingSession}
+		/>
 	{/if}
 </div>
-
-<div class="controls">
+<div class="locationbuttoncontainer">
 	<LocationButton {handleLocationObtained} />
-
+</div>
+<div class="controls" class:dark-theme={isDarkTheme}>
 	<div class="tracking-controls">
 		{#if trackingStatus === 'idle' || trackingStatus === 'stopped'}
 			<button class="tracking-button" onclick={() => startTracking(true)} disabled={!mapInstance}>
 				<icon name="play" size="sm"> </icon>
-				Start tracking
+				{$t('map.tracking_start')}
 			</button>
 		{:else if trackingStatus === 'tracking'}
 			<button class="tracking-button" onclick={pauseTracking}>
 				<icon name="pause" size="sm"> </icon>
-				Pause
+				{$t('map.tracking_pause')}
 			</button>
 
 			<button class="tracking-button stop-button" onclick={stopTracking}>
 				<icon name="square" size="sm"> </icon>
-				Stop
+				{$t('map.tracking_stop')}
 			</button>
 		{:else if trackingStatus === 'paused'}
 			<button class="tracking-button" onclick={resumeTracking}>
 				<icon name="play" size="sm"> </icon>
 
-				Resume
+				{$t('map.tracking_resume')}
 			</button>
 
 			<button class="tracking-button stop-button" onclick={stopTracking}>
 				<icon name="square" size="sm"> </icon>
-				Stop
+				{$t('map.tracking_stop')}
 			</button>
 		{/if}
 
@@ -792,7 +820,7 @@
 
 		{#if trackingError}
 			<p class="tracking-error" role="alert">
-				{trackingError}
+				{$t(trackingError)}
 			</p>
 		{/if}
 	</div>
@@ -811,8 +839,8 @@
 	}
 	.controls {
 		position: absolute;
-		right: 16px;
-		bottom: 16px;
+		right: 80px;
+		bottom: 10px;
 		z-index: 1000;
 		display: flex;
 		flex-direction: column;
@@ -835,10 +863,11 @@
 		justify-content: center;
 		gap: 7px;
 		padding: 10px 14px;
-		border: 1px solid #444;
+		border: 1px solid #d1d5db;
 		border-radius: 8px;
-		background: #171717;
-		color: white;
+		background: #ffffff;
+		color: #171717;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 		font-size: 13px;
 		font-weight: 600;
 		cursor: pointer;
@@ -850,8 +879,9 @@
 	}
 
 	.stop-button {
-		background: #991b1b;
-		border-color: #991b1b;
+		background: #b91c1c;
+		border-color: #b91c1c;
+		color: #ffffff;
 	}
 
 	.tracking-distance {
@@ -859,9 +889,11 @@
 		align-items: center;
 		gap: 6px;
 		padding: 9px 12px;
+		border: 1px solid #d1d5db;
 		border-radius: 8px;
-		background: #171717;
-		color: white;
+		background: #ffffff;
+		color: #171717;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 		font-size: 13px;
 		font-weight: 600;
 	}
@@ -869,8 +901,36 @@
 	.tracking-error {
 		width: 100%;
 		margin: 0;
-		color: #dc2626;
+		color: #b91c1c;
 		font-size: 12px;
 		text-align: right;
+	}
+	.locationbuttoncontainer {
+		bottom: 10px;
+		left: 10px;
+		right: 10px;
+		z-index: 1000;
+	}
+
+	.controls.dark-theme .tracking-button:not(.stop-button) {
+		border-color: #444444;
+		background: #171717;
+		color: #ffffff;
+	}
+
+	.controls.dark-theme .stop-button {
+		border-color: #991b1b;
+		background: #991b1b;
+		color: #ffffff;
+	}
+
+	.controls.dark-theme .tracking-distance {
+		border-color: #444444;
+		background: #171717;
+		color: #ffffff;
+	}
+
+	.controls.dark-theme .tracking-error {
+		color: #fca5a5;
 	}
 </style>

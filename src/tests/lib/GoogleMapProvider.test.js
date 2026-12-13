@@ -664,6 +664,29 @@ describe('user tracking polyline', () => {
 		expect(PolylineMock).toHaveBeenCalledOnce();
 	});
 
+	test('updates existing tracking segments when the theme changes', () => {
+		vi.spyOn(provider, '_applyStyles').mockImplementation(() => {});
+		vi.spyOn(provider, '_refreshVehicleMarkerIcons').mockImplementation(() => {});
+
+		provider.createUserTrackingPolyline([
+			points,
+			[
+				{ lat: 47.62, lng: -122.32 },
+				{ lat: 47.63, lng: -122.33 }
+			]
+		]);
+
+		provider.setTheme('dark');
+		provider.userTrackingPolylines.forEach((line) => {
+			expect(line.setOptions).toHaveBeenCalledWith({ strokeColor: '#60A5FA' });
+		});
+
+		provider.setTheme('light');
+		provider.userTrackingPolylines.forEach((line) => {
+			expect(line.setOptions).toHaveBeenLastCalledWith({ strokeColor: '#007BFF' });
+		});
+	});
+
 	test('removes the tracking polyline', () => {
 		const line = provider.createUserTrackingPolyline(points);
 

@@ -289,7 +289,17 @@
 		"available_languages": "Langues disponibles"
 	},
 	"map": {
-		"find_my_location": "Trouver ma position"
+		"find_my_location": "Trouver ma position",
+		"tracking_start": "Démarrer le suivi",
+		"tracking_pause": "Pause",
+		"tracking_resume": "Reprendre",
+		"tracking_stop": "Arrêter",
+		"tracking_error_permission_denied": "Autorisation de localisation refusée. Autorisez l’accès à votre position dans votre navigateur.",
+		"tracking_error_unavailable": "Votre position actuelle est indisponible.",
+		"tracking_error_timeout": "La demande GPS a expiré. Essayez de reprendre le suivi.",
+		"tracking_error_unknown": "Une erreur GPS inconnue s’est produite.",
+		"tracking_error_unsupported": "La géolocalisation n’est pas prise en charge par votre navigateur.",
+		"tracking_error_start": "Impossible de démarrer le suivi GPS."
 	},
 	"context-menu": {
 		"start_here": "Partir d'ici",

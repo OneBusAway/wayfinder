@@ -289,7 +289,17 @@
 		"available_languages": "Доступні мови"
 	},
 	"map": {
-		"find_my_location": "Знайти моє місцезнаходження"
+		"find_my_location": "Знайти моє місцезнаходження",
+		"tracking_start": "Почати відстеження",
+		"tracking_pause": "Призупинити",
+		"tracking_resume": "Продовжити",
+		"tracking_stop": "Зупинити",
+		"tracking_error_permission_denied": "Доступ до місцезнаходження заборонено. Дозвольте браузеру отримувати дані про ваше місцезнаходження.",
+		"tracking_error_unavailable": "Ваше поточне місцезнаходження недоступне.",
+		"tracking_error_timeout": "Час очікування запиту GPS минув. Спробуйте відновити відстеження.",
+		"tracking_error_unknown": "Сталася невідома помилка GPS.",
+		"tracking_error_unsupported": "Ваш браузер не підтримує геолокацію.",
+		"tracking_error_start": "Не вдалося почати відстеження GPS."
 	},
 	"context-menu": {
 		"start_here": "Почати звідси",

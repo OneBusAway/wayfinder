@@ -289,7 +289,17 @@
 		"available_languages": "उपलब्ध भाषाएं"
 	},
 	"map": {
-		"find_my_location": "मेरा स्थान खोजें"
+		"find_my_location": "मेरा स्थान खोजें",
+		"tracking_start": "ट्रैकिंग शुरू करें",
+		"tracking_pause": "रोकें",
+		"tracking_resume": "फिर से शुरू करें",
+		"tracking_stop": "बंद करें",
+		"tracking_error_permission_denied": "लोकेशन की अनुमति अस्वीकार कर दी गई है। अपने ब्राउज़र में लोकेशन एक्सेस की अनुमति दें।",
+		"tracking_error_unavailable": "आपकी वर्तमान लोकेशन उपलब्ध नहीं है।",
+		"tracking_error_timeout": "GPS अनुरोध का समय समाप्त हो गया। ट्रैकिंग फिर से शुरू करें।",
+		"tracking_error_unknown": "GPS की एक अज्ञात त्रुटि हुई।",
+		"tracking_error_unsupported": "आपका ब्राउज़र जियोलोकेशन का समर्थन नहीं करता।",
+		"tracking_error_start": "GPS ट्रैकिंग शुरू नहीं हो सकी।"
 	},
 	"context-menu": {
 		"start_here": "यहाँ से शुरू करें",

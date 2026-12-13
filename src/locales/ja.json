@@ -289,7 +289,17 @@
 		"available_languages": "利用可能な言語"
 	},
 	"map": {
-		"find_my_location": "現在地を表示"
+		"find_my_location": "現在地を表示",
+		"tracking_start": "追跡を開始",
+		"tracking_pause": "一時停止",
+		"tracking_resume": "再開",
+		"tracking_stop": "停止",
+		"tracking_error_permission_denied": "位置情報の使用が拒否されました。ブラウザーで位置情報へのアクセスを許可してください。",
+		"tracking_error_unavailable": "現在地を取得できません。",
+		"tracking_error_timeout": "GPSのリクエストがタイムアウトしました。追跡を再開してください。",
+		"tracking_error_unknown": "不明なGPSエラーが発生しました。",
+		"tracking_error_unsupported": "お使いのブラウザーは位置情報に対応していません。",
+		"tracking_error_start": "GPS追跡を開始できません。"
 	},
 	"context-menu": {
 		"start_here": "ここから出発",

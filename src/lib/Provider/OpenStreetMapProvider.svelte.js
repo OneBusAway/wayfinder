@@ -97,6 +97,7 @@ export default class OpenStreetMapProvider {
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
 		this.userTrackingPolyline = null;
+		this.routeProgressPolyline = null;
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
 		this._fitToken = 0;
@@ -690,6 +691,53 @@ export default class OpenStreetMapProvider {
 		this.map.removeLayer(this.userLocationMarker);
 		this.userLocationMarker = null;
 	}
+	createRouteProgressPolyline(points) {
+		if (!browser || !this.map || !this.L?.polyline || !Array.isArray(points)) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const validPoints = points.filter(
+			(point) => point && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+		);
+
+		if (validPoints.length < 2) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const latLngs = validPoints.map(({ lat, lng }) => [lat, lng]);
+		const style = {
+			color: this._darkTheme ? '#60A5FA' : '#007BFF',
+			weight: 7,
+			opacity: 1,
+			lineCap: 'round',
+			lineJoin: 'round'
+		};
+
+		if (this.routeProgressPolyline) {
+			this.routeProgressPolyline.setLatLngs(latLngs);
+			this.routeProgressPolyline.setStyle(style);
+		} else {
+			this.routeProgressPolyline = this.L.polyline(latLngs, {
+				...style,
+				pane: ROUTE_PANE.PROGRESS
+			}).addTo(this.map);
+		}
+
+		return this.routeProgressPolyline;
+	}
+
+	updateRouteProgressPolyline(points) {
+		return this.createRouteProgressPolyline(points);
+	}
+
+	removeRouteProgressPolyline() {
+		if (!this.routeProgressPolyline) return;
+		this.map?.removeLayer(this.routeProgressPolyline);
+		this.routeProgressPolyline = null;
+	}
+
 	createUserTrackingPolyline(points) {
 		if (!browser || !this.map || !this.L?.polyline) return null;
 		if (!Array.isArray(points) || points.length === 0) return null;
@@ -710,7 +758,7 @@ export default class OpenStreetMapProvider {
 		}
 
 		this.userTrackingPolyline = this.L.polyline(latLngs, {
-			color: '#007BFF',
+			color: this._darkTheme ? '#60A5FA' : '#007BFF',
 			weight: 5,
 			opacity: 0.9,
 			lineCap: 'round',
@@ -789,6 +837,9 @@ export default class OpenStreetMapProvider {
 		this._darkTheme = theme === 'dark';
 		if (!browser || !this.map) return;
 		this._refreshVehicleMarkerIcons();
+		const trackingColor = this._darkTheme ? '#60A5FA' : '#007BFF';
+		this.userTrackingPolyline?.setStyle({ color: trackingColor });
+		this.routeProgressPolyline?.setStyle({ color: trackingColor });
 
 		const url = styleUrl(theme === 'dark' ? DARK_STYLE : LIGHT_STYLE);
 
@@ -1377,6 +1428,8 @@ export default class OpenStreetMapProvider {
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.removeUserTrackingPolyline();
+		this.removeRouteProgressPolyline();
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();

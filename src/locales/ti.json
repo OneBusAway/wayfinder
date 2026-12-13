@@ -289,7 +289,17 @@
 		"available_languages": "ዝርከቡ ቋንቋታት"
 	},
 	"map": {
-		"find_my_location": "ቦታይ ፈልጥ"
+		"find_my_location": "ቦታይ ፈልጥ",
+		"tracking_start": "ክትትል ጀምር",
+		"tracking_pause": "ንእሽቶ ደው ኣብል",
+		"tracking_resume": "ክትትል ቀጽል",
+		"tracking_stop": "ኣቋርጽ",
+		"tracking_error_permission_denied": "ፍቓድ ኣቀማምጣ ተኸልኪሉ። ኣብ መርበብ ሓበሬታ መቃኛኻ ኣቀማምጣ ክረክብ ፍቐድ።",
+		"tracking_error_unavailable": "ሕጂ ዘለኻሉ ኣቀማምጣ ኣይርከብን።",
+		"tracking_error_timeout": "ሕቶ GPS ግዜኡ ወዲኡ። ክትትል ክትቅጽል ፈትን።",
+		"tracking_error_unknown": "ዘይፍለጥ ጌጋ GPS ተፈጢሩ።",
+		"tracking_error_unsupported": "መርበብ ሓበሬታ መቃኛኻ ጂኦሎኬሽን ኣይድግፍን።",
+		"tracking_error_start": "ክትትል GPS ምጅማር ኣይተኻእለን።"
 	},
 	"context-menu": {
 		"start_here": "ካብዚ ጀምር",

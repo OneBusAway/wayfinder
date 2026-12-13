@@ -289,7 +289,17 @@
 		"available_languages": "可用语言"
 	},
 	"map": {
-		"find_my_location": "查找我的位置"
+		"find_my_location": "查找我的位置",
+		"tracking_start": "开始追踪",
+		"tracking_pause": "暂停",
+		"tracking_resume": "继续",
+		"tracking_stop": "停止",
+		"tracking_error_permission_denied": "位置权限被拒绝。请在浏览器中允许访问您的位置信息。",
+		"tracking_error_unavailable": "无法获取您的当前位置。",
+		"tracking_error_timeout": "GPS 请求超时。请尝试恢复追踪。",
+		"tracking_error_unknown": "发生未知的 GPS 错误。",
+		"tracking_error_unsupported": "您的浏览器不支持地理定位。",
+		"tracking_error_start": "无法启动 GPS 追踪。"
 	},
 	"context-menu": {
 		"start_here": "从这里出发",

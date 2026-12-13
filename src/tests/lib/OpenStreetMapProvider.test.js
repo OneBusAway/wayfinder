@@ -8,6 +8,14 @@ import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { square } from '../fixtures/onDemand.js';
 
+const { mockPublicEnv } = vi.hoisted(() => ({
+	mockPublicEnv: {}
+}));
+
+vi.mock('$env/dynamic/public', () => ({
+	env: mockPublicEnv
+}));
+
 // Minimal Svelte component stubs — only imported by the module, never called
 // during these unit tests because we mock openStopMarker directly and never
 // trigger popupopen events.
@@ -29,6 +37,28 @@ vi.mock('$lib/MapHelpers/animateMarker', () => ({
 	animateMarkerTo: vi.fn(),
 	cancelMarkerAnimation: vi.fn()
 }));
+
+test('defaults to the light MapLibre style when none is configured', () => {
+	delete mockPublicEnv.PUBLIC_MAPLIBRE_STYLE;
+
+	const provider = new OpenStreetMapProvider(vi.fn());
+
+	expect(provider.maplibreLayer).toBe('positron');
+	expect(provider._darkTheme).toBe(false);
+});
+
+test('detects a dark initial MapLibre style from the environment', () => {
+	mockPublicEnv.PUBLIC_MAPLIBRE_STYLE = 'fiord';
+
+	try {
+		const provider = new OpenStreetMapProvider(vi.fn());
+
+		expect(provider.maplibreLayer).toBe('fiord');
+		expect(provider._darkTheme).toBe(true);
+	} finally {
+		delete mockPublicEnv.PUBLIC_MAPLIBRE_STYLE;
+	}
+});
 
 test('recolors a Leaflet route and its arrows while preserving the pane', () => {
 	const provider = new OpenStreetMapProvider(vi.fn());
@@ -131,7 +161,8 @@ function makeFakeL(fakeMarker) {
 			latlngs,
 			options,
 			addTo: vi.fn().mockReturnThis(),
-			setLatLngs: vi.fn()
+			setLatLngs: vi.fn(),
+			setStyle: vi.fn()
 		})),
 
 		Polygon: vi.fn(function FakePolygon(latlngs, options) {
@@ -1205,6 +1236,17 @@ describe('user tracking polyline', () => {
 			secondSegment.map(({ lat, lng }) => [lat, lng])
 		]);
 		expect(provider.L.polyline).toHaveBeenCalledOnce();
+	});
+
+	test('updates the existing tracking polyline when the theme changes', () => {
+		const line = provider.createUserTrackingPolyline([firstSegment]);
+		provider.L.maplibreGL = vi.fn(() => ({ addTo: vi.fn().mockReturnThis() }));
+
+		provider.setTheme('dark');
+		expect(line.setStyle).toHaveBeenCalledWith({ color: '#60A5FA' });
+
+		provider.setTheme('light');
+		expect(line.setStyle).toHaveBeenLastCalledWith({ color: '#007BFF' });
 	});
 
 	test('removes the tracking polyline', () => {

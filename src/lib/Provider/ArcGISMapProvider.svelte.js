@@ -85,6 +85,7 @@ export default class ArcGISMapProvider {
 		this.polygons = [];
 		this.userLocationMarker = null;
 		this.userTrackingPolylines = [];
+		this.routeProgressGraphic = null;
 		this.popupContentComponent = null;
 		this.contextMenuComponent = null;
 		this.activePopupComponent = null;
@@ -172,6 +173,7 @@ export default class ArcGISMapProvider {
 			this.routeCasingLayer = new this.GraphicsLayer({ title: 'Wayfinder route casings' });
 			this.routeLineLayer = new this.GraphicsLayer({ title: 'Wayfinder routes' });
 			this.routePromotedLayer = new this.GraphicsLayer({ title: 'Wayfinder promoted routes' });
+			this.routeProgressLayer = new this.GraphicsLayer({ title: 'Wayfinder route progress' });
 			this.map = new this.Map({
 				basemap: this._createBasemap(),
 				layers: [
@@ -180,6 +182,7 @@ export default class ArcGISMapProvider {
 					this.routeCasingLayer,
 					this.routeLineLayer,
 					this.routePromotedLayer,
+					this.routeProgressLayer,
 					this.routeStopLayer,
 					this.vehicleLayer,
 					this.userLocationLayer
@@ -663,6 +666,54 @@ export default class ArcGISMapProvider {
 	setCenter(latLng) {
 		if (this.view) this.view.center = [latLng.lng, latLng.lat];
 	}
+	createRouteProgressPolyline(points) {
+		if (!this.routeProgressLayer || !Array.isArray(points)) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const validPoints = points.filter(
+			(point) => point && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+		);
+
+		if (validPoints.length < 2) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const geometry = new this.Polyline({
+			paths: [validPoints.map(({ lat, lng }) => [lng, lat])],
+			spatialReference: { wkid: 4326 }
+		});
+
+		const symbol = new this.SimpleLineSymbol({
+			color: this._darkTheme ? '#60A5FA' : '#007BFF',
+			width: 7,
+			style: 'solid'
+		});
+
+		if (this.routeProgressGraphic) {
+			this.routeProgressGraphic.geometry = geometry;
+			this.routeProgressGraphic.symbol = symbol;
+		} else {
+			this.routeProgressGraphic = new this.Graphic({ geometry, symbol });
+			this.routeProgressLayer.add(this.routeProgressGraphic);
+		}
+
+		return this.routeProgressGraphic;
+	}
+
+	updateRouteProgressPolyline(points) {
+		return this.createRouteProgressPolyline(points);
+	}
+
+	removeRouteProgressPolyline() {
+		if (this.routeProgressGraphic) {
+			this.routeProgressLayer?.remove(this.routeProgressGraphic);
+			this.routeProgressGraphic = null;
+		}
+	}
+
 	createUserTrackingPolyline(segments) {
 		if (!this.userLocationLayer || !Array.isArray(segments)) return null;
 
@@ -733,6 +784,13 @@ export default class ArcGISMapProvider {
 		const dark = theme === 'dark';
 		if (dark === this._darkTheme) return;
 		this._darkTheme = dark;
+		if (this.routeProgressGraphic) {
+			this.routeProgressGraphic.symbol = new this.SimpleLineSymbol({
+				color: dark ? '#60A5FA' : '#007BFF',
+				width: 7,
+				style: 'solid'
+			});
+		}
 		if (!this.map) return;
 
 		const custom = this.customBasemap;
@@ -1195,6 +1253,7 @@ export default class ArcGISMapProvider {
 		this.clearAllPolylines();
 		this.clearAllPolygons();
 		this.removeUserTrackingPolyline();
+		this.removeRouteProgressPolyline();
 		this.removeUserLocationMarker();
 		this.overlayContainer?.remove();
 		this.overlayContainer = null;
@@ -1209,6 +1268,7 @@ export default class ArcGISMapProvider {
 		this.routeCasingLayer = null;
 		this.routeLineLayer = null;
 		this.routePromotedLayer = null;
+		this.routeProgressLayer = null;
 		this.stopsMap.clear();
 		this._basemapLayerOpacities = new WeakMap();
 	}

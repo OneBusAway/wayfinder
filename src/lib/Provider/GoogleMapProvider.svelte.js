@@ -27,7 +27,8 @@ import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 const ROUTE_LAYER_Z_INDEX = {
 	[ROUTE_PANE.CASING]: 10,
 	[ROUTE_PANE.LINE]: 20,
-	[ROUTE_PANE.PROMOTED]: 30
+	[ROUTE_PANE.PROMOTED]: 30,
+	[ROUTE_PANE.PROGRESS]: 40
 };
 
 // Zones draw under every route casing (10) so routes stay legible over them.
@@ -65,6 +66,7 @@ export default class GoogleMapProvider {
 		this._darkTheme = false;
 		this._dimmed = false;
 		this.userTrackingPolyline = null;
+		this.routeProgressPolyline = null;
 	}
 
 	async initMap(element, options) {
@@ -652,6 +654,11 @@ export default class GoogleMapProvider {
 		this._darkTheme = theme === 'dark';
 		this._applyStyles();
 		this._refreshVehicleMarkerIcons();
+		const trackingColor = this._darkTheme ? '#60A5FA' : '#007BFF';
+		this.userTrackingPolylines?.forEach((polyline) => {
+			polyline.setOptions({ strokeColor: trackingColor });
+		});
+		this.routeProgressPolyline?.setOptions({ strokeColor: trackingColor });
 	}
 
 	setBasemapDimmed(dimmed) {
@@ -698,6 +705,56 @@ export default class GoogleMapProvider {
 		this.userLocationMarker = null;
 	}
 
+	createRouteProgressPolyline(points) {
+		if (typeof window === 'undefined' || !this.map || !window.google?.maps?.Polyline) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const validPoints = Array.isArray(points)
+			? points.filter((point) => point && Number.isFinite(point.lat) && Number.isFinite(point.lng))
+			: [];
+
+		if (validPoints.length < 2) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const polylineOptions = {
+			map: this.map,
+			path: validPoints,
+			geodesic: true,
+			strokeColor: this._darkTheme ? '#60A5FA' : '#007BFF',
+			strokeOpacity: 1,
+			strokeWeight: 7,
+			zIndex: ROUTE_LAYER_Z_INDEX[ROUTE_PANE.PROGRESS]
+		};
+
+		if (this.routeProgressPolyline) {
+			this.routeProgressPolyline.setPath(validPoints);
+			this.routeProgressPolyline.setOptions({
+				strokeColor: polylineOptions.strokeColor,
+				strokeOpacity: polylineOptions.strokeOpacity,
+				strokeWeight: polylineOptions.strokeWeight,
+				zIndex: polylineOptions.zIndex
+			});
+		} else {
+			this.routeProgressPolyline = new window.google.maps.Polyline(polylineOptions);
+		}
+
+		return this.routeProgressPolyline;
+	}
+
+	updateRouteProgressPolyline(points) {
+		return this.createRouteProgressPolyline(points);
+	}
+
+	removeRouteProgressPolyline() {
+		if (!this.routeProgressPolyline) return;
+		this.routeProgressPolyline.setMap(null);
+		this.routeProgressPolyline = null;
+	}
+
 	createUserTrackingPolyline(points) {
 		if (typeof window === 'undefined' || !this.map || !window.google?.maps?.Polyline) {
 			return null;
@@ -723,7 +780,7 @@ export default class GoogleMapProvider {
 					map: this.map,
 					path: segment,
 					geodesic: true,
-					strokeColor: '#007BFF',
+					strokeColor: this._darkTheme ? '#60A5FA' : '#007BFF',
 					strokeOpacity: 0.9,
 					strokeWeight: 5
 				});
@@ -1181,6 +1238,8 @@ export default class GoogleMapProvider {
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.removeUserTrackingPolyline();
+		this.removeRouteProgressPolyline();
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();
