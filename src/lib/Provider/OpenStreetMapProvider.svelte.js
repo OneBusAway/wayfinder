@@ -24,7 +24,7 @@ import { env } from '$env/dynamic/public';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
-import { ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
+import { ROUTE_PANE, ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 // OpenFreeMap styles for each app theme. fiord, not OpenFreeMap's own "dark"
