@@ -11,6 +11,7 @@
 	import { t } from 'svelte-i18n';
 
 	import { debounce } from '$lib/utils';
+	import { isPlausibleGpsMovement } from '$lib/mathUtils';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
@@ -107,6 +108,7 @@
 	 */
 
 	// GPS tracking state
+	const MAX_GPS_SPEED_METERS_PER_SECOND = 100;
 	let trackingStatus = $state('idle');
 	/** @type {TrackingPoint | null} */
 	let trackingLocation = $state(null);
@@ -124,6 +126,8 @@
 
 	/** @type {TrackingPoint | null} */
 	let lastTrackingPoint = null;
+	/** @type {{point: TrackingPoint, timestamp: number} | null} */
+	let lastAcceptedGpsFix = null;
 
 	// O(1) lookup for existing stops
 	/** @type {Map<string, import('$lib/types').Stop>} */
@@ -474,6 +478,8 @@
 		if (trackingStatus !== 'tracking' || !mapInstance) return;
 
 		const { latitude, longitude, accuracy } = position.coords;
+		const timestamp = position.timestamp;
+		if (!Number.isFinite(timestamp) || timestamp <= 0) return;
 
 		if (
 			!Number.isFinite(latitude) ||
@@ -494,6 +500,21 @@
 			lng: longitude
 		};
 
+		if (lastAcceptedGpsFix) {
+			const elapsedMs = timestamp - lastAcceptedGpsFix.timestamp;
+			if (
+				!isPlausibleGpsMovement(
+					lastAcceptedGpsFix.point,
+					point,
+					elapsedMs,
+					MAX_GPS_SPEED_METERS_PER_SECOND
+				)
+			) {
+				return;
+			}
+		}
+
+		lastAcceptedGpsFix = { point, timestamp };
 		trackingLocation = point;
 
 		// Updating the live locations marker on every accepted gps fix.
@@ -537,6 +558,7 @@
 
 		trackingStatus = 'paused';
 		lastTrackingPoint = null;
+		lastAcceptedGpsFix = null;
 		switch (error.code) {
 			case 1:
 				trackingError = 'map.tracking_error_permission_denied';
@@ -569,6 +591,7 @@
 			trackingSegments = [[]];
 			trackingDistanceMeters = 0;
 			lastTrackingPoint = null;
+			lastAcceptedGpsFix = null;
 			trackingLocation = null;
 			trackingSession += 1;
 			mapInstance.removeRouteProgressPolyline?.();
@@ -611,6 +634,7 @@
 		trackingStatus = 'paused';
 
 		lastTrackingPoint = null;
+		lastAcceptedGpsFix = null;
 	}
 
 	function resumeTracking() {
@@ -625,6 +649,7 @@
 		trackingStatus = 'stopped';
 		trackingLocation = null;
 		lastTrackingPoint = null;
+		lastAcceptedGpsFix = null;
 		trackingError = '';
 
 		mapInstance?.removeRouteProgressPolyline?.();

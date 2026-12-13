@@ -8,7 +8,8 @@ import {
 	isValidCoordinate,
 	calcDistanceBetweenTwoPoints,
 	decodeRoutePolyline,
-	calculateRouteProgress
+	calculateRouteProgress,
+	isPlausibleGpsMovement
 } from '$lib/mathUtils';
 
 describe('toDirection', () => {
@@ -661,5 +662,38 @@ describe('calculateRouteProgress', () => {
 				{ lat: 0, lng: 0 }
 			)
 		).toBeNull();
+	});
+});
+
+describe('isPlausibleGpsMovement', () => {
+	it('accepts normal GPS movement', () => {
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 0.0001 }, 1000)).toBe(true);
+	});
+
+	it('rejects an impossible GPS jump', () => {
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }, 1000)).toBe(false);
+	});
+
+	it('supports a custom speed limit for high-speed transit', () => {
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 0.005 }, 1000, 600)).toBe(
+			true
+		);
+	});
+
+	it('rejects invalid elapsed time', () => {
+		const previous = { lat: 0, lng: 0 };
+		const current = { lat: 0, lng: 0.0001 };
+
+		expect(isPlausibleGpsMovement(previous, current, 0)).toBe(false);
+		expect(isPlausibleGpsMovement(previous, current, -1000)).toBe(false);
+		expect(isPlausibleGpsMovement(previous, current, NaN)).toBe(false);
+	});
+
+	it('rejects invalid coordinates and speed limits', () => {
+		expect(isPlausibleGpsMovement({ lat: 95, lng: 0 }, { lat: 0, lng: 0 }, 1000)).toBe(false);
+
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 0.0001 }, 1000, 0)).toBe(
+			false
+		);
 	});
 });

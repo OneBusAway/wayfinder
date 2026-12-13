@@ -320,3 +320,43 @@ export function calculateRouteProgress(
 		distanceMeters: bestMatch.distanceMeters
 	};
 }
+
+/**
+ * Checks whether movement between two GPS fixes is physically plausible.
+ *
+ * @param {{lat: number, lng: number}} previousPoint
+ * @param {{lat: number, lng: number}} currentPoint
+ * @param {number} elapsedMs Time between GPS fixes in milliseconds.
+ * @param {number} [maxSpeedMetersPerSecond=100] Maximum accepted speed.
+ * @returns {boolean}
+ */
+export function isPlausibleGpsMovement(
+	previousPoint,
+	currentPoint,
+	elapsedMs,
+	maxSpeedMetersPerSecond = 100
+) {
+	if (
+		!isValidCoordinate(previousPoint?.lat, previousPoint?.lng) ||
+		!isValidCoordinate(currentPoint?.lat, currentPoint?.lng) ||
+		!Number.isFinite(elapsedMs) ||
+		elapsedMs <= 0 ||
+		!Number.isFinite(maxSpeedMetersPerSecond) ||
+		maxSpeedMetersPerSecond <= 0
+	) {
+		return false;
+	}
+
+	const distanceKm = calcDistanceBetweenTwoPoints(
+		previousPoint.lat,
+		previousPoint.lng,
+		currentPoint.lat,
+		currentPoint.lng
+	);
+
+	if (distanceKm === null) return false;
+
+	const speedMetersPerSecond = (distanceKm * 1000) / (elapsedMs / 1000);
+
+	return speedMetersPerSecond <= maxSpeedMetersPerSecond;
+}
