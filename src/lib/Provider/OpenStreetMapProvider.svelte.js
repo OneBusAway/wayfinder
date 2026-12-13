@@ -24,7 +24,7 @@ import { env } from '$env/dynamic/public';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
-import { ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
+import { ROUTE_PANE, ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 // OpenFreeMap styles for each app theme. fiord, not OpenFreeMap's own "dark"
@@ -85,6 +85,7 @@ export default class OpenStreetMapProvider {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.pinMarkers = new Set();
 		this.maplibreLayer = env.PUBLIC_MAPLIBRE_STYLE || LIGHT_STYLE;
+		this._darkTheme = this.maplibreLayer === DARK_STYLE;
 		// bookkeeping, not read reactively
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.markersMap = new Map();
@@ -95,7 +96,8 @@ export default class OpenStreetMapProvider {
 		this.contextMenuPopup = null;
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
-		this._darkTheme = this.maplibreLayer === DARK_STYLE;
+		this.userTrackingPolyline = null;
+		this.routeProgressPolyline = null;
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
 		this._fitToken = 0;
@@ -685,8 +687,97 @@ export default class OpenStreetMapProvider {
 
 	removeUserLocationMarker() {
 		if (!browser || !this.map || !this.userLocationMarker) return;
+
 		this.map.removeLayer(this.userLocationMarker);
 		this.userLocationMarker = null;
+	}
+	createRouteProgressPolyline(points) {
+		if (!browser || !this.map || !this.L?.polyline || !Array.isArray(points)) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const validPoints = points.filter(
+			(point) => point && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+		);
+
+		if (validPoints.length < 2) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const latLngs = validPoints.map(({ lat, lng }) => [lat, lng]);
+		const style = {
+			color: this._darkTheme ? '#60A5FA' : '#007BFF',
+			weight: 7,
+			opacity: 1,
+			lineCap: 'round',
+			lineJoin: 'round'
+		};
+
+		if (this.routeProgressPolyline) {
+			this.routeProgressPolyline.setLatLngs(latLngs);
+			this.routeProgressPolyline.setStyle(style);
+		} else {
+			this.routeProgressPolyline = this.L.polyline(latLngs, {
+				...style,
+				pane: ROUTE_PANE.PROGRESS
+			}).addTo(this.map);
+		}
+
+		return this.routeProgressPolyline;
+	}
+
+	updateRouteProgressPolyline(points) {
+		return this.createRouteProgressPolyline(points);
+	}
+
+	removeRouteProgressPolyline() {
+		if (!this.routeProgressPolyline) return;
+		this.map?.removeLayer(this.routeProgressPolyline);
+		this.routeProgressPolyline = null;
+	}
+
+	createUserTrackingPolyline(points) {
+		if (!browser || !this.map || !this.L?.polyline) return null;
+		if (!Array.isArray(points) || points.length === 0) return null;
+
+		// Support both legacy flat points and independent segments.
+		const segments = Array.isArray(points[0]) ? points : [points];
+		const validSegments = segments.filter(
+			(segment) => Array.isArray(segment) && segment.length >= 2
+		);
+
+		if (validSegments.length === 0) return null;
+
+		const latLngs = validSegments.map((segment) => segment.map(({ lat, lng }) => [lat, lng]));
+
+		if (this.userTrackingPolyline) {
+			this.userTrackingPolyline.setLatLngs(latLngs);
+			return this.userTrackingPolyline;
+		}
+
+		this.userTrackingPolyline = this.L.polyline(latLngs, {
+			color: this._darkTheme ? '#60A5FA' : '#007BFF',
+			weight: 5,
+			opacity: 0.9,
+			lineCap: 'round',
+			lineJoin: 'round'
+		}).addTo(this.map);
+
+		return this.userTrackingPolyline;
+	}
+
+	updateUserTrackingPolyline(points) {
+		if (!browser || !this.map || !this.userTrackingPolyline) return;
+		this.createUserTrackingPolyline(points);
+	}
+
+	removeUserTrackingPolyline() {
+		if (!browser || !this.map || !this.userTrackingPolyline) return;
+
+		this.map.removeLayer(this.userTrackingPolyline);
+		this.userTrackingPolyline = null;
 	}
 
 	setCenter(latLng) {
@@ -746,6 +837,9 @@ export default class OpenStreetMapProvider {
 		this._darkTheme = theme === 'dark';
 		if (!browser || !this.map) return;
 		this._refreshVehicleMarkerIcons();
+		const trackingColor = this._darkTheme ? '#60A5FA' : '#007BFF';
+		this.userTrackingPolyline?.setStyle({ color: trackingColor });
+		this.routeProgressPolyline?.setStyle({ color: trackingColor });
 
 		const url = styleUrl(theme === 'dark' ? DARK_STYLE : LIGHT_STYLE);
 
@@ -1334,6 +1428,8 @@ export default class OpenStreetMapProvider {
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.removeUserTrackingPolyline();
+		this.removeRouteProgressPolyline();
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();

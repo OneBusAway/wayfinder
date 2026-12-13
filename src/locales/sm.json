@@ -289,7 +289,17 @@
 		"available_languages": "Gagana avanoa"
 	},
 	"map": {
-		"find_my_location": "Su'e Lo'u Nofoaga"
+		"find_my_location": "Su'e Lo'u Nofoaga",
+		"tracking_start": "Amata le siakiina",
+		"tracking_pause": "Taofi mo sina taimi",
+		"tracking_resume": "Toe faaauau",
+		"tracking_stop": "Taofi",
+		"tracking_error_permission_denied": "Ua teena le faatagaga mo le nofoaga. Fa'ataga le browser e maua lou nofoaga.",
+		"tracking_error_unavailable": "E lē maua lou nofoaga o iai nei.",
+		"tracking_error_timeout": "Ua uma le taimi fa'atali mo le talosaga GPS. Taumafai e toe faaauau le siakiina.",
+		"tracking_error_unknown": "Ua tupu se mea sese GPS e lē o iloa.",
+		"tracking_error_unsupported": "E lē lagolagoina e lau browser le su'eina o nofoaga.",
+		"tracking_error_start": "Ua lē mafai ona amata le siakiina GPS."
 	},
 	"context-menu": {
 		"start_here": "Amata mai iinei",

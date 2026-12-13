@@ -289,7 +289,17 @@
 		"available_languages": "Idiomas disponíveis"
 	},
 	"map": {
-		"find_my_location": "Encontrar minha localização"
+		"find_my_location": "Encontrar minha localização",
+		"tracking_start": "Iniciar rastreamento",
+		"tracking_pause": "Pausar",
+		"tracking_resume": "Retomar",
+		"tracking_stop": "Parar",
+		"tracking_error_permission_denied": "A permissão de localização foi negada. Permita o acesso à localização no navegador.",
+		"tracking_error_unavailable": "Sua localização atual está indisponível.",
+		"tracking_error_timeout": "A solicitação de GPS expirou. Tente retomar o rastreamento.",
+		"tracking_error_unknown": "Ocorreu um erro de GPS desconhecido.",
+		"tracking_error_unsupported": "Seu navegador não oferece suporte à geolocalização.",
+		"tracking_error_start": "Não foi possível iniciar o rastreamento por GPS."
 	},
 	"context-menu": {
 		"start_here": "Começar aqui",

@@ -289,7 +289,17 @@
 		"available_languages": "可用語言"
 	},
 	"map": {
-		"find_my_location": "尋找我的位置"
+		"find_my_location": "尋找我的位置",
+		"tracking_start": "開始追蹤",
+		"tracking_pause": "暫停",
+		"tracking_resume": "繼續",
+		"tracking_stop": "停止",
+		"tracking_error_permission_denied": "位置權限遭到拒絕。請在瀏覽器中允許存取您的位置資訊。",
+		"tracking_error_unavailable": "無法取得您目前的位置。",
+		"tracking_error_timeout": "GPS 要求逾時。請嘗試繼續追蹤。",
+		"tracking_error_unknown": "發生未知的 GPS 錯誤。",
+		"tracking_error_unsupported": "您的瀏覽器不支援地理位置功能。",
+		"tracking_error_start": "無法啟動 GPS 追蹤。"
 	},
 	"context-menu": {
 		"start_here": "從這裡出發",

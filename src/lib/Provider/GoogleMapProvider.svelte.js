@@ -27,7 +27,8 @@ import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 const ROUTE_LAYER_Z_INDEX = {
 	[ROUTE_PANE.CASING]: 10,
 	[ROUTE_PANE.LINE]: 20,
-	[ROUTE_PANE.PROMOTED]: 30
+	[ROUTE_PANE.PROMOTED]: 30,
+	[ROUTE_PANE.PROGRESS]: 40
 };
 
 // Zones draw under every route casing (10) so routes stay legible over them.
@@ -64,6 +65,8 @@ export default class GoogleMapProvider {
 		this.userLocationMarker = null;
 		this._darkTheme = false;
 		this._dimmed = false;
+		this.userTrackingPolyline = null;
+		this.routeProgressPolyline = null;
 	}
 
 	async initMap(element, options) {
@@ -651,6 +654,11 @@ export default class GoogleMapProvider {
 		this._darkTheme = theme === 'dark';
 		this._applyStyles();
 		this._refreshVehicleMarkerIcons();
+		const trackingColor = this._darkTheme ? '#60A5FA' : '#007BFF';
+		this.userTrackingPolylines?.forEach((polyline) => {
+			polyline.setOptions({ strokeColor: trackingColor });
+		});
+		this.routeProgressPolyline?.setOptions({ strokeColor: trackingColor });
 	}
 
 	setBasemapDimmed(dimmed) {
@@ -664,7 +672,10 @@ export default class GoogleMapProvider {
 	 * move the existing one, so successive location fixes can't leave a trail of
 	 * stale blue dots behind.
 	 */
+
 	addUserLocationMarker(latLng) {
+		if (!this.map) return null;
+
 		if (this.userLocationMarker) {
 			this.userLocationMarker.setPosition(latLng);
 			return this.userLocationMarker;
@@ -689,10 +700,122 @@ export default class GoogleMapProvider {
 
 	removeUserLocationMarker() {
 		if (!this.userLocationMarker) return;
+
 		this.userLocationMarker.setMap(null);
 		this.userLocationMarker = null;
 	}
 
+	createRouteProgressPolyline(points) {
+		if (typeof window === 'undefined' || !this.map || !window.google?.maps?.Polyline) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const validPoints = Array.isArray(points)
+			? points.filter((point) => point && Number.isFinite(point.lat) && Number.isFinite(point.lng))
+			: [];
+
+		if (validPoints.length < 2) {
+			this.removeRouteProgressPolyline();
+			return null;
+		}
+
+		const polylineOptions = {
+			map: this.map,
+			path: validPoints,
+			geodesic: true,
+			strokeColor: this._darkTheme ? '#60A5FA' : '#007BFF',
+			strokeOpacity: 1,
+			strokeWeight: 7,
+			zIndex: ROUTE_LAYER_Z_INDEX[ROUTE_PANE.PROGRESS]
+		};
+
+		if (this.routeProgressPolyline) {
+			this.routeProgressPolyline.setPath(validPoints);
+			this.routeProgressPolyline.setOptions({
+				strokeColor: polylineOptions.strokeColor,
+				strokeOpacity: polylineOptions.strokeOpacity,
+				strokeWeight: polylineOptions.strokeWeight,
+				zIndex: polylineOptions.zIndex
+			});
+		} else {
+			this.routeProgressPolyline = new window.google.maps.Polyline(polylineOptions);
+		}
+
+		return this.routeProgressPolyline;
+	}
+
+	updateRouteProgressPolyline(points) {
+		return this.createRouteProgressPolyline(points);
+	}
+
+	removeRouteProgressPolyline() {
+		if (!this.routeProgressPolyline) return;
+		this.routeProgressPolyline.setMap(null);
+		this.routeProgressPolyline = null;
+	}
+
+	createUserTrackingPolyline(points) {
+		if (typeof window === 'undefined' || !this.map || !window.google?.maps?.Polyline) {
+			return null;
+		}
+
+		if (!Array.isArray(points) || points.length === 0) return null;
+
+		// Support both the legacy flat array and multiple independent segments.
+		const segments = Array.isArray(points[0]) ? points : [points];
+		const validSegments = segments.filter(
+			(segment) => Array.isArray(segment) && segment.length >= 2
+		);
+
+		if (validSegments.length === 0) return null;
+
+		this.userTrackingPolylines ??= [];
+
+		validSegments.forEach((segment, index) => {
+			if (this.userTrackingPolylines[index]) {
+				this.userTrackingPolylines[index].setPath(segment);
+			} else {
+				this.userTrackingPolylines[index] = new google.maps.Polyline({
+					map: this.map,
+					path: segment,
+					geodesic: true,
+					strokeColor: this._darkTheme ? '#60A5FA' : '#007BFF',
+					strokeOpacity: 0.9,
+					strokeWeight: 5
+				});
+			}
+		});
+
+		// Remove any obsolete segments.
+		while (this.userTrackingPolylines.length > validSegments.length) {
+			const obsoletePolyline = this.userTrackingPolylines.pop();
+			obsoletePolyline.setMap(null);
+		}
+
+		// Preserve the original property for backward compatibility.
+		this.userTrackingPolyline = this.userTrackingPolylines[0] ?? null;
+
+		return this.userTrackingPolyline;
+	}
+
+	updateUserTrackingPolyline(points) {
+		this.createUserTrackingPolyline(points);
+	}
+
+	removeUserTrackingPolyline() {
+		if (!this.userTrackingPolylines) {
+			this.userTrackingPolyline = null;
+			return;
+		}
+
+		this.userTrackingPolylines.forEach((polyline) => {
+			polyline.setMap(null);
+		});
+
+		this.userTrackingPolylines = [];
+		this.userTrackingPolyline = null;
+	}
 	/**
 	 * Creates a polyline from an encoded shape, returning `null` when the shape
 	 * can't be decoded (uniform with the OSM provider).
@@ -1115,6 +1238,8 @@ export default class GoogleMapProvider {
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.removeUserTrackingPolyline();
+		this.removeRouteProgressPolyline();
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();

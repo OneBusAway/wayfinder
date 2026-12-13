@@ -289,7 +289,17 @@
 		"available_languages": "Luuqadaha la heli karo"
 	},
 	"map": {
-		"find_my_location": "Raadi Goobteeyda"
+		"find_my_location": "Raadi Goobteeyda",
+		"tracking_start": "Bilow dabagalka",
+		"tracking_pause": "Hakad geli",
+		"tracking_resume": "Dib u bilow",
+		"tracking_stop": "Jooji",
+		"tracking_error_permission_denied": "Ogolaanshaha goobta waa la diiday. U oggolow biraawsarkaaga inuu helo goobtaada.",
+		"tracking_error_unavailable": "Goobtaada hadda lama heli karo.",
+		"tracking_error_timeout": "Codsiga GPS waqtigiisii wuu dhammaaday. Isku day inaad dib u bilowdo dabagalka.",
+		"tracking_error_unknown": "Cilad GPS oo aan la aqoon ayaa dhacday.",
+		"tracking_error_unsupported": "Biraawsarkaagu ma taageerayo goob-helidda.",
+		"tracking_error_start": "Lama bilaabi karo dabagalka GPS."
 	},
 	"context-menu": {
 		"start_here": "Halkan ka bilow",

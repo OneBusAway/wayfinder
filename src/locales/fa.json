@@ -289,7 +289,17 @@
 		"available_languages": "زبان‌های موجود"
 	},
 	"map": {
-		"find_my_location": "موقعیت من را پیدا کن"
+		"find_my_location": "موقعیت من را پیدا کن",
+		"tracking_start": "شروع ردیابی",
+		"tracking_pause": "مکث",
+		"tracking_resume": "ادامه ردیابی",
+		"tracking_stop": "توقف ردیابی",
+		"tracking_error_permission_denied": "اجازه دسترسی به موقعیت مکانی رد شد. دسترسی موقعیت مکانی را در مرورگر خود مجاز کنید.",
+		"tracking_error_unavailable": "موقعیت فعلی شما در دسترس نیست.",
+		"tracking_error_timeout": "مهلت درخواست GPS به پایان رسید. ردیابی را از سر بگیرید.",
+		"tracking_error_unknown": "یک خطای ناشناخته GPS رخ داد.",
+		"tracking_error_unsupported": "مرورگر شما از مکان‌یابی جغرافیایی پشتیبانی نمی‌کند.",
+		"tracking_error_start": "شروع ردیابی GPS ممکن نیست."
 	},
 	"context-menu": {
 		"start_here": "شروع از اینجا",

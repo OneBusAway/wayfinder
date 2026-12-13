@@ -289,7 +289,17 @@
 		"available_languages": "ភាសាដែលមាន"
 	},
 	"map": {
-		"find_my_location": "រកទីតាំងរបស់ខ្ញុំ"
+		"find_my_location": "រកទីតាំងរបស់ខ្ញុំ",
+		"tracking_start": "ចាប់ផ្តើមតាមដាន",
+		"tracking_pause": "ផ្អាក",
+		"tracking_resume": "បន្ត",
+		"tracking_stop": "បញ្ឈប់",
+		"tracking_error_permission_denied": "ការអនុញ្ញាតទីតាំងត្រូវបានបដិសេធ។ សូមអនុញ្ញាតឱ្យកម្មវិធីរុករកចូលប្រើទីតាំងរបស់អ្នក។",
+		"tracking_error_unavailable": "មិនអាចរកទីតាំងបច្ចុប្បន្នរបស់អ្នកបានទេ។",
+		"tracking_error_timeout": "សំណើ GPS អស់ពេលកំណត់។ សូមព្យាយាមបន្តការតាមដាន។",
+		"tracking_error_unknown": "មានកំហុស GPS មិនស្គាល់មួយបានកើតឡើង។",
+		"tracking_error_unsupported": "កម្មវិធីរុករករបស់អ្នកមិនគាំទ្រការកំណត់ទីតាំងភូមិសាស្ត្រទេ។",
+		"tracking_error_start": "មិនអាចចាប់ផ្តើមការតាមដាន GPS បានទេ។"
 	},
 	"context-menu": {
 		"start_here": "ចាប់ផ្ដើមនៅទីនេះ",

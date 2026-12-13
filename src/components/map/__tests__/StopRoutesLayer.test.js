@@ -879,3 +879,155 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(3);
 	});
 });
+
+describe('StopRoutesLayer — GPS route progress', () => {
+	const encodedShape = '_p~iF~ps|U_ulLnnqC_mqNvxq`@';
+
+	function mockProgressShapeFetch(routeId = 'r_c') {
+		global.fetch = vi.fn(async (url) => {
+			if (url.includes('/trip-details/')) {
+				return {
+					ok: true,
+					json: async () => ({
+						data: {
+							entry: { schedule: { stopTimes: [] } },
+							references: {
+								trips: [
+									{
+										id: 't_c',
+										shapeId: 'shape_t_c',
+										routeId
+									}
+								]
+							}
+						}
+					})
+				};
+			}
+
+			if (url.includes('/shape/shape_t_c')) {
+				return {
+					ok: true,
+					json: async () => ({
+						data: { entry: { points: encodedShape } }
+					})
+				};
+			}
+
+			throw new Error(`Unexpected fetch: ${url}`);
+		});
+	}
+
+	function makeProgressProvider() {
+		return {
+			...makeProvider(),
+			updateRouteProgressPolyline: vi.fn(),
+			removeRouteProgressPolyline: vi.fn()
+		};
+	}
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockProgressShapeFetch();
+	});
+
+	const progressProps = {
+		activeRoutes: [routes[0]],
+		routeColors: colors,
+		promotedRouteId: 'r_c',
+		highlightedTripId: 't_c',
+		progressTripId: 't_c',
+		trackingLocation: { lat: 39.6, lng: -120.575 },
+		trackingStatus: 'tracking',
+		trackingSession: 0
+	};
+
+	test('draws progress using the exact selected trip shape', async () => {
+		const mapProvider = makeProgressProvider();
+
+		render(StopRoutesLayer, {
+			props: { mapProvider, ...progressProps }
+		});
+
+		await vi.waitFor(() => expect(mapProvider.updateRouteProgressPolyline).toHaveBeenCalled());
+
+		const progressPoints = mapProvider.updateRouteProgressPolyline.mock.calls.at(-1)[0];
+
+		expect(progressPoints.length).toBeGreaterThanOrEqual(2);
+		expect(progressPoints.at(-1).lat).toBeCloseTo(39.6, 2);
+		expect(progressPoints.at(-1).lng).toBeCloseTo(-120.575, 2);
+	});
+
+	test('does not draw progress when the selected trip belongs to another route', async () => {
+		mockProgressShapeFetch('r_22');
+		const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const mapProvider = makeProgressProvider();
+
+		render(StopRoutesLayer, {
+			props: { mapProvider, ...progressProps }
+		});
+
+		await vi.waitFor(() =>
+			expect(warning).toHaveBeenCalledWith(
+				'StopRoutesLayer: selected trip does not match promoted route',
+				expect.objectContaining({
+					tripId: 't_c',
+					tripRouteId: 'r_22',
+					promotedRouteId: 'r_c'
+				})
+			)
+		);
+
+		expect(mapProvider.updateRouteProgressPolyline).not.toHaveBeenCalled();
+		warning.mockRestore();
+	});
+
+	test('preserves progress while paused and resumes updates when tracking resumes', async () => {
+		const mapProvider = makeProgressProvider();
+		const { rerender } = render(StopRoutesLayer, {
+			props: {
+				mapProvider,
+				...progressProps,
+				trackingStatus: 'paused'
+			}
+		});
+
+		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalled());
+
+		expect(mapProvider.updateRouteProgressPolyline).not.toHaveBeenCalled();
+
+		await rerender({ ...progressProps, trackingStatus: 'tracking' });
+
+		await vi.waitFor(() => expect(mapProvider.updateRouteProgressPolyline).toHaveBeenCalled());
+
+		mapProvider.updateRouteProgressPolyline.mockClear();
+		mapProvider.removeRouteProgressPolyline.mockClear();
+
+		await rerender({ ...progressProps, trackingStatus: 'paused' });
+		await flush();
+
+		expect(mapProvider.updateRouteProgressPolyline).not.toHaveBeenCalled();
+		expect(mapProvider.removeRouteProgressPolyline).not.toHaveBeenCalled();
+	});
+
+	test('removes progress when tracking stops and when the layer unmounts', async () => {
+		const mapProvider = makeProgressProvider();
+		const { rerender, unmount } = render(StopRoutesLayer, {
+			props: { mapProvider, ...progressProps }
+		});
+
+		await vi.waitFor(() => expect(mapProvider.updateRouteProgressPolyline).toHaveBeenCalled());
+
+		mapProvider.removeRouteProgressPolyline.mockClear();
+
+		await rerender({ trackingStatus: 'stopped' });
+		await flush();
+
+		expect(mapProvider.removeRouteProgressPolyline).toHaveBeenCalled();
+
+		mapProvider.removeRouteProgressPolyline.mockClear();
+		unmount();
+
+		expect(mapProvider.removeRouteProgressPolyline).toHaveBeenCalled();
+	});
+});

@@ -8,8 +8,10 @@
 		PUBLIC_OBA_REGION_CENTER_LNG as initialLng
 	} from '$env/static/public';
 	import { env } from '$env/dynamic/public';
+	import { t } from 'svelte-i18n';
 
 	import { debounce } from '$lib/utils';
+	import { isPlausibleGpsMovement } from '$lib/mathUtils';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
@@ -100,6 +102,33 @@
 	let mapElement = $state();
 	/** @type {import('$lib/types').Stop[]} */
 	let allStops = $state([]);
+	// its is the gps state
+	/**
+	 * @typedef {{ lat: number, lng: number }} TrackingPoint
+	 */
+
+	// GPS tracking state
+	const MAX_GPS_SPEED_METERS_PER_SECOND = 100;
+	let trackingStatus = $state('idle');
+	/** @type {TrackingPoint | null} */
+	let trackingLocation = $state(null);
+	let trackingSession = $state(0);
+	let isDarkTheme = $state(false);
+
+	/** @type {TrackingPoint[][]} */
+	let trackingSegments = $state([[]]);
+
+	let trackingDistanceMeters = $state(0);
+	let trackingError = $state('');
+
+	/** @type {number | null} */
+	let trackingWatchId = null;
+
+	/** @type {TrackingPoint | null} */
+	let lastTrackingPoint = null;
+	/** @type {{point: TrackingPoint, timestamp: number} | null} */
+	let lastAcceptedGpsFix = null;
+
 	// O(1) lookup for existing stops
 	/** @type {Map<string, import('$lib/types').Stop>} */
 	// bookkeeping, not read reactively
@@ -433,18 +462,241 @@
 	function handleThemeChange(event) {
 		if (!(event instanceof CustomEvent) || !mapInstance) return;
 		const { darkMode } = /** @type {CustomEvent<{ darkMode: boolean }>} */ (event).detail;
+		isDarkTheme = darkMode;
 		mapInstance.setTheme(darkMode ? 'dark' : 'light');
 	}
 
+	function clearTrackingWatch() {
+		if (trackingWatchId !== null && browser && navigator.geolocation) {
+			navigator.geolocation.clearWatch(trackingWatchId);
+			trackingWatchId = null;
+		}
+	}
+	/** @param {GeolocationPosition} position */
+	function handleTrackingPosition(position) {
+		// Ignoreing callbacks
+		if (trackingStatus !== 'tracking' || !mapInstance) return;
+
+		const { latitude, longitude, accuracy } = position.coords;
+		const timestamp = position.timestamp;
+		if (!Number.isFinite(timestamp) || timestamp <= 0) return;
+
+		if (
+			!Number.isFinite(latitude) ||
+			!Number.isFinite(longitude) ||
+			latitude < -90 ||
+			latitude > 90 ||
+			longitude < -180 ||
+			longitude > 180
+		) {
+			return;
+		}
+
+		// Ignoring highly inaccurate GPS readings.
+		if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) return;
+
+		const point = {
+			lat: latitude,
+			lng: longitude
+		};
+
+		if (lastAcceptedGpsFix) {
+			const elapsedMs = timestamp - lastAcceptedGpsFix.timestamp;
+			if (
+				!isPlausibleGpsMovement(
+					lastAcceptedGpsFix.point,
+					point,
+					elapsedMs,
+					MAX_GPS_SPEED_METERS_PER_SECOND
+				)
+			) {
+				return;
+			}
+		}
+
+		lastAcceptedGpsFix = { point, timestamp };
+		trackingLocation = point;
+
+		// Updating the live locations marker on every accepted gps fix.
+		mapInstance.addUserLocationMarker(point);
+		userLocation.set(point);
+
+		mapInstance.setCenter(point);
+		if (lastTrackingPoint) {
+			const distance = calculateDistanceMeters(lastTrackingPoint, point);
+
+			// small falctuation removed
+			if (distance < 3) return;
+
+			trackingDistanceMeters += distance;
+		}
+
+		// storeing accepted coordinates.
+		// Add the point to the current segment only.
+		const currentSegment = trackingSegments[trackingSegments.length - 1];
+		const previousRoutePoint = currentSegment[currentSegment.length - 1];
+
+		if (!previousRoutePoint || calculateDistanceMeters(previousRoutePoint, point) >= 3) {
+			trackingSegments = [...trackingSegments.slice(0, -1), [...currentSegment, point]];
+
+			if (
+				trackingSegments.some((segment) => segment.length >= 2) &&
+				'createUserTrackingPolyline' in mapInstance &&
+				typeof mapInstance.createUserTrackingPolyline === 'function'
+			) {
+				mapInstance.createUserTrackingPolyline(trackingSegments);
+			}
+		}
+
+		lastTrackingPoint = point;
+	}
+	/** @param {GeolocationPositionError} error */
+	function handleTrackingError(error) {
+		console.error('GPS tracking error:', error);
+
+		clearTrackingWatch();
+
+		trackingStatus = 'paused';
+		lastTrackingPoint = null;
+		lastAcceptedGpsFix = null;
+		switch (error.code) {
+			case 1:
+				trackingError = 'map.tracking_error_permission_denied';
+				break;
+
+			case 2:
+				trackingError = 'map.tracking_error_unavailable';
+				break;
+
+			case 3:
+				trackingError = 'map.tracking_error_timeout';
+				break;
+
+			default:
+				trackingError = 'map.tracking_error_unknown';
+		}
+	}
+
+	function startTracking(reset = false) {
+		if (!browser || !mapInstance) return;
+
+		if (!navigator.geolocation) {
+			trackingError = 'map.tracking_error_unsupported';
+			return;
+		}
+
+		if (trackingWatchId !== null) return;
+
+		if (reset) {
+			trackingSegments = [[]];
+			trackingDistanceMeters = 0;
+			lastTrackingPoint = null;
+			lastAcceptedGpsFix = null;
+			trackingLocation = null;
+			trackingSession += 1;
+			mapInstance.removeRouteProgressPolyline?.();
+
+			if (
+				'removeUserTrackingPolyline' in mapInstance &&
+				typeof mapInstance.removeUserTrackingPolyline === 'function'
+			) {
+				mapInstance.removeUserTrackingPolyline();
+			}
+		} else if (trackingSegments[trackingSegments.length - 1].length > 0) {
+			trackingSegments = [...trackingSegments, []];
+		}
+
+		trackingError = '';
+		trackingStatus = 'tracking';
+
+		try {
+			trackingWatchId = navigator.geolocation.watchPosition(
+				handleTrackingPosition,
+				handleTrackingError,
+				{
+					enableHighAccuracy: true,
+					maximumAge: 1000,
+					timeout: 15000
+				}
+			);
+		} catch (error) {
+			console.error('Unable to start GPS tracking:', error);
+			trackingStatus = 'paused';
+			trackingError = 'map.tracking_error_start';
+		}
+	}
+
+	function pauseTracking() {
+		if (trackingStatus !== 'tracking') return;
+
+		clearTrackingWatch();
+
+		trackingStatus = 'paused';
+
+		lastTrackingPoint = null;
+		lastAcceptedGpsFix = null;
+	}
+
+	function resumeTracking() {
+		if (trackingStatus !== 'paused') return;
+
+		startTracking();
+	}
+
+	function stopTracking() {
+		clearTrackingWatch();
+
+		trackingStatus = 'stopped';
+		trackingLocation = null;
+		lastTrackingPoint = null;
+		lastAcceptedGpsFix = null;
+		trackingError = '';
+
+		mapInstance?.removeRouteProgressPolyline?.();
+	}
 	/**
 	 * @param {number} latitude
 	 * @param {number} longitude
 	 */
+
 	function handleLocationObtained(latitude, longitude) {
 		if (!mapInstance) return;
-		mapInstance.setCenter({ lat: latitude, lng: longitude });
-		mapInstance.addUserLocationMarker({ lat: latitude, lng: longitude });
-		userLocation.set({ lat: latitude, lng: longitude });
+
+		const point = { lat: latitude, lng: longitude };
+		mapInstance.setCenter(point);
+		mapInstance.addUserLocationMarker(point);
+		userLocation.set(point);
+	}
+
+	/**
+	 * Calculating distance between two GPS coordinates using Haversine formula.
+	 * @param {TrackingPoint} pointA
+	 * @param {TrackingPoint} pointB
+	 * @returns {number}
+	 */
+	function calculateDistanceMeters(pointA, pointB) {
+		const earthRadius = 6371000;
+		/** @param {number} degrees */
+		const toRadians = (degrees) => (degrees * Math.PI) / 180;
+
+		const lat1 = toRadians(pointA.lat);
+		const lat2 = toRadians(pointB.lat);
+
+		const deltaLat = toRadians(pointB.lat - pointA.lat);
+		const deltaLng = toRadians(pointB.lng - pointA.lng);
+
+		const a =
+			Math.sin(deltaLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2;
+
+		return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+	}
+	/** @param {number} meters */
+	function formatTrackingDistance(meters) {
+		if (meters < 1000) {
+			return `${Math.round(meters)} m`;
+		}
+
+		return `${(meters / 1000).toFixed(2)} km`;
 	}
 
 	// Store event handlers for proper cleanup
@@ -480,9 +732,10 @@
 	onDestroy(() => {
 		isDestroyed = true;
 		isMapLoaded.set(false);
-		debouncedLoadMarkers?.cancel?.();
-		debouncedLoadMarkers = null;
 
+		debouncedLoadMarkers?.cancel();
+		debouncedLoadMarkers = null;
+		clearTrackingWatch();
 		if (browser) {
 			window.removeEventListener('themeChange', handleThemeChange);
 
@@ -525,6 +778,13 @@
 			{routeColors}
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
+			progressTripId={highlightedTripId}
+			progressServiceDate={highlightedTripId === selectedTrip?.tripId
+				? (selectedTrip?.serviceDate ?? null)
+				: null}
+			{trackingLocation}
+			{trackingStatus}
+			{trackingSession}
 			bind:routeStopIds
 		/>
 	{/if}
@@ -533,12 +793,62 @@
 	     wipe the stop-selection layer. While a stop is selected, StopRoutesLayer
 	     owns the map instead and expansion just promotes a route. -->
 	{#if selectedTrip && showRouteMap && !stop}
-		<RouteMap mapProvider={mapInstance} tripId={selectedTrip?.tripId} currentSelectedStop={stop} />
+		<RouteMap
+			mapProvider={mapInstance}
+			tripId={selectedTrip?.tripId}
+			currentSelectedStop={stop}
+			{trackingLocation}
+			{trackingStatus}
+			{trackingSession}
+		/>
 	{/if}
 </div>
-
-<div class="controls">
+<div class="locationbuttoncontainer">
 	<LocationButton {handleLocationObtained} />
+</div>
+<div class="controls" class:dark-theme={isDarkTheme}>
+	<div class="tracking-controls">
+		{#if trackingStatus === 'idle' || trackingStatus === 'stopped'}
+			<button class="tracking-button" onclick={() => startTracking(true)} disabled={!mapInstance}>
+				<icon name="play" size="sm"> </icon>
+				{$t('map.tracking_start')}
+			</button>
+		{:else if trackingStatus === 'tracking'}
+			<button class="tracking-button" onclick={pauseTracking}>
+				<icon name="pause" size="sm"> </icon>
+				{$t('map.tracking_pause')}
+			</button>
+
+			<button class="tracking-button stop-button" onclick={stopTracking}>
+				<icon name="square" size="sm"> </icon>
+				{$t('map.tracking_stop')}
+			</button>
+		{:else if trackingStatus === 'paused'}
+			<button class="tracking-button" onclick={resumeTracking}>
+				<icon name="play" size="sm"> </icon>
+
+				{$t('map.tracking_resume')}
+			</button>
+
+			<button class="tracking-button stop-button" onclick={stopTracking}>
+				<icon name="square" size="sm"> </icon>
+				{$t('map.tracking_stop')}
+			</button>
+		{/if}
+
+		{#if trackingStatus !== 'idle'}
+			<div class="tracking-distance">
+				<icon name="route" size="sm"></icon>
+				{formatTrackingDistance(trackingDistanceMeters)}
+			</div>
+		{/if}
+
+		{#if trackingError}
+			<p class="tracking-error" role="alert">
+				{$t(trackingError)}
+			</p>
+		{/if}
+	</div>
 </div>
 
 <style>
@@ -551,5 +861,101 @@
 	#map {
 		height: 100%;
 		width: 100%;
+	}
+	.controls {
+		position: absolute;
+		right: 80px;
+		bottom: 10px;
+		z-index: 1000;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 10px;
+	}
+
+	.tracking-controls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		max-width: 280px;
+	}
+
+	.tracking-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		padding: 10px 14px;
+		border: 1px solid #d1d5db;
+		border-radius: 8px;
+		background: #ffffff;
+		color: #171717;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.tracking-button:disabled {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+
+	.stop-button {
+		background: #b91c1c;
+		border-color: #b91c1c;
+		color: #ffffff;
+	}
+
+	.tracking-distance {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 9px 12px;
+		border: 1px solid #d1d5db;
+		border-radius: 8px;
+		background: #ffffff;
+		color: #171717;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.tracking-error {
+		width: 100%;
+		margin: 0;
+		color: #b91c1c;
+		font-size: 12px;
+		text-align: right;
+	}
+	.locationbuttoncontainer {
+		bottom: 10px;
+		left: 10px;
+		right: 10px;
+		z-index: 1000;
+	}
+
+	.controls.dark-theme .tracking-button:not(.stop-button) {
+		border-color: #444444;
+		background: #171717;
+		color: #ffffff;
+	}
+
+	.controls.dark-theme .stop-button {
+		border-color: #991b1b;
+		background: #991b1b;
+		color: #ffffff;
+	}
+
+	.controls.dark-theme .tracking-distance {
+		border-color: #444444;
+		background: #171717;
+		color: #ffffff;
+	}
+
+	.controls.dark-theme .tracking-error {
+		color: #fca5a5;
 	}
 </style>

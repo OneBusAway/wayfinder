@@ -289,7 +289,17 @@
 		"available_languages": "ພາສາທີ່ມີ"
 	},
 	"map": {
-		"find_my_location": "ຊອກຫາທີ່ຕັ້ງຂອງຂ້ອຍ"
+		"find_my_location": "ຊອກຫາທີ່ຕັ້ງຂອງຂ້ອຍ",
+		"tracking_start": "ເລີ່ມຕິດຕາມ",
+		"tracking_pause": "ພັກຊົ່ວຄາວ",
+		"tracking_resume": "ສືບຕໍ່",
+		"tracking_stop": "ຢຸດ",
+		"tracking_error_permission_denied": "ການອະນຸຍາດຕຳແໜ່ງຖືກປະຕິເສດ. ກະລຸນາອະນຸຍາດໃຫ້ບຣາວເຊີເຂົ້າເຖິງຕຳແໜ່ງຂອງທ່ານ.",
+		"tracking_error_unavailable": "ບໍ່ສາມາດໃຊ້ຕຳແໜ່ງປັດຈຸບັນຂອງທ່ານໄດ້.",
+		"tracking_error_timeout": "ຄຳຂໍ GPS ໝົດເວລາ. ລອງສືບຕໍ່ການຕິດຕາມ.",
+		"tracking_error_unknown": "ເກີດຂໍ້ຜິດພາດ GPS ທີ່ບໍ່ຮູ້ສາເຫດ.",
+		"tracking_error_unsupported": "ບຣາວເຊີຂອງທ່ານບໍ່ຮອງຮັບການລະບຸຕຳແໜ່ງທາງພູມສາດ.",
+		"tracking_error_start": "ບໍ່ສາມາດເລີ່ມການຕິດຕາມ GPS ໄດ້."
 	},
 	"context-menu": {
 		"start_here": "ເລີ່ມຈາກບ່ອນນີ້",

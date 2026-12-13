@@ -289,7 +289,17 @@
 		"available_languages": "사용 가능한 언어"
 	},
 	"map": {
-		"find_my_location": "내 위치 찾기"
+		"find_my_location": "내 위치 찾기",
+		"tracking_start": "추적 시작",
+		"tracking_pause": "일시중지",
+		"tracking_resume": "다시 시작",
+		"tracking_stop": "중지",
+		"tracking_error_permission_denied": "위치 권한이 거부되었습니다. 브라우저에서 위치 정보 접근을 허용하세요.",
+		"tracking_error_unavailable": "현재 위치를 사용할 수 없습니다.",
+		"tracking_error_timeout": "GPS 요청 시간이 초과되었습니다. 추적을 다시 시작해 보세요.",
+		"tracking_error_unknown": "알 수 없는 GPS 오류가 발생했습니다.",
+		"tracking_error_unsupported": "브라우저가 위치 정보를 지원하지 않습니다.",
+		"tracking_error_start": "GPS 추적을 시작할 수 없습니다."
 	},
 	"context-menu": {
 		"start_here": "여기에서 출발",

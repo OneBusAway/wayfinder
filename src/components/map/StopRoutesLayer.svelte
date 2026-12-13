@@ -26,6 +26,7 @@
 	// provider here would pull its whole map stack into the bundle regardless of
 	// which one PUBLIC_OBA_MAP_PROVIDER selects.
 	import { ROUTE_PANE } from '$lib/mapPanes.js';
+	import { decodeRoutePolyline, calculateRouteProgress } from '$lib/mathUtils';
 	import { notifyPartialRouteShape } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
 
@@ -35,6 +36,11 @@
 		routeColors = new Map(),
 		promotedRouteId = null,
 		highlightedTripId = null,
+		progressTripId = null,
+		progressServiceDate = null,
+		trackingLocation = null,
+		trackingStatus = 'idle',
+		trackingSession = 0,
 		routeStopIds = $bindable(new Map())
 	} = $props();
 
@@ -146,6 +152,7 @@
 			// Most OBA servers put the trip in references; tolerate servers that put
 			// the expanded object directly on the entry instead.
 			const shapeId = tripRef?.shapeId ?? entry?.trip?.shapeId ?? entry?.shapeId;
+			const shapeRouteId = tripRef?.routeId ?? entry?.trip?.routeId ?? null;
 			if (!shapeId) {
 				throw new Error(`no shapeId for trip ${candidate.id}`);
 			}
@@ -162,7 +169,7 @@
 				.map((stopTime) => stopTime.stopId)
 				.filter(Boolean);
 
-			return { points, stopIds, tripId: candidate.id, shapeId };
+			return { points, stopIds, tripId: candidate.id, shapeId, routeId: shapeRouteId };
 		});
 	}
 
@@ -246,6 +253,11 @@
 
 	let notificationId = null;
 	let isMounted = true;
+	/** @type {Array<{lat: number, lng: number}>} */
+	let progressRoutePoints = $state([]);
+	let previousRouteProgress = null;
+	let previousTrackingSession = 0;
+	let progressLoadToken = 0;
 
 	async function drawRoutes(routes, colors, token) {
 		if (token !== loadToken) return;
@@ -621,9 +633,88 @@
 		});
 	});
 
+	// Load only the exact selected trip shape for progress.
+	$effect(() => {
+		const provider = mapProvider;
+		const routeId = promotedRouteId;
+		const tripId = progressTripId;
+		const serviceDate = progressServiceDate;
+
+		if (!provider || !routeId || !tripId) {
+			progressLoadToken++;
+			progressRoutePoints = [];
+			previousRouteProgress = null;
+			provider?.removeRouteProgressPolyline?.();
+			return;
+		}
+
+		const token = ++progressLoadToken;
+		progressRoutePoints = [];
+		previousRouteProgress = null;
+		provider.removeRouteProgressPolyline?.();
+
+		fetchTripShape({ id: tripId, serviceDate })
+			.then((shape) => {
+				if (!isMounted || token !== progressLoadToken) return;
+
+				// Never highlight a trip belonging to a different promoted route.
+				if (shape.routeId !== routeId) {
+					console.warn('StopRoutesLayer: selected trip does not match promoted route', {
+						tripId,
+						tripRouteId: shape.routeId,
+						promotedRouteId: routeId
+					});
+					return;
+				}
+
+				progressRoutePoints = decodeRoutePolyline(shape.points);
+			})
+			.catch((error) => {
+				if (!isMounted || token !== progressLoadToken) return;
+				console.error('StopRoutesLayer: could not load selected trip progress shape', error);
+			});
+
+		return () => {
+			if (token === progressLoadToken) progressLoadToken++;
+		};
+	});
+
+	// Update only the progress overlay; leave route drawing and vehicle polling alone.
+	$effect(() => {
+		const provider = mapProvider;
+		const location = trackingLocation;
+		const status = trackingStatus;
+		const session = trackingSession;
+		const points = progressRoutePoints;
+
+		if (!provider) return;
+
+		if (session !== previousTrackingSession) {
+			previousTrackingSession = session;
+			previousRouteProgress = null;
+			provider.removeRouteProgressPolyline?.();
+		}
+
+		if (status === 'idle' || status === 'stopped') {
+			provider.removeRouteProgressPolyline?.();
+			return;
+		}
+
+		// Keep the current progress visible when the user pauses tracking.
+		if (status !== 'tracking' || !location || points.length < 2) return;
+
+		const progress = calculateRouteProgress(points, location, previousRouteProgress);
+		if (!progress) return;
+
+		previousRouteProgress = progress.progress;
+		provider.updateRouteProgressPolyline?.(progress.points);
+	});
+
 	onDestroy(() => {
 		loadToken++;
+		progressLoadToken++;
 		isMounted = false;
+		mapProvider?.removeRouteProgressPolyline?.();
 		teardown();
 		tripShapeCache.clear();
 		routeShapeCache.clear();

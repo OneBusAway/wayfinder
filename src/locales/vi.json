@@ -289,7 +289,17 @@
 		"available_languages": "Ngôn ngữ có sẵn"
 	},
 	"map": {
-		"find_my_location": "Tìm vị trí của tôi"
+		"find_my_location": "Tìm vị trí của tôi",
+		"tracking_start": "Bắt đầu theo dõi",
+		"tracking_pause": "Tạm dừng",
+		"tracking_resume": "Tiếp tục",
+		"tracking_stop": "Dừng",
+		"tracking_error_permission_denied": "Quyền truy cập vị trí đã bị từ chối. Hãy cho phép trình duyệt truy cập vị trí của bạn.",
+		"tracking_error_unavailable": "Không thể xác định vị trí hiện tại của bạn.",
+		"tracking_error_timeout": "Yêu cầu GPS đã hết thời gian chờ. Hãy thử tiếp tục theo dõi.",
+		"tracking_error_unknown": "Đã xảy ra lỗi GPS không xác định.",
+		"tracking_error_unsupported": "Trình duyệt của bạn không hỗ trợ định vị địa lý.",
+		"tracking_error_start": "Không thể bắt đầu theo dõi GPS."
 	},
 	"context-menu": {
 		"start_here": "Bắt đầu từ đây",

@@ -289,7 +289,17 @@
 		"available_languages": "Afaanota jiran"
 	},
 	"map": {
-		"find_my_location": "Bakka Koo Barbaadi"
+		"find_my_location": "Bakka Koo Barbaadi",
+		"tracking_start": "Hordoffii jalqabi",
+		"tracking_pause": "Dhaabi",
+		"tracking_resume": "Itti fufi",
+		"tracking_stop": "Hordoffii xumuri",
+		"tracking_error_permission_denied": "Eeyyamni bakka argachuu dhorkameera. Browser kee keessatti bakka argachuuf hayyami.",
+		"tracking_error_unavailable": "Bakka amma jirtu argachuun hin danda'amu.",
+		"tracking_error_timeout": "Gaaffiin GPS yeroo isaa darbeera. Hordoffii itti fufuuf yaali.",
+		"tracking_error_unknown": "Dogoggorri GPS hin beekamne uumame.",
+		"tracking_error_unsupported": "Browser kee tajaajila bakka adda baasuu hin deeggaru.",
+		"tracking_error_start": "Hordoffii GPS jalqabuu hin dandeenye."
 	},
 	"context-menu": {
 		"start_here": "As'itti eegali",

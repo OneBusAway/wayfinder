@@ -1,4 +1,5 @@
 /* eslint-disable no-restricted-syntax */
+import PolylineUtil from 'polyline-encoded';
 /**
  * Converts from OBA orientation to direction.
  *
@@ -177,4 +178,193 @@ export function calculateRadiusFromBounds(bounds) {
 	const distance = R * c;
 
 	return distance;
+}
+
+/**
+ * Decodes an OBA encoded route shape into latitude/longitude objects.
+ *
+ * @param {string} encodedShape
+ * @returns {Array<{lat: number, lng: number}>}
+ */
+export function decodeRoutePolyline(encodedShape) {
+	if (typeof encodedShape !== 'string' || !encodedShape.trim()) {
+		return [];
+	}
+
+	try {
+		const decoded = PolylineUtil.decode(encodedShape);
+
+		if (
+			!Array.isArray(decoded) ||
+			decoded.length < 2 ||
+			decoded.some(
+				(point) =>
+					!Array.isArray(point) || point.length < 2 || !isValidCoordinate(point[0], point[1])
+			)
+		) {
+			return [];
+		}
+
+		return decoded.map(([lat, lng]) => ({ lat, lng }));
+	} catch {
+		return [];
+	}
+}
+
+/**
+ * Projects a GPS location onto the nearest eligible segment of a route.
+ * Progress cannot move backwards when previousProgress is supplied.
+ *
+ * @param {Array<{lat: number, lng: number}>} routePoints
+ * @param {{lat: number, lng: number}} currentLocation
+ * @param {number} [previousProgress=0] Previous progress as segment index + fraction.
+ * @param {number} [maxDistanceMeters=100] Maximum GPS-to-route distance to accept.
+ * @returns {{
+ *   points: Array<{lat: number, lng: number}>,
+ *   segmentIndex: number,
+ *   fraction: number,
+ *   progress: number,
+ *   distanceMeters: number
+ * } | null}
+ */
+export function calculateRouteProgress(
+	routePoints,
+	currentLocation,
+	previousProgress = null,
+	maxDistanceMeters = 100
+) {
+	if (
+		!Array.isArray(routePoints) ||
+		routePoints.length < 2 ||
+		!routePoints.every((point) => isValidCoordinate(point?.lat, point?.lng)) ||
+		!isValidCoordinate(currentLocation?.lat, currentLocation?.lng) ||
+		(previousProgress !== null && !Number.isFinite(previousProgress)) ||
+		!Number.isFinite(maxDistanceMeters) ||
+		maxDistanceMeters < 0
+	) {
+		return null;
+	}
+
+	const lastProgress = routePoints.length - 1;
+	const hasPreviousProgress = previousProgress !== null;
+	const minimumProgress = hasPreviousProgress
+		? Math.min(Math.max(previousProgress, 0), lastProgress)
+		: 0;
+	const maximumProgress = hasPreviousProgress
+		? Math.min(minimumProgress + 10, lastProgress)
+		: lastProgress;
+	const firstSegment = Math.min(Math.floor(minimumProgress), routePoints.length - 2);
+	const lastSegment = Math.min(Math.floor(maximumProgress), routePoints.length - 2);
+
+	const earthRadiusMeters = 6371000;
+	const metersPerDegree = (Math.PI * earthRadiusMeters) / 180;
+
+	let bestMatch = null;
+
+	for (let i = firstSegment; i <= lastSegment; i += 1) {
+		const start = routePoints[i];
+		const end = routePoints[i + 1];
+
+		const referenceLatitude = (currentLocation.lat + start.lat + end.lat) / 3;
+		const longitudeScale = metersPerDegree * Math.cos(toRadians(referenceLatitude));
+
+		const startX = (start.lng - currentLocation.lng) * longitudeScale;
+		const startY = (start.lat - currentLocation.lat) * metersPerDegree;
+		const endX = (end.lng - currentLocation.lng) * longitudeScale;
+		const endY = (end.lat - currentLocation.lat) * metersPerDegree;
+
+		const segmentX = endX - startX;
+		const segmentY = endY - startY;
+		const segmentLengthSquared = segmentX ** 2 + segmentY ** 2;
+
+		let fraction =
+			segmentLengthSquared === 0
+				? 0
+				: -(startX * segmentX + startY * segmentY) / segmentLengthSquared;
+
+		const minimumFraction = i === firstSegment ? minimumProgress - firstSegment : 0;
+		const maximumFraction = i === lastSegment ? maximumProgress - lastSegment : 1;
+
+		fraction = Math.max(minimumFraction, Math.min(maximumFraction, fraction));
+
+		const projectedPoint = {
+			lat: start.lat + (end.lat - start.lat) * fraction,
+			lng: start.lng + (end.lng - start.lng) * fraction
+		};
+
+		const distanceKm = calcDistanceBetweenTwoPoints(
+			currentLocation.lat,
+			currentLocation.lng,
+			projectedPoint.lat,
+			projectedPoint.lng
+		);
+
+		if (distanceKm === null) {
+			continue;
+		}
+
+		const distanceMeters = distanceKm * 1000;
+
+		if (!bestMatch || distanceMeters < bestMatch.distanceMeters) {
+			bestMatch = {
+				segmentIndex: i,
+				fraction,
+				progress: i + fraction,
+				projectedPoint,
+				distanceMeters
+			};
+		}
+	}
+
+	if (!bestMatch || bestMatch.distanceMeters > maxDistanceMeters) {
+		return null;
+	}
+
+	return {
+		points: [...routePoints.slice(0, bestMatch.segmentIndex + 1), bestMatch.projectedPoint],
+		segmentIndex: bestMatch.segmentIndex,
+		fraction: bestMatch.fraction,
+		progress: bestMatch.progress,
+		distanceMeters: bestMatch.distanceMeters
+	};
+}
+
+/**
+ * Checks whether movement between two GPS fixes is physically plausible.
+ *
+ * @param {{lat: number, lng: number}} previousPoint
+ * @param {{lat: number, lng: number}} currentPoint
+ * @param {number} elapsedMs Time between GPS fixes in milliseconds.
+ * @param {number} [maxSpeedMetersPerSecond=100] Maximum accepted speed.
+ * @returns {boolean}
+ */
+export function isPlausibleGpsMovement(
+	previousPoint,
+	currentPoint,
+	elapsedMs,
+	maxSpeedMetersPerSecond = 100
+) {
+	if (
+		!isValidCoordinate(previousPoint?.lat, previousPoint?.lng) ||
+		!isValidCoordinate(currentPoint?.lat, currentPoint?.lng) ||
+		!Number.isFinite(elapsedMs) ||
+		elapsedMs <= 0 ||
+		!Number.isFinite(maxSpeedMetersPerSecond) ||
+		maxSpeedMetersPerSecond <= 0
+	) {
+		return false;
+	}
+
+	const distanceKm = calcDistanceBetweenTwoPoints(
+		previousPoint.lat,
+		previousPoint.lng,
+		currentPoint.lat,
+		currentPoint.lng
+	);
+
+	if (distanceKm === null) return false;
+
+	const speedMetersPerSecond = (distanceKm * 1000) / (elapsedMs / 1000);
+
+	return speedMetersPerSecond <= maxSpeedMetersPerSecond;
 }

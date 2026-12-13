@@ -289,7 +289,17 @@
 		"available_languages": "የሚገኙ ቋንቋዎች"
 	},
 	"map": {
-		"find_my_location": "ቦታዬን ፈልግ"
+		"find_my_location": "ቦታዬን ፈልግ",
+		"tracking_start": "መከታተል ጀምር",
+		"tracking_pause": "ለጊዜው አቁም",
+		"tracking_resume": "መከታተል ቀጥል",
+		"tracking_stop": "አቁም",
+		"tracking_error_permission_denied": "የአካባቢ ፈቃድ ተከልክሏል። በአሳሽዎ ውስጥ የአካባቢ መዳረሻን ይፍቀዱ።",
+		"tracking_error_unavailable": "አሁን ያሉበት አካባቢ አይገኝም።",
+		"tracking_error_timeout": "የGPS ጥያቄው ጊዜ አልፎበታል። መከታተልን እንደገና ለመጀመር ይሞክሩ።",
+		"tracking_error_unknown": "ያልታወቀ የGPS ስህተት ተፈጥሯል።",
+		"tracking_error_unsupported": "አሳሽዎ የጂኦሎኬሽን ባህሪን አይደግፍም።",
+		"tracking_error_start": "የGPS መከታተልን መጀመር አልተቻለም።"
 	},
 	"context-menu": {
 		"start_here": "ከዚህ ጀምር",

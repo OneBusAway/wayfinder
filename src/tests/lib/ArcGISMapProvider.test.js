@@ -891,3 +891,143 @@ describe('ArcGISMapProvider polygons', () => {
 		expect(provider.zoneLayer).toBeNull();
 	});
 });
+
+describe('ArcGISMapProvider user tracking polylines', () => {
+	test('creates a separate graphics polyline for each tracking segment', async () => {
+		const provider = await initializedProvider();
+
+		const segments = [
+			[
+				{ lat: 47.6, lng: -122.3 },
+				{ lat: 47.61, lng: -122.31 }
+			],
+			[
+				{ lat: 47.62, lng: -122.32 },
+				{ lat: 47.63, lng: -122.33 }
+			]
+		];
+
+		const graphics = provider.createUserTrackingPolyline(segments);
+
+		expect(graphics).toHaveLength(2);
+		expect(provider.userLocationLayer.graphics).toEqual(graphics);
+		expect(graphics[0].geometry.paths).toEqual([
+			[
+				[-122.3, 47.6],
+				[-122.31, 47.61]
+			]
+		]);
+		expect(graphics[1].geometry.paths).toEqual([
+			[
+				[-122.32, 47.62],
+				[-122.33, 47.63]
+			]
+		]);
+		expect(graphics[0].symbol.color.toRgba()).toEqual([0, 123, 255, 1]);
+		expect(graphics[0].symbol.width).toBe(5);
+		expect(graphics[0].symbol.style).toBe('solid');
+		expect(graphics[0].symbol.type).toBe('simple-line');
+
+		provider.destroy();
+	});
+
+	test('supports legacy flat point arrays and rejects invalid segments', async () => {
+		const provider = await initializedProvider();
+
+		const graphics = provider.createUserTrackingPolyline([
+			{ lat: 47.6, lng: -122.3 },
+			{ lat: 47.61, lng: -122.31 }
+		]);
+
+		expect(graphics).toHaveLength(1);
+		expect(graphics[0].geometry.paths).toEqual([
+			[
+				[-122.3, 47.6],
+				[-122.31, 47.61]
+			]
+		]);
+
+		const invalidGraphics = provider.createUserTrackingPolyline([[{ lat: 47.6, lng: -122.3 }]]);
+
+		expect(invalidGraphics).toHaveLength(0);
+		expect(provider.userLocationLayer.graphics).toHaveLength(0);
+
+		provider.destroy();
+	});
+
+	test('updates existing segments and removes obsolete graphics', async () => {
+		const provider = await initializedProvider();
+
+		const initialGraphics = provider.createUserTrackingPolyline([
+			[
+				{ lat: 47.6, lng: -122.3 },
+				{ lat: 47.61, lng: -122.31 }
+			],
+			[
+				{ lat: 47.62, lng: -122.32 },
+				{ lat: 47.63, lng: -122.33 }
+			]
+		]);
+
+		const firstGraphic = initialGraphics[0];
+		const secondGraphic = initialGraphics[1];
+		const previousGeometry = firstGraphic.geometry;
+
+		provider.updateUserTrackingPolyline([
+			[
+				{ lat: 47.64, lng: -122.34 },
+				{ lat: 47.65, lng: -122.35 }
+			],
+			[
+				{ lat: 47.66, lng: -122.36 },
+				{ lat: 47.67, lng: -122.37 }
+			]
+		]);
+
+		expect(provider.userTrackingPolylines).toHaveLength(2);
+		expect(provider.userTrackingPolylines[0]).toBe(firstGraphic);
+		expect(provider.userTrackingPolylines[1]).toBe(secondGraphic);
+		expect(firstGraphic.geometry).not.toBe(previousGeometry);
+		expect(firstGraphic.geometry.paths).toEqual([
+			[
+				[-122.34, 47.64],
+				[-122.35, 47.65]
+			]
+		]);
+
+		provider.updateUserTrackingPolyline([
+			[
+				{ lat: 47.68, lng: -122.38 },
+				{ lat: 47.69, lng: -122.39 }
+			]
+		]);
+
+		expect(provider.userTrackingPolylines).toEqual([firstGraphic]);
+		expect(provider.userLocationLayer.graphics).toEqual([firstGraphic]);
+
+		provider.destroy();
+	});
+
+	test('removes all tracking graphics during destruction', async () => {
+		const provider = await initializedProvider();
+
+		provider.createUserTrackingPolyline([
+			[
+				{ lat: 47.6, lng: -122.3 },
+				{ lat: 47.61, lng: -122.31 }
+			],
+			[
+				{ lat: 47.62, lng: -122.32 },
+				{ lat: 47.63, lng: -122.33 }
+			]
+		]);
+
+		const trackingLayer = provider.userLocationLayer;
+
+		provider.destroy();
+
+		expect(trackingLayer.graphics).toHaveLength(0);
+		expect(provider.userTrackingPolylines).toHaveLength(0);
+		expect(provider.userLocationLayer).toBeNull();
+	});
+});

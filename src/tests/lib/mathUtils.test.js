@@ -6,7 +6,10 @@ import {
 	calculateBoundsFromAgencies,
 	calculateRadiusFromBounds,
 	isValidCoordinate,
-	calcDistanceBetweenTwoPoints
+	calcDistanceBetweenTwoPoints,
+	decodeRoutePolyline,
+	calculateRouteProgress,
+	isPlausibleGpsMovement
 } from '$lib/mathUtils';
 
 describe('toDirection', () => {
@@ -575,5 +578,156 @@ describe('calcDistanceBetweenTwoPoints', () => {
 		expect(calcDistanceBetweenTwoPoints(47.6062, -122.3321, Infinity, 0)).toBeNull();
 		expect(calcDistanceBetweenTwoPoints(95, 0, 47.6062, -122.3321)).toBeNull();
 		expect(calcDistanceBetweenTwoPoints(47.6062, -122.3321, 0, 200)).toBeNull();
+	});
+});
+
+describe('decodeRoutePolyline', () => {
+	it('decodes an encoded route into latitude and longitude objects', () => {
+		const result = decodeRoutePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+
+		expect(result).toHaveLength(3);
+		expect(result[0].lat).toBeCloseTo(38.5);
+		expect(result[0].lng).toBeCloseTo(-120.2);
+		expect(result[1].lat).toBeCloseTo(40.7);
+		expect(result[1].lng).toBeCloseTo(-120.95);
+		expect(result[2].lat).toBeCloseTo(43.252);
+		expect(result[2].lng).toBeCloseTo(-126.453);
+	});
+
+	it('returns an empty array for invalid or empty shapes', () => {
+		expect(decodeRoutePolyline('')).toEqual([]);
+		expect(decodeRoutePolyline(null)).toEqual([]);
+		expect(decodeRoutePolyline(undefined)).toEqual([]);
+		expect(decodeRoutePolyline('invalid')).toEqual([]);
+	});
+});
+
+describe('calculateRouteProgress', () => {
+	const route = [
+		{ lat: 0, lng: 0 },
+		{ lat: 0, lng: 0.01 },
+		{ lat: 0, lng: 0.02 }
+	];
+	it('does not jump to a nearby return leg beyond the forward progress window', () => {
+		const loopRoute = [
+			...Array.from({ length: 11 }, (_, i) => ({
+				lat: 0,
+				lng: i * 0.001
+			})),
+			...Array.from({ length: 10 }, (_, i) => ({
+				lat: 0.00005,
+				lng: 0.009 - i * 0.001
+			}))
+		];
+
+		const result = calculateRouteProgress(loopRoute, { lat: 0.00005, lng: 0.005 }, 0.5);
+
+		expect(result).not.toBeNull();
+		expect(result.progress).toBeLessThanOrEqual(10.5);
+	});
+
+	it('searches the full route on the first fix when previous progress is null', () => {
+		const loopRoute = [
+			...Array.from({ length: 11 }, (_, i) => ({
+				lat: 0,
+				lng: i * 0.001
+			})),
+			...Array.from({ length: 10 }, (_, i) => ({
+				lat: 0.00005,
+				lng: 0.009 - i * 0.001
+			}))
+		];
+
+		const result = calculateRouteProgress(loopRoute, { lat: 0.00005, lng: 0.005 }, null);
+
+		expect(result).not.toBeNull();
+		expect(result.progress).toBeGreaterThan(10);
+	});
+	it('projects the GPS location onto the nearest route segment', () => {
+		const result = calculateRouteProgress(route, {
+			lat: 0.0001,
+			lng: 0.005
+		});
+
+		expect(result).not.toBeNull();
+		expect(result.progress).toBeCloseTo(0.5);
+		expect(result.points).toHaveLength(2);
+		expect(result.points[1].lat).toBeCloseTo(0);
+		expect(result.points[1].lng).toBeCloseTo(0.005);
+		expect(result.distanceMeters).toBeGreaterThan(10);
+		expect(result.distanceMeters).toBeLessThan(12);
+	});
+
+	it('continues onto later route segments', () => {
+		const result = calculateRouteProgress(route, {
+			lat: 0,
+			lng: 0.015
+		});
+
+		expect(result.progress).toBeCloseTo(1.5);
+		expect(result.points).toHaveLength(3);
+		expect(result.points[2].lng).toBeCloseTo(0.015);
+	});
+
+	it('does not move backwards from previous progress', () => {
+		const result = calculateRouteProgress(route, { lat: 0, lng: 0.00595 }, 0.6);
+
+		expect(result).not.toBeNull();
+		expect(result.progress).toBeCloseTo(0.6);
+		expect(result.points[1].lng).toBeCloseTo(0.006);
+	});
+
+	it('rejects locations too far from the route', () => {
+		const result = calculateRouteProgress(route, { lat: 0.01, lng: 0.005 }, 0, 100);
+
+		expect(result).toBeNull();
+	});
+
+	it('returns null for invalid route or GPS coordinates', () => {
+		expect(calculateRouteProgress([], { lat: 0, lng: 0 })).toBeNull();
+		expect(calculateRouteProgress([{ lat: 0, lng: 0 }], { lat: 0, lng: 0 })).toBeNull();
+		expect(calculateRouteProgress(route, { lat: 95, lng: 0 })).toBeNull();
+		expect(
+			calculateRouteProgress(
+				[
+					{ lat: 0, lng: 0 },
+					{ lat: 0, lng: Infinity }
+				],
+				{ lat: 0, lng: 0 }
+			)
+		).toBeNull();
+	});
+});
+
+describe('isPlausibleGpsMovement', () => {
+	it('accepts normal GPS movement', () => {
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 0.0001 }, 1000)).toBe(true);
+	});
+
+	it('rejects an impossible GPS jump', () => {
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 1 }, 1000)).toBe(false);
+	});
+
+	it('supports a custom speed limit for high-speed transit', () => {
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 0.005 }, 1000, 600)).toBe(
+			true
+		);
+	});
+
+	it('rejects invalid elapsed time', () => {
+		const previous = { lat: 0, lng: 0 };
+		const current = { lat: 0, lng: 0.0001 };
+
+		expect(isPlausibleGpsMovement(previous, current, 0)).toBe(false);
+		expect(isPlausibleGpsMovement(previous, current, -1000)).toBe(false);
+		expect(isPlausibleGpsMovement(previous, current, NaN)).toBe(false);
+	});
+
+	it('rejects invalid coordinates and speed limits', () => {
+		expect(isPlausibleGpsMovement({ lat: 95, lng: 0 }, { lat: 0, lng: 0 }, 1000)).toBe(false);
+
+		expect(isPlausibleGpsMovement({ lat: 0, lng: 0 }, { lat: 0, lng: 0.0001 }, 1000, 0)).toBe(
+			false
+		);
 	});
 });
