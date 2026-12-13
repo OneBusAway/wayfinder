@@ -608,7 +608,41 @@ describe('calculateRouteProgress', () => {
 		{ lat: 0, lng: 0.01 },
 		{ lat: 0, lng: 0.02 }
 	];
+	it('does not jump to a nearby return leg beyond the forward progress window', () => {
+		const loopRoute = [
+			...Array.from({ length: 11 }, (_, i) => ({
+				lat: 0,
+				lng: i * 0.001
+			})),
+			...Array.from({ length: 10 }, (_, i) => ({
+				lat: 0.00005,
+				lng: 0.009 - i * 0.001
+			}))
+		];
 
+		const result = calculateRouteProgress(loopRoute, { lat: 0.00005, lng: 0.005 }, 0.5);
+
+		expect(result).not.toBeNull();
+		expect(result.progress).toBeLessThanOrEqual(10.5);
+	});
+
+	it('searches the full route on the first fix when previous progress is null', () => {
+		const loopRoute = [
+			...Array.from({ length: 11 }, (_, i) => ({
+				lat: 0,
+				lng: i * 0.001
+			})),
+			...Array.from({ length: 10 }, (_, i) => ({
+				lat: 0.00005,
+				lng: 0.009 - i * 0.001
+			}))
+		];
+
+		const result = calculateRouteProgress(loopRoute, { lat: 0.00005, lng: 0.005 }, null);
+
+		expect(result).not.toBeNull();
+		expect(result.progress).toBeGreaterThan(10);
+	});
 	it('projects the GPS location onto the nearest route segment', () => {
 		const result = calculateRouteProgress(route, {
 			lat: 0.0001,

@@ -230,7 +230,7 @@ export function decodeRoutePolyline(encodedShape) {
 export function calculateRouteProgress(
 	routePoints,
 	currentLocation,
-	previousProgress = 0,
+	previousProgress = null,
 	maxDistanceMeters = 100
 ) {
 	if (
@@ -238,7 +238,7 @@ export function calculateRouteProgress(
 		routePoints.length < 2 ||
 		!routePoints.every((point) => isValidCoordinate(point?.lat, point?.lng)) ||
 		!isValidCoordinate(currentLocation?.lat, currentLocation?.lng) ||
-		!Number.isFinite(previousProgress) ||
+		(previousProgress !== null && !Number.isFinite(previousProgress)) ||
 		!Number.isFinite(maxDistanceMeters) ||
 		maxDistanceMeters < 0
 	) {
@@ -246,15 +246,22 @@ export function calculateRouteProgress(
 	}
 
 	const lastProgress = routePoints.length - 1;
-	const minimumProgress = Math.min(Math.max(previousProgress, 0), lastProgress);
+	const hasPreviousProgress = previousProgress !== null;
+	const minimumProgress = hasPreviousProgress
+		? Math.min(Math.max(previousProgress, 0), lastProgress)
+		: 0;
+	const maximumProgress = hasPreviousProgress
+		? Math.min(minimumProgress + 10, lastProgress)
+		: lastProgress;
 	const firstSegment = Math.min(Math.floor(minimumProgress), routePoints.length - 2);
+	const lastSegment = Math.min(Math.floor(maximumProgress), routePoints.length - 2);
 
 	const earthRadiusMeters = 6371000;
 	const metersPerDegree = (Math.PI * earthRadiusMeters) / 180;
 
 	let bestMatch = null;
 
-	for (let i = firstSegment; i < routePoints.length - 1; i += 1) {
+	for (let i = firstSegment; i <= lastSegment; i += 1) {
 		const start = routePoints[i];
 		const end = routePoints[i + 1];
 
@@ -276,8 +283,9 @@ export function calculateRouteProgress(
 				: -(startX * segmentX + startY * segmentY) / segmentLengthSquared;
 
 		const minimumFraction = i === firstSegment ? minimumProgress - firstSegment : 0;
+		const maximumFraction = i === lastSegment ? maximumProgress - lastSegment : 1;
 
-		fraction = Math.max(minimumFraction, Math.min(1, fraction));
+		fraction = Math.max(minimumFraction, Math.min(maximumFraction, fraction));
 
 		const projectedPoint = {
 			lat: start.lat + (end.lat - start.lat) * fraction,

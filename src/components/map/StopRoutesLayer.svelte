@@ -255,7 +255,7 @@
 	let isMounted = true;
 	/** @type {Array<{lat: number, lng: number}>} */
 	let progressRoutePoints = $state([]);
-	let previousRouteProgress = 0;
+	let previousRouteProgress = null;
 	let previousTrackingSession = 0;
 	let progressLoadToken = 0;
 
@@ -643,14 +643,14 @@
 		if (!provider || !routeId || !tripId) {
 			progressLoadToken++;
 			progressRoutePoints = [];
-			previousRouteProgress = 0;
+			previousRouteProgress = null;
 			provider?.removeRouteProgressPolyline?.();
 			return;
 		}
 
 		const token = ++progressLoadToken;
 		progressRoutePoints = [];
-		previousRouteProgress = 0;
+		previousRouteProgress = null;
 		provider.removeRouteProgressPolyline?.();
 
 		fetchTripShape({ id: tripId, serviceDate })
@@ -691,7 +691,7 @@
 
 		if (session !== previousTrackingSession) {
 			previousTrackingSession = session;
-			previousRouteProgress = 0;
+			previousRouteProgress = null;
 			provider.removeRouteProgressPolyline?.();
 		}
 

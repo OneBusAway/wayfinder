@@ -32,7 +32,7 @@
 	let polyline = null;
 	/** @type {Array<{lat: number, lng: number}>} */
 	let decodedRoutePoints = $state([]);
-	let previousRouteProgress = 0;
+	let previousRouteProgress = null;
 	let previousTrackingSession = 0;
 	let refreshVehicles = null;
 	// bookkeeping, not read reactively
@@ -64,7 +64,7 @@
 
 		if (trackingSession !== previousTrackingSession) {
 			previousTrackingSession = trackingSession;
-			previousRouteProgress = 0;
+			previousRouteProgress = null;
 			mapProvider.removeRouteProgressPolyline?.();
 		}
 
@@ -130,7 +130,7 @@
 		}
 
 		decodedRoutePoints = [];
-		previousRouteProgress = 0;
+		previousRouteProgress = null;
 		mapProvider.removeRouteProgressPolyline?.();
 
 		try {
@@ -167,7 +167,7 @@
 					shapeData = await shapeResponse.json();
 					const shapePoints = shapeData?.data?.entry?.points;
 					decodedRoutePoints = decodeRoutePolyline(shapePoints);
-					previousRouteProgress = 0;
+					previousRouteProgress = null;
 					// createPolyline returns null when the encoded shape fails to decode.
 					polyline = shapePoints
 						? await mapProvider.createPolyline(shapePoints, {
