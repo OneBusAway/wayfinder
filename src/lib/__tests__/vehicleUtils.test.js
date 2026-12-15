@@ -681,6 +681,48 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 		expect(provider.removeVehicleMarker).toHaveBeenCalledTimes(1);
 	});
 
+	test('refresh does not replay a vehicle from a route it has since left', async () => {
+		const provider = makeMultiRouteProvider();
+		const vehiclesByRoute = { r_a: [{ tripId: 't_a', vehicleId: 'v1' }], r_b: [] };
+		global.fetch = vi.fn(async (url) => {
+			const routeId = url.split('/').pop();
+			const vehicles = vehiclesByRoute[routeId];
+			if (!vehicles) return { ok: false, status: 503 };
+			return { ok: true, json: async () => tripsResponse(routeId, vehicles) };
+		});
+
+		// r_b comes first, so r_a's older data would be applied last and win.
+		const { intervalId, tick, refresh } = await fetchAndUpdateVehiclesForRoutes(
+			[
+				{ id: 'r_b', type: 3 },
+				{ id: 'r_a', type: 3 }
+			],
+			provider,
+			{ highlightedTripId: 't_b' }
+		);
+
+		// v1 moves to r_b while r_a's poll fails, leaving v1 in r_a's cached data.
+		vehiclesByRoute.r_a = null;
+		vehiclesByRoute.r_b = [{ tripId: 't_b', vehicleId: 'v1' }];
+		await tick();
+		provider.updateVehicleMarker.mockClear();
+		refresh();
+
+		expect(provider.updateVehicleMarker).toHaveBeenCalledTimes(1);
+		const [, , trip, , isHighlighted] = provider.updateVehicleMarker.mock.calls[0];
+		expect(trip.id).toBe('t_b');
+		expect(isHighlighted).toBe(true);
+
+		// Once r_b drops v1 too, r_a's cached data must not bring it back.
+		vehiclesByRoute.r_b = [];
+		await tick();
+		provider.addVehicleMarker.mockClear();
+		refresh();
+		clearInterval(intervalId);
+
+		expect(provider.addVehicleMarker).not.toHaveBeenCalled();
+	});
+
 	// Only the fetch is isolated per route inside Promise.all. If
 	// applyRouteVehicles throws synchronously for one route (e.g. a
 	// map-provider bug in addVehicleMarker), that must not skip the routes
@@ -821,6 +863,38 @@ describe('fetchAndUpdateVehiclesForRoutes — live highlight', () => {
 		const secondPassCalls = provider.updateVehicleMarker.mock.calls;
 		expect(secondPassCalls.find((c) => c[2].id === 't_r_a')[4]).toBe(false);
 		expect(secondPassCalls.find((c) => c[2].id === 't_r_b')[4]).toBe(true);
+
+		clearInterval(intervalId);
+	});
+
+	test('highlights only the selected vehicle when two share the trip', async () => {
+		const provider = makeMultiRouteProvider();
+		global.fetch = vi.fn(async () => ({
+			ok: true,
+			json: async () =>
+				tripsResponse('r_a', [
+					{ tripId: 't1', vehicleId: 'v1' },
+					{ tripId: 't1', vehicleId: 'v2' }
+				])
+		}));
+		let highlighted = 'v1';
+
+		const { intervalId, tick } = await fetchAndUpdateVehiclesForRoutes(
+			[{ id: 'r_a', type: 3 }],
+			provider,
+			{ highlightedTripId: 't1', highlightedVehicleId: () => highlighted }
+		);
+
+		const firstPassCalls = provider.addVehicleMarker.mock.calls;
+		expect(firstPassCalls.find((c) => c[0].vehicleId === 'v1')[3]).toBe(true);
+		expect(firstPassCalls.find((c) => c[0].vehicleId === 'v2')[3]).toBe(false);
+
+		highlighted = 'v2';
+		await tick();
+
+		const secondPassCalls = provider.updateVehicleMarker.mock.calls;
+		expect(secondPassCalls.find((c) => c[1].vehicleId === 'v1')[4]).toBe(false);
+		expect(secondPassCalls.find((c) => c[1].vehicleId === 'v2')[4]).toBe(true);
 
 		clearInterval(intervalId);
 	});

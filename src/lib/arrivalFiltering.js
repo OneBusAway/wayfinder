@@ -12,13 +12,16 @@ const MS_IN_MINS = 60000;
  * Produces a stable composite key for an arrival, used to identify the same
  * trip visit across successive poll responses. stopSequence is required so a
  * loop/circulator that serves the same stop twice in one trip does not share
- * a keyed {#each} identity.
+ * a keyed {#each} identity. Headway trips (`frequency`) also need the vehicle,
+ * since several run the same tripId at once. Headway runs with no vehicle have
+ * nothing stable to tell them apart, so they share one key.
  *
- * @param {{ tripId: string, serviceDate: number, stopSequence?: number }} arrival
+ * @param {{ tripId: string, serviceDate: number, stopSequence?: number, frequency?: unknown, vehicleId?: string }} arrival
  * @returns {string} Stable composite key for diffing across polls
  */
 export function makeKey(arrival) {
-	return `${arrival.tripId}_${arrival.serviceDate}_${arrival.stopSequence}`;
+	const key = `${arrival.tripId}_${arrival.serviceDate}_${arrival.stopSequence}`;
+	return arrival.frequency && arrival.vehicleId ? `${key}_${arrival.vehicleId}` : key;
 }
 
 /**

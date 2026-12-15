@@ -57,9 +57,12 @@
 	// Highlight the vehicle by the trip it is actually running, not the trip of
 	// the expanded row. For a laid-over bus the list shows only the next trip's
 	// row (see collapseLayovers), while the vehicle feed keeps reporting the
-	// finishing trip as active until the bus pulls out.
+	// finishing trip as active until the bus pulls out. A headway row with no
+	// vehicle highlights nothing: the buses on its trip are other runs.
 	let highlightedTripId = $derived(
-		selectedTrip?.tripStatus?.activeTripId ?? selectedTrip?.tripId ?? null
+		selectedTrip?.frequency && !selectedTrip.vehicleId
+			? null
+			: (selectedTrip?.tripStatus?.activeTripId ?? selectedTrip?.tripId ?? null)
 	);
 
 	let routeStopIds = $state(new Map());
@@ -525,6 +528,7 @@
 			{routeColors}
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
+			highlightedVehicleId={selectedTrip?.vehicleId ?? null}
 			bind:routeStopIds
 		/>
 	{/if}

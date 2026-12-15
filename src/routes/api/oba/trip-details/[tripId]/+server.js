@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-syntax */
-import { json } from '@sveltejs/kit';
+import { isHttpError, json } from '@sveltejs/kit';
 import oba, { callOBA } from '$lib/obaSdk.js';
 
 /** @type {import('./$types').RequestHandler} */
@@ -7,6 +7,7 @@ export async function GET({ params, url }) {
 	const { tripId } = params;
 
 	const serviceDate = url.searchParams.get('serviceDate');
+	const vehicleId = url.searchParams.get('vehicleId');
 	const includeTrip = url.searchParams.get('includeTrip') || 'true';
 	const includeSchedule = url.searchParams.get('includeSchedule') || 'true';
 	const includeStatus = url.searchParams.get('includeStatus') || 'true';
@@ -21,10 +22,17 @@ export async function GET({ params, url }) {
 		queryParams.serviceDate = serviceDate;
 	}
 
-	const response = await callOBA(
-		() => oba.tripDetails.retrieve(tripId, queryParams),
-		'trip-details'
-	);
+	const retrieve = (query) =>
+		callOBA(() => oba.tripDetails.retrieve(tripId, query), 'trip-details');
+
+	let response;
+	try {
+		response = await retrieve(vehicleId ? { ...queryParams, vehicleId } : queryParams);
+	} catch (err) {
+		// Some servers return 404 once the vehicle has left the trip.
+		if (!vehicleId || !isHttpError(err, 404)) throw err;
+		response = await retrieve(queryParams);
+	}
 
 	return json(response);
 }
