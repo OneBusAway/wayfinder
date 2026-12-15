@@ -50,15 +50,22 @@ function selectSurveyForContext(surveys, stop) {
 	return getMapSurvey(surveys);
 }
 
+let latestSurveyRequestId = 0;
+
 export async function loadSurveys(stop = null, userId = null) {
+	const requestId = ++latestSurveyRequestId;
+
 	try {
 		const endpoint = userId
 			? `/api/oba/surveys?userId=${encodeURIComponent(userId)}`
 			: '/api/oba/surveys';
 		const response = await fetch(endpoint);
+		if (requestId !== latestSurveyRequestId) return;
 		if (!response.ok) throw new Error('Failed to fetch surveys');
 
 		const data = await response.json();
+		if (requestId !== latestSurveyRequestId) return;
+
 		const validSurveys = getValidSurveys(data?.surveys);
 		const contextSurveys = validSurveys.filter((survey) =>
 			isSurveyEligibleForContext(survey, stop)
@@ -70,6 +77,7 @@ export async function loadSurveys(stop = null, userId = null) {
 		selectedSurvey = getPrioritySurvey(contextSurveys, selectedSurvey, stop);
 		surveyStore.set(selectedSurvey);
 	} catch (error) {
+		if (requestId !== latestSurveyRequestId) return;
 		console.error('Error loading surveys:', error);
 	}
 }
