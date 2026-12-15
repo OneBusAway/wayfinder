@@ -103,13 +103,34 @@ function legTimeToMs(legTime) {
 	return time ? new Date(time).getTime() : undefined;
 }
 
+// Values of OTP 2.x's `TransitMode` enum
+const TRANSIT_MODES = new Set([
+	'AIRPLANE',
+	'BUS',
+	'CABLE_CAR',
+	'CARPOOL',
+	'COACH',
+	'FERRY',
+	'FUNICULAR',
+	'GONDOLA',
+	'MONORAIL',
+	'RAIL',
+	'SNOW_AND_ICE',
+	'SUBWAY',
+	'TAXI',
+	'TRAM',
+	'TROLLEYBUS'
+]);
+
 /**
  * Convert comma-separated mode string (e.g. "TRANSIT,WALK") to GraphQL modes input.
  * When "TRANSIT" is present, transit modes are left unset so OTP uses all of them.
  * Individual transit modes can also be specified directly for finer control.
+ * With no transit requested at all, only a direct (street) search is done; OTP
+ * would otherwise treat unset transit modes as "all of them".
  *
  * @param {string} modeString - Comma-separated transport modes
- * @returns {{ direct: string[], transit?: { transit: Array<{mode: string}> } }}
+ * @returns {{ direct: string[], directOnly?: boolean, transit?: { transit: Array<{mode: string}> } }}
  */
 function convertModesToGraphQL(modeString) {
 	const modes = modeString.split(',').map((m) => m.trim().toUpperCase());
@@ -125,14 +146,11 @@ function convertModesToGraphQL(modeString) {
 	const result = { direct };
 
 	if (!hasTransit) {
-		const transitModes = [];
-		for (const mode of modes) {
-			if (['BUS', 'RAIL', 'FERRY', 'TRAM', 'SUBWAY'].includes(mode)) {
-				transitModes.push({ mode });
-			}
-		}
+		const transitModes = modes.filter((m) => TRANSIT_MODES.has(m)).map((mode) => ({ mode }));
 		if (transitModes.length > 0) {
 			result.transit = { transit: transitModes };
+		} else if (direct.length > 0) {
+			result.directOnly = true;
 		}
 	}
 

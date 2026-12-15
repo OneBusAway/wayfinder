@@ -1,9 +1,12 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { Footprints } from '@lucide/svelte';
 import {
+	faBicycle,
 	faBus,
 	faCableCar,
 	faFerry,
+	faPlane,
+	faRoute,
 	faTrain,
 	faTrainSubway
 } from '@fortawesome/free-solid-svg-icons';
@@ -15,14 +18,17 @@ import {
  * type; walking uses Lucide (see #643).
  *
  * @param mode OTP mode, e.g. "WALK", "BUS" or "SUBWAY"
- * @returns The icon to pass to `AppIcon`, or null for a mode with no icon
+ * @returns The icon to pass to `AppIcon`; a generic route icon for an unknown mode
  */
-export function getLegModeIcon(mode: string): typeof Footprints | IconDefinition | null {
+export function getLegModeIcon(mode: string): typeof Footprints | IconDefinition {
 	switch (mode) {
 		case 'WALK':
 			return Footprints;
+		case 'BICYCLE':
+			return faBicycle;
 		case 'BUS':
 		case 'TROLLEYBUS':
+		case 'COACH':
 			return faBus;
 		case 'TRAIN':
 		case 'RAIL':
@@ -38,7 +44,9 @@ export function getLegModeIcon(mode: string): typeof Footprints | IconDefinition
 		case 'GONDOLA':
 		case 'FUNICULAR':
 			return faCableCar;
+		case 'AIRPLANE':
+			return faPlane;
 		default:
-			return null;
+			return faRoute;
 	}
 }

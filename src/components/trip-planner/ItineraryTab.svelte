@@ -33,13 +33,7 @@
 		return modes;
 	}
 
-	// Modes without an icon are left out here, not in the template, so the
-	// arrows only ever sit between two icons.
-	let modeIcons = $derived(
-		getTransportModes(itinerary?.legs)
-			.map(getLegModeIcon)
-			.filter((icon) => icon !== null)
-	);
+	let modeIcons = $derived(getTransportModes(itinerary?.legs).map(getLegModeIcon));
 	let durationMinutes = $derived(itinerary ? Math.round(itinerary.duration / 60) : 0);
 </script>
 
