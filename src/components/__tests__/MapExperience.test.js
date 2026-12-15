@@ -40,7 +40,13 @@ vi.mock('$components/search/SearchPane.svelte', () => ({
 }));
 
 vi.mock('$components/search/CollapsedSearchField.svelte', () => ({ default: () => ({}) }));
-vi.mock('$components/routes/RouteModal.svelte', () => ({ default: () => ({}) }));
+let capturedRouteModalProps = null;
+vi.mock('$components/routes/RouteModal.svelte', () => ({
+	default: function RouteModal(anchor, props) {
+		capturedRouteModalProps = props;
+		return {};
+	}
+}));
 vi.mock('$components/routes/ViewAllRoutesModal.svelte', () => ({ default: () => ({}) }));
 let capturedTripPlanModalProps = null;
 vi.mock('$components/trip-planner/TripPlanModal.svelte', () => ({
@@ -203,6 +209,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	userLocation.set({ lat: null, lng: null });
 	capturedTripPlanModalProps = null;
+	capturedRouteModalProps = null;
 	capturedAlertsModalProps = null;
 });
 
@@ -495,6 +502,48 @@ test('clearing the selection empties the module-level vehicle marker map', async
 	await vi.waitFor(() => expect(clearVehicleMarkersMap).toHaveBeenCalled());
 });
 
+async function renderWithOpenRoute() {
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await tick();
+
+	const provider = capturedMapContainerProps.mapProvider;
+	capturedSearchPaneProps.handleRouteSelected({
+		route: { id: 'route_1', shortName: 'C' },
+		polylines: [],
+		stops: [],
+		currentIntervalId: null
+	});
+	await tick();
+
+	provider.clearVehicleMarkers.mockClear();
+	clearVehicleMarkersMap.mockClear();
+	return provider;
+}
+
+test('closing RouteModal clears both map vehicle markers and vehicleMarkersMap', async () => {
+	const provider = await renderWithOpenRoute();
+
+	capturedRouteModalProps.closePane();
+	await tick();
+
+	expect(provider.clearVehicleMarkers).toHaveBeenCalledOnce();
+	expect(clearVehicleMarkersMap).toHaveBeenCalledOnce();
+	expect(capturedMapContainerProps.selectedRoute).toBeNull();
+	expect(capturedMapContainerProps.isRouteSelected).toBe(false);
+});
+
+test('superseding RouteModal with a stop clears both map vehicle markers and vehicleMarkersMap', async () => {
+	const provider = await renderWithOpenRoute();
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(provider.clearVehicleMarkers).toHaveBeenCalled());
+
+	expect(clearVehicleMarkersMap).toHaveBeenCalledOnce();
+	expect(capturedMapContainerProps.selectedRoute).toBeNull();
+	expect(capturedMapContainerProps.isRouteSelected).toBe(false);
+});
+
 // Finding 2: the whole point of lifting stopArrivals is to feed activeRoutes and
 // routeColors to MapContainer -- prove they actually arrive there, with the right
 // shape, and that the arrivalsMatchSelection gate actually withholds them for a
@@ -635,6 +684,7 @@ test('opening an on-demand sheet clears an open route modal', async () => {
 	expect(provider.clearAllPolylines).toHaveBeenCalled();
 	expect(provider.removeStopMarkers).toHaveBeenCalled();
 	expect(provider.clearVehicleMarkers).toHaveBeenCalled();
+	expect(clearVehicleMarkersMap).toHaveBeenCalled();
 });
 
 test('opening an on-demand sheet gives it the stop sheet layout', async () => {
