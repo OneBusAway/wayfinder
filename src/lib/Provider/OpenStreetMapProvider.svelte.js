@@ -27,6 +27,8 @@ import { t } from 'svelte-i18n';
 import { ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
+/** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
+
 // OpenFreeMap styles for each app theme. fiord, not OpenFreeMap's own "dark"
 // style, because dark's streets barely contrast with the background (#639).
 const LIGHT_STYLE = 'positron';
@@ -991,7 +993,7 @@ export default class OpenStreetMapProvider {
 	 * clearAllPolylines never touch zones.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
 	 * @param {{ color?: string, fillOpacity?: number, weight?: number, opacity?: number, halo?: { weight: number, opacity: number } | null, interactive?: boolean, onClick?: () => void }} style
-	 * @returns {any | null}
+	 * @returns {LeafletPolygonHandle | null}
 	 */
 	createPolygon(geometry, style = {}) {
 		if (!browser || !this.map) return null;
