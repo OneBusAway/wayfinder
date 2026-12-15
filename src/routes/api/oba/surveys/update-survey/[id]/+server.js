@@ -4,6 +4,12 @@ import { buildURL } from '$lib/urls';
 import { getSidecarBaseURL, warnSidecarNotConfigured } from '$lib/sidecarConfig.js';
 
 export async function POST({ request, params }) {
+	const { id } = params;
+
+	if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+		return json({ error: 'Invalid survey response ID' }, { status: 400 });
+	}
+
 	// No region path here: the survey_responses endpoints are not region-scoped.
 	const baseURL = getSidecarBaseURL();
 	if (!baseURL) {
@@ -12,10 +18,9 @@ export async function POST({ request, params }) {
 	}
 
 	try {
-		const { id } = params;
 		const body = await request.text();
 
-		const url = buildURL(baseURL, `/survey_responses/${id}`);
+		const url = buildURL(baseURL, `/survey_responses/${encodeURIComponent(id)}`);
 
 		const response = await fetch(url, {
 			method: 'POST',
