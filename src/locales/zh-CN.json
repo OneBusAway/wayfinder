@@ -289,7 +289,9 @@
 		"available_languages": "可用语言"
 	},
 	"map": {
-		"find_my_location": "查找我的位置"
+		"find_my_location": "查找我的位置",
+		"zoom_in": "放大",
+		"zoom_out": "缩小"
 	},
 	"context-menu": {
 		"start_here": "从这里出发",

@@ -289,7 +289,9 @@
 		"available_languages": "Mga available na wika"
 	},
 	"map": {
-		"find_my_location": "Hanapin ang Aking Lokasyon"
+		"find_my_location": "Hanapin ang Aking Lokasyon",
+		"zoom_in": "Mag-zoom in",
+		"zoom_out": "Mag-zoom out"
 	},
 	"context-menu": {
 		"start_here": "Magsimula dito",

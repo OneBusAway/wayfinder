@@ -289,7 +289,9 @@
 		"available_languages": "Lang ki disponib"
 	},
 	"map": {
-		"find_my_location": "Jwenn kote mwen ye"
+		"find_my_location": "Jwenn kote mwen ye",
+		"zoom_in": "Agrandi",
+		"zoom_out": "Diminye"
 	},
 	"context-menu": {
 		"start_here": "Kòmanse isit",

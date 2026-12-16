@@ -289,7 +289,9 @@
 		"available_languages": "उपलब्ध भाषाएं"
 	},
 	"map": {
-		"find_my_location": "मेरा स्थान खोजें"
+		"find_my_location": "मेरा स्थान खोजें",
+		"zoom_in": "ज़ूम इन करें",
+		"zoom_out": "ज़ूम आउट करें"
 	},
 	"context-menu": {
 		"start_here": "यहाँ से शुरू करें",

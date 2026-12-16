@@ -289,7 +289,9 @@
 		"available_languages": "利用可能な言語"
 	},
 	"map": {
-		"find_my_location": "現在地を表示"
+		"find_my_location": "現在地を表示",
+		"zoom_in": "拡大",
+		"zoom_out": "縮小"
 	},
 	"context-menu": {
 		"start_here": "ここから出発",

@@ -289,7 +289,9 @@
 		"available_languages": "ភាសាដែលមាន"
 	},
 	"map": {
-		"find_my_location": "រកទីតាំងរបស់ខ្ញុំ"
+		"find_my_location": "រកទីតាំងរបស់ខ្ញុំ",
+		"zoom_in": "ពង្រីក",
+		"zoom_out": "បង្រួម"
 	},
 	"context-menu": {
 		"start_here": "ចាប់ផ្ដើមនៅទីនេះ",

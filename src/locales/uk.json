@@ -289,7 +289,9 @@
 		"available_languages": "Доступні мови"
 	},
 	"map": {
-		"find_my_location": "Знайти моє місцезнаходження"
+		"find_my_location": "Знайти моє місцезнаходження",
+		"zoom_in": "Збільшити",
+		"zoom_out": "Зменшити"
 	},
 	"context-menu": {
 		"start_here": "Почати звідси",

@@ -4,6 +4,8 @@
 	the parent (in-flow below search on small screens; map top-right on desktop).
 -->
 <script lang="ts">
+	import { Button } from '$components/ui/button';
+	import * as ButtonGroup from '$components/ui/button-group';
 	import * as Popover from '$components/ui/popover/index';
 	import type { RouteFavorite, StopFavorite } from '$lib/types';
 	import FavoritesList from '$components/favorites/FavoritesList.svelte';
@@ -55,19 +57,27 @@
 
 <div class="pointer-events-auto relative">
 	<Popover.Root bind:open={isOpen}>
-		<Popover.Trigger
-			aria-label={toggleLabel}
-			class="relative flex h-11 w-11 items-center justify-center rounded-xl border border-gray-300 bg-white/95 text-black shadow-md hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-800/95 dark:text-white dark:hover:bg-gray-700"
-			title={toggleLabel}
-		>
-			<Star class="h-4 w-4" fill="currentColor" />
-			{#if count > 0}
-				<span
-					class="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-accent px-1 text-[10px] font-bold text-white"
-				>
-					{count > 99 ? '99+' : count}
-				</span>
-			{/if}
+		<Popover.Trigger>
+			{#snippet child({ props })}
+				<ButtonGroup.Root class="rounded-lg bg-background">
+					<Button
+						{...props}
+						aria-label={toggleLabel}
+						size="icon-lg"
+						title={toggleLabel}
+						variant="outline"
+					>
+						<Star fill="currentColor" />
+						{#if count > 0}
+							<span
+								class="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-accent px-1 text-[10px] font-bold text-white"
+							>
+								{count > 99 ? '99+' : count}
+							</span>
+						{/if}
+					</Button>
+				</ButtonGroup.Root>
+			{/snippet}
 		</Popover.Trigger>
 		<Popover.Content
 			align="end"

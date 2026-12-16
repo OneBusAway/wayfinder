@@ -289,7 +289,9 @@
 		"available_languages": "Luuqadaha la heli karo"
 	},
 	"map": {
-		"find_my_location": "Raadi Goobteeyda"
+		"find_my_location": "Raadi Goobteeyda",
+		"zoom_in": "Weynee",
+		"zoom_out": "Yaree"
 	},
 	"context-menu": {
 		"start_here": "Halkan ka bilow",

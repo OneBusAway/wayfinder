@@ -356,7 +356,9 @@
 		"available_languages": "Available languages"
 	},
 	"map": {
-		"find_my_location": "Find My Location"
+		"find_my_location": "Find My Location",
+		"zoom_in": "Zoom In",
+		"zoom_out": "Zoom Out"
 	},
 	"context-menu": {
 		"start_here": "Start Here",

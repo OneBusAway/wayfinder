@@ -289,7 +289,9 @@
 		"available_languages": "اللغات المتاحة"
 	},
 	"map": {
-		"find_my_location": "تحديد موقعي"
+		"find_my_location": "تحديد موقعي",
+		"zoom_in": "تكبير",
+		"zoom_out": "تصغير"
 	},
 	"context-menu": {
 		"start_here": "ابدأ من هنا",

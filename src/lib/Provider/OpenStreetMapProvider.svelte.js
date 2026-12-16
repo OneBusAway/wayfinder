@@ -18,6 +18,7 @@ import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import { createVehicleIconSvg, iconHeight, iconWidth } from '$lib/MapHelpers/generateVehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import ZoomControl from '$components/map/ZoomControl.svelte';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
 import { env } from '$env/dynamic/public';
@@ -97,6 +98,7 @@ export default class OpenStreetMapProvider {
 		this.contextMenuPopup = null;
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
+		this.zoomControlComponent = null;
 		this._darkTheme = this.maplibreLayer === DARK_STYLE;
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
@@ -118,7 +120,7 @@ export default class OpenStreetMapProvider {
 
 		this.map = this.L.map(element, { zoomControl: false }).setView([options.lat, options.lng], 14);
 
-		this.L.control.zoom({ position: 'bottomright' }).addTo(this.map);
+		this.addZoomControl();
 		// Record the applied style URL so setTheme() can skip a redundant layer
 		// rebuild when the theme already matches the boot style (see setTheme).
 		this.currentStyleUrl = styleUrl(this.maplibreLayer);
@@ -144,6 +146,29 @@ export default class OpenStreetMapProvider {
 		}
 		this.map.createPane(ZONE_PANE);
 		this.map.getPane(ZONE_PANE).style.zIndex = String(ZONE_PANE_Z_INDEX);
+	}
+
+	// Replaces Leaflet's built-in zoom control (disabled in initMap) so the
+	// buttons share the app's Button styles, dark mode, and translations.
+	addZoomControl() {
+		const control = this.L.control({ position: 'bottomright' });
+		control.onAdd = () => {
+			const container = this.L.DomUtil.create('div');
+			// Keep clicks and double-clicks on the buttons from reaching the map.
+			this.L.DomEvent.disableClickPropagation(container);
+			this.zoomControlComponent = mount(ZoomControl, {
+				target: container,
+				props: { mapProvider: this }
+			});
+			return container;
+		};
+		control.addTo(this.map);
+	}
+
+	removeZoomControl() {
+		if (!this.zoomControlComponent) return;
+		unmount(this.zoomControlComponent);
+		this.zoomControlComponent = null;
 	}
 
 	eventListeners(mapInstance, debouncedLoadMarkers) {
@@ -705,6 +730,24 @@ export default class OpenStreetMapProvider {
 	getZoom() {
 		if (!browser || !this.map) return 0;
 		return this.map.getZoom();
+	}
+
+	getMaxZoom() {
+		return this.map?.getMaxZoom() ?? Infinity;
+	}
+
+	getMinZoom() {
+		return this.map?.getMinZoom() ?? 0;
+	}
+
+	onZoomChange(callback) {
+		const map = this.map;
+		map.on('zoomend zoomlevelschange', callback);
+		return () => map.off('zoomend zoomlevelschange', callback);
+	}
+
+	zoomBy(delta) {
+		this.map?.setZoom(this.map.getZoom() + delta);
 	}
 
 	_unmountMarker(marker) {
@@ -1339,6 +1382,7 @@ export default class OpenStreetMapProvider {
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();
+		this.removeZoomControl();
 		this.map.remove?.();
 		this.map = null;
 		this.maplibreLayer = null;

@@ -289,7 +289,9 @@
 		"available_languages": "Gagana avanoa"
 	},
 	"map": {
-		"find_my_location": "Su'e Lo'u Nofoaga"
+		"find_my_location": "Su'e Lo'u Nofoaga",
+		"zoom_in": "Faʻalāpoʻa",
+		"zoom_out": "Faʻalaʻititi"
 	},
 	"context-menu": {
 		"start_here": "Amata mai iinei",

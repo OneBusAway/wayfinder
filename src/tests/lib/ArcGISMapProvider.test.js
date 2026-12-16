@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { within } from '@testing-library/svelte';
 
 // The shared setup replaces navigator; the real SDK also needs browser identification.
 vi.hoisted(() => {
@@ -186,7 +187,8 @@ describe('ArcGISMapProvider', () => {
 		expect(provider.map.basemap.baseLayers[0].url).toBe('https://tiles.example.test/style.json');
 		expect(provider.overlayContainer.className).toBe('arcgis-overlay-container');
 		expect(provider.view.on).toHaveBeenCalledTimes(1);
-		expect(sdk.reactiveUtils.watch).toHaveBeenCalledTimes(2);
+		// Viewport and popup handlers, plus the zoom buttons' own.
+		expect(sdk.reactiveUtils.watch).toHaveBeenCalledTimes(3);
 		expect(provider.view.popup.dockOptions).toEqual({ breakpoint: false, buttonEnabled: false });
 		expect(provider.view.popup.visibleElements).toMatchObject({
 			actionBar: false,
@@ -194,6 +196,44 @@ describe('ArcGISMapProvider', () => {
 			closeButton: true
 		});
 		expect(sdk.arcgisConfig.apiKey).toBe('key');
+	});
+
+	test('replaces the built-in zoom buttons with the shared ones until destroyed', async () => {
+		const element = document.createElement('div');
+		const provider = new ArcGISMapProvider('key', undefined, vi.fn());
+		await provider.initMap(element, { lat: 47.6, lng: -122.3 });
+
+		expect(provider.view.ui.components).toEqual(['attribution']);
+		expect(within(element).getByRole('button', { name: 'map.zoom_in' })).toBeTruthy();
+		expect(within(element).getByRole('button', { name: 'map.zoom_out' })).toBeTruthy();
+
+		provider.destroy();
+		expect(within(element).queryByRole('button', { name: 'map.zoom_in' })).toBeNull();
+	});
+
+	test('repeat zooms build on the level already being animated to', async () => {
+		const provider = await initializedProvider();
+		let finishAnimation;
+		provider.view.goTo.mockReturnValue(new Promise((resolve) => (finishAnimation = resolve)));
+
+		provider.zoomBy(1);
+		provider.view.zoom = 14.4;
+		provider.zoomBy(1);
+		expect(provider.view.goTo).toHaveBeenLastCalledWith({ zoom: 16 });
+
+		provider.view.zoom = 16;
+		finishAnimation();
+		await vi.waitFor(() => expect(provider._zoomTarget).toBeNull());
+		provider.zoomBy(-1);
+		expect(provider.view.goTo).toHaveBeenLastCalledWith({ zoom: 15 });
+	});
+
+	test('treats ArcGIS’s -1 zoom limits as no limit', async () => {
+		const provider = await initializedProvider();
+		provider.view.constraints = { effectiveMaxZoom: -1, effectiveMinZoom: -1 };
+
+		expect(provider.getMinZoom()).toBe(0);
+		expect(provider.getMaxZoom()).toBe(Infinity);
 	});
 
 	test('does not set a global ArcGIS API key when none is configured', async () => {

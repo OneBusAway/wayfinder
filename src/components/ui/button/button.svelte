@@ -28,7 +28,8 @@
 				sm: 'h-8 gap-1 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
 				lg: 'h-11 gap-2 px-6 has-data-[icon=inline-end]:pr-5 has-data-[icon=inline-start]:pl-5',
 				icon: 'size-10 rounded-full in-data-[slot=button-group]:rounded-lg',
-				'icon-sm': 'size-8 rounded-full in-data-[slot=button-group]:rounded-lg'
+				'icon-sm': 'size-8 rounded-full in-data-[slot=button-group]:rounded-lg',
+				'icon-lg': 'size-11 rounded-full in-data-[slot=button-group]:rounded-lg'
 			}
 		}
 	});

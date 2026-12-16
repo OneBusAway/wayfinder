@@ -289,7 +289,9 @@
 		"available_languages": "Langues disponibles"
 	},
 	"map": {
-		"find_my_location": "Trouver ma position"
+		"find_my_location": "Trouver ma position",
+		"zoom_in": "Zoom avant",
+		"zoom_out": "Zoom arrière"
 	},
 	"context-menu": {
 		"start_here": "Partir d'ici",

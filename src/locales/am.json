@@ -289,7 +289,9 @@
 		"available_languages": "የሚገኙ ቋንቋዎች"
 	},
 	"map": {
-		"find_my_location": "ቦታዬን ፈልግ"
+		"find_my_location": "ቦታዬን ፈልግ",
+		"zoom_in": "አጉላ",
+		"zoom_out": "አሳንስ"
 	},
 	"context-menu": {
 		"start_here": "ከዚህ ጀምር",

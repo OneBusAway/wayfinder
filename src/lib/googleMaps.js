@@ -51,7 +51,6 @@ export async function createMap({ element, lat, lng, ...rest } = {}) {
 		zoom: 15,
 		clickableIcons: false,
 		disableDefaultUI: true,
-		zoomControl: true,
 		...rest
 	};
 
