@@ -1,7 +1,7 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	import { untrack } from 'svelte';
-	import { t } from 'svelte-i18n';
+	import { locale, t } from 'svelte-i18n';
 	import * as Dialog from '$components/ui/dialog';
 	import {
 		tripOptions,
@@ -54,7 +54,7 @@
 	let displayUnit = $derived(distanceUnit ?? $effectiveDistanceUnit);
 
 	// Walk distance options based on current unit
-	let walkDistanceOptions = $derived(getWalkDistanceOptions(displayUnit));
+	let walkDistanceOptions = $derived(getWalkDistanceOptions(displayUnit, $t, $locale));
 
 	// When unit changes, snap the walk distance to the closest option in the new system
 	function handleUnitChange(newUnit) {

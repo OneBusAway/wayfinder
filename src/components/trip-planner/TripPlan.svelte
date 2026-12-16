@@ -6,7 +6,7 @@
 	import TripPlanSearchField from './TripPlanSearchField.svelte';
 	import OptionsPill from './OptionsPill.svelte';
 	import { browser } from '$app/environment';
-	import { t } from 'svelte-i18n';
+	import { locale, t } from 'svelte-i18n';
 	import { ArrowLeftRight, Circle, History, LoaderCircle, MapPin } from '@lucide/svelte';
 	import {
 		tripOptions,
@@ -757,7 +757,12 @@
 			{#if $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
 				<OptionsPill
 					icon="🚶"
-					label={formatWalkDistance($tripOptions.maxWalkDistance, $effectiveDistanceUnit)}
+					label={formatWalkDistance(
+						$tripOptions.maxWalkDistance,
+						$effectiveDistanceUnit,
+						$t,
+						$locale
+					)}
 				/>
 			{/if}
 		</div>

@@ -22,6 +22,25 @@ vi.mock('$app/environment', () => ({
 	browser: true
 }));
 
+// Stand-ins for svelte-i18n's $t, using the unit names from hi.json and es.json.
+function translatorFor(units) {
+	return (key) => units[key] ?? key;
+}
+
+const hindi = translatorFor({
+	'units.mile': 'मील',
+	'units.miles': 'मील',
+	'units.meters': 'मी',
+	'units.kilometers': 'किमी'
+});
+
+const spanish = translatorFor({
+	'units.mile': 'milla',
+	'units.miles': 'millas',
+	'units.meters': 'm',
+	'units.kilometers': 'km'
+});
+
 describe('distanceUtils', () => {
 	const originalNavigator = global.navigator;
 
@@ -213,6 +232,30 @@ describe('distanceUtils', () => {
 			expect(options[3]).toEqual({ label: '3 km', value: 3000 });
 			expect(options[4]).toEqual({ label: '5 km', value: 5000 });
 		});
+
+		it('uses translated unit names when given a translator', () => {
+			const options = getWalkDistanceOptions(UNIT_IMPERIAL, hindi, 'hi');
+			expect(options.map((option) => option.label)).toEqual([
+				'¼ मील',
+				'½ मील',
+				'1 मील',
+				'2 मील',
+				'3 मील'
+			]);
+			// Translating the labels must not change the stored values.
+			expect(options.map((option) => option.value)).toEqual([402, 805, 1609, 3219, 4828]);
+		});
+
+		it('formats numbers for the given locale', () => {
+			const options = getWalkDistanceOptions(UNIT_METRIC, spanish, 'es');
+			expect(options.map((option) => option.label)).toEqual([
+				'400 m',
+				'800 m',
+				'1,5 km',
+				'3 km',
+				'5 km'
+			]);
+		});
 	});
 
 	describe('snapToClosestOption', () => {
@@ -313,6 +356,18 @@ describe('distanceUtils', () => {
 			expect(formatWalkDistanceLabel(1609, UNIT_METRIC)).toBe('1.6 km');
 			expect(formatWalkDistanceLabel(750, UNIT_METRIC)).toBe('750 m');
 			expect(formatWalkDistanceLabel(999.5, UNIT_METRIC)).toBe('1 km');
+		});
+
+		it('translates labels for known options', () => {
+			expect(formatWalkDistanceLabel(3219, UNIT_IMPERIAL, spanish, 'es')).toBe('2 millas');
+			expect(formatWalkDistanceLabel(1609, UNIT_IMPERIAL, spanish, 'es')).toBe('1 milla');
+			expect(formatWalkDistanceLabel(1500, UNIT_METRIC, hindi, 'hi')).toBe('1.5 किमी');
+		});
+
+		it('translates the fallback label for unknown values', () => {
+			expect(formatWalkDistanceLabel(2000, UNIT_IMPERIAL, spanish, 'es')).toBe('1,2 millas');
+			expect(formatWalkDistanceLabel(750, UNIT_METRIC, hindi, 'hi')).toBe('750 मी');
+			expect(formatWalkDistanceLabel(1609, UNIT_METRIC, spanish, 'es')).toBe('1,6 km');
 		});
 	});
 });
