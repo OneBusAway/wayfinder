@@ -68,11 +68,13 @@ export default class GoogleMapProvider {
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
 		this.zoomControlComponent = null;
+		this._destroyed = false;
 		this._darkTheme = false;
 		this._dimmed = false;
 	}
 
 	async initMap(element, options) {
+		this._destroyed = false;
 		// Load the Google Maps library
 		loadGoogleMapsLibrary(this.apiKey);
 
@@ -89,15 +91,18 @@ export default class GoogleMapProvider {
 		});
 
 		// Use the createMap function from googleMaps.js
-		this.map = await createMap({
+		const map = await createMap({
 			element,
 			lat: options.lat,
 			lng: options.lng
 		});
+		if (this._destroyed) return;
+		this.map = map;
 		this.addZoomControl();
 		// Keep createPolyline synchronous across providers. The geometry library is
 		// the only Google constructor it needs after map initialization.
 		await window.google.maps.importLibrary('geometry');
+		if (this._destroyed) return;
 
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.addListener('zoom_changed', () => {
@@ -648,8 +653,10 @@ export default class GoogleMapProvider {
 	}
 
 	onZoomChange(callback) {
-		const listener = this.map.addListener('zoom_changed', callback);
-		return () => listener.remove();
+		const listeners = ['projection_changed', 'zoom_changed'].map((event) =>
+			this.map.addListener(event, callback)
+		);
+		return () => listeners.forEach((listener) => listener.remove());
 	}
 
 	zoomBy(delta) {
@@ -1157,6 +1164,7 @@ export default class GoogleMapProvider {
 	}
 
 	destroy() {
+		this._destroyed = true;
 		if (!this.map) return;
 		this.clearAllStopMarkers();
 		this.removeStopMarkers();

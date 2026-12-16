@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
+import L from 'leaflet';
 import { mount, unmount } from 'svelte';
 import OpenStreetMapProvider, {
 	toLeafletPadding
@@ -57,6 +58,9 @@ test('recolors a Leaflet route and its arrows while preserving the pane', () => 
 	}
 });
 
+vi.mock('@maplibre/maplibre-gl-leaflet', () => ({}));
+vi.mock('leaflet', () => ({ default: { map: vi.fn() } }));
+vi.mock('leaflet-polylinedecorator', () => ({}));
 vi.mock('polyline-encoded', () => ({
 	default: {
 		decode: vi.fn(() => [
@@ -1060,6 +1064,18 @@ describe('zoom control', () => {
 			map.remove.mock.invocationCallOrder[0]
 		);
 	});
+});
+
+test('creates no map when destroyed while Leaflet is loading', async () => {
+	vi.clearAllMocks();
+	const provider = new OpenStreetMapProvider(vi.fn());
+
+	const initialized = provider.initMap(document.createElement('div'), { lat: 47.6, lng: -122.3 });
+	provider.destroy();
+	await initialized;
+
+	expect(L.map).not.toHaveBeenCalled();
+	expect(mount).not.toHaveBeenCalled();
 });
 
 describe('mounted marker cleanup', () => {

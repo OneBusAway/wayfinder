@@ -63,6 +63,7 @@
 					<Button
 						{...props}
 						aria-label={toggleLabel}
+						class="relative"
 						size="icon-lg"
 						title={toggleLabel}
 						variant="outline"

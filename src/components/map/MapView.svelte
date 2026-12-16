@@ -546,7 +546,10 @@
 <div class="controls">
 	<!-- Google and ArcGIS place the zoom buttons higher, above their attribution bars. -->
 	<LocationButton
-		class={PUBLIC_OBA_MAP_PROVIDER === MapSource.OpenStreetMap ? undefined : 'bottom-[110px]'}
+		class={PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||
+		PUBLIC_OBA_MAP_PROVIDER === MapSource.Google
+			? 'bottom-[110px]'
+			: undefined}
 		{handleLocationObtained}
 	/>
 </div>

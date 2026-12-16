@@ -99,6 +99,7 @@ export default class OpenStreetMapProvider {
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
 		this.zoomControlComponent = null;
+		this._destroyed = false;
 		this._darkTheme = this.maplibreLayer === DARK_STYLE;
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
@@ -107,10 +108,12 @@ export default class OpenStreetMapProvider {
 
 	async initMap(element, options) {
 		if (!browser) return;
+		this._destroyed = false;
 
 		const leaflet = await import('leaflet');
 		await import('@maplibre/maplibre-gl-leaflet');
 		await import('leaflet-polylinedecorator');
+		if (this._destroyed) return;
 
 		this.L = leaflet.default;
 
@@ -1372,6 +1375,7 @@ export default class OpenStreetMapProvider {
 	}
 
 	destroy() {
+		this._destroyed = true;
 		this.clearAllStopMarkers();
 		for (const marker of this.pinMarkers) this.removePinMarker(marker);
 		if (!this.map) return;

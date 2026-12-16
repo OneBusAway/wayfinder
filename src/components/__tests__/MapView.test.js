@@ -1,11 +1,17 @@
 /* eslint-disable no-restricted-syntax */
-import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import MapView from '$components/map/MapView.svelte';
 
 vi.mock('$components/map/RouteMap.svelte', () => ({ default: () => null }));
-vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({ default: () => null }));
+let capturedLocationButtonProps = null;
+vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({
+	default: function LocationButton(anchor, props) {
+		capturedLocationButtonProps = props;
+		return {};
+	}
+}));
 
 // StopRoutesLayer is unit-tested on its own (its tests cover shape-fetch
 // races, redraw signatures, vehicle polling). But MapView's own job is the
@@ -27,8 +33,11 @@ vi.mock('$components/map/OnDemandZonesLayer.svelte', () => ({ default: () => nul
 
 // The global vitest-setup mock omits the region-center coords MapView reads at
 // module init (see MapExperience.test.js for the same override).
+let mapSource = 'osm';
 vi.mock('$env/static/public', () => ({
-	PUBLIC_OBA_MAP_PROVIDER: 'osm',
+	get PUBLIC_OBA_MAP_PROVIDER() {
+		return mapSource;
+	},
 	PUBLIC_OBA_REGION_NAME: 'Test Region',
 	PUBLIC_OBA_REGION_CENTER_LAT: '47.6',
 	PUBLIC_OBA_REGION_CENTER_LNG: '-122.3'
@@ -64,6 +73,25 @@ function flushRaf() {
 
 const ROUTE_C = { id: 'r_c', shortName: 'C Line', type: 3, tripId: 't_c', gtfsColor: 'b02a37' };
 const ROUTE_COLORS = new Map([['r_c', { line: '#b02a37', badgeBg: 'b02a37', badgeFg: 'ffffff' }]]);
+
+describe('location button placement', () => {
+	afterEach(() => {
+		mapSource = 'osm';
+	});
+
+	test.each([
+		{ raised: true, source: 'arcgis' },
+		{ raised: true, source: 'google' },
+		{ raised: false, source: 'osm' },
+		{ raised: false, source: 'OSM' }
+	])('raised is $raised for $source', ({ raised, source }) => {
+		mapSource = source;
+
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn() } });
+
+		expect(Boolean(capturedLocationButtonProps.class)).toBe(raised);
+	});
+});
 
 describe('stop loading', () => {
 	test('wraps an out-of-range center longitude before requesting stops', async () => {
