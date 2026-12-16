@@ -160,14 +160,17 @@ function setPage(next) {
 	pageStore.set(next);
 }
 
-global.fetch = vi.fn(async () => ({ ok: false, status: 204 })); // loadAlerts no-op
+const defaultFetchImpl = async () => ({ ok: false, status: 204 }); // loadAlerts no-op
+global.fetch = vi.fn(defaultFetchImpl);
 
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
 import { pushState } from '$app/navigation';
 import MapExperience from '$components/MapExperience.svelte';
 import { createReactiveStop } from './support/reactiveStop.svelte.js';
 import { clearVehicleMarkersMap } from '$lib/vehicleUtils.js';
 import analytics from '$lib/Insights';
+import { surveyStore } from '$stores/surveyStore';
 import { userLocation } from '$src/stores/userLocationStore.js';
 import { env } from '$env/dynamic/public';
 
@@ -207,6 +210,8 @@ function arrivalsPayload(stopId, routes) {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	global.fetch.mockImplementation(defaultFetchImpl);
+	surveyStore.set(null);
 	userLocation.set({ lat: null, lng: null });
 	capturedTripPlanModalProps = null;
 	capturedRouteModalProps = null;
@@ -849,4 +854,99 @@ test('closing the mobile plan sheet with nothing planned still returns to Stops'
 		dispatch?.mockRestore();
 		restoreViewport();
 	}
+});
+
+const MAP_ONLY_SURVEY = {
+	id: 'map-1',
+	show_on_map: true,
+	show_on_stops: false,
+	always_visible: true
+};
+
+const STOP_ONLY_SURVEY = {
+	id: 'stop-1',
+	show_on_map: false,
+	show_on_stops: true,
+	visible_stop_list: [STOP.id],
+	always_visible: false
+};
+
+function mockSurveyFetches(surveysOrHandler) {
+	global.fetch.mockImplementation(async (url) => {
+		if (!String(url).startsWith('/api/oba/surveys')) {
+			return { ok: false, status: 204 };
+		}
+		if (typeof surveysOrHandler === 'function') {
+			return surveysOrHandler();
+		}
+		return { ok: true, status: 200, json: async () => ({ surveys: surveysOrHandler }) };
+	});
+}
+
+test('restores the map survey when closing the stop sheet after opening a stop', async () => {
+	mockSurveyFetches([MAP_ONLY_SURVEY]);
+
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toBeNull());
+
+	capturedSheetProps.closePane();
+	setPage(pageWithoutStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+});
+
+test('restores the map survey on browser back from a stop with a stop-only survey', async () => {
+	mockSurveyFetches([MAP_ONLY_SURVEY, STOP_ONLY_SURVEY]);
+
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(STOP_ONLY_SURVEY));
+
+	// Simulate browser Back clearing page.state without invoking closePane().
+	setPage(pageWithoutStop());
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+});
+
+test('keeps the map survey if a slow stop survey fetch settles after closing the stop', async () => {
+	let surveyFetchCount = 0;
+	let resolveSlowStopSurvey;
+	const slowStopSurveyPromise = new Promise((resolve) => {
+		resolveSlowStopSurvey = resolve;
+	});
+
+	mockSurveyFetches(() => {
+		surveyFetchCount += 1;
+		if (surveyFetchCount === 2) {
+			return slowStopSurveyPromise;
+		}
+		return { ok: true, status: 200, json: async () => ({ surveys: [MAP_ONLY_SURVEY] }) };
+	});
+
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	await vi.waitFor(() => expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY));
+
+	setPage(pageWithStop());
+	await vi.waitFor(() => expect(surveyFetchCount).toBe(2));
+
+	capturedSheetProps.closePane();
+	setPage(pageWithoutStop());
+	await vi.waitFor(() => expect(surveyFetchCount).toBe(3));
+	await tick();
+
+	resolveSlowStopSurvey({
+		ok: true,
+		status: 200,
+		json: async () => ({ surveys: [MAP_ONLY_SURVEY, STOP_ONLY_SURVEY] })
+	});
+	await Promise.resolve();
+	await tick();
+
+	expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY);
 });
