@@ -10,6 +10,7 @@
 	import {
 		resolveLiveState,
 		resolveVehicleStopIndex,
+		resolveRiderStopIndex,
 		buildStopSegments
 	} from '$lib/tripDetailsUtils';
 
@@ -19,10 +20,12 @@
 	 * @property {string} tripId
 	 * @property {number | null} [serviceDate]
 	 * @property {string | null} [vehicleId]
+	 * @property {number | null} [stopSequence] the arrival's zero-based position in
+	 *   the trip's stop list; picks the right visit when a trip visits the stop twice
 	 */
 
 	/** @type {Props} */
-	let { stop, tripId, serviceDate = null, vehicleId = null } = $props();
+	let { stop, tripId, serviceDate = null, vehicleId = null, stopSequence = null } = $props();
 
 	// Stop times are shown in the region's wall-clock time, matching the arrival cards.
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
@@ -44,7 +47,13 @@
 	// stop are hidden, and a long run of stops in the middle is collapsed into a
 	// single "N stops" marker (mirroring the iOS trip view).
 	let stopSegments = $derived(
-		buildStopSegments(tripDetails?.schedule?.stopTimes, busPosition, stop.id)
+		buildStopSegments(tripDetails?.schedule?.stopTimes, busPosition, stop.id, 3, stopSequence)
+	);
+
+	// The rider's own visit of the stop. A loop trip can pass the same stop twice,
+	// so only this index is marked as the rider's stop.
+	let riderIndex = $derived(
+		resolveRiderStopIndex(tripDetails?.schedule?.stopTimes, stop.id, stopSequence, busPosition)
 	);
 
 	$effect(() => {
@@ -231,13 +240,13 @@
 											icon={faBus}
 											class="text-sm text-white dark:text-neutral-900"
 										/>
-										{#if tripStop.stopId === stop.id}
+										{#if index === riderIndex}
 											<Check
 												class="absolute -top-1 -right-1 rounded-full border border-white bg-brand p-0.5 text-white"
 												size={14}
 											/>
 										{/if}
-									{:else if tripStop.stopId === stop.id}
+									{:else if index === riderIndex}
 										<MapPin class="h-5 w-5 text-brand-accent" />
 									{:else}
 										<div
@@ -248,7 +257,7 @@
 							</div>
 							<div class="ml-4 flex flex-1 items-center justify-between space-x-1">
 								<div
-									class="text-md dark:text-white {tripStop.stopId === stop.id
+									class="text-md dark:text-white {index === riderIndex
 										? 'font-bold'
 										: 'font-semibold'}"
 								>
