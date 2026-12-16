@@ -19,11 +19,17 @@
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
 	import { X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
+	import { removeAgencyPrefix } from '$lib/utils';
 	import { t } from 'svelte-i18n';
 
 	let { selectedRoute, stops, mapProvider, closePane, snap = $bindable('half') } = $props();
 
 	let showFullDescription = $state(false);
+	const routeName = $derived(
+		selectedRoute?.shortName?.trim() ||
+			selectedRoute?.longName?.trim() ||
+			removeAgencyPrefix(selectedRoute?.id)
+	);
 
 	// Check if description is long enough to need truncation (roughly 3 lines)
 	const isDescriptionLong = $derived(
@@ -49,7 +55,7 @@
 			return '';
 		}
 
-		return $t('route_modal_title', { values: { name: selectedRoute.shortName } });
+		return $t('route_modal_title', { values: { name: routeName } });
 	}
 
 	function toggleDescription() {
@@ -90,7 +96,7 @@
 			<div>
 				<div class="min-h-36 rounded-lg bg-brand-accent/80 p-4">
 					<h1 class="mb-4 text-center text-2xl font-bold text-white">
-						Route: {selectedRoute.shortName}
+						Route: {routeName}
 					</h1>
 					<div class="relative">
 						<h2

@@ -73,6 +73,26 @@ describe('RouteModal', () => {
 		expect(screen.getByText(`Route ${mockRoute.shortName}`)).toBeInTheDocument();
 	});
 
+	test.each([
+		['', 'Fauntleroy - Vashon Island', 'Fauntleroy - Vashon Island'],
+		[undefined, 'Downtown Express', 'Downtown Express'],
+		['  ', undefined, 'ferry']
+	])('uses %s / %s to display %s in both headings', (shortName, longName, expected) => {
+		render(RouteModal, {
+			props: {
+				selectedRoute: { ...mockRoute, id: '95_ferry', shortName, longName },
+				stops: mockStops,
+				mapProvider: mockMapProvider,
+				closePane: mockClosePane
+			}
+		});
+
+		expect(screen.getByText(`Route ${expected}`)).toBeInTheDocument();
+		expect(
+			screen.getByRole('heading', { level: 1, name: `Route: ${expected}` })
+		).toBeInTheDocument();
+	});
+
 	test('renders all stops for the route', () => {
 		render(RouteModal, {
 			props: {
