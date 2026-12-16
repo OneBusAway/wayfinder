@@ -21,13 +21,23 @@ export function removeAgencyPrefix(idString) {
 }
 
 /**
- * Returns the displayed name for a route, falling back to id without agency prefix.
+ * Returns the displayed name for a route: its short name, then its long name
+ * (ferries often have only a long name), then its id without the agency prefix.
  *
  * @param {Object} [route]
  * @returns {string}
+ *
+ * @example
+ * getRouteDisplayName({ shortName: '44', id: '1_100' }) // returns '44'
+ * getRouteDisplayName({ shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_37' }) // returns 'Seattle - Bainbridge Island'
+ * getRouteDisplayName({ id: '95_37' }) // returns '37'
  */
 export function getRouteDisplayName(route) {
-	return route?.shortName || (route?.id ? removeAgencyPrefix(route.id) : '');
+	return (
+		route?.shortName?.trim() ||
+		route?.longName?.trim() ||
+		(route?.id ? removeAgencyPrefix(route.id) : '')
+	);
 }
 
 /**
