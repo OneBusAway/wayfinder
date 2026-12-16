@@ -93,7 +93,10 @@ export default class ArcGISMapProvider {
 		this.globalInfoWindow = null;
 		this.zoomControlComponent = null;
 		this.zoomControlContainer = null;
-		// Zoom level an in-progress zoomBy() animation is heading for.
+		/**
+		 * Where an in-progress zoomBy() animation is heading.
+		 * @type {{ zoom: number } | null}
+		 */
 		this._zoomTarget = null;
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
 		this.routeLabelsVisible = false;
@@ -723,15 +726,18 @@ export default class ArcGISMapProvider {
 		// Mid-animation the view reports a fractional zoom, so quick repeat clicks
 		// build on the level being animated to.
 		const zoom = Math.min(
-			Math.max((this._zoomTarget ?? this.getZoom()) + delta, this.getMinZoom()),
+			Math.max((this._zoomTarget?.zoom ?? this.getZoom()) + delta, this.getMinZoom()),
 			this.getMaxZoom()
 		);
-		this._zoomTarget = zoom;
+		// Compared by identity: an interrupted zoom settles while its replacement is
+		// still running, and at a zoom limit both head for the same level.
+		const target = { zoom };
+		this._zoomTarget = target;
 		this.view
-			.goTo({ zoom })
+			.goTo(target)
 			.catch(() => {})
 			.finally(() => {
-				if (this._zoomTarget === zoom) this._zoomTarget = null;
+				if (this._zoomTarget === target) this._zoomTarget = null;
 			});
 	}
 

@@ -228,6 +228,26 @@ describe('ArcGISMapProvider', () => {
 		expect(provider.view.goTo).toHaveBeenLastCalledWith({ zoom: 15 });
 	});
 
+	test('an interrupted zoom leaves a later zoom to the same level in charge', async () => {
+		const provider = await initializedProvider();
+		provider.view.constraints = { effectiveMaxZoom: 15, effectiveMinZoom: 0 };
+		const finishAnimations = [];
+		provider.view.goTo.mockImplementation(
+			() => new Promise((resolve) => finishAnimations.push(resolve))
+		);
+
+		// Both zooms stop at the maximum, so they share a target.
+		provider.zoomBy(1);
+		provider.view.zoom = 14.4;
+		provider.zoomBy(1);
+		finishAnimations[0]();
+		await new Promise((resolve) => setTimeout(resolve));
+
+		provider.view.zoom = 14.6;
+		provider.zoomBy(-1);
+		expect(provider.view.goTo).toHaveBeenLastCalledWith({ zoom: 14 });
+	});
+
 	test('treats ArcGIS’s -1 zoom limits as no limit', async () => {
 		const provider = await initializedProvider();
 		provider.view.constraints = { effectiveMaxZoom: -1, effectiveMinZoom: -1 };
