@@ -48,11 +48,14 @@
 	}
 </script>
 
+<!-- aria-disabled, not disabled, so the focused button keeps focus at the zoom limit. -->
 <ButtonGroup.Root class="rounded-lg bg-background" orientation="vertical">
 	<Button
+		aria-disabled={!canZoomIn}
 		aria-label={$t('map.zoom_in')}
-		disabled={!canZoomIn}
+		class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
 		onclick={(event: MouseEvent) => {
+			if (!canZoomIn) return;
 			mapProvider.zoomBy(zoomDelta(event));
 		}}
 		size="icon"
@@ -62,9 +65,11 @@
 		<Plus />
 	</Button>
 	<Button
+		aria-disabled={!canZoomOut}
 		aria-label={$t('map.zoom_out')}
-		disabled={!canZoomOut}
+		class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
 		onclick={(event: MouseEvent) => {
+			if (!canZoomOut) return;
 			mapProvider.zoomBy(-zoomDelta(event));
 		}}
 		size="icon"

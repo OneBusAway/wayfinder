@@ -126,17 +126,35 @@ describe.each([
 		expect(mapProvider.getZoom()).toBe(13);
 	});
 
-	it('disables each button at its zoom limit, however the map got there', async () => {
+	it('marks each button disabled at its zoom limit, however the map got there', async () => {
 		render(ZoomControl, { mapProvider });
-		expect(zoomInButton()).toBeEnabled();
-		expect(zoomOutButton()).toBeEnabled();
+		expect(zoomInButton()).toHaveAttribute('aria-disabled', 'false');
+		expect(zoomOutButton()).toHaveAttribute('aria-disabled', 'false');
 
 		mapProvider.zoomBy(MAX_ZOOM - mapProvider.getZoom());
-		await waitFor(() => expect(zoomInButton()).toBeDisabled());
-		expect(zoomOutButton()).toBeEnabled();
+		await waitFor(() => expect(zoomInButton()).toHaveAttribute('aria-disabled', 'true'));
+		expect(zoomOutButton()).toHaveAttribute('aria-disabled', 'false');
 
 		mapProvider.zoomBy(MIN_ZOOM - mapProvider.getZoom());
-		await waitFor(() => expect(zoomOutButton()).toBeDisabled());
-		expect(zoomInButton()).toBeEnabled();
+		await waitFor(() => expect(zoomOutButton()).toHaveAttribute('aria-disabled', 'true'));
+		expect(zoomInButton()).toHaveAttribute('aria-disabled', 'false');
+	});
+
+	it.each([
+		{ button: zoomInButton, limit: MAX_ZOOM, name: 'in' },
+		{ button: zoomOutButton, limit: MIN_ZOOM, name: 'out' }
+	])('stays focusable but stops zooming $name at the limit', async ({ button, limit }) => {
+		const user = userEvent.setup();
+		render(ZoomControl, { mapProvider });
+		mapProvider.zoomBy(limit - mapProvider.getZoom());
+		await waitFor(() => expect(button()).toHaveAttribute('aria-disabled', 'true'));
+		const zoomBy = vi.spyOn(mapProvider, 'zoomBy');
+
+		expect(button()).toBeEnabled();
+		button().focus();
+		await user.keyboard('{Enter}');
+
+		expect(button()).toHaveFocus();
+		expect(zoomBy).not.toHaveBeenCalled();
 	});
 });
