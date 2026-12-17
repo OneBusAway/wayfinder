@@ -10,10 +10,18 @@ import { replaceState } from '$app/navigation';
  *
  * Trip params: `from` and `to` are "lat,lng" strings; `fromName` and `toName`
  * are optional human readable labels.
+ *
+ * Trip option params: `timeType` is "departAt" or "arriveBy", with `time`
+ * ("HH:MM") and `date` ("YYYY-MM-DD") in the region's timezone; `wheelchair` is
+ * "true". All are optional, and a link without `timeType` means "Leave now".
  */
 
 /** Number of decimal places kept for coordinates (about 1 meter precision). */
 const COORD_PRECISION = 5;
+
+/** Departure types that carry a time. "Leave now" is left out of the link. */
+const TIME_TYPES = ['departAt', 'arriveBy'];
+const TRIP_OPTION_PARAMS = ['timeType', 'time', 'date', 'wheelchair'];
 
 /**
  * Rounds a coordinate pair and renders it as a compact "lat,lng" string.
@@ -86,12 +94,47 @@ export function parseTripParams(searchParams) {
 	const fromName = searchParams.get('fromName');
 	const toName = searchParams.get('toName');
 
-	return {
+	const trip = {
 		selectedFrom,
 		selectedTo,
 		fromPlace: fromName || formatCoord(selectedFrom),
 		toPlace: toName || formatCoord(selectedTo)
 	};
+
+	const options = parseTripOptions(searchParams);
+	if (options) trip.options = options;
+
+	return trip;
+}
+
+/**
+ * Reads trip options from URL search params. Invalid values are dropped rather
+ * than failing the whole link: a bad `timeType` or `time` falls back to "Leave
+ * now", and a bad `date` drops only the date.
+ *
+ * @param {URLSearchParams} searchParams
+ * @returns {{ departureType?: string, departureTime?: string, departureDate?: string | null, wheelchair?: boolean } | null}
+ *          The trip options, or null when the URL has none
+ */
+export function parseTripOptions(searchParams) {
+	if (!searchParams) return null;
+
+	const options = {};
+
+	const timeType = searchParams.get('timeType');
+	const time = searchParams.get('time');
+	if (TIME_TYPES.includes(timeType) && isValidTime(time)) {
+		const date = searchParams.get('date');
+		options.departureType = timeType;
+		options.departureTime = time;
+		options.departureDate = isValidDate(date) ? date : null;
+	}
+
+	if (searchParams.get('wheelchair') === 'true') {
+		options.wheelchair = true;
+	}
+
+	return Object.keys(options).length > 0 ? options : null;
 }
 
 /**
@@ -99,7 +142,7 @@ export function parseTripParams(searchParams) {
  * either coordinate is invalid so a broken link is never produced.
  *
  * @param {URL} url - URL whose searchParams will be mutated
- * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string }} trip
+ * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string, options?: { departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } }} trip
  * @returns {URL} The same url, for chaining
  */
 export function applyTripParams(url, trip) {
@@ -123,7 +166,33 @@ export function applyTripParams(url, trip) {
 		url.searchParams.delete('toName');
 	}
 
+	applyTripOptions(url, trip.options);
+
 	return url;
+}
+
+/**
+ * Writes trip options onto a URL's search params in place. Clears the old ones
+ * first so options from a previous trip never stay in the link.
+ *
+ * @param {URL} url - URL whose searchParams will be mutated
+ * @param {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } | undefined} options
+ */
+function applyTripOptions(url, options) {
+	for (const key of TRIP_OPTION_PARAMS) url.searchParams.delete(key);
+	if (!options) return;
+
+	if (TIME_TYPES.includes(options.departureType) && isValidTime(options.departureTime)) {
+		url.searchParams.set('timeType', options.departureType);
+		url.searchParams.set('time', options.departureTime);
+		if (isValidDate(options.departureDate)) {
+			url.searchParams.set('date', options.departureDate);
+		}
+	}
+
+	if (options.wheelchair) {
+		url.searchParams.set('wheelchair', 'true');
+	}
 }
 
 /**
@@ -137,6 +206,7 @@ export function removeTripParams(url) {
 	url.searchParams.delete('to');
 	url.searchParams.delete('fromName');
 	url.searchParams.delete('toName');
+	for (const key of TRIP_OPTION_PARAMS) url.searchParams.delete(key);
 	return url;
 }
 
@@ -170,4 +240,19 @@ function isValidLat(lat) {
 
 function isValidLng(lng) {
 	return typeof lng === 'number' && isFinite(lng) && lng >= -180 && lng <= 180;
+}
+
+function isValidTime(value) {
+	return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+// Date.UTC rolls an impossible day such as "2026-02-30" over to the next month,
+// so the parts are compared to reject it.
+function isValidDate(value) {
+	if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const [year, month, day] = value.split('-').map(Number);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return (
+		date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+	);
 }

@@ -449,7 +449,14 @@
 		try {
 			const base = window?.location?.href || $page.url;
 			const url = new URL(base);
-			applyTripParams(url, { selectedFrom, selectedTo, fromPlace, toPlace });
+			const { departureType, departureTime, departureDate, wheelchair } = $tripOptions;
+			applyTripParams(url, {
+				selectedFrom,
+				selectedTo,
+				fromPlace,
+				toPlace,
+				options: { departureType, departureTime, departureDate, wheelchair }
+			});
 			// using `resolve` would drop trip params
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			replaceState(url, {});
@@ -572,10 +579,21 @@
 	// try/catch: this runs from a window event with no caller to report to, so a
 	// malformed detail payload must not become an unhandled rejection — planTrip
 	// itself already can't throw, but this also guards the destructuring above it.
+	// The link's trip options are set for the session only, so opening a link never
+	// overwrites the recipient's saved options. A link without wheelchair keeps the
+	// recipient's own setting rather than turning accessible routing off.
 	async function handleLoadSharedTrip(e) {
 		try {
-			const { selectedFrom: from, selectedTo: to, fromPlace: fp, toPlace: tp } = e.detail;
+			const { selectedFrom: from, selectedTo: to, fromPlace: fp, toPlace: tp, options } = e.detail;
 			cancelPendingLookups();
+			if (options?.departureType) {
+				tripOptions.setSession('departureType', options.departureType);
+				tripOptions.setSession('departureTime', options.departureTime);
+				tripOptions.setSession('departureDate', options.departureDate ?? null);
+			}
+			if (options?.wheelchair) {
+				tripOptions.setSession('wheelchair', true);
+			}
 			fromPlace = fromQuery = fp;
 			toPlace = toQuery = tp;
 			selectedFrom = from;
