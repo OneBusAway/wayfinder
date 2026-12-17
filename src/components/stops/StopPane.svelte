@@ -660,6 +660,7 @@
 											tripId={arrival.tripId}
 											serviceDate={arrival.serviceDate}
 											vehicleId={arrival.vehicleId}
+											stopSequence={arrival.stopSequence}
 										/>
 									</AccordionItem>
 								</div>
