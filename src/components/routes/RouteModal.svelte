@@ -19,17 +19,13 @@
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
 	import { X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
-	import { removeAgencyPrefix } from '$lib/utils';
+	import { getRouteDisplayName } from '$lib/routeUtils';
 	import { t } from 'svelte-i18n';
 
 	let { selectedRoute, stops, mapProvider, closePane, snap = $bindable('half') } = $props();
 
 	let showFullDescription = $state(false);
-	const routeName = $derived(
-		selectedRoute?.shortName?.trim() ||
-			selectedRoute?.longName?.trim() ||
-			removeAgencyPrefix(selectedRoute?.id)
-	);
+	const routeName = $derived(getRouteDisplayName(selectedRoute));
 
 	// Check if description is long enough to need truncation (roughly 3 lines)
 	const isDescriptionLong = $derived(
