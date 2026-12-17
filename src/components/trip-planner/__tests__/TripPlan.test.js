@@ -6,6 +6,7 @@ import { tick } from 'svelte';
 import TripPlan from '../TripPlan.svelte';
 import * as navigation from '$app/navigation';
 import { recentTrips } from '$stores/recentTripsStore';
+import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
 
 vi.mock('$app/environment', () => ({
 	browser: true,
@@ -105,6 +106,30 @@ describe('TripPlan pin cleanup', () => {
 		await tick();
 
 		expect(navigation.replaceState).not.toHaveBeenCalled();
+	});
+});
+
+describe('TripPlan walk distance pill', () => {
+	afterEach(() => {
+		tripOptions.set({ ...DEFAULT_TRIP_OPTIONS });
+	});
+
+	it('labels the walk distance with the translated unit', () => {
+		tripOptions.set({ ...DEFAULT_TRIP_OPTIONS, maxWalkDistance: 3219, distanceUnit: 'imperial' });
+
+		const { unmount } = render(TripPlan, {
+			props: {
+				handleTripPlan: vi.fn(),
+				clearTripItineraries: vi.fn(),
+				mapProvider: { addPinMarker: vi.fn(), removePinMarker: vi.fn() }
+			}
+		});
+
+		// The global svelte-i18n mock returns keys, so the translated label is "2 units.miles".
+		expect(screen.getByText('2 units.miles')).toBeInTheDocument();
+		expect(screen.queryByText('2 miles')).not.toBeInTheDocument();
+
+		unmount();
 	});
 });
 

@@ -31,12 +31,24 @@ vi.mock('svelte-i18n', () => {
 		'trip-planner.distance_unit': 'Distance Unit',
 		'trip-planner.unit_auto': 'Auto',
 		'trip-planner.unit_metric': 'Metric',
-		'trip-planner.unit_imperial': 'Imperial'
+		'trip-planner.unit_imperial': 'Imperial',
+
+		// Spanish unit names (from es.json), so translated labels differ from English.
+		'units.mile': 'milla',
+		'units.miles': 'millas',
+		'units.meters': 'm',
+		'units.kilometers': 'km'
 	};
 	return {
 		t: {
 			subscribe: vi.fn((fn) => {
 				fn((key) => translations[key] || key);
+				return { unsubscribe: () => {} };
+			})
+		},
+		locale: {
+			subscribe: vi.fn((fn) => {
+				fn('es');
 				return { unsubscribe: () => {} };
 			})
 		}
@@ -217,5 +229,37 @@ describe('TripOptionsModal reset', () => {
 		expect(value.optimize).toBe('fastest');
 		expect(localStorage.setItem).not.toHaveBeenCalled();
 		expect(localStorage.removeItem).not.toHaveBeenCalled();
+	});
+});
+
+describe('TripOptionsModal walk distance labels', () => {
+	let user;
+
+	function walkOptionLabels() {
+		return [...screen.getByRole('combobox').querySelectorAll('option')].map((option) =>
+			option.textContent.trim()
+		);
+	}
+
+	beforeEach(() => {
+		user = userEvent.setup();
+		tripOptions.set({ ...DEFAULT_TRIP_OPTIONS });
+	});
+
+	it('shows imperial options in the active language', async () => {
+		render(TripOptionsModal, { props: { open: true } });
+
+		await user.click(getOptionButton('Imperial'));
+
+		expect(walkOptionLabels()).toEqual(['¼ milla', '½ milla', '1 milla', '2 millas', '3 millas']);
+	});
+
+	it('shows metric options with the locale number format', async () => {
+		render(TripOptionsModal, { props: { open: true } });
+
+		await user.click(getOptionButton('Metric'));
+
+		// Spanish uses a decimal comma: "1,5 km", not "1.5 km".
+		expect(walkOptionLabels()).toEqual(['400 m', '800 m', '1,5 km', '3 km', '5 km']);
 	});
 });
