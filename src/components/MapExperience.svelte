@@ -289,6 +289,9 @@
 			}
 			selectedTrip = null;
 			stopArrivals = null;
+			// Restore the map-context survey now that no stop is open; closing uses
+			// shallow pushState so onMount does not re-run.
+			loadSurveys(null, getUserId());
 		}
 
 		appliedStopId = id;

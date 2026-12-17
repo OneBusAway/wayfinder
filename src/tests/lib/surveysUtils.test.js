@@ -656,3 +656,96 @@ describe('loadSurveys targeting & prioritization', () => {
 		expect(getPrioritySurvey([stopAlwaysVisible], null, null)).toBeNull();
 	});
 });
+
+describe('loadSurveys stale request handling', () => {
+	const stopSurvey = {
+		id: 1,
+		show_on_stops: true,
+		show_on_map: false,
+		visible_stop_list: ['1_A'],
+		always_visible: false
+	};
+	const mapSurvey = {
+		id: 2,
+		show_on_stops: false,
+		show_on_map: true,
+		always_visible: true
+	};
+
+	const createDeferred = () => {
+		let resolve;
+		let reject;
+		const promise = new Promise((res, rej) => {
+			resolve = res;
+			reject = rej;
+		});
+		return { promise, resolve, reject };
+	};
+
+	beforeEach(() => {
+		surveyStore.set(null);
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('ignores a stale fetch response when a newer loadSurveys call supersedes it', async () => {
+		const firstFetch = createDeferred();
+		vi.spyOn(globalThis, 'fetch')
+			.mockReturnValueOnce(firstFetch.promise)
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ surveys: [mapSurvey] }), { status: 200 })
+			);
+
+		const staleLoad = loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+		await loadSurveys(null, 'user-1');
+		expect(get(surveyStore)).toEqual(mapSurvey);
+
+		firstFetch.resolve(new Response(JSON.stringify({ surveys: [stopSurvey] }), { status: 200 }));
+		await staleLoad;
+
+		expect(get(surveyStore)).toEqual(mapSurvey);
+	});
+
+	it('ignores a stale response whose json() settles after a newer loadSurveys call starts', async () => {
+		const firstJson = createDeferred();
+		vi.spyOn(globalThis, 'fetch')
+			.mockResolvedValueOnce({ ok: true, json: () => firstJson.promise })
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ surveys: [mapSurvey] }), { status: 200 })
+			);
+
+		const staleLoad = loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+		// Wait for the first fetch() await to resume into response.json().
+		await Promise.resolve();
+
+		await loadSurveys(null, 'user-1');
+		expect(get(surveyStore)).toEqual(mapSurvey);
+
+		firstJson.resolve({ surveys: [stopSurvey] });
+		await staleLoad;
+
+		expect(get(surveyStore)).toEqual(mapSurvey);
+	});
+
+	it('ignores errors from a superseded loadSurveys request', async () => {
+		const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const firstFetch = createDeferred();
+		vi.spyOn(globalThis, 'fetch')
+			.mockReturnValueOnce(firstFetch.promise)
+			.mockResolvedValueOnce(
+				new Response(JSON.stringify({ surveys: [mapSurvey] }), { status: 200 })
+			);
+
+		const staleLoad = loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+		await loadSurveys(null, 'user-1');
+		expect(get(surveyStore)).toEqual(mapSurvey);
+
+		firstFetch.reject(new Error('Network timeout'));
+		await staleLoad;
+
+		expect(get(surveyStore)).toEqual(mapSurvey);
+		expect(consoleErrorSpy).not.toHaveBeenCalled();
+	});
+});
