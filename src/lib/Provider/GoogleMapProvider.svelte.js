@@ -16,6 +16,7 @@ import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import ZoomControl from '$components/map/ZoomControl.svelte';
 import { createVehicleIconSvg, iconHeight, iconWidth } from '$lib/MapHelpers/generateVehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
@@ -66,11 +67,14 @@ export default class GoogleMapProvider {
 		this.contextMenuInfoWindow = null;
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
+		this.zoomControlComponent = null;
+		this._destroyed = false;
 		this._darkTheme = false;
 		this._dimmed = false;
 	}
 
 	async initMap(element, options) {
+		this._destroyed = false;
 		// Load the Google Maps library
 		loadGoogleMapsLibrary(this.apiKey);
 
@@ -87,19 +91,41 @@ export default class GoogleMapProvider {
 		});
 
 		// Use the createMap function from googleMaps.js
-		this.map = await createMap({
+		const map = await createMap({
 			element,
 			lat: options.lat,
 			lng: options.lng
 		});
+		if (this._destroyed) return;
+		this.map = map;
+		this.addZoomControl();
 		// Keep createPolyline synchronous across providers. The geometry library is
 		// the only Google constructor it needs after map initialization.
 		await window.google.maps.importLibrary('geometry');
+		if (this._destroyed) return;
 
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.addListener('zoom_changed', () => {
 			this.updateMarkersRouteLabelVisibility();
 		});
+	}
+
+	// Replaces Google's built-in zoom control (disabled in createMap) so the
+	// buttons match the ones on the other map controls.
+	addZoomControl() {
+		const container = document.createElement('div');
+		container.className = 'm-2.5';
+		this.zoomControlComponent = mount(ZoomControl, {
+			target: container,
+			props: { mapProvider: this }
+		});
+		this.map.controls[window.google.maps.ControlPosition.RIGHT_BOTTOM].push(container);
+	}
+
+	removeZoomControl() {
+		if (!this.zoomControlComponent) return;
+		unmount(this.zoomControlComponent);
+		this.zoomControlComponent = null;
 	}
 
 	eventListeners(mapInstance, debouncedLoadMarkers) {
@@ -610,7 +636,31 @@ export default class GoogleMapProvider {
 	}
 
 	getZoom() {
-		return this.map.getZoom();
+		return this.map.getZoom() ?? 0;
+	}
+
+	// The limits belong to the map type, which Google may not have loaded yet.
+	getMaxZoom() {
+		return this._mapType()?.maxZoom ?? Infinity;
+	}
+
+	getMinZoom() {
+		return this._mapType()?.minZoom ?? 0;
+	}
+
+	_mapType() {
+		return this.map?.mapTypes?.get(this.map.getMapTypeId());
+	}
+
+	onZoomChange(callback) {
+		const listeners = ['projection_changed', 'zoom_changed'].map((event) =>
+			this.map.addListener(event, callback)
+		);
+		return () => listeners.forEach((listener) => listener.remove());
+	}
+
+	zoomBy(delta) {
+		this.map?.setZoom(this.getZoom() + delta);
 	}
 
 	addListener(event, callback) {
@@ -1114,6 +1164,7 @@ export default class GoogleMapProvider {
 	}
 
 	destroy() {
+		this._destroyed = true;
 		if (!this.map) return;
 		this.clearAllStopMarkers();
 		this.removeStopMarkers();
@@ -1123,6 +1174,7 @@ export default class GoogleMapProvider {
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();
+		this.removeZoomControl();
 		if (this.contextMenuComponent) unmount(this.contextMenuComponent);
 		if (this.popupContentComponent) unmount(this.popupContentComponent);
 		if (window.google?.maps?.event?.clearInstanceListeners) {

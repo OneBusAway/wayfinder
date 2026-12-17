@@ -289,7 +289,9 @@
 		"available_languages": "ዝርከቡ ቋንቋታት"
 	},
 	"map": {
-		"find_my_location": "ቦታይ ፈልጥ"
+		"find_my_location": "ቦታይ ፈልጥ",
+		"zoom_in": "ኣዕቢ",
+		"zoom_out": "ኣንእስ"
 	},
 	"context-menu": {
 		"start_here": "ካብዚ ጀምር",

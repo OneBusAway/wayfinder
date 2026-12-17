@@ -289,7 +289,9 @@
 		"available_languages": "Ngôn ngữ có sẵn"
 	},
 	"map": {
-		"find_my_location": "Tìm vị trí của tôi"
+		"find_my_location": "Tìm vị trí của tôi",
+		"zoom_in": "Phóng to",
+		"zoom_out": "Thu nhỏ"
 	},
 	"context-menu": {
 		"start_here": "Bắt đầu từ đây",

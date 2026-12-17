@@ -1,9 +1,11 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
+import L from 'leaflet';
 import { mount, unmount } from 'svelte';
 import OpenStreetMapProvider, {
 	toLeafletPadding
 } from '$lib/Provider/OpenStreetMapProvider.svelte.js';
+import ZoomControl from '$components/map/ZoomControl.svelte';
 import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { square } from '../fixtures/onDemand.js';
@@ -15,6 +17,7 @@ vi.mock('$components/map/StopMarker.svelte', () => ({ default: {} }));
 vi.mock('$components/map/PopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
+vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
 vi.mock('$lib/MapHelpers/generateVehicleIcon', () => ({
 	createVehicleIconSvg: vi.fn(() => '<svg></svg>'),
@@ -55,6 +58,9 @@ test('recolors a Leaflet route and its arrows while preserving the pane', () => 
 	}
 });
 
+vi.mock('@maplibre/maplibre-gl-leaflet', () => ({}));
+vi.mock('leaflet', () => ({ default: { map: vi.fn() } }));
+vi.mock('leaflet-polylinedecorator', () => ({}));
 vi.mock('polyline-encoded', () => ({
 	default: {
 		decode: vi.fn(() => [
@@ -1019,6 +1025,57 @@ describe('destroy', () => {
 		expect(provider.globalInfoWindow).toBeNull();
 		expect(provider.popupContentComponent).toBeNull();
 	});
+});
+
+describe('zoom control', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mount.mockImplementation(() => ({}));
+	});
+
+	test('mounts in the bottom right and unmounts once, before the map is removed', () => {
+		const provider = new OpenStreetMapProvider(vi.fn());
+		const map = { remove: vi.fn() };
+		const container = document.createElement('div');
+		const control = { addTo: (target) => control.onAdd(target) };
+		provider.map = map;
+		provider.L = {
+			control: vi.fn(() => control),
+			DomEvent: { disableClickPropagation: vi.fn() },
+			DomUtil: { create: vi.fn(() => container) }
+		};
+
+		provider.addZoomControl();
+
+		expect(provider.L.control).toHaveBeenCalledWith({ position: 'bottomright' });
+		expect(provider.L.DomEvent.disableClickPropagation).toHaveBeenCalledWith(container);
+		expect(mount).toHaveBeenCalledWith(ZoomControl, {
+			target: container,
+			props: { mapProvider: provider }
+		});
+
+		const component = mount.mock.results[0].value;
+		provider.destroy();
+		provider.destroy();
+
+		expect(unmount).toHaveBeenCalledOnce();
+		expect(unmount).toHaveBeenCalledWith(component);
+		expect(unmount.mock.invocationCallOrder[0]).toBeLessThan(
+			map.remove.mock.invocationCallOrder[0]
+		);
+	});
+});
+
+test('creates no map when destroyed while Leaflet is loading', async () => {
+	vi.clearAllMocks();
+	const provider = new OpenStreetMapProvider(vi.fn());
+
+	const initialized = provider.initMap(document.createElement('div'), { lat: 47.6, lng: -122.3 });
+	provider.destroy();
+	await initialized;
+
+	expect(L.map).not.toHaveBeenCalled();
+	expect(mount).not.toHaveBeenCalled();
 });
 
 describe('mounted marker cleanup', () => {

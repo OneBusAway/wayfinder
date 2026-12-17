@@ -289,7 +289,9 @@
 		"available_languages": "ພາສາທີ່ມີ"
 	},
 	"map": {
-		"find_my_location": "ຊອກຫາທີ່ຕັ້ງຂອງຂ້ອຍ"
+		"find_my_location": "ຊອກຫາທີ່ຕັ້ງຂອງຂ້ອຍ",
+		"zoom_in": "ຊູມເຂົ້າ",
+		"zoom_out": "ຊູມອອກ"
 	},
 	"context-menu": {
 		"start_here": "ເລີ່ມຈາກບ່ອນນີ້",

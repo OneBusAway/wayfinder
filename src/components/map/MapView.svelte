@@ -4,11 +4,13 @@
 	import { browser } from '$app/environment';
 	import { onMount, onDestroy } from 'svelte';
 	import {
+		PUBLIC_OBA_MAP_PROVIDER,
 		PUBLIC_OBA_REGION_CENTER_LAT as initialLat,
 		PUBLIC_OBA_REGION_CENTER_LNG as initialLng
 	} from '$env/static/public';
 	import { env } from '$env/dynamic/public';
 
+	import { MapSource } from '$config/mapSource.js';
 	import { debounce } from '$lib/utils';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
@@ -542,7 +544,14 @@
 </div>
 
 <div class="controls">
-	<LocationButton {handleLocationObtained} />
+	<!-- Google and ArcGIS place the zoom buttons higher, above their attribution bars. -->
+	<LocationButton
+		class={PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||
+		PUBLIC_OBA_MAP_PROVIDER === MapSource.Google
+			? 'bottom-[110px]'
+			: undefined}
+		{handleLocationObtained}
+	/>
 </div>
 
 <style>

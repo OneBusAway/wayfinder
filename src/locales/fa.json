@@ -289,7 +289,9 @@
 		"available_languages": "زبان‌های موجود"
 	},
 	"map": {
-		"find_my_location": "موقعیت من را پیدا کن"
+		"find_my_location": "موقعیت من را پیدا کن",
+		"zoom_in": "بزرگ‌نمایی",
+		"zoom_out": "کوچک‌نمایی"
 	},
 	"context-menu": {
 		"start_here": "شروع از اینجا",

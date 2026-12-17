@@ -289,7 +289,9 @@
 		"available_languages": "Доступные языки"
 	},
 	"map": {
-		"find_my_location": "Найти моё местоположение"
+		"find_my_location": "Найти моё местоположение",
+		"zoom_in": "Увеличить",
+		"zoom_out": "Уменьшить"
 	},
 	"context-menu": {
 		"start_here": "Начать отсюда",

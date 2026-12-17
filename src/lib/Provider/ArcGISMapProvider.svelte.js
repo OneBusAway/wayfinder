@@ -4,6 +4,7 @@ import StopMarker from '$components/map/StopMarker.svelte';
 import PopupContent from '$components/map/PopupContent.svelte';
 import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
+import ZoomControl from '$components/map/ZoomControl.svelte';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { faBus } from '@fortawesome/free-solid-svg-icons';
 import {
@@ -90,6 +91,13 @@ export default class ArcGISMapProvider {
 		this.contextMenuComponent = null;
 		this.activePopupComponent = null;
 		this.globalInfoWindow = null;
+		this.zoomControlComponent = null;
+		this.zoomControlContainer = null;
+		/**
+		 * Where an in-progress zoomBy() animation is heading.
+		 * @type {{ zoom: number } | null}
+		 */
+		this._zoomTarget = null;
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
 		this.routeLabelsVisible = false;
 		this._darkTheme = false;
@@ -191,7 +199,7 @@ export default class ArcGISMapProvider {
 				map: this.map,
 				center: [options.lng, options.lat],
 				zoom: 14,
-				ui: { components: ['zoom', 'attribution'] },
+				ui: { components: ['attribution'] },
 				// The default popup docks itself on narrow map views. Wayfinder's map can
 				// be narrow while the browser is not (for example beside the trip pane),
 				// which made a small context menu turn into a full-width sheet.
@@ -221,6 +229,7 @@ export default class ArcGISMapProvider {
 			if (this._destroyed) return;
 			this._ensureOverlayContainer();
 			this._registerSharedHandles();
+			this.addZoomControl();
 		} catch (error) {
 			if (this._destroyed) return;
 			this.destroy();
@@ -284,6 +293,26 @@ export default class ArcGISMapProvider {
 		this.overlayContainer.className = 'arcgis-overlay-container';
 		this.view.container.appendChild(this.overlayContainer);
 		return this.overlayContainer;
+	}
+
+	// Attached to the view's container rather than through view.ui, which moves
+	// with the temporary view padding that fitToPolylines() sets.
+	addZoomControl() {
+		this.zoomControlContainer = document.createElement('div');
+		this.zoomControlContainer.className = 'absolute right-2.5 bottom-6 z-10';
+		this.zoomControlComponent = mount(ZoomControl, {
+			target: this.zoomControlContainer,
+			props: { mapProvider: this }
+		});
+		this.view.container.appendChild(this.zoomControlContainer);
+	}
+
+	removeZoomControl() {
+		if (!this.zoomControlComponent) return;
+		unmount(this.zoomControlComponent);
+		this.zoomControlComponent = null;
+		this.zoomControlContainer.remove();
+		this.zoomControlContainer = null;
 	}
 
 	_requestPositionUpdate() {
@@ -672,6 +701,44 @@ export default class ArcGISMapProvider {
 
 	getZoom() {
 		return this.view?.zoom ?? 0;
+	}
+
+	// ArcGIS reports -1 for a limit when the basemap defines no zoom levels.
+	getMaxZoom() {
+		const maxZoom = this.view?.constraints?.effectiveMaxZoom ?? -1;
+		return maxZoom >= 0 ? maxZoom : Infinity;
+	}
+
+	getMinZoom() {
+		return Math.max(this.view?.constraints?.effectiveMinZoom ?? 0, 0);
+	}
+
+	onZoomChange(callback) {
+		const handle = this.reactiveUtils.watch(
+			() => [this.getZoom(), this.getMinZoom(), this.getMaxZoom()],
+			callback
+		);
+		return () => handle.remove();
+	}
+
+	zoomBy(delta) {
+		if (!this.view) return;
+		// Mid-animation the view reports a fractional zoom, so quick repeat clicks
+		// build on the level being animated to.
+		const zoom = Math.min(
+			Math.max((this._zoomTarget?.zoom ?? this.getZoom()) + delta, this.getMinZoom()),
+			this.getMaxZoom()
+		);
+		// Compared by identity: an interrupted zoom settles while its replacement is
+		// still running, and at a zoom limit both head for the same level.
+		const target = { zoom };
+		this._zoomTarget = target;
+		this.view
+			.goTo(target)
+			.catch(() => {})
+			.finally(() => {
+				if (this._zoomTarget === target) this._zoomTarget = null;
+			});
 	}
 
 	setTheme(theme) {
@@ -1141,6 +1208,7 @@ export default class ArcGISMapProvider {
 		this.clearAllPolylines();
 		this.clearAllPolygons();
 		this.removeUserLocationMarker();
+		this.removeZoomControl();
 		this.overlayContainer?.remove();
 		this.overlayContainer = null;
 		this.view?.destroy();

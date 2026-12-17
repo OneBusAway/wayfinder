@@ -1,8 +1,9 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import GoogleMapProvider from '$lib/Provider/GoogleMapProvider.svelte.js';
+import ZoomControl from '$components/map/ZoomControl.svelte';
 import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
-import { nightModeStyles } from '$lib/googleMaps';
+import { createMap, nightModeStyles } from '$lib/googleMaps';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { isClockwise } from '$lib/MapHelpers/zoneGeometry.js';
 import { square } from '../fixtures/onDemand.js';
@@ -12,6 +13,7 @@ vi.mock('$components/map/StopMarker.svelte', () => ({ default: {} }));
 vi.mock('$components/map/PopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
+vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
 vi.mock('$lib/MapHelpers/generateVehicleIcon', () => ({
 	createVehicleIconSvg: vi.fn(() => '<svg></svg>'),
@@ -611,6 +613,109 @@ function setupGoogleMapsForPolylines() {
 	};
 	return { PolylineMock };
 }
+
+describe('zoom control', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	test('mounts above the attribution bar and unmounts once on destroy', () => {
+		const component = {};
+		mount.mockReturnValueOnce(component);
+		const controls = { RIGHT_BOTTOM: [] };
+		global.google = { maps: { ControlPosition: { RIGHT_BOTTOM: 'RIGHT_BOTTOM' } } };
+		const provider = new GoogleMapProvider('key', vi.fn());
+		provider.map = { controls };
+
+		provider.addZoomControl();
+
+		expect(controls.RIGHT_BOTTOM).toHaveLength(1);
+		expect(mount).toHaveBeenCalledWith(ZoomControl, {
+			target: controls.RIGHT_BOTTOM[0],
+			props: { mapProvider: provider }
+		});
+
+		provider.destroy();
+		provider.destroy();
+
+		expect(unmount).toHaveBeenCalledOnce();
+		expect(unmount).toHaveBeenCalledWith(component);
+	});
+
+	test('leaves zooming unrestricted until Google has loaded the map type', () => {
+		const provider = new GoogleMapProvider('key', vi.fn());
+		provider.map = { getMapTypeId: () => undefined, mapTypes: { get: () => undefined } };
+
+		expect(provider.getMinZoom()).toBe(0);
+		expect(provider.getMaxZoom()).toBe(Infinity);
+	});
+
+	test('reports a change once Google has loaded the map type', () => {
+		const listeners = new Map();
+		const provider = new GoogleMapProvider('key', vi.fn());
+		provider.map = {
+			addListener: (event, handler) => {
+				listeners.set(event, handler);
+				return { remove: () => listeners.delete(event) };
+			}
+		};
+		const callback = vi.fn();
+
+		const stop = provider.onZoomChange(callback);
+		listeners.get('projection_changed')();
+		expect(callback).toHaveBeenCalledOnce();
+
+		stop();
+		expect(listeners.size).toBe(0);
+	});
+});
+
+describe('initMap', () => {
+	const options = { lat: 47.6, lng: -122.3 };
+
+	function makeMap() {
+		return { addListener: vi.fn(), controls: { RIGHT_BOTTOM: [] } };
+	}
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		global.google = {
+			maps: {
+				ControlPosition: { RIGHT_BOTTOM: 'RIGHT_BOTTOM' },
+				importLibrary: vi.fn(async () => {})
+			}
+		};
+	});
+
+	test('mounts nothing when destroyed while the map is loading', async () => {
+		const { promise, resolve } = Promise.withResolvers();
+		createMap.mockReturnValueOnce(promise);
+		const provider = new GoogleMapProvider('key', vi.fn());
+
+		const initialized = provider.initMap(document.createElement('div'), options);
+		await vi.waitFor(() => expect(createMap).toHaveBeenCalled());
+		provider.destroy();
+		resolve(makeMap());
+		await initialized;
+
+		expect(provider.map).toBeNull();
+		expect(mount).not.toHaveBeenCalled();
+	});
+
+	test('stops quietly when destroyed while the geometry library is loading', async () => {
+		const { promise, resolve } = Promise.withResolvers();
+		createMap.mockResolvedValueOnce(makeMap());
+		google.maps.importLibrary.mockReturnValueOnce(promise);
+		const provider = new GoogleMapProvider('key', vi.fn());
+
+		const initialized = provider.initMap(document.createElement('div'), options);
+		await vi.waitFor(() => expect(google.maps.importLibrary).toHaveBeenCalled());
+		provider.destroy();
+		resolve();
+
+		await expect(initialized).resolves.toBeUndefined();
+	});
+});
 
 describe('createPolyline casing', () => {
 	function makeProvider() {

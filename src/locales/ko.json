@@ -289,7 +289,9 @@
 		"available_languages": "사용 가능한 언어"
 	},
 	"map": {
-		"find_my_location": "내 위치 찾기"
+		"find_my_location": "내 위치 찾기",
+		"zoom_in": "확대",
+		"zoom_out": "축소"
 	},
 	"context-menu": {
 		"start_here": "여기에서 출발",

@@ -1,9 +1,16 @@
-<!-- eslint-disable svelte/block-lang -->
-<script>
+<script lang="ts">
+	import { Button } from '$components/ui/button';
+	import * as ButtonGroup from '$components/ui/button-group';
+	import { cn } from '$lib/utils/shadcn.js';
 	import { LocateFixed } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 
-	let { handleLocationObtained } = $props();
+	interface Props {
+		class?: string;
+		handleLocationObtained: (latitude: number, longitude: number) => void;
+	}
+
+	let { class: className, handleLocationObtained }: Props = $props();
 
 	function handleClick() {
 		if (!navigator.geolocation) {
@@ -23,34 +30,16 @@
 	}
 </script>
 
-<button
-	onclick={handleClick}
-	class="custom-map-control-button"
-	aria-label={$t('map.find_my_location')}
+<ButtonGroup.Root
+	class={cn('absolute right-2.5 bottom-24 z-5 rounded-lg bg-background', className)}
 >
-	<LocateFixed class="h-6 w-6" />
-</button>
-
-<style>
-	.custom-map-control-button {
-		background-color: #fff;
-		border: 0;
-		border-radius: 2px;
-		box-shadow: 0 1px 4px -1px rgba(0, 0, 0, 0.3);
-		margin: 10px;
-		padding: 0 0.3em;
-		font-size: 25px;
-		color: #666;
-		overflow: hidden;
-		height: 40px;
-		cursor: pointer;
-		position: absolute;
-		bottom: 4em;
-		right: 0;
-		z-index: 5;
-	}
-	.custom-map-control-button:hover {
-		background: rgb(235, 235, 235);
-		color: black;
-	}
-</style>
+	<Button
+		aria-label={$t('map.find_my_location')}
+		onclick={handleClick}
+		size="icon"
+		title={$t('map.find_my_location')}
+		variant="outline"
+	>
+		<LocateFixed />
+	</Button>
+</ButtonGroup.Root>

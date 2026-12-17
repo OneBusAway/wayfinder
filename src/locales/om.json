@@ -289,7 +289,9 @@
 		"available_languages": "Afaanota jiran"
 	},
 	"map": {
-		"find_my_location": "Bakka Koo Barbaadi"
+		"find_my_location": "Bakka Koo Barbaadi",
+		"zoom_in": "Guddisi",
+		"zoom_out": "Xiqqeessi"
 	},
 	"context-menu": {
 		"start_here": "As'itti eegali",
