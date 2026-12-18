@@ -408,7 +408,7 @@
 	// error, non-2xx response) is surfaced as an { error } result instead of
 	// being swallowed — the caller can then always call handleTripPlan and let
 	// the itinerary modal show a message rather than leaving a blank screen.
-	async function fetchTripPlan(from, to) {
+	async function fetchTripPlan(from, to, options) {
 		const fromValidation = validateCoordinates(from);
 		const toValidation = validateCoordinates(to);
 
@@ -419,7 +419,7 @@
 		}
 
 		try {
-			const request = createRequestFromTripOptions(from, to, $tripOptions);
+			const request = createRequestFromTripOptions(from, to, options);
 			const params = buildOTPParams(request);
 
 			const url = `/api/otp/plan?${params}`;
@@ -443,13 +443,14 @@
 	// replaceState to keep the shareable link current without stacking history.
 	// Guarded: replaceState throws if called before SvelteKit's router has
 	// initialized, and failing to update the shareable link should never break
-	// the actual trip the user just planned.
-	function syncTripUrl() {
+	// the actual trip the user just planned. The options are the ones the plan was
+	// requested with, which can differ from $tripOptions if they changed meanwhile.
+	function syncTripUrl(options) {
 		if (!browser || !selectedFrom || !selectedTo) return;
 		try {
 			const base = window?.location?.href || $page.url;
 			const url = new URL(base);
-			const { departureType, departureTime, departureDate, wheelchair } = $tripOptions;
+			const { departureType, departureTime, departureDate, wheelchair } = options;
 			applyTripParams(url, {
 				selectedFrom,
 				selectedTo,
@@ -474,6 +475,8 @@
 		// Swap and recent-trip selection can start a plan while another is still in
 		// flight, and responses may arrive out of order.
 		const requestId = ++planRequestId;
+		// The link must describe this request, even if the options change before it returns.
+		const options = $tripOptions;
 		loading = true;
 		try {
 			mapProvider.clearAllPolylines();
@@ -491,12 +494,12 @@
 			// fetchTripPlan always resolves (never null/throws), so the itinerary
 			// modal opens either with results or a visible error — a shared-link
 			// recipient never lands on a blank, dead-end map.
-			const data = await fetchTripPlan(selectedFrom, selectedTo);
+			const data = await fetchTripPlan(selectedFrom, selectedTo, options);
 			if (requestId !== planRequestId) return;
 			handleTripPlan({ data });
 
 			if (!data.error) {
-				syncTripUrl();
+				syncTripUrl(options);
 
 				try {
 					if (
@@ -580,16 +583,20 @@
 	// malformed detail payload must not become an unhandled rejection — planTrip
 	// itself already can't throw, but this also guards the destructuring above it.
 	// The link's trip options are set for the session only, so opening a link never
-	// overwrites the recipient's saved options. A link without wheelchair keeps the
-	// recipient's own setting rather than turning accessible routing off.
+	// overwrites the recipient's saved options. A link without a departure time means
+	// "Leave now", so an earlier schedule from this session is reset. A link without
+	// wheelchair keeps the recipient's own setting rather than turning accessible
+	// routing off.
 	async function handleLoadSharedTrip(e) {
 		try {
 			const { selectedFrom: from, selectedTo: to, fromPlace: fp, toPlace: tp, options } = e.detail;
 			cancelPendingLookups();
 			if (options?.departureType) {
 				tripOptions.setSession('departureType', options.departureType);
-				tripOptions.setSession('departureTime', options.departureTime);
+				tripOptions.setSession('departureTime', options.departureTime ?? null);
 				tripOptions.setSession('departureDate', options.departureDate ?? null);
+			} else {
+				tripOptions.resetSession();
 			}
 			if (options?.wheelchair) {
 				tripOptions.setSession('wheelchair', true);

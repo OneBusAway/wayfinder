@@ -209,6 +209,37 @@ describe('trip options in the URL', () => {
 		expect(parseTripOptions(new URLSearchParams('timeType=arriveBy'))).toBeNull();
 	});
 
+	it('keeps a date that has no time, since planning uses the current time on it', () => {
+		const url = new URL('https://example.com/');
+		const options = {
+			departureType: 'arriveBy',
+			departureTime: null,
+			departureDate: '2026-12-18',
+			wheelchair: false
+		};
+		applyTripParams(url, { ...trip, options });
+		expect(url.searchParams.get('timeType')).toBe('arriveBy');
+		expect(url.searchParams.has('time')).toBe(false);
+		expect(url.searchParams.get('date')).toBe('2026-12-18');
+		expect(parseTripOptions(url.searchParams)).toEqual({
+			departureType: 'arriveBy',
+			departureTime: null,
+			departureDate: '2026-12-18'
+		});
+		expect(
+			parseTripOptions(new URLSearchParams('timeType=arriveBy&time=25:00&date=2026-12-18'))
+		).toEqual({ departureType: 'arriveBy', departureTime: null, departureDate: '2026-12-18' });
+	});
+
+	it('writes no time params for a departure with neither a time nor a date', () => {
+		const url = new URL('https://example.com/');
+		applyTripParams(url, {
+			...trip,
+			options: { departureType: 'departAt', departureTime: '', departureDate: '' }
+		});
+		expect(url.searchParams.has('timeType')).toBe(false);
+	});
+
 	it('drops a date that is not a real calendar day but keeps the time', () => {
 		for (const date of ['2026-02-30', '2026-13-01', 'tomorrow']) {
 			expect(

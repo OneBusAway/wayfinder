@@ -14,6 +14,7 @@ import { replaceState } from '$app/navigation';
  * Trip option params: `timeType` is "departAt" or "arriveBy", with `time`
  * ("HH:MM") and `date` ("YYYY-MM-DD") in the region's timezone; `wheelchair` is
  * "true". All are optional, and a link without `timeType` means "Leave now".
+ * `timeType` needs a `time` or a `date`; a missing time is the current time.
  */
 
 /** Number of decimal places kept for coordinates (about 1 meter precision). */
@@ -109,11 +110,12 @@ export function parseTripParams(searchParams) {
 
 /**
  * Reads trip options from URL search params. Invalid values are dropped rather
- * than failing the whole link: a bad `timeType` or `time` falls back to "Leave
- * now", and a bad `date` drops only the date.
+ * than failing the whole link: a bad `time` or `date` drops only that value, and
+ * a bad `timeType`, or one with neither a time nor a date, falls back to "Leave
+ * now".
  *
  * @param {URLSearchParams} searchParams
- * @returns {{ departureType?: string, departureTime?: string, departureDate?: string | null, wheelchair?: boolean } | null}
+ * @returns {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } | null}
  *          The trip options, or null when the URL has none
  */
 export function parseTripOptions(searchParams) {
@@ -123,10 +125,10 @@ export function parseTripOptions(searchParams) {
 
 	const timeType = searchParams.get('timeType');
 	const time = searchParams.get('time');
-	if (TIME_TYPES.includes(timeType) && isValidTime(time)) {
-		const date = searchParams.get('date');
+	const date = searchParams.get('date');
+	if (TIME_TYPES.includes(timeType) && (isValidTime(time) || isValidDate(date))) {
 		options.departureType = timeType;
-		options.departureTime = time;
+		options.departureTime = isValidTime(time) ? time : null;
 		options.departureDate = isValidDate(date) ? date : null;
 	}
 
@@ -173,7 +175,8 @@ export function applyTripParams(url, trip) {
 
 /**
  * Writes trip options onto a URL's search params in place. Clears the old ones
- * first so options from a previous trip never stay in the link.
+ * first so options from a previous trip never stay in the link. A departure with
+ * neither a time nor a date is left out, since planning treats it as "Leave now".
  *
  * @param {URL} url - URL whose searchParams will be mutated
  * @param {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } | undefined} options
@@ -182,12 +185,12 @@ function applyTripOptions(url, options) {
 	for (const key of TRIP_OPTION_PARAMS) url.searchParams.delete(key);
 	if (!options) return;
 
-	if (TIME_TYPES.includes(options.departureType) && isValidTime(options.departureTime)) {
+	const hasTime = isValidTime(options.departureTime);
+	const hasDate = isValidDate(options.departureDate);
+	if (TIME_TYPES.includes(options.departureType) && (hasTime || hasDate)) {
 		url.searchParams.set('timeType', options.departureType);
-		url.searchParams.set('time', options.departureTime);
-		if (isValidDate(options.departureDate)) {
-			url.searchParams.set('date', options.departureDate);
-		}
+		if (hasTime) url.searchParams.set('time', options.departureTime);
+		if (hasDate) url.searchParams.set('date', options.departureDate);
 	}
 
 	if (options.wheelchair) {

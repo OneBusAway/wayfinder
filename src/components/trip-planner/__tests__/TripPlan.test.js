@@ -457,7 +457,8 @@ describe('TripPlan shared URL round trip', () => {
 			});
 			const { unmount } = render(TripPlan, { props });
 
-			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+			await selectFromAndTo(props.mapProvider);
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
 			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
 
 			const url = navigation.replaceState.mock.calls.at(-1)[0];
@@ -495,6 +496,57 @@ describe('TripPlan shared URL round trip', () => {
 			expect(params.has('date')).toBe(true);
 			// Opening a link must not overwrite the recipient's saved options.
 			expect(localStorage.getItem('tripOptions_wheelchair')).toBeFalsy();
+
+			unmount();
+		});
+
+		it('writes the options the plan was requested with, even if they change before it returns', async () => {
+			let resolvePlan;
+			global.fetch = vi.fn(
+				() =>
+					new Promise((resolve) => {
+						resolvePlan = () =>
+							resolve({
+								ok: true,
+								json: () => Promise.resolve({ plan: { itineraries: [{ id: 'itin-1' }] } })
+							});
+					})
+			);
+			const { unmount } = render(TripPlan, { props });
+
+			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
+
+			// The rider turns wheelchair on while the plan is still loading.
+			tripOptions.setSession('wheelchair', true);
+			resolvePlan();
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const url = navigation.replaceState.mock.calls.at(-1)[0];
+			expect(url.searchParams.has('wheelchair')).toBe(false);
+
+			unmount();
+		});
+
+		it('plans for "Leave now" when the link has no departure time', async () => {
+			mockPlanSuccess();
+			// An earlier schedule from this session must not carry over to the link.
+			tripOptions.set({
+				...DEFAULT_TRIP_OPTIONS,
+				departureType: 'arriveBy',
+				departureTime: '09:00',
+				departureDate: '2026-12-18'
+			});
+			const { unmount } = render(TripPlan, { props });
+
+			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			const params = planUrl().searchParams;
+			expect(params.get('arriveBy')).toBe('false');
+			expect(params.has('time')).toBe(false);
+			expect(params.has('date')).toBe(false);
 
 			unmount();
 		});
