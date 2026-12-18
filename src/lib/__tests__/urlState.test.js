@@ -6,6 +6,7 @@ import {
 	formatCoord,
 	parseCoord,
 	parseTripParams,
+	parseTripOptions,
 	applyTripParams,
 	removeTripParams,
 	hasTripParams,
@@ -146,7 +147,126 @@ describe('applyTripParams', () => {
 	});
 });
 
+describe('trip options in the URL', () => {
+	const trip = {
+		selectedFrom: { lat: 32.7, lng: -117.1 },
+		selectedTo: { lat: 32.8, lng: -117.2 },
+		fromPlace: 'Home',
+		toPlace: 'Work'
+	};
+
+	it('writes arrive by, time, date and wheelchair', () => {
+		const url = new URL('https://example.com/');
+		applyTripParams(url, {
+			...trip,
+			options: {
+				departureType: 'arriveBy',
+				departureTime: '09:00',
+				departureDate: '2026-12-18',
+				wheelchair: true
+			}
+		});
+		expect(url.searchParams.get('timeType')).toBe('arriveBy');
+		expect(url.searchParams.get('time')).toBe('09:00');
+		expect(url.searchParams.get('date')).toBe('2026-12-18');
+		expect(url.searchParams.get('wheelchair')).toBe('true');
+	});
+
+	it('writes no time params for "Leave now" and no wheelchair param when it is off', () => {
+		const url = new URL(
+			'https://example.com/?timeType=arriveBy&time=09:00&date=2026-12-18&wheelchair=true'
+		);
+		applyTripParams(url, {
+			...trip,
+			options: { departureType: 'now', departureTime: null, departureDate: null, wheelchair: false }
+		});
+		for (const key of ['timeType', 'time', 'date', 'wheelchair']) {
+			expect(url.searchParams.has(key)).toBe(false);
+		}
+	});
+
+	it('round-trips the options through parseTripParams', () => {
+		const url = new URL('https://example.com/');
+		const options = {
+			departureType: 'departAt',
+			departureTime: '17:45',
+			departureDate: '2026-12-18',
+			wheelchair: true
+		};
+		applyTripParams(url, { ...trip, options });
+		expect(parseTripParams(url.searchParams)).toEqual({ ...trip, options });
+	});
+
+	it('leaves options out of a link that has none, so older links work as before', () => {
+		const params = new URLSearchParams('from=32.7,-117.1&to=32.8,-117.2');
+		expect(parseTripParams(params)).not.toHaveProperty('options');
+		expect(parseTripOptions(params)).toBeNull();
+	});
+
+	it('drops the departure time when timeType or time is invalid', () => {
+		expect(parseTripOptions(new URLSearchParams('timeType=later&time=09:00'))).toBeNull();
+		expect(parseTripOptions(new URLSearchParams('timeType=arriveBy&time=25:00'))).toBeNull();
+		expect(parseTripOptions(new URLSearchParams('timeType=arriveBy'))).toBeNull();
+	});
+
+	it('keeps a date that has no time, since planning uses the current time on it', () => {
+		const url = new URL('https://example.com/');
+		const options = {
+			departureType: 'arriveBy',
+			departureTime: null,
+			departureDate: '2026-12-18',
+			wheelchair: false
+		};
+		applyTripParams(url, { ...trip, options });
+		expect(url.searchParams.get('timeType')).toBe('arriveBy');
+		expect(url.searchParams.has('time')).toBe(false);
+		expect(url.searchParams.get('date')).toBe('2026-12-18');
+		expect(parseTripOptions(url.searchParams)).toEqual({
+			departureType: 'arriveBy',
+			departureTime: null,
+			departureDate: '2026-12-18'
+		});
+		expect(
+			parseTripOptions(new URLSearchParams('timeType=arriveBy&time=25:00&date=2026-12-18'))
+		).toEqual({ departureType: 'arriveBy', departureTime: null, departureDate: '2026-12-18' });
+	});
+
+	it('writes no time params for a departure with neither a time nor a date', () => {
+		const url = new URL('https://example.com/');
+		applyTripParams(url, {
+			...trip,
+			options: { departureType: 'departAt', departureTime: '', departureDate: '' }
+		});
+		expect(url.searchParams.has('timeType')).toBe(false);
+	});
+
+	it('drops a date that is not a real calendar day but keeps the time', () => {
+		for (const date of ['2026-02-30', '2026-13-01', 'tomorrow']) {
+			expect(
+				parseTripOptions(new URLSearchParams(`timeType=arriveBy&time=09:00&date=${date}`))
+			).toEqual({ departureType: 'arriveBy', departureTime: '09:00', departureDate: null });
+		}
+	});
+
+	it('only reads wheelchair when it is "true"', () => {
+		expect(parseTripOptions(new URLSearchParams('wheelchair=true'))).toEqual({ wheelchair: true });
+		expect(parseTripOptions(new URLSearchParams('wheelchair=false'))).toBeNull();
+		expect(parseTripOptions(new URLSearchParams('wheelchair=1'))).toBeNull();
+	});
+});
+
 describe('removeTripParams', () => {
+	it('strips the trip option params too', () => {
+		const url = new URL(
+			'https://example.com/?from=1,1&to=2,2&timeType=arriveBy&time=09:00&date=2026-12-18&wheelchair=true&lat=32'
+		);
+		removeTripParams(url);
+		for (const key of ['timeType', 'time', 'date', 'wheelchair']) {
+			expect(url.searchParams.has(key)).toBe(false);
+		}
+		expect(url.searchParams.get('lat')).toBe('32');
+	});
+
 	it('strips every trip param but leaves others intact', () => {
 		const url = new URL('https://example.com/?from=1,1&to=2,2&fromName=A&toName=B&lat=32&lng=-117');
 		removeTripParams(url);
