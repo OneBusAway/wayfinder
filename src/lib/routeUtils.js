@@ -95,11 +95,12 @@ export function compareRoutes(a, b) {
  * matchesQuery({ shortName: "7" }, "44") // returns false
  */
 export function matchesQuery(route, query) {
-	if (!query) {
+	// Phone keyboards add a space after a suggestion, so ignore surrounding whitespace
+	const lowerCaseQuery = query?.trim().toLowerCase();
+	if (!lowerCaseQuery) {
 		return true; // Empty query matches all routes
 	}
 
-	const lowerCaseQuery = query.toLowerCase();
 	const shortName = route?.shortName?.toLowerCase() || '';
 	const longName = route?.longName?.toLowerCase() || '';
 	const description = route?.description?.toLowerCase() || '';
