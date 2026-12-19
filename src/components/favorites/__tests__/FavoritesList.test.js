@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import FavoritesList from '../FavoritesList.svelte';
 
@@ -13,6 +13,10 @@ vi.mock('svelte-i18n', () => {
 	const translations = {
 		'favorites.title': 'Favorites',
 		'favorites.clear_all': 'Clear All',
+		'favorites.clear_all_title': 'Clear favorites',
+		'favorites.clear_all_confirmation': 'Are you sure you want to clear all favorites?',
+		'trip-planner.cancel': 'Cancel',
+		'search.clear': 'Clear',
 		'favorites.empty': 'No favorites yet',
 		'favorites.stop_code': 'Code',
 		'favorites.open_item': 'Open {name}',
@@ -164,14 +168,59 @@ describe('FavoritesList', () => {
 		expect(onStopClick).not.toHaveBeenCalled();
 	});
 
-	it('calls clearAll when Clear All is clicked', async () => {
+	it('asks for confirmation before clearing when Clear All is clicked', async () => {
 		mockStoreValue.current = sampleFavorites;
 
 		render(FavoritesList);
 
 		await user.click(screen.getByText('Clear All'));
 
+		const dialog = await screen.findByRole('dialog', { name: 'Clear favorites' });
+		expect(dialog).toHaveTextContent('Are you sure you want to clear all favorites?');
+		expect(mockClearAll).not.toHaveBeenCalled();
+	});
+
+	it('keeps the favorites when the confirmation is cancelled', async () => {
+		mockStoreValue.current = sampleFavorites;
+
+		render(FavoritesList);
+
+		await user.click(screen.getByText('Clear All'));
+		await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog', { name: 'Clear favorites' })).not.toBeInTheDocument()
+		);
+		expect(mockClearAll).not.toHaveBeenCalled();
+	});
+
+	it('keeps the favorites when the confirmation is closed with Escape', async () => {
+		mockStoreValue.current = sampleFavorites;
+
+		render(FavoritesList);
+
+		await user.click(screen.getByText('Clear All'));
+		await screen.findByRole('dialog', { name: 'Clear favorites' });
+		await user.keyboard('{Escape}');
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog', { name: 'Clear favorites' })).not.toBeInTheDocument()
+		);
+		expect(mockClearAll).not.toHaveBeenCalled();
+	});
+
+	it('calls clearAll when the confirmation is accepted', async () => {
+		mockStoreValue.current = sampleFavorites;
+
+		render(FavoritesList);
+
+		await user.click(screen.getByText('Clear All'));
+		await user.click(await screen.findByRole('button', { name: 'Clear', exact: true }));
+
 		expect(mockClearAll).toHaveBeenCalledTimes(1);
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog', { name: 'Clear favorites' })).not.toBeInTheDocument()
+		);
 	});
 
 	it('expands remove button hit target and right padding on coarse pointers', () => {

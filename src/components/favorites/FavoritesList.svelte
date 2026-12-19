@@ -3,12 +3,15 @@
 	@component
 	Lists favorited stops and routes. Item select and delete are sibling buttons
 	(no nested interactive controls). Renders an empty state when there are none.
+	Clear All asks for confirmation first, as clearing recent searches does.
 
 	@prop {Function} [onStopClick] - Called with the stop favorite entry
 	@prop {Function} [onRouteClick] - Called with the route favorite entry
 -->
 <script>
 	import { t } from 'svelte-i18n';
+	import { Button } from '$components/ui/button';
+	import * as Dialog from '$components/ui/dialog';
 	import { favorites } from '$stores/favoritesStore';
 	import { Signpost, Star, X } from '@lucide/svelte';
 	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
@@ -18,6 +21,8 @@
 	let { onStopClick = null, onRouteClick = null, class: className = '' } = $props();
 
 	let items = $derived($favorites);
+	let confirmClearOpen = $state(false);
+	let listRoot = $state();
 
 	function handleItemClick(item) {
 		if (item.type === 'stop') {
@@ -25,6 +30,19 @@
 		} else if (item.type === 'route') {
 			onRouteClick?.(item);
 		}
+	}
+
+	function confirmClearAll() {
+		confirmClearOpen = false;
+		favorites.clearAll();
+	}
+
+	// Clearing removes the Clear All button, so keep focus in the list instead of
+	// letting it fall to the page.
+	function handleConfirmCloseAutoFocus(event) {
+		if (items.length > 0) return;
+		event.preventDefault();
+		listRoot?.focus();
 	}
 
 	function handleRemove(item) {
@@ -54,7 +72,7 @@
 	}
 </script>
 
-<div class={className}>
+<div bind:this={listRoot} class="outline-none {className}" tabindex="-1">
 	<div class="mb-2 flex items-center justify-between">
 		<h2 class="flex items-center gap-1.5 text-sm font-semibold text-gray-500 dark:text-gray-400">
 			<Star class="h-3.5 w-3.5" fill="currentColor" />
@@ -64,12 +82,46 @@
 			<button
 				type="button"
 				class="text-xs text-gray-600 transition-colors hover:text-red-500 dark:text-gray-400"
-				onclick={() => favorites.clearAll()}
+				onclick={() => (confirmClearOpen = true)}
 			>
 				{$t('favorites.clear_all')}
 			</button>
 		{/if}
 	</div>
+
+	<Dialog.Root bind:open={confirmClearOpen}>
+		<Dialog.Content
+			showCloseButton={false}
+			onCloseAutoFocus={handleConfirmCloseAutoFocus}
+			overlayProps={{ class: 'bg-black/50 supports-backdrop-filter:backdrop-blur-none' }}
+			class="top-auto bottom-4 translate-y-0 gap-5 rounded-t-2xl rounded-b-none bg-white p-5 ring-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:rounded-2xl dark:bg-gray-900"
+		>
+			<Dialog.Header class="mx-0 border-b-0 p-0">
+				<Dialog.Title class="text-lg font-semibold text-gray-900 dark:text-white">
+					{$t('favorites.clear_all_title')}
+				</Dialog.Title>
+				<Dialog.Description class="text-sm text-gray-600 dark:text-gray-300">
+					{$t('favorites.clear_all_confirmation')}
+				</Dialog.Description>
+			</Dialog.Header>
+			<Dialog.Footer class="m-0 border-t-0 bg-transparent p-0">
+				<Button
+					variant="outline"
+					class="h-11 border-gray-300 bg-transparent text-gray-700 shadow-none hover:bg-gray-100 focus:ring-2 focus:ring-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent dark:border-gray-600 dark:bg-transparent dark:text-gray-200 dark:hover:bg-gray-800"
+					onclick={() => (confirmClearOpen = false)}
+				>
+					{$t('trip-planner.cancel')}
+				</Button>
+				<Button
+					variant="destructive"
+					class="h-11 border-0 bg-red-600 font-semibold hover:bg-red-700"
+					onclick={confirmClearAll}
+				>
+					{$t('search.clear')}
+				</Button>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
 
 	{#if items.length === 0}
 		<p class="text-sm text-gray-500 dark:text-gray-400">{$t('favorites.empty')}</p>
