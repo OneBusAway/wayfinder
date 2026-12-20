@@ -66,6 +66,39 @@ export function resolveLiveState(details, tripId, vehicleId = null) {
 }
 
 /**
+ * Locate the rider's stop within a trip's ordered `stopTimes`. A trip can visit
+ * the same stop more than once (e.g. a loop that starts and ends at one stop), so
+ * the stop id alone is ambiguous.
+ *
+ * `stopSequence` is the arrival's zero-based position in the trip's stop list
+ * (`arrivals-and-departures-for-stop`), and is used when it points at the
+ * rider's stop. Otherwise the first visit at or after `fromIndex` (the vehicle's
+ * position, when known) is used, then the first visit anywhere in the trip.
+ *
+ * @param {Array<{ stopId: string }> | null | undefined} stopTimes
+ * @param {string} riderStopId the rider's selected stop id
+ * @param {number | null} [stopSequence] the arrival's zero-based stop position
+ * @param {number} [fromIndex] index to start the fallback search from
+ * @returns {number} index into `stopTimes`, or -1 when the stop isn't in the trip
+ */
+export function resolveRiderStopIndex(stopTimes, riderStopId, stopSequence = null, fromIndex = 0) {
+	if (!stopTimes || stopTimes.length === 0) return -1;
+
+	if (
+		Number.isInteger(stopSequence) &&
+		stopSequence >= 0 &&
+		stopSequence < stopTimes.length &&
+		stopTimes[stopSequence].stopId === riderStopId
+	) {
+		return stopSequence;
+	}
+
+	const from = Math.max(fromIndex, 0);
+	const ahead = stopTimes.findIndex((st, i) => i >= from && st.stopId === riderStopId);
+	return ahead >= 0 ? ahead : stopTimes.findIndex((st) => st.stopId === riderStopId);
+}
+
+/**
  * Restrict a trip's stop list to the segment the rider cares about: from the
  * vehicle's current position through the rider's selected stop. Stops the bus
  * has already passed (before its current position) and stops beyond the rider's
@@ -78,14 +111,21 @@ export function resolveLiveState(details, tripId, vehicleId = null) {
  * @param {Array<{ stopId: string }> | null | undefined} stopTimes
  * @param {number} busPosition index of the vehicle's current stop, or -1
  * @param {string} riderStopId the rider's selected stop id
+ * @param {number | null} [riderStopSequence] the arrival's zero-based stop
+ *   position, to pick the right visit on trips that visit a stop twice
  * @returns {{ start: number, end: number }} inclusive index range to render
  *   (`end < start` means nothing should be shown)
  */
-export function computeVisibleStopRange(stopTimes, busPosition, riderStopId) {
+export function computeVisibleStopRange(
+	stopTimes,
+	busPosition,
+	riderStopId,
+	riderStopSequence = null
+) {
 	if (!stopTimes || stopTimes.length === 0) return { start: 0, end: -1 };
 
 	const lastIndex = stopTimes.length - 1;
-	const riderIndex = stopTimes.findIndex((st) => st.stopId === riderStopId);
+	const riderIndex = resolveRiderStopIndex(stopTimes, riderStopId, riderStopSequence, busPosition);
 	const end = riderIndex >= 0 ? riderIndex : lastIndex;
 	const rawStart = busPosition >= 0 ? busPosition : 0;
 	const start = Math.min(rawStart, end);
@@ -107,11 +147,23 @@ export function computeVisibleStopRange(stopTimes, busPosition, riderStopId) {
  * @param {number} busPosition index of the vehicle's current stop, or -1
  * @param {string} riderStopId the rider's selected stop id
  * @param {number} [tailCount] stops to keep before the rider's stop (default 3)
+ * @param {number | null} [riderStopSequence] the arrival's zero-based stop position
  * @returns {Array<{ type: 'stop', index: number } | { type: 'collapsed', count: number }>}
  *   ordered render items; empty when there is nothing to show
  */
-export function buildStopSegments(stopTimes, busPosition, riderStopId, tailCount = 3) {
-	const { start, end } = computeVisibleStopRange(stopTimes, busPosition, riderStopId);
+export function buildStopSegments(
+	stopTimes,
+	busPosition,
+	riderStopId,
+	tailCount = 3,
+	riderStopSequence = null
+) {
+	const { start, end } = computeVisibleStopRange(
+		stopTimes,
+		busPosition,
+		riderStopId,
+		riderStopSequence
+	);
 	if (end < start) return [];
 
 	const intermediate = end - start - 1;

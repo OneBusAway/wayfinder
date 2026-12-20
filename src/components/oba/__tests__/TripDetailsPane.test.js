@@ -139,6 +139,48 @@ describe('TripDetailsPane', () => {
 		});
 	});
 
+	test('on a loop trip, shows the visit of the stop that matches the arrival', async () => {
+		// The trip starts and ends at the rider's stop. The arrival is the second
+		// visit (stopSequence 3), so the pane should run through to that visit and
+		// mark only it as the rider's stop, not stop at the first visit.
+		const stopTimes = [
+			{ stopId: stop.id, arrivalTime: 77400 },
+			{ stopId: '1_stop1', arrivalTime: 79200 },
+			{ stopId: '1_stop2', arrivalTime: 81000 },
+			{ stopId: stop.id, arrivalTime: 96480 }
+		];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: true,
+				json: async () => ({
+					data: {
+						entry: {
+							tripId: '1_trip',
+							serviceDate: 123,
+							routeId: '1_100479',
+							status: null,
+							schedule: { stopTimes }
+						},
+						references: {
+							routes: [{ id: '1_100479', shortName: 'C Line' }],
+							stops: [{ id: stop.id, name: stop.name }]
+						}
+					}
+				})
+			})
+		);
+
+		render(TripDetailsPane, { props: { stop, tripId: '1_trip', stopSequence: 3 } });
+
+		await waitFor(() => {
+			expect(screen.getAllByText(stop.name)).toHaveLength(2);
+		});
+		const [firstVisit, secondVisit] = screen.getAllByText(stop.name);
+		expect(firstVisit).not.toHaveClass('font-bold');
+		expect(secondVisit).toHaveClass('font-bold');
+	});
+
 	test('does not collapse when only a few stops remain to the rider stop', async () => {
 		// 4 stops: vehicle at index 0, rider at the last index, so only 2
 		// intermediate stops -- fewer than the tail count of 3, so no marker.
