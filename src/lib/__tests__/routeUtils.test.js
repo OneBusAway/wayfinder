@@ -130,6 +130,13 @@ describe('routeUtils', () => {
 			expect(matchesQuery(route, 'BaLLaRd')).toBe(true);
 		});
 
+		it('ignores whitespace around the query', () => {
+			expect(matchesQuery(route, '44 ')).toBe(true);
+			expect(matchesQuery(route, ' ballard ')).toBe(true);
+			expect(matchesQuery(route, '   ')).toBe(true);
+			expect(matchesQuery(route, '7 ')).toBe(false);
+		});
+
 		it('should return true for empty query', () => {
 			expect(matchesQuery(route, '')).toBe(true);
 			expect(matchesQuery(route, null)).toBe(true);
