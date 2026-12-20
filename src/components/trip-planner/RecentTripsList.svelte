@@ -58,7 +58,7 @@
 </script>
 
 {#if $pinnedTrips.length > 0 || unpinnedRecentTrips.length > 0}
-	<div bind:this={listContainer} class="mt-4 flex flex-col gap-6">
+	<div bind:this={listContainer} class="flex flex-col gap-6">
 		{#if $pinnedTrips.length > 0}
 			<div>
 				<h2

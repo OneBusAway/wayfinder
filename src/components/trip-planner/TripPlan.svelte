@@ -798,7 +798,12 @@
 </form>
 
 {#if showRecentTrips && ($recentTrips.length > 0 || $pinnedTrips.length > 0)}
-	<div id="trip-plan-recent-trips">
+	<!-- Below md the bottom sheet around this form scrolls. From md up the search
+	     pane doesn't, so the list scrolls itself, capped to fit under the form. -->
+	<div
+		id="trip-plan-recent-trips"
+		class="mt-4 md:-mx-1 md:max-h-[min(24rem,calc(100dvh-22rem))] md:overflow-y-auto md:px-1 dark:scheme-dark"
+	>
 		<RecentTripsList onSelect={handleRecentTripSelect} />
 	</div>
 {/if}
