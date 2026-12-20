@@ -514,7 +514,7 @@
      place there); md and up always shows it, so `collapsed` restores this root's
      own flex display at that breakpoint. -->
 <div
-	class={`modal-pane flex flex-col justify-between bg-white/80 backdrop-blur-xs md:w-96 dark:bg-surface-dark ${collapsed ? 'hidden md:flex' : ''} ${cssClasses}`}
+	class={`modal-pane flex flex-col justify-between bg-white/80 backdrop-blur-xs md:w-96 dark:bg-surface-dark dark:scheme-dark md:[@media(max-height:30.99rem)]:max-h-[calc(100dvh-5.5rem)] md:[@media(max-height:30.99rem)]:overflow-y-auto ${collapsed ? 'hidden md:flex' : ''} ${cssClasses}`}
 >
 	<Tabs.Root bind:value={() => activeTab, handleTabChange} class="pb-4">
 		<div class="flex items-center justify-between border-b">

@@ -801,9 +801,9 @@
 {#if showRecentTrips && ($recentTrips.length > 0 || $pinnedTrips.length > 0)}
 	<div
 		id="trip-plan-recent-trips"
-		class="mt-4 md:-mx-4 md:overflow-y-auto md:overscroll-contain md:px-4 dark:scheme-dark {tripPlanAttempted
-			? 'md:max-h-[min(12rem,calc(100dvh-23rem))]'
-			: 'md:max-h-[calc(100dvh-23rem)]'}"
+		class="mt-4 md:-mx-4 md:overflow-y-auto md:px-4 {tripPlanAttempted
+			? 'md:[@media(min-height:31rem)]:max-h-[min(12rem,calc(100dvh-23rem))]'
+			: 'md:[@media(min-height:31rem)]:max-h-[calc(100dvh-23rem)]'}"
 	>
 		<RecentTripsList onSelect={handleRecentTripSelect} />
 	</div>
