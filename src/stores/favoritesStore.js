@@ -56,6 +56,11 @@ function normalizeFavorite(entry) {
 			direction: entry.direction ?? null,
 			lat: entry.lat,
 			lon: entry.lon,
+			// The stop sheet needs routeIds for its route list, alerts and auto-extend.
+			// null marks a stop saved before they were kept (MapExperience reloads those).
+			routeIds: Array.isArray(entry.routeIds)
+				? entry.routeIds.filter((routeId) => typeof routeId === 'string')
+				: null,
 			savedAt
 		};
 	}

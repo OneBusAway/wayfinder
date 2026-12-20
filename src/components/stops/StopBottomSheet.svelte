@@ -118,6 +118,7 @@
 					direction={stop.direction}
 					lat={stop.lat}
 					lon={stop.lon}
+					routeIds={stop.routeIds}
 				/>
 				<!-- FIXME: navigation path not built with resolve() -->
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
