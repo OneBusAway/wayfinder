@@ -70,6 +70,7 @@
 					type="route"
 					id={selectedRoute.id}
 					shortName={selectedRoute.shortName}
+					longName={selectedRoute.longName}
 					description={selectedRoute.description}
 					routeType={selectedRoute.type}
 					class="h-8 w-8"

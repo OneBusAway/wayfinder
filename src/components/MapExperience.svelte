@@ -209,6 +209,7 @@
 					route: {
 						id: favorite.id,
 						shortName: favorite.shortName,
+						longName: favorite.longName,
 						nullSafeShortName: favorite.shortName ?? removeAgencyPrefix(favorite.id),
 						description: favorite.description,
 						type: favorite.routeType

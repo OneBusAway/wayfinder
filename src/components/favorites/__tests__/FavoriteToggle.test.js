@@ -124,6 +124,7 @@ describe('FavoriteToggle', () => {
 				type: 'route',
 				id: '1_100479',
 				shortName: '10',
+				longName: 'Capitol Hill - Downtown',
 				description: 'Capitol Hill',
 				routeType: 3
 			}
@@ -135,7 +136,8 @@ describe('FavoriteToggle', () => {
 			expect.objectContaining({
 				type: 'route',
 				id: '1_100479',
-				shortName: '10'
+				shortName: '10',
+				longName: 'Capitol Hill - Downtown'
 			})
 		);
 		expect(mockNotifySaved).toHaveBeenCalledTimes(1);

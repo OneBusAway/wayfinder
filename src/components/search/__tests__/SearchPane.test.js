@@ -492,7 +492,7 @@ describe('SearchPane', () => {
 			await user.type(screen.getByRole('textbox'), 'Bainbridge');
 			await user.click(screen.getByRole('button', { name: /search/i }));
 
-			expect(await screen.findByText('route Seattle - Bainbridge Island')).toBeInTheDocument();
+			expect(await screen.findByText('Seattle - Bainbridge Island')).toBeInTheDocument();
 			expect(screen.queryByText('route 73')).not.toBeInTheDocument();
 		});
 	});

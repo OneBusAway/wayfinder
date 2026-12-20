@@ -12,6 +12,7 @@
 	@prop {number} [lat] - Required for type=stop
 	@prop {number} [lon] - Required for type=stop
 	@prop {string} [shortName] - Required for type=route
+	@prop {string|null} [longName]
 	@prop {string|null} [description]
 	@prop {number|null} [routeType]
 	@prop {string} [class] - Extra classes on the button (include h-/w- to override default size)
@@ -31,6 +32,7 @@
 		lat = null,
 		lon = null,
 		shortName = null,
+		longName = null,
 		description = null,
 		routeType = null,
 		class: className = ''
@@ -55,6 +57,7 @@
 			lat,
 			lon,
 			shortName,
+			longName,
 			description,
 			routeType
 		});

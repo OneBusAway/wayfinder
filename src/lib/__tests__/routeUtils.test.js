@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	getRouteDisplayName,
+	getRouteTitle,
 	extractNumericValue,
 	compareRoutes,
 	matchesQuery,
@@ -32,6 +33,20 @@ describe('routeUtils', () => {
 			expect(getRouteDisplayName({})).toBe('');
 			expect(getRouteDisplayName(null)).toBe('');
 			expect(getRouteDisplayName(undefined)).toBe('');
+		});
+	});
+
+	describe('getRouteTitle', () => {
+		it('should put the route label before a short name or an id', () => {
+			expect(getRouteTitle({ shortName: '44', longName: 'Ballard', id: '1_100' }, 'Route')).toBe(
+				'Route 44'
+			);
+			expect(getRouteTitle({ id: '95_73' }, 'Route')).toBe('Route 73');
+		});
+
+		it('should show a long name without the route label', () => {
+			const ferry = { shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_73' };
+			expect(getRouteTitle(ferry, 'Route')).toBe('Seattle - Bainbridge Island');
 		});
 	});
 
@@ -109,6 +124,20 @@ describe('routeUtils', () => {
 			expect(compareRoutes(route44NoShortName, route100NoShortName)).toBeLessThan(0);
 			expect(compareRoutes(route44NoShortName, routeNoName)).toBeLessThan(0);
 			expect(compareRoutes(routeNoName, route44NoShortName)).toBeGreaterThan(0);
+		});
+
+		it('should ignore the long name when sorting', () => {
+			const route11 = { id: '1_11', shortName: '11' };
+			const route120 = { id: '1_120', shortName: '120' };
+			const ferry = { id: '95_73', shortName: '', longName: 'Seattle - Bainbridge Island' };
+			const express = { id: '1_550', shortName: '', longName: 'I-90 Express' };
+
+			expect([express, route120, ferry, route11].sort(compareRoutes)).toEqual([
+				route11,
+				ferry,
+				route120,
+				express
+			]);
 		});
 
 		it('should return 0 for identical routes', () => {
