@@ -40,3 +40,21 @@ export function getCurrentTimeForInput(timeZone?: string): string {
 	const minutes = String(now.minute).padStart(2, '0');
 	return `${hours}:${minutes}`;
 }
+
+/**
+ * Check whether a date and time from date and time inputs have already passed
+ *
+ * @param date - Date in YYYY-MM-DD format. A missing date means today.
+ * @param time - Time in HH:MM format. Without one, only the day is compared.
+ * @param timeZone - IANA timezone (e.g. "America/Los_Angeles"). Defaults to browser's local timezone.
+ * @returns True if the date and time are in the past
+ */
+export function isPastDateTimeInput(
+	date: string | null | undefined,
+	time: string | null | undefined,
+	timeZone?: string
+): boolean {
+	const today = getTodayDateForInput(timeZone);
+	if (date && date !== today) return date < today;
+	return !!time && time < getCurrentTimeForInput(timeZone);
+}

@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import TripPlan from '../TripPlan.svelte';
+import TripOptionsModal from '../TripOptionsModal.svelte';
 import * as navigation from '$app/navigation';
 import { recentTrips } from '$stores/recentTripsStore';
 import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
@@ -435,15 +436,18 @@ describe('TripPlan shared URL round trip', () => {
 
 	describe('trip options in the shared URL', () => {
 		const planUrl = () => new URL(global.fetch.mock.calls.at(-1)[0], 'http://localhost');
+		const openLink = (detail) =>
+			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail }));
 
 		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+			vi.setSystemTime(new Date('2026-12-17T20:00:00Z'));
 			tripOptions.set({ ...DEFAULT_TRIP_OPTIONS });
-			localStorage.clear();
 		});
 
 		afterEach(() => {
+			vi.useRealTimers();
 			tripOptions.set({ ...DEFAULT_TRIP_OPTIONS });
-			localStorage.clear();
 		});
 
 		it('writes arrive by, time, date and wheelchair to the shared URL', async () => {
@@ -495,7 +499,7 @@ describe('TripPlan shared URL round trip', () => {
 			expect(params.has('time')).toBe(true);
 			expect(params.has('date')).toBe(true);
 			// Opening a link must not overwrite the recipient's saved options.
-			expect(localStorage.getItem('tripOptions_wheelchair')).toBeFalsy();
+			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_wheelchair', 'true');
 
 			unmount();
 		});
@@ -560,6 +564,74 @@ describe('TripPlan shared URL round trip', () => {
 			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
 
 			expect(planUrl().searchParams.get('wheelchair')).toBe('true');
+
+			unmount();
+		});
+
+		it("does not carry a link's wheelchair option over to the next trip", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalledTimes(1));
+			expect(planUrl().searchParams.get('wheelchair')).toBe('true');
+			expect(navigation.replaceState.mock.calls[0][0].searchParams.get('wheelchair')).toBe('true');
+
+			openLink(sharedTrip);
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalledTimes(2));
+			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
+			expect(navigation.replaceState.mock.calls[1][0].searchParams.has('wheelchair')).toBe(false);
+
+			unmount();
+		});
+
+		it("does not use a link's wheelchair option when the rider plans by hand", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalledTimes(1));
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+
+			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
+
+			unmount();
+		});
+
+		it("does not save a link's wheelchair option when Trip Options is confirmed", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const modal = render(TripOptionsModal, { props: { open: true } });
+			await fireEvent.click(screen.getByText('trip-planner.done'));
+
+			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_wheelchair', 'true');
+
+			modal.unmount();
+			unmount();
+		});
+
+		it('plans for "Leave now" when the time in the link has passed', async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({
+				...sharedTrip,
+				options: {
+					departureType: 'arriveBy',
+					departureTime: '09:00',
+					departureDate: '2026-12-16'
+				}
+			});
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			expect(planUrl().searchParams.get('arriveBy')).toBe('false');
+			expect(planUrl().searchParams.has('date')).toBe(false);
+			expect(navigation.replaceState.mock.calls[0][0].searchParams.has('timeType')).toBe(false);
 
 			unmount();
 		});

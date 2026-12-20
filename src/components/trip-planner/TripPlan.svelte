@@ -25,6 +25,7 @@
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { applyTripParams, clearTripUrl } from '$lib/urlState';
+	import { isPastDateTimeInput } from '$lib/dateTimeInput';
 
 	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
 
@@ -466,7 +467,8 @@
 		}
 	}
 
-	async function planTrip() {
+	// `overrides` are trip options for this one plan, on top of the rider's own.
+	async function planTrip(overrides = {}) {
 		if (!selectedFrom || !selectedTo) {
 			return;
 		}
@@ -476,7 +478,7 @@
 		// flight, and responses may arrive out of order.
 		const requestId = ++planRequestId;
 		// The link must describe this request, even if the options change before it returns.
-		const options = $tripOptions;
+		const options = { ...$tripOptions, ...overrides };
 		loading = true;
 		try {
 			mapProvider.clearAllPolylines();
@@ -582,24 +584,22 @@
 	// try/catch: this runs from a window event with no caller to report to, so a
 	// malformed detail payload must not become an unhandled rejection — planTrip
 	// itself already can't throw, but this also guards the destructuring above it.
-	// The link's trip options are set for the session only, so opening a link never
-	// overwrites the recipient's saved options. A link without a departure time means
-	// "Leave now", so an earlier schedule from this session is reset. A link without
-	// wheelchair keeps the recipient's own setting rather than turning accessible
-	// routing off.
+	// The link's departure is set for the session, or reset to "Leave now" when it is
+	// missing or has passed. Its wheelchair option is used for this plan only, so it
+	// never reaches the recipient's later trips or saved options.
 	async function handleLoadSharedTrip(e) {
 		try {
 			const { selectedFrom: from, selectedTo: to, fromPlace: fp, toPlace: tp, options } = e.detail;
 			cancelPendingLookups();
-			if (options?.departureType) {
+			if (
+				options?.departureType &&
+				!isPastDateTimeInput(options.departureDate, options.departureTime, regionTz)
+			) {
 				tripOptions.setSession('departureType', options.departureType);
 				tripOptions.setSession('departureTime', options.departureTime ?? null);
 				tripOptions.setSession('departureDate', options.departureDate ?? null);
 			} else {
 				tripOptions.resetSession();
-			}
-			if (options?.wheelchair) {
-				tripOptions.setSession('wheelchair', true);
 			}
 			fromPlace = fromQuery = fp;
 			toPlace = toQuery = tp;
@@ -607,7 +607,7 @@
 			selectedTo = to;
 			fromLocationError = '';
 			toLocationError = '';
-			await planTrip();
+			await planTrip(options?.wheelchair ? { wheelchair: true } : {});
 		} catch (error) {
 			console.error('Failed to restore shared trip:', error);
 		}
