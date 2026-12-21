@@ -1000,7 +1000,7 @@ test('a favorite saved without routeIds opens at once, then gets the full stop',
 	expect(replaceState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: fullStop });
 });
 
-test('a favorite that has routeIds opens without loading the stop again', async () => {
+test('a favorite that already has routeIds is still refreshed with the full stop', async () => {
 	setPage(emptyMapPage());
 	render(MapExperience);
 	capturedMapContainerProps.mapProvider = {
@@ -1008,12 +1008,15 @@ test('a favorite that has routeIds opens without loading the stop again', async 
 		addMarker: vi.fn()
 	};
 	await tick();
+	const fullStop = { ...STOP, routeIds: ['1_100479'], onDemandServiceIds: ['1_flex'] };
+	preloadData.mockResolvedValueOnce({ type: 'loaded', status: 200, data: { stopData: fullStop } });
 	followPushState();
 
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP, routeIds: ['1_100479'] });
 
 	expect(pushState).toHaveBeenCalledTimes(1);
-	expect(preloadData).not.toHaveBeenCalled();
+	expect(preloadData).toHaveBeenCalledWith('/map/stops/1_75403');
+	expect(replaceState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: fullStop });
 });
 
 test('a slow stop load does not replace a stop the rider has since switched to', async () => {

@@ -193,11 +193,11 @@
 		});
 		handleStopMarkerSelect(favorite);
 
-		// Favorites saved before routeIds were stored open without them, which leaves
-		// the sheet without its route list, route alerts and auto-extend. Load the
-		// full stop the way a /map/stops/{id} link does, and swap it in if that stop
-		// is still the one open.
-		if (Array.isArray(favorite.routeIds)) return;
+		// A saved favorite only carries what was kept at star time: older ones have no
+		// routeIds, none have onDemandServiceIds, and the routes may have changed since.
+		// That leaves the sheet without its route list, route alerts, auto-extend or
+		// on-demand card. Always load the full stop the way a /map/stops/{id} link
+		// does, and swap it in if that stop is still the one open.
 		const path = mapStopPath(favorite.id);
 		try {
 			const result = await preloadData(path);
