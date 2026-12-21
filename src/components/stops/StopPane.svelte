@@ -407,7 +407,7 @@
 	// routeIds can show up after the stop is already open (a favorite saved before
 	// they were kept gets loaded in the background). If that leaves us with an empty
 	// window, start auto-extending now, keeping whatever window the rider already has.
-	let previousRouteState = { stopID: currentStopID, hasRouteIds };
+	let previousRouteState = untrack(() => ({ stopID: currentStopID, hasRouteIds }));
 	$effect(() => {
 		const stopID = currentStopID;
 		const nowHasRouteIds = hasRouteIds;

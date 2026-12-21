@@ -867,7 +867,7 @@ describe('StopPane', () => {
 			json: async () => mockEmptyArrivalsAndDeparturesResponse
 		});
 
-		const { routeIds: _routeIds, ...stopWithoutRouteIds } = mockStopData;
+		const stopWithoutRouteIds = { ...mockStopData, routeIds: undefined };
 		const { rerender } = render(StopPane, {
 			props: { ...defaultProps, stop: stopWithoutRouteIds }
 		});
