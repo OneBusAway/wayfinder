@@ -468,8 +468,10 @@
 			answer: heroAnswer
 		};
 
+		const submittedStopId = stop.id;
+		let responseId;
 		try {
-			surveyPublicIdentifier = await submitHeroQuestion(surveyResponse);
+			responseId = await submitHeroQuestion(surveyResponse);
 		} catch (error) {
 			// Rethrow so SurveyBanner can show a retry affordance. The banner
 			// stays mounted because showHeroQuestion is untouched.
@@ -477,6 +479,14 @@
 			throw error;
 		}
 
+		// The rider switched stops while this POST was pending: the hero answer
+		// is recorded, but don't open this survey's follow-up on the new stop.
+		if (stop.id !== submittedStopId) {
+			markSurveyAnswered(survey.id);
+			return;
+		}
+
+		surveyPublicIdentifier = responseId;
 		// Only advance the flow once the hero answer is actually recorded.
 		surveyModalOpen = remainingSurveyQuestions.length > 0;
 
