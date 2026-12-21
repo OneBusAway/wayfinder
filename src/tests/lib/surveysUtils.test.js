@@ -748,4 +748,37 @@ describe('loadSurveys stale request handling', () => {
 		expect(get(surveyStore)).toEqual(mapSurvey);
 		expect(consoleErrorSpy).not.toHaveBeenCalled();
 	});
+
+	it('clears the previous survey as soon as loadSurveys is called', async () => {
+		const pendingFetch = createDeferred();
+		vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingFetch.promise);
+		surveyStore.set(mapSurvey);
+
+		const load = loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+		expect(get(surveyStore)).toBeNull();
+
+		pendingFetch.resolve(new Response(JSON.stringify({ surveys: [stopSurvey] }), { status: 200 }));
+		await load;
+		expect(get(surveyStore)).toEqual(stopSurvey);
+	});
+
+	it('keeps the store cleared when the fetch fails', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network error'));
+		surveyStore.set(mapSurvey);
+
+		await loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+
+		expect(get(surveyStore)).toBeNull();
+	});
+
+	it('keeps the store cleared when the response is not OK', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 500 }));
+		surveyStore.set(mapSurvey);
+
+		await loadSurveys({ id: '1_A', routeIds: [] }, 'user-1');
+
+		expect(get(surveyStore)).toBeNull();
+	});
 });

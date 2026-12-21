@@ -13,7 +13,8 @@
 	import TripPlan from '$components/trip-planner/TripPlan.svelte';
 	import { isMapLoaded } from '$src/stores/mapStore';
 	import { answeredSurveys, surveyStore } from '$stores/surveyStore';
-	import { attachRoutesToStops, removeAgencyPrefix, stopSubtitle } from '$lib/utils';
+	import { attachRoutesToStops, stopSubtitle } from '$lib/utils';
+	import { getRouteTitle } from '$lib/routeUtils';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 	import { parseTripParams, hasTripParams, clearTripUrl } from '$lib/urlState';
@@ -572,7 +573,7 @@
 						<SearchResultItem
 							onclick={() => handleRouteClick(route)}
 							icon={prioritizedRouteTypeForDisplay(route.type)}
-							title={`${$t('route')} ${removeAgencyPrefix(route.nullSafeShortName || route.id)}`}
+							title={getRouteTitle(route, $t('route'))}
 							subtitle={route.description}
 						/>
 					{/each}

@@ -2,13 +2,14 @@
 // Integration coverage for StopPane.handleSurveyButtonClick exercised through
 // the REAL SurveyBanner component (StopPane.test.js mocks SurveyBanner, and
 // SurveyBanner.test.js mocks onSubmit, so the contract between
-// them was previously untested from either end). Covers four fixed behaviors:
+// them was previously untested from either end). Covers five fixed behaviors:
 //   (a) the array-aware empty guard (heroAnswerIsEmpty handles string[] from
 //       checkbox questions)
 //   (b) the Submit vs. Next label derived at render time from the question
 //       count, not from post-click state
 //   (c) the follow-up SurveyModal opening only AFTER a successful POST
 //   (d) the try/catch that rethrows so the banner can show its retry message
+//   (e) no follow-up SurveyModal on a new stop when the rider switches stops mid-POST
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach } from 'vitest';
@@ -149,7 +150,7 @@ async function renderWithSurvey(survey) {
 		json: async () => mockArrivalsAndDeparturesResponse
 	});
 
-	render(StopPane, {
+	const { rerender } = render(StopPane, {
 		props: { stop: mockStopData, handleUpdateRouteMap: vi.fn(), tripSelected: vi.fn() }
 	});
 
@@ -159,7 +160,7 @@ async function renderWithSurvey(survey) {
 
 	const user = userEvent.setup();
 	await user.click(screen.getByRole('button', { name: /survey.expand/ }));
-	return user;
+	return { user, rerender };
 }
 
 // Svelte 5 calls a component as `Component(anchor, props)`; `props` exposes the
@@ -179,7 +180,7 @@ describe('StopPane.handleSurveyButtonClick (via real SurveyBanner)', () => {
 
 	test('(a) posts a string[] answer for a checkbox question instead of treating it as empty', async () => {
 		const survey = surveyWithQuestions([checkboxContent]);
-		const user = await renderWithSurvey(survey);
+		const { user } = await renderWithSurvey(survey);
 
 		await user.click(screen.getByLabelText('Shelter'));
 		await user.click(screen.getByLabelText('Lighting'));
@@ -204,7 +205,7 @@ describe('StopPane.handleSurveyButtonClick (via real SurveyBanner)', () => {
 
 	test('(c) opens the follow-up SurveyModal only after the POST resolves, not before', async () => {
 		const survey = surveyWithQuestions([radioContent, radioContent]);
-		const user = await renderWithSurvey(survey);
+		const { user } = await renderWithSurvey(survey);
 
 		let releasePost;
 		const { submitHeroQuestion } = await import('$lib/Surveys/surveyUtils');
@@ -226,9 +227,31 @@ describe('StopPane.handleSurveyButtonClick (via real SurveyBanner)', () => {
 		expect(modalProps().surveyPublicId).toBe('survey-response-1');
 	});
 
+	test('(e) does not open the follow-up SurveyModal on a new stop if the rider switched stops mid-POST', async () => {
+		const survey = surveyWithQuestions([radioContent, radioContent]);
+		const { user, rerender } = await renderWithSurvey(survey);
+
+		let releasePost;
+		const { submitHeroQuestion } = await import('$lib/Surveys/surveyUtils');
+		vi.mocked(submitHeroQuestion).mockImplementation(
+			() => new Promise((resolve) => (releasePost = () => resolve('survey-response-1')))
+		);
+
+		await user.click(screen.getByLabelText('Great'));
+		await user.click(screen.getByRole('button', { name: 'survey.next' }));
+		await rerender({ stop: { ...mockStopData, id: '1_other' } });
+
+		releasePost();
+
+		const { markSurveyAnswered } = await import('$stores/surveyStore');
+		await waitFor(() => expect(markSurveyAnswered).toHaveBeenCalledWith('survey_42'));
+		expect(modalProps().open).toBe(false);
+		expect(modalProps().surveyPublicId).toBeNull();
+	});
+
 	test('(d) rethrows a failed POST so the banner shows a retry message and does not advance', async () => {
 		const survey = surveyWithQuestions([radioContent]);
-		const user = await renderWithSurvey(survey);
+		const { user } = await renderWithSurvey(survey);
 
 		const { submitHeroQuestion } = await import('$lib/Surveys/surveyUtils');
 		vi.mocked(submitHeroQuestion).mockRejectedValue(new Error('network down'));

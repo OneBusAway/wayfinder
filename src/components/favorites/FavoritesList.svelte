@@ -13,7 +13,8 @@
 	import { Signpost, Star, X } from '@lucide/svelte';
 	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
 	import AppIcon from '$components/icons/AppIcon.svelte';
-	import { removeAgencyPrefix, stopSubtitle } from '$lib/utils';
+	import { stopSubtitle } from '$lib/utils';
+	import { getRouteTitle } from '$lib/routeUtils';
 
 	let { onStopClick = null, onRouteClick = null, class: className = '' } = $props();
 
@@ -33,8 +34,8 @@
 
 	function itemTitle(item) {
 		if (item.type === 'stop') return item.name;
-		// Mirrors SearchPane: routes without a shortName fall back to the id.
-		return `${$t('route')} ${removeAgencyPrefix(item.shortName || item.id)}`;
+		// Mirrors SearchPane: routes without a shortName fall back to the longName, then the id.
+		return getRouteTitle(item, $t('route'));
 	}
 
 	function itemSubtitle(item) {

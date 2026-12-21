@@ -826,6 +826,72 @@ describe('StopPane', () => {
 		});
 	});
 
+	test('keeps the widened window when the same stop is replaced by an equal object', async () => {
+		global.fetch.mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		});
+
+		const { rerender } = render(StopPane, { props: defaultProps });
+		await waitFor(() => {
+			expect(screen.getByText('Pine St & 3rd Ave')).toBeInTheDocument();
+		});
+
+		await userEvent.click(screen.getByText('Load more arrivals'));
+		await waitFor(() => {
+			expect(global.fetch).toHaveBeenCalledWith(
+				'/api/oba/arrivals-and-departures-for-stop/1_75403?minutesAfter=65',
+				expect.anything()
+			);
+		});
+		await waitFor(() => {
+			expect(screen.getByText('Load more arrivals')).toBeEnabled();
+		});
+		global.fetch.mockClear();
+
+		// Same stop id, new object: what a favorite hydrating in MapExperience does.
+		await rerender({ stop: { ...mockStopData } });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+
+		expect(global.fetch).not.toHaveBeenCalledWith(
+			'/api/oba/arrivals-and-departures-for-stop/1_75403?minutesAfter=35',
+			expect.anything()
+		);
+	});
+
+	test('auto-extends once routeIds arrive for the stop that is already open', async () => {
+		global.fetch.mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: async () => mockEmptyArrivalsAndDeparturesResponse
+		});
+
+		const stopWithoutRouteIds = { ...mockStopData, routeIds: undefined };
+		const { rerender } = render(StopPane, {
+			props: { ...defaultProps, stop: stopWithoutRouteIds }
+		});
+		await waitFor(() => {
+			expect(global.fetch).toHaveBeenCalledWith(
+				'/api/oba/arrivals-and-departures-for-stop/1_75403?minutesAfter=35',
+				expect.anything()
+			);
+		});
+		expect(global.fetch).not.toHaveBeenCalledWith(
+			'/api/oba/arrivals-and-departures-for-stop/1_75403?minutesAfter=95',
+			expect.anything()
+		);
+
+		await rerender({ stop: { ...mockStopData } });
+
+		await waitFor(() => {
+			expect(global.fetch).toHaveBeenCalledWith(
+				'/api/oba/arrivals-and-departures-for-stop/1_75403?minutesAfter=95',
+				expect.anything()
+			);
+		});
+	});
+
 	test('shows "No arrivals found" for truly empty stop after auto-extending', async () => {
 		global.fetch.mockResolvedValue({
 			ok: true,

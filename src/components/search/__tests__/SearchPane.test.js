@@ -467,6 +467,37 @@ describe('SearchPane', () => {
 		});
 	});
 
+	describe('Route result titles', () => {
+		test('shows the long name of a route that has no short name', async () => {
+			const user = userEvent.setup();
+			// A ferry from the Puget Sound server: no short name, only a long name.
+			global.fetch = vi.fn().mockResolvedValueOnce({
+				ok: true,
+				json: vi.fn().mockResolvedValue({
+					routes: [
+						{
+							id: '95_73',
+							shortName: '',
+							longName: 'Seattle - Bainbridge Island',
+							nullSafeShortName: '95_73',
+							description: '',
+							type: 4
+						}
+					],
+					query: 'Bainbridge'
+				})
+			});
+
+			render(SearchPane, { props: mockProps });
+
+			await user.type(screen.getByRole('textbox'), 'Bainbridge');
+			await user.click(screen.getByRole('button', { name: /search/i }));
+
+			expect(await screen.findByText('Seattle - Bainbridge Island')).toBeInTheDocument();
+			expect(screen.queryByText('route 73')).not.toBeInTheDocument();
+		});
+	});
+
 	describe('Empty search results', () => {
 		const searchFor = async (query, results) => {
 			const user = userEvent.setup();
@@ -528,6 +559,7 @@ describe('SearchPane', () => {
 						routes: [
 							{
 								id: 'route-44',
+								shortName: '44',
 								nullSafeShortName: '44',
 								description: 'University District Express',
 								type: 3
@@ -748,7 +780,13 @@ describe('SearchPane', () => {
 					json: () =>
 						Promise.resolve({
 							routes: [
-								{ id: 'route-44', nullSafeShortName: '44', description: 'Express', type: 3 }
+								{
+									id: 'route-44',
+									shortName: '44',
+									nullSafeShortName: '44',
+									description: 'Express',
+									type: 3
+								}
 							],
 							query: 'Route 44'
 						})

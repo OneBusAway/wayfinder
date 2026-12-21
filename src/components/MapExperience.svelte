@@ -1,6 +1,6 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
-	import { pushState, replaceState, afterNavigate } from '$app/navigation';
+	import { pushState, replaceState, afterNavigate, preloadData } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { get } from 'svelte/store';
 	import SearchPane from '$components/search/SearchPane.svelte';
@@ -181,7 +181,7 @@
 	 * Open a favorited stop from the map floating control.
 	 * @param {Object} favorite
 	 */
-	function handleFavoriteStopClick(favorite) {
+	async function handleFavoriteStopClick(favorite) {
 		if (!mapProvider) return;
 		// Seed the marker so the selection effect has something to highlight, then
 		// hand off. Framing is the effect's job — flying here too would fight it.
@@ -192,6 +192,24 @@
 			isInteractive: () => !selectedStopId || favorite.id === selectedStopId
 		});
 		handleStopMarkerSelect(favorite);
+
+		// A saved favorite only carries what was kept at star time: older ones have no
+		// routeIds, none have onDemandServiceIds, and the routes may have changed since.
+		// That leaves the sheet without its route list, route alerts, auto-extend or
+		// on-demand card. Always load the full stop the way a /map/stops/{id} link
+		// does, and swap it in if that stop is still the one open.
+		const path = mapStopPath(favorite.id);
+		try {
+			const result = await preloadData(path);
+			const stopData = result.type === 'loaded' ? result.data?.stopData : null;
+			if (stopData?.id === favorite.id && get(page).state?.stopData?.id === favorite.id) {
+				// FIXME: navigation path not built with resolve()
+				// eslint-disable-next-line svelte/no-navigation-without-resolve
+				replaceState(path, { stopData });
+			}
+		} catch (err) {
+			console.warn(`Could not load stop ${favorite.id} for a saved favorite:`, err);
+		}
 	}
 
 	/**
@@ -209,6 +227,7 @@
 					route: {
 						id: favorite.id,
 						shortName: favorite.shortName,
+						longName: favorite.longName,
 						nullSafeShortName: favorite.shortName ?? removeAgencyPrefix(favorite.id),
 						description: favorite.description,
 						type: favorite.routeType

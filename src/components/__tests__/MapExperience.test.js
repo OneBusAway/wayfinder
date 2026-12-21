@@ -108,7 +108,18 @@ vi.mock('$lib/vehicleUtils.js', () => ({ clearVehicleMarkersMap: vi.fn() }));
 vi.mock('$app/navigation', () => ({
 	pushState: vi.fn(),
 	replaceState: vi.fn(),
-	afterNavigate: vi.fn()
+	afterNavigate: vi.fn(),
+	preloadData: vi.fn()
+}));
+
+// Captures onStopClick so the favorites tests below can open a saved stop the way
+// the floating control does.
+let capturedFavoritesProps = null;
+vi.mock('$components/favorites/FavoritesFloatingControl.svelte', () => ({
+	default: function FavoritesFloatingControl(anchor, props) {
+		capturedFavoritesProps = props;
+		return {};
+	}
 }));
 
 // The global vitest-setup svelte-i18n mock omits isLoading, which MapExperience's
@@ -165,7 +176,7 @@ global.fetch = vi.fn(defaultFetchImpl);
 
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { pushState } from '$app/navigation';
+import { pushState, replaceState, preloadData } from '$app/navigation';
 import MapExperience from '$components/MapExperience.svelte';
 import { createReactiveStop } from './support/reactiveStop.svelte.js';
 import { clearVehicleMarkersMap } from '$lib/vehicleUtils.js';
@@ -949,4 +960,81 @@ test('keeps the map survey if a slow stop survey fetch settles after closing the
 	await tick();
 
 	expect(get(surveyStore)).toEqual(MAP_ONLY_SURVEY);
+});
+
+function emptyMapPage() {
+	return {
+		url: new URL('https://example.com/'),
+		params: {},
+		route: { id: '/(map)' },
+		state: {},
+		data: {}
+	};
+}
+
+// pushState is mocked, so mirror what SvelteKit does with the shallow route: the
+// page store now carries the pushed state.
+function followPushState() {
+	pushState.mockImplementationOnce((url, state) => {
+		setPage({ ...emptyMapPage(), url: new URL(`https://example.com${url}`), state });
+	});
+}
+
+test('a favorite saved without routeIds opens at once, then gets the full stop', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	await tick();
+	const fullStop = { ...STOP, routeIds: ['1_100479'] };
+	preloadData.mockResolvedValueOnce({ type: 'loaded', status: 200, data: { stopData: fullStop } });
+	followPushState();
+
+	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
+
+	expect(pushState).toHaveBeenCalledTimes(1);
+	expect(pushState.mock.calls[0][1].stopData).toEqual({ type: 'stop', ...STOP });
+	expect(preloadData).toHaveBeenCalledWith('/map/stops/1_75403');
+	expect(replaceState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: fullStop });
+});
+
+test('a favorite that already has routeIds is still refreshed with the full stop', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	await tick();
+	const fullStop = { ...STOP, routeIds: ['1_100479'], onDemandServiceIds: ['1_flex'] };
+	preloadData.mockResolvedValueOnce({ type: 'loaded', status: 200, data: { stopData: fullStop } });
+	followPushState();
+
+	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP, routeIds: ['1_100479'] });
+
+	expect(pushState).toHaveBeenCalledTimes(1);
+	expect(preloadData).toHaveBeenCalledWith('/map/stops/1_75403');
+	expect(replaceState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: fullStop });
+});
+
+test('a slow stop load does not replace a stop the rider has since switched to', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	await tick();
+	preloadData.mockImplementationOnce(async () => {
+		// The rider opened another stop while this one was loading.
+		setPage({ ...emptyMapPage(), state: { stopData: STOP_B } });
+		return { type: 'loaded', status: 200, data: { stopData: { ...STOP, routeIds: ['1_1'] } } };
+	});
+	followPushState();
+
+	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
+
+	expect(replaceState).not.toHaveBeenCalledWith('/map/stops/1_75403', expect.anything());
 });

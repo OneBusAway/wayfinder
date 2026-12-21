@@ -21,13 +21,52 @@ export function removeAgencyPrefix(idString) {
 }
 
 /**
- * Returns the displayed name for a route, falling back to id without agency prefix.
+ * Returns the displayed name for a route: its short name, then its long name
+ * (ferries often have only a long name), then its id without the agency prefix.
+ *
+ * @param {Object} [route]
+ * @returns {string}
+ *
+ * @example
+ * getRouteDisplayName({ shortName: '44', id: '1_100' }) // returns '44'
+ * getRouteDisplayName({ shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_73' }) // returns 'Seattle - Bainbridge Island'
+ * getRouteDisplayName({ id: '95_73' }) // returns '73'
+ */
+export function getRouteDisplayName(route) {
+	return (
+		route?.shortName?.trim() ||
+		route?.longName?.trim() ||
+		(route?.id ? removeAgencyPrefix(route.id) : '')
+	);
+}
+
+/**
+ * Returns the title for a route in a list, such as "Route 44". A long name is
+ * already a full title, so it is shown without the route label.
+ *
+ * @param {Object} route
+ * @param {string} routeLabel - Translated word for "route"
+ * @returns {string}
+ *
+ * @example
+ * getRouteTitle({ shortName: '44', id: '1_100' }, 'Route') // returns 'Route 44'
+ * getRouteTitle({ shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_73' }, 'Route') // returns 'Seattle - Bainbridge Island'
+ */
+export function getRouteTitle(route, routeLabel) {
+	const name = getRouteDisplayName(route);
+	const isLongName = !route?.shortName?.trim() && Boolean(route?.longName?.trim());
+	return isLongName ? name : `${routeLabel} ${name}`;
+}
+
+/**
+ * Returns the name used to sort a route: its short name, then its id without the
+ * agency prefix. The long name is left out because stop pages show the id instead.
  *
  * @param {Object} [route]
  * @returns {string}
  */
-export function getRouteDisplayName(route) {
-	return route?.shortName || (route?.id ? removeAgencyPrefix(route.id) : '');
+function getRouteSortName(route) {
+	return route?.shortName?.trim() || (route?.id ? removeAgencyPrefix(route.id) : '');
 }
 
 /**
@@ -46,7 +85,7 @@ export function getRouteDisplayName(route) {
  * extractNumericValue({ shortName: "B Line" }) // returns Number.MAX_SAFE_INTEGER -> no numeric value so placed at the end
  */
 export function extractNumericValue(route) {
-	const name = getRouteDisplayName(route);
+	const name = getRouteSortName(route);
 	if (!name) {
 		return Number.MAX_SAFE_INTEGER;
 	}
@@ -72,8 +111,8 @@ export function compareRoutes(a, b) {
 		return aNumeric - bNumeric;
 	}
 
-	const aName = getRouteDisplayName(a);
-	const bName = getRouteDisplayName(b);
+	const aName = getRouteSortName(a);
+	const bName = getRouteSortName(b);
 	return aName.localeCompare(bName);
 }
 
