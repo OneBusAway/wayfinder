@@ -54,6 +54,8 @@ let latestSurveyRequestId = 0;
 
 export async function loadSurveys(stop = null, userId = null) {
 	const requestId = ++latestSurveyRequestId;
+	// Don't show the previous context's survey while loading or after a failure.
+	surveyStore.set(null);
 
 	try {
 		const endpoint = userId
