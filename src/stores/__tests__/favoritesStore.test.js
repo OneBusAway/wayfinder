@@ -169,6 +169,13 @@ describe('favoritesStore', () => {
 		expect(value.map((f) => f.id)).toEqual(['1_emptyshort', '1_noshort']);
 	});
 
+	it('should keep the long name of a route', () => {
+		favorites.add(
+			makeRoute({ id: '95_73', shortName: '', longName: 'Seattle - Bainbridge Island' })
+		);
+		expect(getStoreValue(favorites)[0].longName).toBe('Seattle - Bainbridge Island');
+	});
+
 	it('should reject route entries without a usable id', () => {
 		favorites.add(makeRoute({ id: '' }));
 		favorites.add(makeRoute({ id: null }));

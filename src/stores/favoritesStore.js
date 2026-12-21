@@ -65,6 +65,7 @@ function normalizeFavorite(entry) {
 		type: 'route',
 		id: entry.id,
 		shortName: entry.shortName ?? null,
+		longName: entry.longName ?? null,
 		description: entry.description ?? null,
 		routeType: entry.routeType ?? null,
 		savedAt

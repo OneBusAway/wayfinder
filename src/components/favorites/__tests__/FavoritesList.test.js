@@ -109,6 +109,34 @@ describe('FavoritesList', () => {
 		expect(screen.getByText('Clear All')).toBeInTheDocument();
 	});
 
+	it('shows the long name of a route that has no short name', () => {
+		mockStoreValue.current = [
+			{
+				schemaVersion: 1,
+				type: 'route',
+				id: '95_73',
+				shortName: '',
+				longName: 'Seattle - Bainbridge Island',
+				description: '',
+				routeType: 4,
+				savedAt: 1
+			}
+		];
+
+		render(FavoritesList);
+
+		expect(screen.getByText('Seattle - Bainbridge Island')).toBeInTheDocument();
+		expect(screen.queryByText('Route 73')).toBeNull();
+	});
+
+	it('shows the id of a route saved without any name', () => {
+		mockStoreValue.current = [{ type: 'route', id: '95_73', shortName: null, savedAt: 1 }];
+
+		render(FavoritesList);
+
+		expect(screen.getByText('Route 73')).toBeInTheDocument();
+	});
+
 	it('keeps the item button and delete button as siblings', () => {
 		mockStoreValue.current = sampleFavorites;
 
