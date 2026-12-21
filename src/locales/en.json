@@ -129,6 +129,7 @@
 	"search": {
 		"placeholder": "Search for stops, routes, and places",
 		"results_for": "Search results for",
+		"no_results_for": "No results found for",
 		"clear_results": "Clear results",
 		"search": "Search",
 		"click_here": "Click here",

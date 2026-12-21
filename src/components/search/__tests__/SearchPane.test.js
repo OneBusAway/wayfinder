@@ -86,6 +86,7 @@ vi.mock('svelte-i18n', () => {
 		'search.clear_results': 'Clear Results',
 		'search.clear': 'Clear',
 		'search.results_for': 'Results for',
+		'search.no_results_for': 'No results found for',
 		'tabs.stops-and-stations': 'Stops & Stations',
 		'tabs.plan_trip': 'Plan Trip'
 	};
@@ -463,6 +464,53 @@ describe('SearchPane', () => {
 			expect(screen.getByText('Stop 1')).toBeInTheDocument();
 			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
 			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('Empty search results', () => {
+		const searchFor = async (query, results) => {
+			const user = userEvent.setup();
+			global.fetch = vi.fn().mockResolvedValueOnce({
+				ok: true,
+				json: vi
+					.fn()
+					.mockResolvedValue({ routes: [], stops: [], location: null, query, ...results })
+			});
+
+			render(SearchPane, { props: mockProps });
+
+			await user.type(screen.getByRole('textbox'), query);
+			await user.click(screen.getByRole('button', { name: /search/i }));
+			return screen.findByRole('status');
+		};
+
+		test('tells the rider when nothing matches the search', async () => {
+			const status = await searchFor('zzzzqqq');
+
+			expect(status).toHaveTextContent('No results found for "zzzzqqq".');
+		});
+
+		test.each([
+			['a route', { routes: [{ id: '1_44', nullSafeShortName: '44', description: '', type: 3 }] }],
+			['a stop', { stops: [{ id: '1_75403', name: 'Pine St', code: '75403', direction: 'N' }] }],
+			[
+				'a location',
+				{ location: { formatted_address: 'Pine St, Seattle', name: 'Pine St', types: [] } }
+			]
+		])('shows the results line when the search finds %s', async (_, results) => {
+			const status = await searchFor('Pine', results);
+
+			expect(status).toHaveTextContent('Results for "Pine".');
+			expect(status).not.toHaveTextContent('No results found');
+		});
+
+		test('removes the message when the results are cleared', async () => {
+			const user = userEvent.setup();
+			await searchFor('zzzzqqq');
+
+			await user.click(screen.getByRole('button', { name: 'Clear Results' }));
+
+			expect(screen.queryByText(/No results found/)).not.toBeInTheDocument();
 		});
 	});
 
