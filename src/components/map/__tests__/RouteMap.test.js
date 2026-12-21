@@ -169,4 +169,41 @@ describe('RouteMap', () => {
 		).toBe(expected);
 		unmount();
 	});
+
+	test('URL-encodes tripId and shapeId with reserved path characters', async () => {
+		const tripId = '1_trip#A/B';
+		const shapeId = '1_shape#A/B';
+		global.fetch = vi.fn(async (url) => {
+			if (url.includes('/trip-details/')) {
+				return {
+					ok: true,
+					json: async () => ({
+						data: {
+							entry: { schedule: { stopTimes: [] } },
+							references: {
+								trips: [{ id: tripId, shapeId, routeId: 'route_1' }],
+								routes: [{ id: 'route_1', color: '003366' }]
+							}
+						}
+					})
+				};
+			}
+			if (url.includes('/shape/')) {
+				return {
+					ok: true,
+					json: async () => ({ data: { entry: { points: '' } } })
+				};
+			}
+			throw new Error(`Unexpected fetch: ${url}`);
+		});
+
+		const mapProvider = makeProvider();
+		const { unmount } = render(RouteMap, { props: { mapProvider, tripId } });
+
+		await vi.waitFor(() => {
+			expect(global.fetch).toHaveBeenCalledWith('/api/oba/trip-details/1_trip%23A%2FB');
+			expect(global.fetch).toHaveBeenCalledWith('/api/oba/shape/1_shape%23A%2FB');
+		});
+		unmount();
+	});
 });

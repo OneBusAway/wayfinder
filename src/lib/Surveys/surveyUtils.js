@@ -210,14 +210,17 @@ export async function updateSurveyResponse(surveyPublicIdentifier, surveyRespons
 			// holes that would serialize as null.
 			responses: JSON.stringify(surveyResponse.responses.filter(Boolean))
 		};
-		const response = await fetch(`/api/oba/surveys/update-survey/${surveyPublicIdentifier}`, {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Accept: 'application/json'
-			},
-			body: JSON.stringify(payload)
-		});
+		const response = await fetch(
+			`/api/oba/surveys/update-survey/${encodeURIComponent(surveyPublicIdentifier)}`,
+			{
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+					Accept: 'application/json'
+				},
+				body: JSON.stringify(payload)
+			}
+		);
 		if (!response.ok) {
 			throw new Error('Failed to update survey response');
 		}

@@ -1518,4 +1518,25 @@ describe('StopPane', () => {
 			expect.any(Object)
 		);
 	});
+
+	test('URL-encodes stop.id with reserved path characters', async () => {
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		});
+
+		render(StopPane, {
+			props: {
+				stop: { ...mockStopData, id: '1_stop#A/B' }
+			}
+		});
+
+		await waitFor(() => {
+			expect(global.fetch).toHaveBeenCalledWith(
+				expect.stringMatching(/^\/api\/oba\/arrivals-and-departures-for-stop\/1_stop%23A%2FB\?/),
+				expect.any(Object)
+			);
+		});
+	});
 });

@@ -101,7 +101,7 @@
 			mapProvider.clearAllPolylines();
 			mapProvider.removeStopMarkers();
 
-			const tripResponse = await fetch(`/api/oba/trip-details/${tripId}`);
+			const tripResponse = await fetch(`/api/oba/trip-details/${encodeURIComponent(tripId)}`);
 			if (!tripResponse.ok) {
 				throw new Error(`Trip details request failed: ${tripResponse.status}`);
 			}
@@ -121,7 +121,7 @@
 				// Scoped to its own try so a shape failure still leaves the stops and
 				// vehicles below to render — the trip is usable without the line.
 				try {
-					const shapeResponse = await fetch(`/api/oba/shape/${shapeId}`);
+					const shapeResponse = await fetch(`/api/oba/shape/${encodeURIComponent(shapeId)}`);
 					if (!shapeResponse.ok) {
 						throw new Error(`Shape request failed: ${shapeResponse.status}`);
 					}

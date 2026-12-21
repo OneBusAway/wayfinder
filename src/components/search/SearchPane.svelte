@@ -204,7 +204,7 @@
 		clearVehicleMarkersMap();
 		clearResults();
 		try {
-			const response = await fetch(`/api/oba/stops-for-route/${route.id}`, {
+			const response = await fetch(`/api/oba/stops-for-route/${encodeURIComponent(route.id)}`, {
 				signal: abortController.signal
 			});
 			if (loadToken !== routeLoadToken) return;

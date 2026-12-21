@@ -782,3 +782,18 @@ describe('loadSurveys stale request handling', () => {
 		expect(get(surveyStore)).toBeNull();
 	});
 });
+
+describe('updateSurveyResponse', () => {
+	it('URL-encodes surveyPublicIdentifier with reserved path characters', async () => {
+		const fetchMock = vi
+			.spyOn(globalThis, 'fetch')
+			.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+
+		await updateSurveyResponse('survey#1/a', { responses: ['yes'] });
+
+		expect(fetchMock).toHaveBeenCalledWith(
+			'/api/oba/surveys/update-survey/survey%231%2Fa',
+			expect.objectContaining({ method: 'POST' })
+		);
+	});
+});

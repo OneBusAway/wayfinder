@@ -80,9 +80,12 @@
 					...(selectedVehicleId ? { vehicleId: selectedVehicleId } : {})
 				}).toString();
 
-				const response = await fetch(`/api/oba/trip-details/${selectedTripId}?${query}`, {
-					signal: controller.signal
-				});
+				const response = await fetch(
+					`/api/oba/trip-details/${encodeURIComponent(selectedTripId)}?${query}`,
+					{
+						signal: controller.signal
+					}
+				);
 
 				if (!response.ok) {
 					throw new Error('Unable to fetch trip details');

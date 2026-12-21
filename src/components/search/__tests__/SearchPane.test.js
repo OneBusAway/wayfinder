@@ -869,5 +869,49 @@ describe('SearchPane', () => {
 			expect(mockMapProvider.addStopRouteMarker).not.toHaveBeenCalled();
 			expect(mockProps.handleRouteSelected).not.toHaveBeenCalled();
 		});
+
+		test('URL-encodes route.id with reserved path characters when loading stops-for-route', async () => {
+			const user = userEvent.setup();
+			const routeId = '1_route#A/B';
+			const fetchMock = vi
+				.fn()
+				.mockResolvedValueOnce({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							routes: [
+								{
+									id: routeId,
+									shortName: '44',
+									nullSafeShortName: '44',
+									description: 'Express',
+									type: 3
+								}
+							],
+							query: 'Route 44'
+						})
+				})
+				.mockResolvedValueOnce({
+					ok: true,
+					json: () =>
+						Promise.resolve({
+							data: {
+								entry: { polylines: [], stopGroupings: [] },
+								references: { stops: [], routes: [{ id: routeId }] }
+							}
+						})
+				});
+
+			global.fetch = fetchMock;
+			render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'Route 44');
+			await user.click(screen.getByRole('button', { name: /search/i }));
+			await user.click(await screen.findByRole('button', { name: /route 44/i }));
+
+			expect(fetchMock).toHaveBeenCalledWith(
+				'/api/oba/stops-for-route/1_route%23A%2FB',
+				expect.any(Object)
+			);
+		});
 	});
 });

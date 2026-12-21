@@ -1030,3 +1030,21 @@ describe('fetchAndUpdateVehicles (wrapper)', () => {
 		expect(() => clearInterval(result)).not.toThrow();
 	});
 });
+
+describe('fetchVehicles URL encoding', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('URL-encodes routeId with reserved path characters', async () => {
+		const fetchMock = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => tripsResponse('1_route#A/B', [])
+		});
+		vi.stubGlobal('fetch', fetchMock);
+
+		await fetchVehicles('1_route#A/B');
+
+		expect(fetchMock).toHaveBeenCalledWith('/api/oba/trips-for-route/1_route%23A%2FB');
+	});
+});

@@ -687,6 +687,27 @@ describe('TripDetailsPane', () => {
 		);
 		expect(screen.queryByText('Wrong service date schedule')).not.toBeInTheDocument();
 	});
+	test('URL-encodes tripId with reserved path characters', async () => {
+		const tripId = '1_trip#A/B';
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => mockTripResponse({ tripId })
+		});
+
+		render(TripDetailsPane, {
+			props: {
+				tripId,
+				stop
+			}
+		});
+
+		await waitFor(() => {
+			expect(global.fetch).toHaveBeenCalledWith(
+				expect.stringMatching(/^\/api\/oba\/trip-details\/1_trip%23A%2FB\?/),
+				expect.any(Object)
+			);
+		});
+	});
 });
 
 function mockProgressTripResponse(

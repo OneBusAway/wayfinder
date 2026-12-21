@@ -229,7 +229,7 @@
 
 			while (true) {
 				const response = await fetch(
-					`/api/oba/arrivals-and-departures-for-stop/${stopID}?minutesAfter=${currentMinutes}`,
+					`/api/oba/arrivals-and-departures-for-stop/${encodeURIComponent(stopID)}?minutesAfter=${currentMinutes}`,
 					{
 						signal: controller.signal
 					}

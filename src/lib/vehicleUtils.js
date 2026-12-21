@@ -40,7 +40,7 @@ const vehicleMarkersMap = new Map();
  * vehicles" and delete every marker the route owns.
  */
 export async function fetchVehicles(routeId) {
-	const response = await fetch(`/api/oba/trips-for-route/${routeId}`);
+	const response = await fetch(`/api/oba/trips-for-route/${encodeURIComponent(routeId)}`);
 	if (!response.ok) {
 		console.warn('fetchVehicles: request failed', routeId, response.status);
 		return null;
