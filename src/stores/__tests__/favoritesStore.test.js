@@ -71,6 +71,21 @@ describe('favoritesStore', () => {
 		expect(localStorage.setItem).toHaveBeenCalledWith('wayfinder_favorites', expect.any(String));
 	});
 
+	it("should keep a stop's routeIds so the stop sheet can list its routes", () => {
+		favorites.add(makeStop({ routeIds: ['1_100479', '1_100224'] }));
+
+		const value = getStoreValue(favorites);
+		expect(value[0].routeIds).toEqual(['1_100479', '1_100224']);
+		const persisted = JSON.parse(localStorage.setItem.mock.calls.at(-1)[1]);
+		expect(persisted[0].routeIds).toEqual(['1_100479', '1_100224']);
+	});
+
+	it('should store null routeIds for a stop saved without them', () => {
+		favorites.add(makeStop());
+
+		expect(getStoreValue(favorites)[0].routeIds).toBeNull();
+	});
+
 	it('should add a route favorite keyed by full OBA id', () => {
 		favorites.add(makeRoute());
 

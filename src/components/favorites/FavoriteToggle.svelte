@@ -11,6 +11,7 @@
 	@prop {string|null} [direction]
 	@prop {number} [lat] - Required for type=stop
 	@prop {number} [lon] - Required for type=stop
+	@prop {string[]|null} [routeIds] - Routes serving the stop (type=stop)
 	@prop {string} [shortName] - Required for type=route
 	@prop {string|null} [longName]
 	@prop {string|null} [description]
@@ -31,6 +32,7 @@
 		direction = null,
 		lat = null,
 		lon = null,
+		routeIds = null,
 		shortName = null,
 		longName = null,
 		description = null,
@@ -56,6 +58,7 @@
 			direction,
 			lat,
 			lon,
+			routeIds,
 			shortName,
 			longName,
 			description,

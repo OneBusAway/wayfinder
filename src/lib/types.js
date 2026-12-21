@@ -189,6 +189,7 @@
  * @property {number} lat
  * @property {number} lon
  * @property {string} name
+ * @property {string[] | null} routeIds - Routes serving the stop; null for stops saved before they were kept
  * @property {number} savedAt - Epoch milliseconds
  * @property {number} schemaVersion
  * @property {'stop'} type

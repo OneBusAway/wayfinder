@@ -369,8 +369,13 @@
 		analytics.reportArrivalClicked('Loaded more arrivals');
 	}
 
+	// Derived so the effects below re-run when the id changes, not when the same
+	// stop comes back as a new object (e.g. a favorite hydrated with its routeIds).
+	let currentStopID = $derived(stop?.id);
+	let hasRouteIds = $derived((stop?.routeIds?.length ?? 0) > 0);
+
 	$effect(() => {
-		const stopID = stop?.id;
+		const stopID = currentStopID;
 		if (!stopID) return;
 
 		// Only re-run when the stop changes; reset the window for the new stop.
@@ -396,6 +401,24 @@
 			heroAnswer = '';
 			surveyModalOpen = false;
 			surveyPublicIdentifier = null;
+		});
+	});
+
+	// routeIds can show up after the stop is already open (a favorite saved before
+	// they were kept gets loaded in the background). If that leaves us with an empty
+	// window, start auto-extending now, keeping whatever window the rider already has.
+	let previousRouteState = untrack(() => ({ stopID: currentStopID, hasRouteIds }));
+	$effect(() => {
+		const stopID = currentStopID;
+		const nowHasRouteIds = hasRouteIds;
+		untrack(() => {
+			const gainedRouteIds =
+				previousRouteState.stopID === stopID && !previousRouteState.hasRouteIds && nowHasRouteIds;
+			previousRouteState = { stopID, hasRouteIds: nowHasRouteIds };
+			if (!gainedRouteIds || !stopID) return;
+			const hasArrivals = (arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0;
+			if (noMoreArrivals || hasArrivals) return;
+			resetDataFetchInterval(stopID, { allowAutoExtend: true, preserveWindow: true });
 		});
 	});
 
