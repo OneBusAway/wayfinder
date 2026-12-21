@@ -868,7 +868,9 @@ describe('StopPane', () => {
 		});
 
 		const { routeIds: _routeIds, ...stopWithoutRouteIds } = mockStopData;
-		const { rerender } = render(StopPane, { props: { ...defaultProps, stop: stopWithoutRouteIds } });
+		const { rerender } = render(StopPane, {
+			props: { ...defaultProps, stop: stopWithoutRouteIds }
+		});
 		await waitFor(() => {
 			expect(global.fetch).toHaveBeenCalledWith(
 				'/api/oba/arrivals-and-departures-for-stop/1_75403?minutesAfter=35',
