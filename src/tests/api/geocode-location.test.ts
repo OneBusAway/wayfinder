@@ -19,12 +19,12 @@ vi.mock('$env/static/private', () => ({
 }));
 
 vi.mock('$lib/geocoder', () => ({
-	googleGeocode: (...args) => mockGoogleGeocode(...args),
-	bingGeocode: (...args) => mockBingGeocode(...args)
+	googleGeocode: (...args: unknown[]) => mockGoogleGeocode(...args),
+	bingGeocode: (...args: unknown[]) => mockBingGeocode(...args)
 }));
 
 vi.mock('$lib/serverCache.js', () => ({
-	getBoundsCache: (...args) => mockGetBoundsCache(...args)
+	getBoundsCache: (...args: unknown[]) => mockGetBoundsCache(...args)
 }));
 
 const { GET } = await import('../../routes/api/oba/geocode-location/+server.js');
@@ -39,7 +39,9 @@ describe('geocode-location endpoint', () => {
 		mockState.provider = '';
 
 		await expect(
-			GET({ url: new URL('http://localhost/api/oba/geocode-location?query=Seattle') })
+			GET({
+				url: new URL('http://localhost/api/oba/geocode-location?query=Seattle')
+			} as Parameters<typeof GET>[0])
 		).rejects.toMatchObject({
 			status: 500,
 			body: {
@@ -58,7 +60,7 @@ describe('geocode-location endpoint', () => {
 
 		const response = await GET({
 			url: new URL('http://localhost/api/oba/geocode-location?query=Seattle')
-		});
+		} as Parameters<typeof GET>[0]);
 
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ location: { name: 'Seattle' } });
