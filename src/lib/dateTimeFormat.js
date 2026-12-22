@@ -270,6 +270,9 @@ export function parseTimeInput(timeString) {
 	// Try to parse as already-converted format
 	const matchAlreadyConverted = timeString.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
 	if (matchAlreadyConverted) {
+		const hour = Number(matchAlreadyConverted[1]);
+		const minute = Number(matchAlreadyConverted[2]);
+		if (hour < 1 || hour > 12 || minute > 59) return null;
 		return timeString;
 	}
 

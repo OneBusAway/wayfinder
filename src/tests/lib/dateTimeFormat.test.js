@@ -228,6 +228,19 @@ describe('parseTimeInput', () => {
 		expect(parseTimeInput('9:15 AM')).toBe('9:15 AM');
 	});
 
+	it('returns valid 12-hour boundaries unchanged', () => {
+		expect(parseTimeInput('12:00 AM')).toBe('12:00 AM');
+		expect(parseTimeInput('12:59 PM')).toBe('12:59 PM');
+		expect(parseTimeInput('1:00 PM')).toBe('1:00 PM');
+	});
+
+	it.each(['0:00 AM', '13:00 PM', '99:99 PM', '12:60 AM', '00:30 PM'])(
+		'returns null for out-of-range AM/PM input %s',
+		(input) => {
+			expect(parseTimeInput(input)).toBeNull();
+		}
+	);
+
 	// Invalid inputs
 	it.each([...INVALID_INPUTS, '24:00', '25:00', '12:60', '-01:00', '12:-05', '12:00:00', 'ab:cd'])(
 		'returns null when the input is %s',
