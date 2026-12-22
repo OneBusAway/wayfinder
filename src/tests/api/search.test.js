@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockRoutesForLocation = vi.fn();
 const mockStopsForLocation = vi.fn();
+const mockSearchForStop = vi.fn();
 const mockGetBoundsCache = vi.fn();
 
 const mockEnv = vi.hoisted(() => ({
@@ -30,7 +31,8 @@ vi.mock('$env/static/private', () => ({
 vi.mock('$lib/obaSdk.js', () => ({
 	default: {
 		routesForLocation: { list: (...args) => mockRoutesForLocation(...args) },
-		stopsForLocation: { list: (...args) => mockStopsForLocation(...args) }
+		stopsForLocation: { list: (...args) => mockStopsForLocation(...args) },
+		searchForStop: { list: (...args) => mockSearchForStop(...args) }
 	}
 }));
 
@@ -48,6 +50,9 @@ const { GET } = await import('../../routes/api/oba/search/+server.js');
 describe('search endpoint', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockRoutesForLocation.mockResolvedValue({ data: { list: [] } });
+		mockStopsForLocation.mockResolvedValue({ data: { list: [] } });
+		mockSearchForStop.mockResolvedValue({ data: { list: [] } });
 		mockEnv.PRIVATE_OBA_AGENCY_FILTER = '';
 		mockGetBoundsCache.mockReturnValue(null);
 	});
@@ -76,6 +81,71 @@ describe('search endpoint', () => {
 
 		expect(mockRoutesForLocation).not.toHaveBeenCalled();
 		expect(mockStopsForLocation).not.toHaveBeenCalled();
+		expect(mockSearchForStop).not.toHaveBeenCalled();
+	});
+
+	it('finds stops by name', async () => {
+		mockSearchForStop.mockResolvedValue({
+			data: { list: [{ id: '1_1', name: 'Westlake Station', routeIds: [] }] }
+		});
+
+		const json = await (await makeRequest('Westlake')).json();
+
+		expect(mockSearchForStop).toHaveBeenCalledWith({ input: 'Westlake' });
+		expect(json.stops.map((stop) => stop.id)).toEqual(['1_1']);
+	});
+
+	it('lists code matches first and a stop that matches both ways once', async () => {
+		mockStopsForLocation.mockResolvedValue({
+			data: { list: [{ id: 'code', routeIds: [] }] }
+		});
+		mockSearchForStop.mockResolvedValue({
+			data: {
+				list: [
+					{ id: 'name', routeIds: [] },
+					{ id: 'code', routeIds: [] }
+				]
+			}
+		});
+
+		const json = await (await makeRequest('Main')).json();
+
+		expect(json.stops.map((stop) => stop.id)).toEqual(['code', 'name']);
+	});
+
+	it('applies the agency filter to stops found by name', async () => {
+		mockEnv.PRIVATE_OBA_AGENCY_FILTER = '19';
+		mockSearchForStop.mockResolvedValue({
+			data: {
+				list: [
+					{ id: 's1', routeIds: ['19_100'] },
+					{ id: 's2', routeIds: ['29_200'] }
+				]
+			}
+		});
+
+		const json = await (await makeRequest('Main')).json();
+
+		expect(json.stops.map((stop) => stop.id)).toEqual(['s1']);
+	});
+
+	// The Java server answers 404 when no stop name matches.
+	it('keeps the other results when the name search answers 404', async () => {
+		mockStopsForLocation.mockResolvedValue({
+			data: { list: [{ id: 'code', routeIds: [] }] }
+		});
+		mockSearchForStop.mockRejectedValue(Object.assign(new Error('not found'), { status: 404 }));
+
+		const response = await makeRequest('75403');
+
+		expect(response.status).toBe(200);
+		expect((await response.json()).stops.map((stop) => stop.id)).toEqual(['code']);
+	});
+
+	it('fails the search when the name search fails for another reason', async () => {
+		mockSearchForStop.mockRejectedValue(Object.assign(new Error('bad gateway'), { status: 502 }));
+
+		expect((await makeRequest('Westlake')).status).toBe(500);
 	});
 
 	it('returns filtered routes when agency filter is set', async () => {

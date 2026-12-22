@@ -24,13 +24,32 @@ async function routeSearch(query) {
 	return oba.routesForLocation.list(params);
 }
 
-async function stopSearch(query) {
+// stops-for-location matches the query against stop codes only.
+async function stopCodeSearch(query) {
 	const params = {
 		lat: centerLat,
 		lon: centerLng,
 		query
 	};
 	return oba.stopsForLocation.list(params);
+}
+
+async function stopNameSearch(query) {
+	try {
+		return await oba.searchForStop.list({ input: query });
+	} catch (error) {
+		// The Java server answers 404 when no stop name matches.
+		if (error?.status === 404) return null;
+		throw error;
+	}
+}
+
+function mergeStops(codeMatches, nameMatches) {
+	const stops = new Map();
+	for (const stop of [...(codeMatches ?? []), ...(nameMatches ?? [])]) {
+		if (!stops.has(stop.id)) stops.set(stop.id, stop);
+	}
+	return [...stops.values()];
 }
 
 async function locationSearch(query, bounds) {
@@ -59,15 +78,19 @@ export async function GET({ url }) {
 	try {
 		const bounds = getBoundsCache();
 
-		const [routeResponse, stopResponse, locationResponse] = await Promise.all([
+		const [routeResponse, codeResponse, nameResponse, locationResponse] = await Promise.all([
 			routeSearch(searchInput),
-			stopSearch(searchInput),
+			stopCodeSearch(searchInput),
+			stopNameSearch(searchInput),
 			locationSearch(searchInput, bounds)
 		]);
 
 		const agencyFilter = getAgencyFilter();
 		const routes = filterRoutes(routeResponse?.data?.list, agencyFilter);
-		const stops = filterStops(stopResponse?.data?.list, agencyFilter);
+		const stops = filterStops(
+			mergeStops(codeResponse?.data?.list, nameResponse?.data?.list),
+			agencyFilter
+		);
 
 		return new Response(
 			JSON.stringify({
