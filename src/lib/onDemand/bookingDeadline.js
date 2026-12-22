@@ -23,7 +23,10 @@ export function parseGtfsTime(value) {
 	if (typeof value !== 'string') return null;
 	const match = /^(\d{1,3}):(\d{2}):(\d{2})$/.exec(value.trim());
 	if (!match) return null;
-	return Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+	const minutes = Number(match[2]);
+	const seconds = Number(match[3]);
+	if (minutes > 59 || seconds > 59) return null;
+	return Number(match[1]) * 3600 + minutes * 60 + seconds;
 }
 
 function parsePlainDate(value) {

@@ -39,6 +39,12 @@ describe('parseGtfsTime', () => {
 		expect(parseGtfsTime(null)).toBeNull();
 		expect(parseGtfsTime('noon')).toBeNull();
 	});
+
+	it('rejects out-of-range minutes and seconds', () => {
+		expect(parseGtfsTime('07:99:00')).toBeNull();
+		expect(parseGtfsTime('12:00:99')).toBeNull();
+		expect(parseGtfsTime('24:60:00')).toBeNull();
+	});
 });
 
 describe('countBack', () => {
