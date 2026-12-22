@@ -117,9 +117,7 @@ describe('hoursRows', () => {
 				]
 			},
 			{
-				calendars: [
-					cal('future', ['mon', 'tue', 'wed', 'thu', 'fri'], '2026-12-31', '2026-06-01')
-				]
+				calendars: [cal('future', ['mon', 'tue', 'wed', 'thu', 'fri'], '2026-12-31', '2026-06-01')]
 			}
 		);
 		expect(rowsOf(service)).toEqual([{ kind: 'noService', days: 'Mon–Sun' }]);
