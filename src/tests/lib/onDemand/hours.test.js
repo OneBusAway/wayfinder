@@ -13,10 +13,10 @@ const rowsOf = (service) =>
 			' '
 		)
 	);
-const cal = (id, days, endDate = '2026-12-31') => ({
+const cal = (id, days, endDate = '2026-12-31', startDate = '2026-01-01') => ({
 	id,
 	days,
-	startDate: '2026-01-01',
+	startDate,
 	endDate,
 	exceptedDates: []
 });
@@ -73,7 +73,7 @@ describe('hoursRows', () => {
 		]);
 	});
 
-	it('ignores calendars that ended before today when finding no-service days', () => {
+	it('ignores calendars that ended before today in both hours and no-service rows', () => {
 		const service = parsedService(
 			{
 				rules: [
@@ -92,6 +92,36 @@ describe('hoursRows', () => {
 				]
 			}
 		);
-		expect(rowsOf(service).at(-1)).toEqual({ kind: 'noService', days: 'Sun' });
+		expect(rowsOf(service)).toEqual([
+			{
+				kind: 'hours',
+				days: 'Mon–Sat',
+				start: '7:00 AM',
+				end: '6:00 PM',
+				startNextDay: false,
+				endNextDay: false
+			},
+			{ kind: 'noService', days: 'Sun' }
+		]);
+	});
+
+	it('ignores calendars that start after today', () => {
+		const service = parsedService(
+			{
+				rules: [
+					ruleJson({
+						startPickupTime: '09:00:00',
+						endPickupTime: '12:00:00',
+						calendarIds: ['future']
+					})
+				]
+			},
+			{
+				calendars: [
+					cal('future', ['mon', 'tue', 'wed', 'thu', 'fri'], '2026-12-31', '2026-06-01')
+				]
+			}
+		);
+		expect(rowsOf(service)).toEqual([{ kind: 'noService', days: 'Mon–Sun' }]);
 	});
 });

@@ -22,9 +22,10 @@ function formatterFor(cache, locale, options) {
  * @param {{ locale: string, today: Temporal.PlainDate }} options
  */
 export function hoursRows(service, { locale, today }) {
+	const isCurrentCalendar = (calendar) => isCurrent(calendar, today);
 	const groups = new Map();
 	for (const rule of service.rules) {
-		const days = ruleWeekdays(service, rule, () => true);
+		const days = ruleWeekdays(service, rule, isCurrentCalendar);
 		if (!days.size) continue;
 		const start = parseGtfsTime(rule.startPickupTime);
 		const end = parseGtfsTime(rule.endPickupTime);
@@ -45,9 +46,7 @@ export function hoursRows(service, { locale, today }) {
 		.map((group) => toRow(group, locale));
 
 	const covered = new Set(
-		service.rules.flatMap((rule) => [
-			...ruleWeekdays(service, rule, (calendar) => isCurrent(calendar, today))
-		])
+		service.rules.flatMap((rule) => [...ruleWeekdays(service, rule, isCurrentCalendar)])
 	);
 	const missing = WEEKDAYS.filter((day) => !covered.has(day));
 	if (missing.length) rows.push({ kind: 'noService', days: formatDayRanges(missing, locale) });
@@ -65,7 +64,11 @@ function ruleWeekdays(service, rule, includeCalendar) {
 }
 
 function isCurrent(calendar, today) {
-	return calendar.endDate == null || calendar.endDate >= today.toString();
+	const date = today.toString();
+	return (
+		(calendar.startDate == null || calendar.startDate <= date) &&
+		(calendar.endDate == null || calendar.endDate >= date)
+	);
 }
 
 function firstDayIndex(days) {
