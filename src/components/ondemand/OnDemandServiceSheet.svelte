@@ -104,10 +104,10 @@
 	let contact = $derived(service ? contactBookingRule(service) : null);
 	let where = $derived(service ? whereSummary(service) : null);
 	let hours = $derived(
-		service
+		service && availability?.today
 			? hoursRows(service, {
 					locale: $locale ?? 'en',
-					today: availability?.today ?? Temporal.Now.plainDateISO()
+					today: availability.today
 				})
 			: []
 	);

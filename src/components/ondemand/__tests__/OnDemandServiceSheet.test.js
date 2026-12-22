@@ -177,6 +177,14 @@ describe('OnDemandServiceSheet', () => {
 		expect(screen.queryByRole('link', { name: 'ondemand.more_information' })).toBeNull();
 	});
 
+	it('hides hours when the agency timezone is invalid instead of using the device date', async () => {
+		setup(entry({}, { agencies: [{ id: '5088', name: 'DASH', timezone: 'Not/A_Zone' }] }));
+		await flush();
+		expect(screen.getByText('DASH On Demand')).toBeInTheDocument();
+		expect(screen.queryByText('ondemand.when')).toBeNull();
+		expect(screen.queryByText('ondemand.no_service')).toBeNull();
+	});
+
 	it('gives the muted row and the links dark-mode colours', async () => {
 		setup(entry({}, { bookingRules: [bookingRuleJson({ infoUrl: 'https://dashbus.com/info' })] }));
 		await flush();
