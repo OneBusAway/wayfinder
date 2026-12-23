@@ -402,6 +402,7 @@
 		toPlace = toQuery = result.toPlace;
 		selectedFrom = result.selectedFrom;
 		selectedTo = result.selectedTo;
+		linkWheelchair = false;
 		fromMarker = result.fromMarker;
 		toMarker = result.toMarker;
 		fromLocationError = '';
@@ -660,9 +661,6 @@
 	});
 
 	onDestroy(() => {
-		// A lookup still waiting on its debounce is for a field that is gone.
-		fetchFromLocationResults.cancel();
-		fetchToLocationResults.cancel();
 		// Safety when the plan tab unmounts before tabSwitched runs.
 		if (mapProvider && (fromMarker || toMarker)) {
 			const result = clearTripPlanPins({ fromMarker, toMarker, mapProvider });

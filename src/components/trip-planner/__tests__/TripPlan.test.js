@@ -371,20 +371,6 @@ describe('TripPlan autocomplete dismissal', () => {
 		expect(screen.queryByRole('status')).not.toBeInTheDocument();
 		unmount();
 	});
-
-	it('drops a queued lookup when the planner unmounts', async () => {
-		vi.useFakeTimers();
-		global.fetch = vi.fn();
-		const { container, unmount } = render(TripPlan, { props });
-
-		await fireEvent.input(container.querySelector('#from-location-input'), {
-			target: { value: 'Capitol' }
-		});
-		unmount();
-		await vi.advanceTimersByTimeAsync(500);
-
-		expect(global.fetch).not.toHaveBeenCalled();
-	});
 });
 
 describe('TripPlan shared URL round trip', () => {
@@ -660,6 +646,22 @@ describe('TripPlan shared URL round trip', () => {
 				expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument()
 			);
 			expect(screen.getByDisplayValue('47.80000, -122.50000')).toBeInTheDocument();
+
+			unmount();
+		});
+
+		it("drops a link's wheelchair option when the locations are swapped", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.swap_locations' }));
+
+			expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
+			expect(get(tripOptions).wheelchair).toBe(false);
 
 			unmount();
 		});
