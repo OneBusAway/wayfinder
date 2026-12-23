@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { browser } from '$app/environment';
 import { replaceState } from '$app/navigation';
+import { validateDateInput, validateTimeInput } from '$lib/otp/validators.js';
 
 /**
  * Centralized serialization and parsing of shareable URL state.
@@ -245,17 +246,11 @@ function isValidLng(lng) {
 	return typeof lng === 'number' && isFinite(lng) && lng >= -180 && lng <= 180;
 }
 
+// Planning reads the time as two-digit "HH:MM", so "9:00" is dropped too.
 function isValidTime(value) {
-	return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+	return /^\d{2}:\d{2}$/.test(value) && validateTimeInput(value).valid;
 }
 
-// Date.UTC rolls an impossible day such as "2026-02-30" over to the next month,
-// so the parts are compared to reject it.
 function isValidDate(value) {
-	if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-	const [year, month, day] = value.split('-').map(Number);
-	const date = new Date(Date.UTC(year, month - 1, day));
-	return (
-		date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-	);
+	return validateDateInput(value).valid;
 }

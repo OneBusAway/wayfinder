@@ -62,6 +62,10 @@
 	let isFromEdited = $derived(fromQuery !== fromPlace);
 	let isToEdited = $derived(toQuery !== toPlace);
 
+	// A shared link's wheelchair option, kept for its trip only and never saved.
+	let linkWheelchair = $state(false);
+	let wheelchair = $derived($tripOptions.wheelchair || linkWheelchair);
+
 	let fromMarker;
 	let toMarker;
 	let loading = $state(false);
@@ -273,6 +277,7 @@
 					mapProvider.removePinMarker(fromMarker);
 				}
 				selectedFrom = response.location.geometry.location;
+				linkWheelchair = false;
 				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
 				fromPlace = fromQuery = suggestion.name;
 			} else {
@@ -280,6 +285,7 @@
 					mapProvider.removePinMarker(toMarker);
 				}
 				selectedTo = response.location.geometry.location;
+				linkWheelchair = false;
 				toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
 				toPlace = toQuery = suggestion.name;
 			}
@@ -312,6 +318,7 @@
 		planRequestId++;
 		loading = false;
 		deferredReplanPending = false;
+		linkWheelchair = false;
 		if (isFrom) {
 			isLookupPendingFrom = false;
 			fromResultsDismissed = false;
@@ -467,8 +474,7 @@
 		}
 	}
 
-	// `overrides` are trip options for this one plan, on top of the rider's own.
-	async function planTrip(overrides = {}) {
+	async function planTrip() {
 		if (!selectedFrom || !selectedTo) {
 			return;
 		}
@@ -478,7 +484,7 @@
 		// flight, and responses may arrive out of order.
 		const requestId = ++planRequestId;
 		// The link must describe this request, even if the options change before it returns.
-		const options = { ...$tripOptions, ...overrides };
+		const options = { ...$tripOptions, wheelchair };
 		loading = true;
 		try {
 			mapProvider.clearAllPolylines();
@@ -553,6 +559,7 @@
 
 		// A lookup in flight is for the location being replaced, so drop it.
 		dismissSearchResults(type === 'from');
+		linkWheelchair = false;
 
 		if (type === 'from') {
 			fromRequestId++;
@@ -585,7 +592,7 @@
 	// malformed detail payload must not become an unhandled rejection — planTrip
 	// itself already can't throw, but this also guards the destructuring above it.
 	// The link's departure is set for the session, or reset to "Leave now" when it is
-	// missing or has passed. Its wheelchair option is used for this plan only, so it
+	// missing or has passed. Its wheelchair option is kept for this trip only, so it
 	// never reaches the recipient's later trips or saved options.
 	async function handleLoadSharedTrip(e) {
 		try {
@@ -605,9 +612,10 @@
 			toPlace = toQuery = tp;
 			selectedFrom = from;
 			selectedTo = to;
+			linkWheelchair = !!options?.wheelchair;
 			fromLocationError = '';
 			toLocationError = '';
-			await planTrip(options?.wheelchair ? { wheelchair: true } : {});
+			await planTrip();
 		} catch (error) {
 			console.error('Failed to restore shared trip:', error);
 		}
@@ -622,8 +630,14 @@
 		});
 	}
 
+	// The rider's own choice in Trip Options replaces the link's wheelchair option.
+	function handleTripOptionsDone() {
+		linkWheelchair = false;
+	}
+
 	let loadSharedTripHandler;
 	let invalidSharedTripHandler;
+	let tripOptionsDoneHandler;
 
 	onMount(() => {
 		if (browser) {
@@ -635,15 +649,20 @@
 			tripPlanModalClosedHandler = handleTripPlanModalClosed;
 			loadSharedTripHandler = handleLoadSharedTrip;
 			invalidSharedTripHandler = handleInvalidSharedTrip;
+			tripOptionsDoneHandler = handleTripOptionsDone;
 			window.addEventListener('tabSwitched', tabSwitchedHandler);
 			window.addEventListener('setTripPlanLocation', setTripPlanLocationHandler);
 			window.addEventListener('tripPlanModalClosed', tripPlanModalClosedHandler);
 			window.addEventListener('loadSharedTrip', loadSharedTripHandler);
 			window.addEventListener('invalidSharedTrip', invalidSharedTripHandler);
+			window.addEventListener('tripOptionsDone', tripOptionsDoneHandler);
 		}
 	});
 
 	onDestroy(() => {
+		// A lookup still waiting on its debounce is for a field that is gone.
+		fetchFromLocationResults.cancel();
+		fetchToLocationResults.cancel();
 		// Safety when the plan tab unmounts before tabSwitched runs.
 		if (mapProvider && (fromMarker || toMarker)) {
 			const result = clearTripPlanPins({ fromMarker, toMarker, mapProvider });
@@ -666,6 +685,9 @@
 			if (invalidSharedTripHandler) {
 				window.removeEventListener('invalidSharedTrip', invalidSharedTripHandler);
 			}
+			if (tripOptionsDoneHandler) {
+				window.removeEventListener('tripOptionsDone', tripOptionsDoneHandler);
+			}
 		}
 	});
 
@@ -676,6 +698,7 @@
 		toPlace = toQuery = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
+		linkWheelchair = false;
 		fromLocationError = '';
 		toLocationError = '';
 
@@ -768,12 +791,12 @@
 	</div>
 
 	<!-- Options Pills (only show non-default options) -->
-	{#if $tripOptions.departureType !== 'now' || $tripOptions.wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
+	{#if $tripOptions.departureType !== 'now' || wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
 		<div class="mt-3 flex flex-wrap gap-1.5">
 			{#if $tripOptions.departureType !== 'now'}
 				<OptionsPill icon="🕐" label={formatDepartureDisplay($tripOptions, $t, regionTz)} />
 			{/if}
-			{#if $tripOptions.wheelchair}
+			{#if wheelchair}
 				<OptionsPill icon="♿" label={$t('trip-planner.wheelchair')} />
 			{/if}
 			{#if $tripOptions.optimize === 'fewestTransfers'}

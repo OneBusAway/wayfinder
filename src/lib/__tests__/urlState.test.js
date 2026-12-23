@@ -206,6 +206,7 @@ describe('trip options in the URL', () => {
 	it('drops the departure time when timeType or time is invalid', () => {
 		expect(parseTripOptions(new URLSearchParams('timeType=later&time=09:00'))).toBeNull();
 		expect(parseTripOptions(new URLSearchParams('timeType=arriveBy&time=25:00'))).toBeNull();
+		expect(parseTripOptions(new URLSearchParams('timeType=arriveBy&time=9:00'))).toBeNull();
 		expect(parseTripOptions(new URLSearchParams('timeType=arriveBy'))).toBeNull();
 	});
 

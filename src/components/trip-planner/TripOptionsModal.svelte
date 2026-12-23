@@ -90,6 +90,9 @@
 		);
 		tripOptions.setPersisted('distanceUnit', distanceUnit);
 
+		// Tell the trip planner the rider confirmed their options
+		window.dispatchEvent(new CustomEvent('tripOptionsDone'));
+
 		open = false;
 	}
 
