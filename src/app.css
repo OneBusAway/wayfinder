@@ -30,6 +30,7 @@
 	--input: theme(colors.gray.300);
 	--ring: theme(colors.brand-accent);
 	--radius: 0.5rem;
+	color-scheme: light;
 }
 
 .dark {
@@ -51,6 +52,7 @@
 	--border: theme(colors.gray.700);
 	--input: theme(colors.gray.600);
 	--ring: theme(colors.brand);
+	color-scheme: dark;
 }
 
 @theme inline {
@@ -75,6 +77,7 @@
 }
 
 @layer base {
+
 	*,
 	::after,
 	::before,
