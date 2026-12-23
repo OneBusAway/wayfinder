@@ -214,6 +214,29 @@ describe('isStartDateWithin24Hours', () => {
 			})
 		).toBe(true);
 	});
+
+	it('returns false when the period has already ended', () => {
+		const nowSeconds = Math.floor(Date.now() / 1000);
+		const start = nowSeconds - 3 * 60 * 60;
+		const end = nowSeconds - 60 * 60;
+		expect(isStartDateWithin24Hours({ activePeriod: [{ start, end }] })).toBe(false);
+		expect(
+			isStartDateWithin24Hours({ activePeriod: [{ start, end: { toNumber: () => end } }] })
+		).toBe(false);
+	});
+
+	it('returns true when the period has not ended or has no end', () => {
+		const nowSeconds = Math.floor(Date.now() / 1000);
+		const start = nowSeconds - 60 * 60;
+		expect(isStartDateWithin24Hours({ activePeriod: [{ start, end: nowSeconds + 60 }] })).toBe(
+			true
+		);
+		// protobufjs decodes a missing end as 0
+		expect(isStartDateWithin24Hours({ activePeriod: [{ start, end: 0 }] })).toBe(true);
+		expect(
+			isStartDateWithin24Hours({ activePeriod: [{ start, end: { toNumber: () => 0 } }] })
+		).toBe(true);
+	});
 });
 
 describe('isAgencyWideAlert & isValidAlert', () => {

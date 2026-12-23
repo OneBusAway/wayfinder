@@ -28,12 +28,16 @@ export function isStartDateWithin24Hours(alert) {
 	const now = Date.now() / 1000;
 	const cutoff = now - 24 * 60 * 60;
 	return alert.activePeriod.some((period) => {
-		const rawStart = period?.start;
-		if (!rawStart) return false;
-		const startDate =
-			typeof rawStart?.toNumber === 'function' ? rawStart.toNumber() : Number(rawStart);
-		return Number.isFinite(startDate) && startDate > 0 && startDate <= now && startDate >= cutoff;
+		const startDate = toSeconds(period?.start);
+		// A period without an end stays active; protobufjs decodes a missing end as 0.
+		const endDate = toSeconds(period?.end) || Infinity;
+		return startDate > 0 && startDate <= now && startDate >= cutoff && endDate > now;
 	});
+}
+
+// Feed times are numbers or protobufjs Longs. Returns NaN when there is no valid time.
+function toSeconds(time) {
+	return typeof time?.toNumber === 'function' ? time.toNumber() : Number(time ?? NaN);
 }
 
 export function isAgencyWideAlert(alert) {
