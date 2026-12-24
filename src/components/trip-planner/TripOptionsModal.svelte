@@ -16,6 +16,7 @@
 	} from '$stores/tripOptionsStore';
 	import { getTodayDateForInput, getCurrentTimeForInput } from '$lib/dateTimeInput';
 	import { env } from '$env/dynamic/public';
+	import { notifications } from '$stores/notificationStore';
 
 	let { open = $bindable(false) } = $props();
 
@@ -82,13 +83,22 @@
 		tripOptions.setSession('departureDate', departureType !== 'now' ? departureDate : null);
 
 		// Update persisted values
-		tripOptions.setPersisted('wheelchair', wheelchair);
-		tripOptions.setPersisted('optimize', optimize);
-		tripOptions.setPersisted(
-			'maxWalkDistance',
-			canonicalizeWalkDistance(maxWalkDistance, displayUnit)
-		);
-		tripOptions.setPersisted('distanceUnit', distanceUnit);
+		// Attempt every update even if an earlier preference could not be saved.
+		const persisted = [
+			tripOptions.setPersisted('wheelchair', wheelchair),
+			tripOptions.setPersisted('optimize', optimize),
+			tripOptions.setPersisted(
+				'maxWalkDistance',
+				canonicalizeWalkDistance(maxWalkDistance, displayUnit)
+			),
+			tripOptions.setPersisted('distanceUnit', distanceUnit)
+		];
+		if (persisted.includes(false)) {
+			notifications.show({
+				message: $t('trip-planner.options_save_failed'),
+				variant: 'warning'
+			});
+		}
 
 		open = false;
 	}

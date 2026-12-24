@@ -53,7 +53,7 @@ describe('trip options storage failures', () => {
 		const subscriber = vi.fn();
 		const unsubscribe = tripOptions.subscribe(subscriber);
 		try {
-			expect(() => tripOptions.setPersisted('wheelchair', true)).not.toThrow();
+			expect(tripOptions.setPersisted('wheelchair', true)).toBe(false);
 			expect(get(tripOptions).wheelchair).toBe(true);
 			expect(subscriber).toHaveBeenLastCalledWith(expect.objectContaining({ wheelchair: true }));
 		} finally {
@@ -67,7 +67,13 @@ describe('trip options storage failures', () => {
 		vi.mocked(localStorage.removeItem).mockImplementation(() => {
 			throw new DOMException('Storage access denied', 'SecurityError');
 		});
-		expect(() => tripOptions.setPersisted('optimize', 'fastest')).not.toThrow();
+		expect(tripOptions.setPersisted('optimize', 'fastest')).toBe(false);
 		expect(get(tripOptions).optimize).toBe('fastest');
+	});
+
+	it('reports successful saves and default-key removals', async () => {
+		const { tripOptions } = await import('../tripOptionsStore.js');
+		expect(tripOptions.setPersisted('wheelchair', true)).toBe(true);
+		expect(tripOptions.setPersisted('wheelchair', false)).toBe(true);
 	});
 });

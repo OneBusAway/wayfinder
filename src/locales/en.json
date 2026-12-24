@@ -71,6 +71,7 @@
 		"cancel": "Cancel",
 		"done": "Done",
 		"reset_to_defaults": "Reset to defaults",
+		"options_save_failed": "Your trip options apply for this session, but could not be saved. After reloading, your previous settings may return.",
 		"departure_time": "Departure Time",
 		"departure_date": "Departure date",
 		"leave_now": "Leave Now",

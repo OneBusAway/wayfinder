@@ -127,7 +127,9 @@ function createTripOptionsStore() {
 		// user tracks future changes to the default rather than being pinned to
 		// today's value. This is what makes "Reset to defaults" forward-compatible:
 		// resetting the draft to defaults and committing removes every key.
+		// Returns false on a storage failure; the session value is still updated.
 		setPersisted: (key, value) => {
+			let persisted = true;
 			update((opts) => {
 				const newOpts = { ...opts, [key]: value };
 				if (
@@ -141,12 +143,14 @@ function createTripOptionsStore() {
 							localStorage.setItem(`tripOptions_${key}`, String(value));
 						}
 					} catch (error) {
+						persisted = false;
 						// Persistence is optional: still apply the option for this session.
 						console.error('Failed to save trip options to localStorage:', error);
 					}
 				}
 				return newOpts;
 			});
+			return persisted;
 		},
 
 		// Update a session option (not persisted)
