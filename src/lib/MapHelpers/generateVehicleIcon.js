@@ -19,8 +19,13 @@ const DIRECTIONS = [
 ];
 
 function getDirectionFromOrientation(orientation) {
+	// Measure the short way around the circle, so 350° is 10° from north, not 350°.
+	const distanceTo = ({ angle }) => {
+		const difference = Math.abs(angle - orientation);
+		return Math.min(difference, 360 - difference);
+	};
 	const nearestDirection = DIRECTIONS.reduce((prev, curr) =>
-		Math.abs(curr.angle - orientation) < Math.abs(prev.angle - orientation) ? curr : prev
+		distanceTo(curr) < distanceTo(prev) ? curr : prev
 	);
 	return nearestDirection.icon;
 }

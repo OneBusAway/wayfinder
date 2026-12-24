@@ -66,6 +66,17 @@ describe('createVehicleIconSvg', () => {
 		expect(createVehicleIconSvg(90)).toContain('transform="rotate(0)"');
 	});
 
+	it.each([91, 100, 112])(
+		'points the arrow north when orientation is %s, just west of north',
+		(orientation) => {
+			expect(createVehicleIconSvg(orientation)).toContain('transform="rotate(0)"');
+		}
+	);
+
+	it('points the arrow northwest when orientation is 113', () => {
+		expect(createVehicleIconSvg(113)).toContain('transform="rotate(315)"');
+	});
+
 	it('points the arrow east when orientation is 0 (OBA 0° = east)', () => {
 		expect(createVehicleIconSvg(0)).toContain('transform="rotate(90)"');
 	});
