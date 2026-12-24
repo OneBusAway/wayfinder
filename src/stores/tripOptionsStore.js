@@ -78,26 +78,30 @@ function createTripOptionsStore() {
 	// Load persisted values from localStorage
 	let persisted = {};
 	if (browser) {
-		const storedWheelchair = localStorage.getItem('tripOptions_wheelchair');
-		const storedOptimize = localStorage.getItem('tripOptions_optimize');
-		const storedMaxWalk = localStorage.getItem('tripOptions_maxWalkDistance');
-		const storedDistanceUnit = localStorage.getItem('tripOptions_distanceUnit');
+		try {
+			const storedWheelchair = localStorage.getItem('tripOptions_wheelchair');
+			const storedOptimize = localStorage.getItem('tripOptions_optimize');
+			const storedMaxWalk = localStorage.getItem('tripOptions_maxWalkDistance');
+			const storedDistanceUnit = localStorage.getItem('tripOptions_distanceUnit');
 
-		const parsedMaxWalk = storedMaxWalk ? parseInt(storedMaxWalk, 10) : NaN;
-		// Validate distanceUnit is one of the valid values or null
-		const validDistanceUnit =
-			storedDistanceUnit === UNIT_METRIC || storedDistanceUnit === UNIT_IMPERIAL
-				? storedDistanceUnit
-				: null;
+			const parsedMaxWalk = storedMaxWalk ? parseInt(storedMaxWalk, 10) : NaN;
+			// Validate distanceUnit is one of the valid values or null
+			const validDistanceUnit =
+				storedDistanceUnit === UNIT_METRIC || storedDistanceUnit === UNIT_IMPERIAL
+					? storedDistanceUnit
+					: null;
 
-		persisted = {
-			wheelchair: storedWheelchair === 'true',
-			optimize: storedOptimize || 'fastest',
-			// Handle corrupted localStorage values (NaN, negative, etc.)
-			maxWalkDistance:
-				!isNaN(parsedMaxWalk) && parsedMaxWalk > 0 ? parsedMaxWalk : DEFAULT_WALK_DISTANCE_METERS,
-			distanceUnit: validDistanceUnit
-		};
+			persisted = {
+				wheelchair: storedWheelchair === 'true',
+				optimize: storedOptimize || 'fastest',
+				// Handle corrupted localStorage values (NaN, negative, etc.)
+				maxWalkDistance:
+					!isNaN(parsedMaxWalk) && parsedMaxWalk > 0 ? parsedMaxWalk : DEFAULT_WALK_DISTANCE_METERS,
+				distanceUnit: validDistanceUnit
+			};
+		} catch (error) {
+			console.error('Failed to load trip options from localStorage:', error);
+		}
 	}
 
 	const initial = { ...defaults, ...persisted };
@@ -130,10 +134,15 @@ function createTripOptionsStore() {
 					browser &&
 					['wheelchair', 'optimize', 'maxWalkDistance', 'distanceUnit'].includes(key)
 				) {
-					if (value === null || value === defaults[key]) {
-						localStorage.removeItem(`tripOptions_${key}`);
-					} else {
-						localStorage.setItem(`tripOptions_${key}`, String(value));
+					try {
+						if (value === null || value === defaults[key]) {
+							localStorage.removeItem(`tripOptions_${key}`);
+						} else {
+							localStorage.setItem(`tripOptions_${key}`, String(value));
+						}
+					} catch (error) {
+						// Persistence is optional: still apply the option for this session.
+						console.error('Failed to save trip options to localStorage:', error);
 					}
 				}
 				return newOpts;
