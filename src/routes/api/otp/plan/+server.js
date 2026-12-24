@@ -2,6 +2,7 @@
 import { error, json } from '@sveltejs/kit';
 import { env } from '$env/dynamic/public';
 import { buildGraphQLQueryBody, mapGraphQLResponse, getOtpApiType, OTP_DEFAULTS } from '$lib/otp';
+import { isPocketMode } from '$lib/server/pocket/config';
 import { formatTimeForOTP, formatDateForOTP, getLocalTimeZone } from '$lib/dateTimeFormat';
 
 /** Cached region timezone — set once on first successful resolution. */
@@ -123,6 +124,11 @@ function buildParamsFromRequest(url) {
 }
 
 export async function GET({ url }) {
+	if (isPocketMode()) {
+		const { planPocketTrip } = await import('$lib/server/pocket/tripPlan');
+		return json(await planPocketTrip(url.searchParams));
+	}
+
 	const params = buildParamsFromRequest(url);
 
 	if (!params.fromPlace || !params.toPlace) {

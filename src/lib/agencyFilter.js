@@ -1,14 +1,16 @@
 /* eslint-disable no-restricted-syntax */
 import { env } from '$env/dynamic/private';
+import { isPocketMode } from '$lib/server/pocket/config';
 
 /**
  * Returns a Set of agency IDs from the PRIVATE_OBA_AGENCY_FILTER env var,
- * or null if the filter is not configured.
+ * or null if the filter is not configured. Pocket mode has no filter: its IDs
+ * name a region, not an agency.
  * @returns {Set<string> | null}
  */
 export function getAgencyFilter() {
 	const raw = env.PRIVATE_OBA_AGENCY_FILTER;
-	if (!raw) return null;
+	if (!raw || isPocketMode()) return null;
 	const ids = raw
 		.split(',')
 		.map((id) => id.trim())

@@ -9,6 +9,8 @@ import { preloadOtpVersion } from '$lib/otpServerCache.js';
 import { recordHttpRequest, resolveMetricsPort } from '$lib/metrics/registry.js';
 import { startMetricsServer } from '$lib/metrics/server.js';
 import { createRequestMetrics } from '$lib/server/metrics';
+import { isPocketMode } from '$lib/server/pocket/config';
+import { requestedLanguages, requestedRegionId, runWithRegion } from '$lib/server/pocket/context';
 
 export const metricsEnabled = publicEnv.PUBLIC_METRICS_ENABLED === 'true';
 
@@ -73,6 +75,15 @@ export async function metricsHandle({ event, resolve }) {
 }
 
 export async function appHandle({ event, resolve }) {
+	// Pocket mode has no OneBusAway or OpenTripPlanner server to preload from.
+	// Its routes come from the bundle of the region the request is about.
+	if (isPocketMode()) {
+		return runWithRegion(
+			requestedRegionId(event),
+			() => resolve(event),
+			requestedLanguages(event.request.headers.get('accept-language'))
+		);
+	}
 	await Promise.all([preloadRoutesData(), preloadOtpVersion()]);
 	return resolve(event);
 }

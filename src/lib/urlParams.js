@@ -7,16 +7,13 @@ import { calcDistanceBetweenTwoPoints } from './mathUtils';
 const MAX_DISTANCE_FROM_REGION_KM = 200;
 
 /**
- * Parses and validates latitude and longitude from URL search parameters.
- * Both parameters must be present and numeric, and the coordinates must be
- * within 200km of the configured region center.
+ * Parses latitude and longitude from URL search parameters. Both must be
+ * present, numeric and in range.
  *
  * @param {URLSearchParams} searchParams - The URL search parameters
- * @param {number} regionCenterLat - The region center latitude
- * @param {number} regionCenterLng - The region center longitude
- * @returns {{ lat: number, lng: number } | null} The validated coordinates or null if invalid
+ * @returns {{ lat: number, lng: number } | null} The coordinates or null if invalid
  */
-export function parseInitialCoordinates(searchParams, regionCenterLat, regionCenterLng) {
+export function parseCoordinates(searchParams) {
 	const latParam = searchParams.get('lat');
 	const lngParam = searchParams.get('lng');
 
@@ -44,6 +41,24 @@ export function parseInitialCoordinates(searchParams, regionCenterLat, regionCen
 		return null;
 	}
 
+	return { lat, lng };
+}
+
+/**
+ * Parses and validates latitude and longitude from URL search parameters.
+ * Both parameters must be present and numeric, and the coordinates must be
+ * within 200km of the configured region center.
+ *
+ * @param {URLSearchParams} searchParams - The URL search parameters
+ * @param {number} regionCenterLat - The region center latitude
+ * @param {number} regionCenterLng - The region center longitude
+ * @returns {{ lat: number, lng: number } | null} The validated coordinates or null if invalid
+ */
+export function parseInitialCoordinates(searchParams, regionCenterLat, regionCenterLng) {
+	const coordinates = parseCoordinates(searchParams);
+	if (!coordinates) return null;
+	const { lat, lng } = coordinates;
+
 	// Check distance from region center
 	const distanceKm = calcDistanceBetweenTwoPoints(lat, lng, regionCenterLat, regionCenterLng);
 
@@ -51,11 +66,11 @@ export function parseInitialCoordinates(searchParams, regionCenterLat, regionCen
 		return null;
 	}
 
-	return { lat, lng };
+	return coordinates;
 }
 
 /**
- * Removes lat and lng parameters from the current URL without triggering navigation.
+ * Removes the lat, lng and region parameters from the current URL without triggering navigation.
  * Uses history.replaceState to clean the URL after coordinates have been applied.
  */
 export function cleanUrlParams() {
@@ -64,11 +79,11 @@ export function cleanUrlParams() {
 	}
 
 	const url = new URL(window.location.href);
-	const hadParams = url.searchParams.has('lat') || url.searchParams.has('lng');
+	const params = ['lat', 'lng', 'region'];
+	const hadParams = params.some((param) => url.searchParams.has(param));
 
 	if (hadParams) {
-		url.searchParams.delete('lat');
-		url.searchParams.delete('lng');
+		params.forEach((param) => url.searchParams.delete(param));
 
 		// Use replaceState to avoid adding to browser history
 		window.history.replaceState({}, '', url.toString());

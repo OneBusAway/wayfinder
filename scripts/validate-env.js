@@ -40,6 +40,26 @@ const errors = [];
 const warnings = [];
 
 /**
+ * Pocket mode shows OneBusAway Pocket's regions instead of one OneBusAway
+ * server's. A copy of the rule in `pocketModeEnabled()` in src/lib/pocket/mode.ts,
+ * which plain Node can't import. That one also checks that the addresses are
+ * http(s); here a bad one is reported by its own `url` rule.
+ */
+const pocketMode =
+	!!parsed.PUBLIC_POCKET_BUCKET_URL &&
+	!!parsed.PUBLIC_POCKET_RELAY_URL &&
+	!parsed.PUBLIC_OBA_SERVER_URL;
+
+// What describes one server's region isn't needed when there is no such server.
+if (pocketMode) {
+	for (const rule of Object.values(schema)) {
+		if (!rule.optionalInPocketMode) continue;
+		rule.required = false;
+		rule.allowEmpty = true;
+	}
+}
+
+/**
  * Checks one variable's value against a schema rule, reporting by pushing onto
  * the module-level `errors` and `warnings` arrays. Deprecated aliases are
  * checked against their replacement's rule, so a rule is written down once.

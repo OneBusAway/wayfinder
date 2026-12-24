@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import onebusaway from 'onebusaway-sdk';
-import { handleOBAResponse, callOBA, mapErrorStatus } from '$lib/obaSdk';
+import oba, { handleOBAResponse, callOBA, mapErrorStatus } from '$lib/obaSdk';
 import { error, json } from '@sveltejs/kit';
 
 const {
@@ -88,16 +88,16 @@ vi.mock('@sveltejs/kit', () => ({
 }));
 
 // Mock environment variables
-vi.mock('$env/static/public', () => ({
-	PUBLIC_OBA_SERVER_URL: 'https://test-api.example.com'
-}));
+const mockPublicEnv = vi.hoisted(() => ({}));
+
+vi.mock('$env/dynamic/public', () => ({ env: mockPublicEnv }));
 
 vi.mock('$env/static/private', () => ({
 	PRIVATE_OBA_API_KEY: 'test-api-key'
 }));
 
-// Captured before beforeEach's clearAllMocks wipes the module-load call.
-const moduleConstructorArgs = vi.mocked(onebusaway).mock.calls[0]?.[0];
+const pocketStop = vi.hoisted(() => ({ retrieve: vi.fn() }));
+vi.mock('$lib/server/pocket/oba', () => ({ pocketOba: { stop: pocketStop } }));
 
 describe('OneBusAway Client', () => {
 	beforeEach(() => {
@@ -105,8 +105,31 @@ describe('OneBusAway Client', () => {
 	});
 
 	describe('OBA Client Initialization', () => {
-		it('should initialize with correct configuration', () => {
-			expect(moduleConstructorArgs).toEqual({
+		it('answers from Pocket regions in Pocket mode, without a server client', async () => {
+			Object.assign(mockPublicEnv, {
+				PUBLIC_OBA_SERVER_URL: '',
+				PUBLIC_POCKET_BUCKET_URL: 'https://bucket.example/',
+				PUBLIC_POCKET_RELAY_URL: 'https://relay.example/'
+			});
+			pocketStop.retrieve.mockResolvedValue({ code: 200 });
+
+			expect(await oba.stop.retrieve('wa-seattle_p1')).toEqual({ code: 200 });
+			expect(pocketStop.retrieve).toHaveBeenCalledWith('wa-seattle_p1');
+			expect(onebusaway).not.toHaveBeenCalled();
+		});
+
+		it('makes the SDK client once, when first used, for a deployment with a server', () => {
+			mockPublicEnv.PUBLIC_OBA_SERVER_URL = 'https://test-api.example.com';
+			const stop = { retrieve: vi.fn() };
+			vi.mocked(onebusaway).mockImplementation(function () {
+				this.stop = stop;
+			});
+			expect(onebusaway).not.toHaveBeenCalled();
+
+			expect(oba.stop).toBe(stop);
+			expect(oba.stop).toBe(stop);
+			expect(onebusaway).toHaveBeenCalledTimes(1);
+			expect(onebusaway).toHaveBeenCalledWith({
 				baseURL: 'https://test-api.example.com',
 				apiKey: 'test-api-key',
 				defaultQuery: { version: 2 }

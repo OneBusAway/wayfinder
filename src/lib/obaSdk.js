@@ -1,14 +1,56 @@
 /* eslint-disable no-restricted-syntax */
 import onebusaway, { APIError, APIConnectionError, OnebusawaySDKError } from 'onebusaway-sdk';
-import { PUBLIC_OBA_SERVER_URL as baseURL } from '$env/static/public';
-import { PRIVATE_OBA_API_KEY as apiKey } from '$env/static/private';
+// The whole module: naming an export it lacks would fail the build of a deployment without a key.
+import * as privateEnv from '$env/static/private';
 import { error, isHttpError, json } from '@sveltejs/kit';
+import { serverSetting } from '$lib/pocket/mode';
+import { isPocketMode } from '$lib/server/pocket/config';
 
-const oba = new onebusaway({
-	baseURL,
-	apiKey,
-	// Some servers (e.g. MTA BusTime) default to the v1 response shape without this.
-	defaultQuery: { version: 2 }
+/** @type {onebusaway | undefined} */
+let sdk;
+
+/** The SDK's client, made when first used: in Pocket mode there is no server to give it. */
+function serverClient() {
+	sdk ??= new onebusaway({
+		baseURL: serverSetting('PUBLIC_OBA_SERVER_URL'),
+		apiKey: privateEnv.PRIVATE_OBA_API_KEY,
+		// Some servers (e.g. MTA BusTime) default to the v1 response shape without this.
+		defaultQuery: { version: 2 }
+	});
+	return sdk;
+}
+
+/**
+ * One of the SDK's resources (`oba.stop`) answered from Pocket regions. What
+ * answers is imported when called, so other deployments never load it.
+ *
+ * @param {string} resource
+ */
+function pocketResource(resource) {
+	return new Proxy(
+		{},
+		{
+			get(_, method) {
+				return async (...args) => {
+					const { pocketOba } = await import('$lib/server/pocket/oba');
+					return pocketOba[resource][method](...args);
+				};
+			}
+		}
+	);
+}
+
+/**
+ * The client for the transit data this deployment shows: the SDK's for a
+ * OneBusAway server, or in Pocket mode one with the same methods and
+ * responses.
+ *
+ * @type {onebusaway}
+ */
+const oba = new Proxy(/** @type {onebusaway} */ ({}), {
+	get(_, resource) {
+		return isPocketMode() ? pocketResource(String(resource)) : serverClient()[resource];
+	}
 });
 
 /**

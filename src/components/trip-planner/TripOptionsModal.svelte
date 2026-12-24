@@ -15,11 +15,12 @@
 		UNIT_IMPERIAL
 	} from '$stores/tripOptionsStore';
 	import { getTodayDateForInput, getCurrentTimeForInput } from '$lib/dateTimeInput';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
 	let { open = $bindable(false) } = $props();
 
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 
 	// Local state for editing (copy from store)
 	let departureType = $state($tripOptions.departureType);

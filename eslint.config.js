@@ -61,6 +61,11 @@ export default [
 		}
 	},
 	{
+		// Rune modules: Svelte's parser reads them, with TypeScript's inside it.
+		files: ['**/*.svelte.ts'],
+		languageOptions: { parserOptions: { parser: tseslint.parser } }
+	},
+	{
 		ignores: ['build/', '.svelte-kit/', 'dist/', 'src/lib/googleMaps.js', 'coverage']
 	}
 ];

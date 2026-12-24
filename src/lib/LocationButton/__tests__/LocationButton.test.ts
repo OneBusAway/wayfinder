@@ -20,4 +20,25 @@ describe('LocationButton', () => {
 
 		expect(handleLocationObtained).toHaveBeenCalledWith(47.6, -122.3);
 	});
+
+	it('drops a position that arrives after the rider picked a region', async () => {
+		const user = userEvent.setup();
+		const handleLocationObtained = vi.fn();
+		const arrive: PositionCallback[] = [];
+		vi.spyOn(navigator.geolocation, 'getCurrentPosition').mockImplementation((onSuccess) => {
+			arrive.push(onSuccess);
+		});
+		render(LocationButton, { handleLocationObtained });
+		const button = screen.getByRole('button', { name: 'map.find_my_location' });
+		const position = { coords: { latitude: 47.6, longitude: -122.3 } } as GeolocationPosition;
+
+		await user.click(button);
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		arrive[0](position);
+		expect(handleLocationObtained).not.toHaveBeenCalled();
+
+		await user.click(button);
+		arrive[1](position);
+		expect(handleLocationObtained).toHaveBeenCalledWith(47.6, -122.3);
+	});
 });

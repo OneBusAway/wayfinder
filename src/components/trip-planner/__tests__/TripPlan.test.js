@@ -1049,6 +1049,25 @@ describe('TripPlan pending location selection', () => {
 		unmount();
 	});
 
+	it.each([
+		['a refusal written for riders', { message: 'Too far.', code: 'REQUEST_REFUSED' }, 'Too far.'],
+		['any other', { message: 'Missing fromPlace' }, 'trip-planner.request_failed'],
+		['one without JSON', null, 'trip-planner.request_failed']
+	])('shows why the server would not plan the trip: %s', async (_name, body, msg) => {
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: false,
+			status: 400,
+			statusText: 'Bad Request',
+			json: () => (body ? Promise.resolve(body) : Promise.reject(new SyntaxError('not JSON')))
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		await vi.waitFor(() => expect(props.handleTripPlan).toHaveBeenCalled());
+		expect(props.handleTripPlan.mock.lastCall[0]).toMatchObject({ data: { error: { msg } } });
+		unmount();
+	});
+
 	it('waits to re-plan while the other field has text that was not picked', async () => {
 		vi.useFakeTimers();
 		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });

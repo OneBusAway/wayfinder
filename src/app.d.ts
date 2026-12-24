@@ -1,6 +1,11 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 declare global {
 	namespace App {
+		interface Error {
+			message: string;
+			/** `REQUEST_REFUSED` when `message` is written for riders, to show as it is. */
+			code?: string;
+		}
 		interface PageState {
 			/** Stop entry carried through a shallow pushState marker tap. */
 			stopData?: {
@@ -14,6 +19,8 @@ declare global {
 	}
 
 	interface WindowEventMap {
+		/** A region picked from the list. The map cancels it to say it will go there. */
+		regionChosen: CustomEvent<{ region: import('$lib/pocket/types').PocketRegion }>;
 		contextMenuTripPlan: CustomEvent<{ lat: number; lng: number; type: 'from' | 'to' }>;
 		routeSelectedFromModal: CustomEvent<{
 			route: import('onebusaway-sdk/resources/routes-for-location').RoutesForLocationListResponse.Data.List;
