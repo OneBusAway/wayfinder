@@ -20,13 +20,26 @@ If you still get stuck, open a discussion or ask in the [OneBusAway Slack worksp
 
 ## Finding Something to Work On
 
-Browse the [issues list](https://github.com/OneBusAway/wayfinder/issues) and look for anything tagged **good first issue** if you're new to the project. If you'd like to work on an issue, comment on it first so a maintainer can assign it to you; this avoids duplicate effort.
+Browse the [issues list](https://github.com/OneBusAway/wayfinder/issues) and look for anything tagged **good first issue** if you're new to the project.
+
+- **Ask, then wait to be assigned.** Comment on the issue to say you'd like to work on it, and wait until a maintainer assigns it to you before you open a PR. **PRs for issues that aren't assigned to you are closed without review**, even if the fix is right. This includes issues you filed yourself.
+- **One at a time.** Work on one issue at a time. Ask for the next one once your open PR has been merged or closed.
 
 If you have an idea for something new, open an issue first to discuss it. This saves everyone time in case the feature doesn't align with the project's direction.
 
+## Reporting a Bug
+
+A good report shows what a real rider or a real deployment runs into. Please include:
+
+- **What happens and where:** the page or feature, what you expected, and what you saw. Screenshots help.
+- **How to reproduce it** in the app, or against a real OneBusAway server.
+
+We close reports that describe something that can't happen in practice, for example a value a browser input can't produce, data a valid GTFS feed can't contain, configuration that `npm run validate-env` already rejects, or a problem that only shows up with made-up IDs or in a mocked test. If you later see it with real data, comment and we'll reopen it.
+
 ## Opening a PR
 
-- **Link to the issue** your PR addresses (e.g., "Closes #123").
+- **Link to the issue assigned to you** that your PR addresses (e.g., "Closes #123"). A PR without an assigned issue is closed without review.
+- **Fill in the PR template.** Explain the root cause in your own words, paste the test that fails on `develop` before your change, and describe what you checked in the running app. Keep the PR as Draft until every box in its checklist is true.
 - **Keep PRs focused and small.** One feature or fix per PR. If you're touching multiple unrelated things, split them up.
 - **Run checks before pushing:** `npm run lint` checks formatting and linting. `npm run format` will auto-fix formatting issues. `npm run prepush` also runs the full test suite — use it when you want a single pre-PR pass.
 - **Write a clear description** of what you changed and why. Reviewers shouldn't have to reverse-engineer your intent from the diff.
