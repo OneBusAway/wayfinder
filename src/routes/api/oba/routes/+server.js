@@ -1,8 +1,14 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
+import { isPocketMode } from '$lib/server/pocket/config';
 import { getRoutesCache, getCacheState } from '$lib/serverCache.js';
 
 export async function GET() {
+	if (isPocketMode()) {
+		const { contextRoutes } = await import('$lib/server/pocket/oba');
+		return json({ routes: await contextRoutes() });
+	}
+
 	const cacheState = getCacheState();
 	const cachedRoutes = getRoutesCache();
 

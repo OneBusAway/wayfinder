@@ -17,11 +17,6 @@
 	import CollapsedSearchField from '$components/search/CollapsedSearchField.svelte';
 	import TripPlanModal from '$components/trip-planner/TripPlanModal.svelte';
 	import { browser } from '$app/environment';
-	import {
-		PUBLIC_OBA_REGION_NAME,
-		PUBLIC_OBA_REGION_CENTER_LAT,
-		PUBLIC_OBA_REGION_CENTER_LNG
-	} from '$env/static/public';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
 	import { loadSurveys } from '$lib/Surveys/surveyUtils';
 	import { showSurveyModal } from '$stores/surveyStore';
@@ -30,10 +25,17 @@
 	import { userLocation } from '$src/stores/userLocationStore';
 	import { analyticsDistanceToStop } from '$lib/Insights/insightsUtils';
 	import SurveyLauncher from '$components/surveys/SurveyLauncher.svelte';
-	import { parseInitialCoordinates, cleanUrlParams } from '$lib/urlParams';
+	import { parseCoordinates, parseInitialCoordinates, cleanUrlParams } from '$lib/urlParams';
 	import { hasTripParams } from '$lib/urlState';
 	import { notifications } from '$stores/notificationStore';
-	import { env } from '$env/dynamic/public';
+	import {
+		switchToRegionAt,
+		switchToRegionOf,
+		useCurrentRegion,
+		withRegion
+	} from '$lib/pocket/currentRegion.svelte';
+	import { tripPlannerEnabled } from '$lib/pocket/mode';
+	import { calcDistanceBetweenTwoPoints } from '$lib/mathUtils';
 	import TripOptionsModal from '$components/trip-planner/TripOptionsModal.svelte';
 	import { showTripOptionsModal } from '$stores/tripOptionsStore';
 	import ClearRecentSearchesDialog from '$components/trip-planner/ClearRecentSearchesDialog.svelte';
@@ -43,25 +45,33 @@
 	import { activeRoutesFromArrivals, assignRouteColors } from '$lib/activeRoutes.js';
 	import { msToPlainTime } from '$lib/dateTimeFormat';
 
+	const region = useCurrentRegion();
+
 	// One-time snapshot at mount: on a cold /map/stops/{id} load, `data.stopData` is
 	// present, so boot the map centered on the stop (the selection effect then applies
 	// the mobile offset with animate:false — no visible pan). Otherwise fall back to the
 	// existing ?lat/?lng query params / region center.
 	const initialPage = get(page);
-	const initialCoords = initialPage.data?.stopData
-		? { lat: initialPage.data.stopData.lat, lng: initialPage.data.stopData.lon }
-		: parseInitialCoordinates(
-				initialPage.url.searchParams,
-				Number(PUBLIC_OBA_REGION_CENTER_LAT),
-				Number(PUBLIC_OBA_REGION_CENTER_LNG)
-			);
+	let initialCoords = $state.raw(
+		initialPage.data?.stopData
+			? { lat: initialPage.data.stopData.lat, lng: initialPage.data.stopData.lon }
+			: region.pocketMode
+				? // With many regions these can be anywhere: the region follows the map there.
+					parseCoordinates(initialPage.url.searchParams)
+				: parseInitialCoordinates(
+						initialPage.url.searchParams,
+						region.center.lat,
+						region.center.lng
+					)
+	);
 
 	// Any shared-trip URL (valid or broken) should enter trip-plan mode before the
 	// map loads stops, so region-center markers are never painted and then stuck.
-	const startInTripPlanMode =
-		browser && !!env.PUBLIC_OTP_SERVER_URL && hasTripParams(initialPage.url.searchParams);
+	let startInTripPlanMode = $state(
+		browser && tripPlannerEnabled() && hasTripParams(initialPage.url.searchParams)
+	);
 
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const regionTz = $derived(region.timezone);
 
 	let currentModal = $state(null);
 	let selectedTrip = $state(null);
@@ -156,6 +166,23 @@
 	function syncNarrowViewport(event) {
 		isNarrowViewport = event.matches;
 	}
+
+	// Whether a planned trip is what the sheet shows. Itineraries alone don't say:
+	// they outlast a stop or route opened over them, which can close without them
+	// coming back.
+	let isTripOpen = $derived(
+		tripItineraries.length > 0 &&
+			!stopSheetOpen &&
+			!onDemandSheetOpen &&
+			(currentModal === Modal.TRIP_PLANNER || (currentModal === null && mobilePlanSheetOpen))
+	);
+
+	// An open stop, route or trip stays in its own region wherever the map goes.
+	// A route is open while its sheet is: isRouteSelected is set before it loads,
+	// and selectedRoute can outlast it.
+	let followRegion = $derived(
+		!stopSheetOpen && !onDemandSheetOpen && currentModal !== Modal.ROUTE && !isTripOpen
+	);
 
 	function handleStopMarkerSelect(stopData) {
 		// Instant: the marker already carries the stop, so push it into history state
@@ -263,6 +290,10 @@
 			supersedeRouteAndTripSelection(provider);
 
 			openSheetChrome();
+
+			// A favorite or a shared link can be for a stop in another region. A link
+			// opens once its page has loaded, so a region picked meanwhile is newer.
+			switchToRegionOf(id, { keepPick: get(page).data?.stopData?.id === id });
 
 			const offsetY =
 				browser && window.innerWidth < DESKTOP_MIN_WIDTH_PX ? MOBILE_STOP_MAP_OFFSET_Y : 0;
@@ -485,6 +516,7 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (stopSheetOpen || onDemandSheetOpen) pushState('/', {});
 		selectedRoute = routeData.route;
+		switchToRegionOf(selectedRoute.id, { keepPick: true });
 		polylines = routeData.polylines;
 		stops = routeData.stops;
 		currentIntervalId = routeData.currentIntervalId;
@@ -556,9 +588,34 @@
 		sheetSnap = 'half';
 	}
 
-	async function loadAlerts() {
+	// Regions whose alert has been loaded, so that panning back to one doesn't
+	// show its alert again.
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const alertedRegionIds = new Set();
+
+	$effect(() => {
+		const regionId = region.id;
+		untrack(() => {
+			alert = null;
+			showAlertModal = false;
+			if (alertedRegionIds.has(regionId)) return;
+			alertedRegionIds.add(regionId);
+			loadAlerts(regionId);
+		});
+	});
+
+	async function loadAlerts(regionId) {
+		// The rider left the region before its alert arrived: it wasn't shown, so
+		// it is loaded again when they come back.
+		const leftRegion = () => {
+			if (region.id === regionId) return false;
+			alertedRegionIds.delete(regionId);
+			return true;
+		};
 		try {
-			const response = await fetch('/api/oba/alerts');
+			const response = await fetch(withRegion('/api/oba/alerts'));
+			if (leftRegion()) return;
 
 			if (!response.ok || response.status === 204) {
 				showAlertModal = false;
@@ -566,6 +623,7 @@
 			}
 
 			const data = await response.json();
+			if (leftRegion()) return;
 
 			alert = data;
 			showAlertModal = true;
@@ -595,6 +653,15 @@
 		}
 	}
 
+	// The trip's times are in the timezone of where it starts. A stop or
+	// route opened on top of it is in its own region until closed.
+	let tripOrigin = $derived(isTripOpen ? tripItineraries[0]?.legs?.[0]?.from : null);
+	$effect(() => {
+		const origin = tripOrigin;
+		if (!origin) return;
+		untrack(() => switchToRegionAt(origin.lat, origin.lon));
+	});
+
 	function handleTabSwitched() {
 		// SearchPane owns trip-plan teardown when leaving the Plan tab (it dispatches tripPlanModalClosed and calls clearTripItineraries). Here we just close any open modal for the generic tab switch.
 		planTabActive = false;
@@ -611,9 +678,34 @@
 		closePane();
 	}
 
-	onMount(() => {
-		loadAlerts();
+	const REGION_ZOOM = 13;
+	const MAX_ANIMATED_FLIGHT_KM = 150;
 
+	/**
+	 * The rider picked a region from the list: close whatever belongs to the last
+	 * one and go there.
+	 * @param {CustomEvent<{ region: import('$lib/pocket/types').PocketRegion }>} event
+	 */
+	function handleRegionChosen(event) {
+		if (!mapProvider) {
+			// No map yet: it opens in the region, not where the address pointed.
+			initialCoords = null;
+			startInTripPlanMode = false;
+			return;
+		}
+		event.preventDefault();
+		window.dispatchEvent(new CustomEvent('openStopsTab'));
+		closePane();
+
+		const { center } = event.detail.region;
+		const from = mapProvider.getCenter();
+		const distance = calcDistanceBetweenTwoPoints(from?.lat, from?.lng, center.lat, center.lng);
+		mapProvider.flyTo(center.lat, center.lng, REGION_ZOOM, {
+			animate: distance !== null && distance < MAX_ANIMATED_FLIGHT_KM
+		});
+	}
+
+	onMount(() => {
 		const userId = getUserId();
 
 		loadSurveys(null, userId);
@@ -621,13 +713,14 @@
 		if (browser) {
 			window.addEventListener('tabSwitched', handleTabSwitched);
 			window.addEventListener('planTripTabClicked', handlePlanTripTabClicked);
+			window.addEventListener('regionChosen', handleRegionChosen);
 
 			mediaQueryList = window.matchMedia(NARROW_VIEWPORT_MQ);
 			isNarrowViewport = mediaQueryList.matches;
 			mediaQueryList.addEventListener('change', syncNarrowViewport);
 
 			// Clean URL params after coordinates have been captured
-			if (initialCoords) {
+			if (initialCoords || region.pocketMode) {
 				cleanUrlParams();
 			}
 
@@ -665,6 +758,7 @@
 		if (browser) {
 			window.removeEventListener('tabSwitched', handleTabSwitched);
 			window.removeEventListener('planTripTabClicked', handlePlanTripTabClicked);
+			window.removeEventListener('regionChosen', handleRegionChosen);
 			if (mediaQueryList) {
 				mediaQueryList.removeEventListener('change', syncNarrowViewport);
 			}
@@ -680,14 +774,11 @@
 </script>
 
 <svelte:head>
-	<title>{PUBLIC_OBA_REGION_NAME}</title>
-	<link
-		rel="manifest"
-		href="/api/manifest?start=/&name={encodeURIComponent(PUBLIC_OBA_REGION_NAME)}"
-	/>
+	<title>{region.name}</title>
+	<link rel="manifest" href="/api/manifest?start=/&name={encodeURIComponent(region.name)}" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
-	<meta name="apple-mobile-web-app-title" content={PUBLIC_OBA_REGION_NAME} />
+	<meta name="apple-mobile-web-app-title" content={region.name} />
 </svelte:head>
 
 {#if alert}
@@ -697,7 +788,7 @@
 {#if $isLoading}
 	<p>Loading...</p>
 {:else}
-	<h1 class="sr-only">{PUBLIC_OBA_REGION_NAME}</h1>
+	<h1 class="sr-only">{region.name}</h1>
 	<div class="pointer-events-none absolute top-0 right-0 bottom-0 left-0 z-40">
 		<!-- Top spacing is padding (not margin) so h-full keeps the column's bottom
 		     edge — where the sheet anchors — exactly at the viewport bottom. Below md,
@@ -807,6 +898,7 @@
 		{showRouteMap}
 		{initialCoords}
 		{startInTripPlanMode}
+		{followRegion}
 		{activeRoutes}
 		{routeColors}
 		{stopSheetOpen}

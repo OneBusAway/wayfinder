@@ -1,6 +1,7 @@
 {
 	"PRIVATE_OBA_API_KEY": {
 		"required": true,
+		"optionalInPocketMode": true,
 		"type": "string",
 		"description": "OneBusAway API key for server-side requests"
 	},
@@ -122,6 +123,7 @@
 	},
 	"PUBLIC_OBA_REGION_CENTER_LAT": {
 		"required": true,
+		"optionalInPocketMode": true,
 		"type": "number",
 		"min": -90,
 		"max": 90,
@@ -129,6 +131,7 @@
 	},
 	"PUBLIC_OBA_REGION_CENTER_LNG": {
 		"required": true,
+		"optionalInPocketMode": true,
 		"type": "number",
 		"min": -180,
 		"max": 180,
@@ -146,8 +149,42 @@
 	},
 	"PUBLIC_OBA_SERVER_URL": {
 		"required": true,
+		"optionalInPocketMode": true,
 		"type": "url",
 		"description": "Base URL of the OneBusAway REST API server"
+	},
+	"PUBLIC_POCKET_BUCKET_URL": {
+		"required": false,
+		"type": "url",
+		"allowEmpty": true,
+		"requiredWith": "PUBLIC_POCKET_RELAY_URL",
+		"description": "Address of the folder with OneBusAway Pocket's published regions (its manifest.json). With PUBLIC_POCKET_RELAY_URL, and PUBLIC_OBA_SERVER_URL empty, turns on Pocket mode"
+	},
+	"PUBLIC_POCKET_RELAY_URL": {
+		"required": false,
+		"type": "url",
+		"allowEmpty": true,
+		"requiredWith": "PUBLIC_POCKET_BUCKET_URL",
+		"description": "Address of the OneBusAway Pocket real-time relay, which passes on feeds that need an agency's key"
+	},
+	"PUBLIC_POCKET_DEFAULT_REGION": {
+		"required": false,
+		"type": "string",
+		"allowEmpty": true,
+		"description": "Pocket mode: ID of the region to open in when nothing says where the visitor is (e.g. 'wa-seattle')"
+	},
+	"PRIVATE_POCKET_GEOIP_URL": {
+		"required": false,
+		"type": "url",
+		"allowEmpty": true,
+		"description": "Pocket mode: IP location service to ask where a visitor who hasn't chosen a region is, with {ip} where their address goes. Sends visitors' IP addresses to that service"
+	},
+	"PRIVATE_POCKET_MAX_BUNDLE_MB": {
+		"required": false,
+		"type": "number",
+		"min": 1,
+		"allowEmpty": true,
+		"description": "Pocket mode: megabytes of region bundles to keep in memory (default 1024)"
 	},
 	"PUBLIC_OTP_SERVER_URL": {
 		"required": false,
@@ -157,6 +194,7 @@
 	},
 	"PUBLIC_OBA_TIMEZONE": {
 		"required": true,
+		"optionalInPocketMode": true,
 		"type": "string",
 		"allowEmpty": false,
 		"description": "IANA timezone for the transit region (e.g. 'America/Los_Angeles'). Required so that dates and times in the trip planner are expressed in the transit agency's timezone, regardless of the user's or server's local timezone."

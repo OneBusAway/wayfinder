@@ -215,6 +215,14 @@
 	"routes": "Routes",
 	"route": "route",
 	"route_modal_title": "Route {name}",
+	"regions": {
+		"choose": "Choose a region",
+		"search": "Search regions",
+		"no_matches": "No regions match",
+		"load_failed": "Couldn't load the list of regions.",
+		"choose_failed": "Couldn't open this region. Try again.",
+		"home": "Home"
+	},
 	"notifications": {
 		"route_load_failed": "Couldn't load this route.",
 		"route_shape_failed": "Couldn't draw this route on the map.",

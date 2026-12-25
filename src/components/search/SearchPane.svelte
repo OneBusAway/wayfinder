@@ -7,9 +7,14 @@
 	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
 	import { MapPin, Signpost, X } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
-	import { clearVehicleMarkersMap, fetchAndUpdateVehicles } from '$lib/vehicleUtils';
+	import {
+		clearVehicleMarkersMap,
+		fetchAndUpdateVehicles,
+		removeVehicleMarkersForRoutes
+	} from '$lib/vehicleUtils';
 	import { calculateMidpoint } from '$lib/mathUtils';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import TripPlan from '$components/trip-planner/TripPlan.svelte';
 	import { isMapLoaded } from '$src/stores/mapStore';
 	import { answeredSurveys, surveyStore } from '$stores/surveyStore';
@@ -96,6 +101,9 @@
 		childContent
 	}: Props = $props();
 
+	const region = useCurrentRegion();
+	const canPlanTrips = tripPlannerEnabled();
+
 	let routes = $state<Route[] | null>(null);
 	let stops = $state<Stop[] | null>(null);
 	let location = $state<GeocodingResult | null>(null);
@@ -109,6 +117,7 @@
 	// Aborts the route load in flight so a superseded request stops at the
 	// network rather than running on to touch the map after the user moved on.
 	let routeAbortController: AbortController | null = null;
+	const REGION_PICKED = 'region picked';
 	// Id of the toast the current route load raised, so we only ever clear our
 	// own and never one owned by another component.
 	let notificationId: number | null = null;
@@ -282,6 +291,11 @@
 				// Superseded while polling was starting; tear down this stale
 				// interval rather than overwriting the newer load's id.
 				clearInterval(intervalId);
+				// Polling draws the vehicles before it returns, after the region
+				// pick already cleared the map.
+				if (abortController.signal.reason === REGION_PICKED) {
+					removeVehicleMarkersForRoutes([route.id], mapProvider);
+				}
 				return;
 			}
 			currentIntervalId = intervalId;
@@ -326,11 +340,12 @@
 	 * Cancels the route load in flight, if any. The token bump makes every await
 	 * in that load bail, and the abort stops the response from arriving at all.
 	 * Anything that takes the map over from a route calls this: a stop or
-	 * location pick, entering or leaving a tab, Clear results, and unmount.
+	 * location pick, entering or leaving a tab, Clear results, a region pick, and
+	 * unmount.
 	 */
-	function cancelRouteLoad() {
+	function cancelRouteLoad(reason: string | null = null) {
 		routeLoadToken += 1;
-		routeAbortController?.abort();
+		routeAbortController?.abort(reason ?? undefined);
 		routeAbortController = null;
 	}
 
@@ -358,6 +373,34 @@
 		cancelRouteLoad();
 		clearResults();
 	}
+
+	/**
+	 * A route still loading when the rider picks a region would open once it's
+	 * ready, and take them back to the region it's in. MapExperience closes an
+	 * open route, but doesn't know about this one yet. The same goes for a shared
+	 * trip that is waiting for the map.
+	 */
+	function handleRegionChosen() {
+		if (!hasRestoredSharedTrip && hasTripParams($page.url.searchParams)) {
+			hasRestoredSharedTrip = true;
+			clearTripUrl();
+		}
+		if (!routeAbortController) return;
+		cancelRouteLoad(REGION_PICKED);
+		clearResults();
+		mapProvider.removeStopMarkers();
+	}
+
+	// Results are for the region they were searched in, so they go when it changes.
+	let resultsRegionId = region.id;
+	$effect(() => {
+		if (region.id === resultsRegionId) return;
+		resultsRegionId = region.id;
+		routes = null;
+		stops = null;
+		location = null;
+		query = null;
+	});
 
 	function handlePlanTripTabClick() {
 		const event = new CustomEvent('planTripTabClicked');
@@ -448,7 +491,7 @@
 	// try/catch since this runs from an isMapLoaded subscription callback with no
 	// caller to report failures to.
 	async function maybeRestoreSharedTrip() {
-		if (hasRestoredSharedTrip || !env.PUBLIC_OTP_SERVER_URL) return;
+		if (hasRestoredSharedTrip || !canPlanTrips) return;
 
 		const searchParams = $page.url.searchParams;
 		const trip = parseTripParams(searchParams);
@@ -491,6 +534,7 @@
 		window.addEventListener('routeSelectedFromModal', handleRouteSelectedFromModal);
 		window.addEventListener('contextMenuTripPlan', handleContextMenuTripPlan);
 		window.addEventListener('openStopsTab', handleOpenStopsTab);
+		window.addEventListener('regionChosen', handleRegionChosen);
 	});
 
 	onDestroy(() => {
@@ -503,6 +547,7 @@
 			window.removeEventListener('routeSelectedFromModal', handleRouteSelectedFromModal);
 			window.removeEventListener('contextMenuTripPlan', handleContextMenuTripPlan);
 			window.removeEventListener('openStopsTab', handleOpenStopsTab);
+			window.removeEventListener('regionChosen', handleRegionChosen);
 		}
 		if (currentIntervalId) {
 			clearInterval(currentIntervalId);
@@ -523,7 +568,7 @@
 				<Tabs.Trigger value="stops">
 					{$t('tabs.stops-and-stations')}
 				</Tabs.Trigger>
-				{#if env.PUBLIC_OTP_SERVER_URL}
+				{#if canPlanTrips}
 					<Tabs.Trigger value="plan" disabled={!mapLoaded}>
 						{$t('tabs.plan_trip')}
 					</Tabs.Trigger>
@@ -603,7 +648,7 @@
 			</div>
 		</Tabs.Content>
 
-		{#if env.PUBLIC_OTP_SERVER_URL}
+		{#if canPlanTrips}
 			<Tabs.Content value="plan">
 				<!-- Mount TripPlan only while its tab is open: it registers window
 				     listeners on mount, and shared-trip restore waits for that. -->

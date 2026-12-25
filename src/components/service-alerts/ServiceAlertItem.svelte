@@ -2,7 +2,7 @@
 	import { ChevronRight, CircleAlert, Info, TriangleAlert } from '@lucide/svelte';
 	import { t, locale } from 'svelte-i18n';
 	import type { ServiceAlert } from '$lib/types';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import {
 		normalizeSeverity,
 		activeWindowRange,
@@ -16,7 +16,8 @@
 
 	let { alert, openModal }: Props = $props();
 
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 
 	const SEVERITY_UI = {
 		severe: {

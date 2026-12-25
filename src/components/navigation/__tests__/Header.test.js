@@ -9,7 +9,6 @@ vi.mock('$app/environment', () => ({
 
 // Mock environment variables
 vi.mock('$env/static/public', () => ({
-	PUBLIC_OBA_REGION_NAME: 'Test Region',
 	PUBLIC_OBA_LOGO_URL: '/test-logo.png',
 	PUBLIC_NAV_BAR_LINKS: '{"header.home": "/", "header.about": "/about"}'
 }));
@@ -42,7 +41,7 @@ vi.mock('../LanguageSwitcher/LanguageSwitcher.svelte', () => ({
 
 // Mock environment variable for LanguageSwitcher
 vi.mock('$env/dynamic/public', () => ({
-	env: { PUBLIC_LANGUAGE_SWITCHER_ENABLED: 'true' }
+	env: { PUBLIC_LANGUAGE_SWITCHER_ENABLED: 'true', PUBLIC_OBA_REGION_NAME: 'Test Region' }
 }));
 
 let currentLocale = 'en';
@@ -152,7 +151,6 @@ describe('Header', () => {
 	test('renders without navigation links when PUBLIC_NAV_BAR_LINKS is empty', () => {
 		// This test will use the mocked empty value
 		vi.doMock('$env/static/public', () => ({
-			PUBLIC_OBA_REGION_NAME: 'Test Region',
 			PUBLIC_OBA_LOGO_URL: '/test-logo.png',
 			PUBLIC_NAV_BAR_LINKS: ''
 		}));

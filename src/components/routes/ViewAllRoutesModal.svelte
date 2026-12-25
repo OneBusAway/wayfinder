@@ -13,9 +13,10 @@
 	import * as InputGroup from '$components/ui/input-group';
 	import { Search, X } from '@lucide/svelte';
 	import { keybinding } from '$lib/keybinding';
-	import { onMount, tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { filterAndSortRoutes } from '$lib/routeUtils';
+	import { useCurrentRegion, withRegion } from '$lib/pocket/currentRegion.svelte';
 	import type { FormEventHandler } from 'svelte/elements';
 	import type { RoutesForAgencyListResponse } from 'onebusaway-sdk/resources/routes-for-agency';
 	import type { References } from 'onebusaway-sdk/resources/shared';
@@ -50,18 +51,29 @@
 
 	const filteredRoutes = $derived<Route[]>(filterAndSortRoutes(routes, query) as Route[]);
 
-	onMount(async () => {
-		await fetchRoutes();
+	const region = useCurrentRegion();
+
+	// Loads the list when the sheet opens, and again whenever the region changes.
+	$effect(() => {
+		void region.id;
+		untrack(fetchRoutes);
+		return () => routesRequest?.abort();
 	});
 
+	let routesRequest: AbortController | null = null;
+
 	async function fetchRoutes() {
+		routesRequest?.abort();
+		const request = new AbortController();
+		routesRequest = request;
 		try {
 			loading = true;
 			loadError = false;
-			const response = await fetch('/api/oba/routes');
+			const response = await fetch(withRegion('/api/oba/routes'), { signal: request.signal });
 
 			if (!response.ok) {
 				const data: RoutesResponse = await response.json().catch(() => ({}));
+				if (request.signal.aborted) return;
 				console.error('Failed to fetch routes:', data?.error ?? response.statusText);
 				loadError = true;
 				routes = [];
@@ -69,16 +81,18 @@
 			}
 
 			const data: RoutesResponse = await response.json();
+			if (request.signal.aborted) return;
 			if (!Array.isArray(data?.routes)) {
 				throw new TypeError('Invalid routes payload');
 			}
 			routes = data.routes;
 		} catch (error) {
+			if (request.signal.aborted) return;
 			console.error('Error fetching routes:', error);
 			loadError = true;
 			routes = [];
 		} finally {
-			loading = false;
+			if (routesRequest === request) loading = false;
 		}
 	}
 

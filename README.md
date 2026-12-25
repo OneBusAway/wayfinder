@@ -106,6 +106,10 @@ Use these in Tailwind classes: `bg-primary-500`, `text-primary-700`, `border-pri
 - `PRIVATE_OBA_API_KEY` - string: (required) Your OneBusAway REST API server key.
 - `PRIVATE_OBA_AGENCY_FILTER` - string: (optional) Comma-separated agency IDs to restrict this instance to a subset of agencies. Leave empty to show all agencies (default). Affects search results, stop listings, arrivals, schedules, and alerts.
 
+### OneBusAway Pocket
+
+Wayfinder can also show hundreds of regions without a OneBusAway server: see [Pocket mode](docs/pocket.md).
+
 ### Sidecar
 
 Sidecar (formerly Obaco, or OneBusAway.co) supplies service alerts and rider surveys.

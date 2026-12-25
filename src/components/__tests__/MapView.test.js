@@ -31,16 +31,11 @@ vi.mock('$components/map/StopRoutesLayer.svelte', () => ({
 // Renderless; the real layer would fetch on-demand zones from the network.
 vi.mock('$components/map/OnDemandZonesLayer.svelte', () => ({ default: () => null }));
 
-// The global vitest-setup mock omits the region-center coords MapView reads at
-// module init (see MapExperience.test.js for the same override).
 let mapSource = 'osm';
 vi.mock('$env/static/public', () => ({
 	get PUBLIC_OBA_MAP_PROVIDER() {
 		return mapSource;
-	},
-	PUBLIC_OBA_REGION_NAME: 'Test Region',
-	PUBLIC_OBA_REGION_CENTER_LAT: '47.6',
-	PUBLIC_OBA_REGION_CENTER_LNG: '-122.3'
+	}
 }));
 
 function makeProvider() {

@@ -12,7 +12,8 @@ vi.mock('$env/dynamic/private', () => ({
 	}
 }));
 
-vi.mock('$lib/urls', () => ({
+vi.mock('$lib/urls', async (importOriginal) => ({
+	...(await importOriginal()),
 	buildURL: vi.fn((baseURL, path) => `${baseURL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`)
 }));
 

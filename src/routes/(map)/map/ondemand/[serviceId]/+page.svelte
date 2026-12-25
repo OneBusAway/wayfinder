@@ -6,8 +6,10 @@
 -->
 <script>
 	import { browser } from '$app/environment';
-	import { PUBLIC_OBA_REGION_NAME } from '$env/static/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { seedService } from '$lib/onDemand/onDemandState.svelte.js';
+
+	const region = useCurrentRegion();
 
 	let { data } = $props();
 
@@ -19,7 +21,7 @@
 		}
 	});
 
-	let title = $derived(data.onDemandEntry?.data?.entry?.name ?? PUBLIC_OBA_REGION_NAME);
+	let title = $derived(data.onDemandEntry?.data?.entry?.name ?? region.name);
 </script>
 
 <svelte:head>

@@ -1,9 +1,12 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
+import { isPocketMode } from '$lib/server/pocket/config';
 import { buildURL } from '$lib/urls';
 import { getSidecarBaseURL, warnSidecarNotConfigured } from '$lib/sidecarConfig.js';
 
 export async function POST({ request }) {
+	if (isPocketMode()) return json({ error: 'Survey service not configured' }, { status: 503 });
+
 	// No region path here: the survey_responses endpoints are not region-scoped.
 	const baseURL = getSidecarBaseURL();
 	if (!baseURL) {

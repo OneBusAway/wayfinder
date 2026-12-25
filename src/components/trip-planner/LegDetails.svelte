@@ -2,7 +2,7 @@
 <script>
 	// @ts-check
 	import { msToTimeString } from '$lib/dateTimeFormat';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { slide } from 'svelte/transition';
 	import {
 		ArrowLeft,
@@ -40,7 +40,8 @@
 		isInterline = false,
 		nextLegRouteName = ''
 	} = $props();
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 	let isWalking = $derived(leg.mode === 'WALK');
 	let intermediateStops = $derived(isWalking ? [] : (leg.intermediateStops ?? []));
 	let routeLabel = $derived(isWalking ? '' : leg.routeShortName || leg.routeLongName);
