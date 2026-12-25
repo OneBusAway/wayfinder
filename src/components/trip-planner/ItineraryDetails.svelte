@@ -3,7 +3,7 @@
 	// @ts-check
 	import LegDetails from './LegDetails.svelte';
 	import { msToTimeString } from '$lib/dateTimeFormat';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { t } from 'svelte-i18n';
 	import { isStaySeatedTransition, getRouteName } from '$lib/tripPlanUtils';
 	/**
@@ -15,7 +15,8 @@
 	/** @type {Props} */
 	let { itinerary, expandedSteps, toggleSteps } = $props();
 
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 </script>
 
 <!-- Summary Card -->

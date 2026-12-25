@@ -17,7 +17,8 @@
 	import { keybinding } from '$lib/keybinding';
 	import '$lib/i18n.js';
 	import { isLoading, t } from 'svelte-i18n';
-	import { directionLabel, removeAgencyPrefix, routeShortNamesForStop } from '$lib/utils';
+	import { stopNumber } from '$lib/stopNumber';
+	import { directionLabel, routeShortNamesForStop } from '$lib/utils';
 
 	/**
 	 * @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse} ArrivalsResponse
@@ -62,7 +63,7 @@
 	// both optional, so build the parts list and join only what's present.
 	let subtitle = $derived(
 		[
-			`${$isLoading ? '' : $t('stop')} #${removeAgencyPrefix(stop.id)}`,
+			stopNumber(stop) && `${$isLoading ? '' : $t('stop')} #${stopNumber(stop)}`,
 			stop.direction && !$isLoading
 				? $t('direction_bound', {
 						values: { direction: directionLabel(stop.direction, $t) }

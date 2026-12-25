@@ -1,16 +1,18 @@
 /* eslint-disable no-restricted-syntax */
 import { parseServiceEntry, parseServiceList } from '$lib/onDemand/models.js';
+import { pocketModeEnabled } from '$lib/pocket/mode';
 
 let highlightedService = $state.raw(null);
 
 /**
  * Browser-side on-demand state shared by the zones layer, the stop card and the
  * detail sheet. `support` flips to 'unsupported' on the first 501 from a proxy;
- * from then on no surface renders and no request is made for the session.
+ * from then on no surface renders and no request is made for the session. Pocket
+ * mode has no on-demand service, so it starts out that way.
  */
 export const onDemandState = $state({
 	/** @type {'unknown' | 'supported' | 'unsupported'} */
-	support: 'unknown',
+	support: pocketModeEnabled() ? 'unsupported' : 'unknown',
 	/**
 	 * Held raw: a service carries its zone geometry, which a deep proxy would wrap
 	 * vertex by vertex for no benefit (it is only ever replaced, never mutated).

@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { compareRoutes, removeAgencyPrefix } from './routeUtils';
+import { routeLabel, stopCode } from './stopNumber';
 
 export { removeAgencyPrefix };
 
@@ -46,8 +47,8 @@ export function routeShortNamesForStop(arrivalsAndDeparturesResponse, stop) {
 		routes
 			.filter((r) => stopRouteIds.has(r.id))
 			.sort(compareRoutes)
-			// the route id will always be present, so if the shortName is missing, fall back to the id without its agency prefix
-			.map((r) => r.shortName || removeAgencyPrefix(r.id))
+			// the route id will always be present, so if the name is missing, fall back to the id without its agency prefix
+			.map((r) => routeLabel(r) || removeAgencyPrefix(r.id))
 	);
 }
 
@@ -72,16 +73,18 @@ export function directionLabel(direction, translate) {
 /**
  * Builds the one-line subtitle shown under a stop's name wherever stops are
  * listed (search results, favorites), so the two lists read identically.
- * A stop with no code falls back to its id instead of showing "undefined".
+ * A stop with no code falls back to its id instead of showing "undefined",
+ * except in Pocket mode, where an ID means nothing to riders (see `stopCode`).
  *
  * @param {Object} stop - Stop object with `direction`, `code` and `id`
  * @param {(id: string, options?: Object) => string} translate - svelte-i18n's `$t`
  * @returns {string} e.g. "Southwest · Code: 41242"
  */
 export function stopSubtitle(stop, translate) {
+	const code = stopCode(stop);
 	return [
 		directionLabel(stop.direction, translate),
-		`${translate('favorites.stop_code')}: ${stop.code || removeAgencyPrefix(stop.id)}`
+		code && `${translate('favorites.stop_code')}: ${code}`
 	]
 		.filter(Boolean)
 		.join(' · ');

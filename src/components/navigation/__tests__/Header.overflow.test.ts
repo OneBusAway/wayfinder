@@ -5,7 +5,6 @@ import Header from '../Header.svelte';
 vi.mock('$app/environment', () => ({ browser: true }));
 
 vi.mock('$env/static/public', () => ({
-	PUBLIC_OBA_REGION_NAME: 'Test Region',
 	PUBLIC_OBA_LOGO_URL: '/test-logo.png',
 	PUBLIC_NAV_BAR_LINKS:
 		'{"header.home": "/", "header.about": "/about", "header.contact": "/contact", "header.fares_and_tolls": "/fares"}'

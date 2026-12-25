@@ -45,6 +45,8 @@ async function addTripHeadsigns(routeSchedules: StopRouteSchedule[], date: strin
 					? direction.scheduleStopTimes.filter((stopTime) => stopTime?.tripId)
 					: []
 			);
+			// Already there when the schedule comes from a Pocket region.
+			if (stopTimesByDirection.flat().every((stopTime) => stopTime.tripHeadsign)) return;
 			if (
 				!stopTimesByDirection.some((times) => new Set(times.map((time) => time.tripId)).size > 1)
 			) {

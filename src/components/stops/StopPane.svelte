@@ -18,7 +18,8 @@
 	import SurveyBanner from '$components/surveys/SurveyBanner.svelte';
 	import analytics from '$lib/Insights';
 	import { filterActiveAlerts } from '$components/service-alerts/serviceAlertsHelper';
-	import { removeAgencyPrefix, routeShortNamesForStop } from '$lib/utils';
+	import { stopNumber } from '$lib/stopNumber';
+	import { routeShortNamesForStop } from '$lib/utils';
 	import { makeKey, visibleArrivals } from '$lib/arrivalFiltering';
 	import { fade } from 'svelte/transition';
 
@@ -566,9 +567,11 @@
 					<div class="mb-4">
 						<div class="relative flex flex-col gap-y-1 rounded-lg bg-brand-accent p-4">
 							<h1 class="h1 mb-0 text-white">{stop.name}</h1>
-							<h2 class="h2 mb-0 text-white">
-								{$isLoading ? '' : $t('stop')} #{removeAgencyPrefix(stop.id)}
-							</h2>
+							{#if stopNumber(stop)}
+								<h2 class="h2 mb-0 text-white">
+									{$isLoading ? '' : $t('stop')} #{stopNumber(stop)}
+								</h2>
+							{/if}
 							{#if routeShortNames && routeShortNames.length > 0}
 								<h2 class="h2 mb-0 text-white">
 									{$isLoading ? '' : $t('routes')}: {routeShortNames.join(', ')}
