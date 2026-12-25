@@ -95,6 +95,7 @@
 		"no_routes_found": "لم يتم العثور على مسارات",
 		"no_results": "لا توجد محطات أو مسارات أو أماكن تطابق «{query}».",
 		"no_results_hint": "تحقّق من الإملاء، أو جرّب رقم محطة أو اسم مسار أو شارع.",
+		"retry": "إعادة المحاولة",
 		"all_routes": "جميع المسارات",
 		"clear": "مسح",
 		"collapse": "طي البحث"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "يصل في الوقت المحدد",
 		"scheduled_not_real_time": "مجدول/ليس في الوقت الحقيقي",
 		"canceled": "ملغي",
-		"canceled_arrival": "وصول ملغي",
-		"canceled_departure": "مغادرة ملغية",
 		"frequency_from": "كل {headway} دقيقة من {time}",
 		"frequency_until": "كل {headway} دقيقة حتى {time}",
 		"late_without_arrive_depart": "{delay} دقيقة متأخر",
@@ -161,8 +160,7 @@
 		"load_failed": "تعذّر تحميل الوصولات.",
 		"update_failed": "تعذّر تحديث الوصولات.",
 		"may_be_outdated": "قد تكون هذه الأوقات غير محدَّثة.",
-		"last_updated": "آخر تحديث: {time}.",
-		"retry": "إعادة المحاولة"
+		"last_updated": "آخر تحديث: {time}."
 	},
 	"arrivals_and_departures": "الوصول والمغادرة",
 	"show_more": "عرض المزيد",

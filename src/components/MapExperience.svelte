@@ -212,14 +212,7 @@
 	 */
 	async function handleFavoriteStopClick(favorite) {
 		if (!mapProvider) return;
-		// Seed the marker so the selection effect has something to highlight, then
-		// hand off. Framing is the effect's job — flying here too would fight it.
-		mapProvider.addMarker({
-			stop: favorite,
-			position: { lat: favorite.lat, lng: favorite.lon },
-			onClick: () => handleMapStopMarkerSelect(favorite),
-			isInteractive: () => !selectedStopId || favorite.id === selectedStopId
-		});
+		// MapView pins the open stop, and the selection effect frames it.
 		handleStopMarkerSelect(favorite);
 
 		// A saved favorite only carries what was kept at star time: older ones have no

@@ -53,6 +53,8 @@ function makeProvider() {
 		destroy: vi.fn(),
 		map: { getZoom: () => 15 },
 		hasMarker: vi.fn(() => false),
+		getMarker: vi.fn(),
+		removeMarker: vi.fn(),
 		addMarker: vi.fn(),
 		clearAllStopMarkers: vi.fn(),
 		setStopEmphasis: vi.fn(),
@@ -112,6 +114,7 @@ describe('stop loading', () => {
 		await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
 
 		mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: 200 });
+		mapProvider.getBoundingBox.mockReturnValue({ north: 3, south: 2, east: 3, west: 2 });
 
 		const debouncedLoadMarkers = mapProvider.eventListeners.mock.calls[0][1];
 		debouncedLoadMarkers();
@@ -124,6 +127,70 @@ describe('stop loading', () => {
 		expect(requestUrl.searchParams.has('latSpan')).toBe(true);
 		expect(requestUrl.searchParams.has('radius')).toBe(false);
 	});
+});
+
+describe('first stop load', () => {
+	beforeEach(() => {
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => ({ data: { list: [], references: { routes: [] } } })
+		});
+	});
+
+	async function firstRequest(mapProvider) {
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		return new URL(fetch.mock.calls[0][0], 'http://localhost').searchParams;
+	}
+
+	test('asks for the visible area, so the zoom hint describes what is on screen', async () => {
+		const params = await firstRequest(makeProvider());
+
+		expect(params.has('latSpan')).toBe(true);
+		expect(params.has('radius')).toBe(false);
+	});
+
+	test('asks for the stops around the start while the map has no extent', async () => {
+		const mapProvider = makeProvider();
+		mapProvider.getBoundingBox.mockReturnValue(null);
+
+		const params = await firstRequest(mapProvider);
+
+		expect(params.get('radius')).toBe('2500');
+	});
+
+	test('listens for moves before the stops arrive', async () => {
+		global.fetch = vi.fn(() => new Promise(() => {}));
+		const mapProvider = makeProvider();
+
+		await firstRequest(mapProvider);
+
+		expect(mapProvider.eventListeners).toHaveBeenCalledOnce();
+	});
+});
+
+test("redraws the open stop's pin once its routes are known", async () => {
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const markers = new Map();
+	const mapProvider = makeProvider();
+	mapProvider.hasMarker.mockImplementation((id) => markers.has(id));
+	mapProvider.getMarker.mockImplementation((id) => markers.get(id));
+	mapProvider.addMarker.mockImplementation(({ stop }) => markers.set(stop.id, { stop }));
+	mapProvider.removeMarker.mockImplementation(({ stop }) => markers.delete(stop.id));
+	const favorite = { id: '1_1', name: 'Ferry dock', lat: 47.6, lon: -122.3 };
+	const { rerender } = render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, stop: favorite }
+	});
+	await vi.waitFor(() => expect(markers.get('1_1')?.stop.routes).toBeUndefined());
+	await vi.waitFor(() => expect(markers.has('1_1')).toBe(true));
+
+	const routes = [{ id: '1_10', type: 4 }];
+	await rerender({ stop: { ...favorite, routes } });
+
+	await vi.waitFor(() => expect(markers.get('1_1')?.stop.routes).toEqual(routes));
 });
 
 describe('incomplete and failed stop loads', () => {
@@ -162,6 +229,7 @@ describe('incomplete and failed stop loads', () => {
 		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
 		await screen.findByRole('button', { name: ZOOM_HINT });
 
+		mapProvider.getBoundingBox.mockReturnValue({ north: 3, south: 2, east: 3, west: 2 });
 		mapProvider.eventListeners.mock.calls[0][1]();
 
 		await vi.waitFor(() =>
@@ -566,7 +634,7 @@ describe('addMarker emphasis seeding', () => {
 });
 
 describe('MapView teardown', () => {
-	test('does not register listeners after an initial stop request completes after unmount', async () => {
+	test('ignores moves and skips setup when the first stops arrive after unmount', async () => {
 		let finishRequest;
 		global.fetch = vi.fn(
 			() =>
@@ -586,7 +654,11 @@ describe('MapView teardown', () => {
 		});
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(mapProvider.destroy).toHaveBeenCalledOnce();
-		expect(mapProvider.eventListeners).not.toHaveBeenCalled();
+		mapProvider.getBoundingBox.mockClear();
+		mapProvider.eventListeners.mock.calls[0][1]();
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		expect(mapProvider.getBoundingBox).not.toHaveBeenCalled();
+		expect(fetch).toHaveBeenCalledOnce();
 		expect(mapProvider.enableContextMenu).not.toHaveBeenCalled();
 		window.dispatchEvent(new CustomEvent('themeChange', { detail: { darkMode: true } }));
 		expect(mapProvider.setTheme).not.toHaveBeenCalled();

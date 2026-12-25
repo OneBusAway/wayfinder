@@ -95,6 +95,7 @@
 		"no_routes_found": "路線が見つかりませんでした",
 		"no_results": "「{query}」に一致する停留所、路線、場所はありません。",
 		"no_results_hint": "入力内容を確認するか、停留所番号、路線、通りの名前でお試しください。",
+		"retry": "再試行",
 		"all_routes": "全路線",
 		"clear": "クリア",
 		"collapse": "検索を折りたたむ"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "定刻到着",
 		"scheduled_not_real_time": "時刻表/リアルタイムではありません",
 		"canceled": "運休",
-		"canceled_arrival": "到着運休",
-		"canceled_departure": "出発運休",
 		"frequency_from": "{time}から{headway}分間隔",
 		"frequency_until": "{time}まで{headway}分間隔",
 		"late_without_arrive_depart": "{delay}分遅延",
@@ -161,8 +160,7 @@
 		"load_failed": "到着情報を読み込めませんでした。",
 		"update_failed": "到着情報を更新できませんでした。",
 		"may_be_outdated": "表示中の時刻は最新でない可能性があります。",
-		"last_updated": "最終更新: {time}",
-		"retry": "再試行"
+		"last_updated": "最終更新: {time}"
 	},
 	"arrivals_and_departures": "到着・出発",
 	"show_more": "もっと見る",

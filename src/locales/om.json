@@ -95,6 +95,7 @@
 		"no_routes_found": "Sarari hin argamne",
 		"no_results": "Dhaabbiin, sararri yookaan bakki \"{query}\" waliin wal simu hin argamne.",
 		"no_results_hint": "Qubee isaa mirkaneessi, yookaan lakkoofsa dhaabbii, sarara yookaan maqaa daandii yaali.",
+		"retry": "Irra deebi'ii yaali",
 		"all_routes": "Sarara Hunda",
 		"clear": "Haqi",
 		"collapse": "Barbaacha dhoksi"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "yeroo isaatti ga'a",
 		"scheduled_not_real_time": "Sagantaa'e/yeroo qabatamaa miti",
 		"canceled": "Haqame",
-		"canceled_arrival": "Dhufaatiin haqame",
-		"canceled_departure": "Ka'umsi haqame",
 		"frequency_from": "Daqiiqaa {headway} hundaan {time} irraa",
 		"frequency_until": "Daqiiqaa {headway} hundaan hanga {time}",
 		"late_without_arrive_depart": "Daqiiqaa {delay} turee",
@@ -161,8 +160,7 @@
 		"load_failed": "Dhufaatii fe'uun hin danda'amne.",
 		"update_failed": "Dhufaatii haaromsuun hin danda'amne.",
 		"may_be_outdated": "Yeroowwan kun kan hin haaromfamne ta'uu danda'u.",
-		"last_updated": "Yeroo dhumaaf kan haaromfame: {time}.",
-		"retry": "Irra deebi'ii yaali"
+		"last_updated": "Yeroo dhumaaf kan haaromfame: {time}."
 	},
 	"arrivals_and_departures": "Dhufaatii fi ka'umsa",
 	"show_more": "Dabalataa agarsiisi",

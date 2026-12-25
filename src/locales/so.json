@@ -95,6 +95,7 @@
 		"no_routes_found": "Wax waddo ah lama helin",
 		"no_results": "Lama helin joogsi, waddo ama meel u dhiganta \"{query}\".",
 		"no_results_hint": "Hubi higgaadda, ama isku day lambarka joogsiga, waddo ama magaca jidka.",
+		"retry": "Mar kale isku day",
 		"all_routes": "Dhammaan wadooyinka",
 		"clear": "Nadiifi",
 		"collapse": "Laabo raadinta"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "wakhtiga ku yimid",
 		"scheduled_not_real_time": "Jadwaleysan/maaha waqtiga dhabta ah",
 		"canceled": "La joojiyay",
-		"canceled_arrival": "Imaatinka la joojiyay",
-		"canceled_departure": "Bixitaanka la joojiyay",
 		"frequency_from": "Waa {headway} daqiiqo ka bilaabaya {time}",
 		"frequency_until": "Waa {headway} daqiiqo ilaa {time}",
 		"late_without_arrive_depart": "{delay} daqiiqo daahsan",
@@ -161,8 +160,7 @@
 		"load_failed": "Imaatinnada lama soo rari karin.",
 		"update_failed": "Imaatinnada lama cusboonaysiin karin.",
 		"may_be_outdated": "Waqtiyadani waxaa laga yaabaa inaan la cusboonaysiin.",
-		"last_updated": "Markii ugu dambaysay ee la cusboonaysiiyey: {time}.",
-		"retry": "Mar kale isku day"
+		"last_updated": "Markii ugu dambaysay ee la cusboonaysiiyey: {time}."
 	},
 	"arrivals_and_departures": "Imaatinka iyo baxsashada",
 	"show_more": "Muuji wax dheeraad ah",

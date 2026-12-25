@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { isHttpError } from '@sveltejs/kit';
 import oba, { callOBA } from '$lib/obaSdk.js';
+import { attachRoutesToStops } from '$lib/utils';
 
 /**
  * Cold-load / share path for a stop opened on the map. Returns the stop entry in
@@ -14,12 +15,9 @@ import oba, { callOBA } from '$lib/obaSdk.js';
 export async function load({ params }) {
 	try {
 		const response = await callOBA(() => oba.stop.retrieve(params.stopID), 'stop');
-		const stop = response.data.entry;
 		// A marker's stop carries its routes, which pick its icon (bus, train, ferry).
-		const routes = (response.data.references?.routes ?? []).filter((route) =>
-			stop.routeIds?.includes(route.id)
-		);
-		return { stopData: routes.length > 0 ? { ...stop, routes } : stop };
+		const [stopData] = attachRoutesToStops([response.data.entry], response.data.references?.routes);
+		return { stopData };
 	} catch (err) {
 		if (isHttpError(err) && (err.status === 400 || err.status === 404)) {
 			throw err;

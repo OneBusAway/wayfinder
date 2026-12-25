@@ -95,6 +95,7 @@
 		"no_routes_found": "ምንም መንገዶች አልተገኙም",
 		"no_results": "ከ\"{query}\" ጋር የሚዛመድ ማቆሚያ፣ መንገድ ወይም ቦታ አልተገኘም።",
 		"no_results_hint": "የፊደል አጻጻፉን ያረጋግጡ፣ ወይም የማቆሚያ ቁጥር፣ የመስመር ወይም የጎዳና ስም ይሞክሩ።",
+		"retry": "እንደገና ይሞክሩ",
 		"all_routes": "ሁሉም መንገዶች",
 		"clear": "አጥፋ",
 		"collapse": "ፍለጋን ሰብስብ"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "በጊዜው ይደርሳል",
 		"scheduled_not_real_time": "ታቅዷል/እንደሚሆነ ሁኔታ",
 		"canceled": "ተሰርዟል",
-		"canceled_arrival": "ተሰርዟል መድረሻ",
-		"canceled_departure": "ተሰርዟል መውጣት",
 		"frequency_from": "በየ {headway} ደቂቃ ከ {time}",
 		"frequency_until": "በየ {headway} ደቂቃ እስከ {time}",
 		"late_without_arrive_depart": "{delay} ደቂቃ መዘግየት",
@@ -161,8 +160,7 @@
 		"load_failed": "መድረሻዎችን መጫን አልተቻለም።",
 		"update_failed": "መድረሻዎችን ማዘመን አልተቻለም።",
 		"may_be_outdated": "እነዚህ ሰዓቶች ወቅታዊ ላይሆኑ ይችላሉ።",
-		"last_updated": "ለመጨረሻ ጊዜ የዘመነው፦ {time}።",
-		"retry": "እንደገና ይሞክሩ"
+		"last_updated": "ለመጨረሻ ጊዜ የዘመነው፦ {time}።"
 	},
 	"arrivals_and_departures": "መግቢያዎችና መውጫዎች",
 	"show_more": "ተጨማሪ አሳይ",

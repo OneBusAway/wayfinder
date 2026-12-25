@@ -124,7 +124,7 @@
 			timeText,
 			isArrival,
 			hideTimePrefix:
-				(!isCanceled && isScheduledPast && includeArrivalDepartureInStatusLabel) ||
+				(isScheduledPast && includeArrivalDepartureInStatusLabel) ||
 				!displayTime ||
 				displayTime <= 0
 		};

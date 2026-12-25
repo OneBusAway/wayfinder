@@ -95,6 +95,7 @@
 		"no_routes_found": "Pa jwenn okenn wout",
 		"no_results": "Pa gen okenn arè, wout oswa kote ki koresponn ak \"{query}\".",
 		"no_results_hint": "Verifye òtograf la, oswa eseye yon nimewo arè, yon wout oswa non yon lari.",
+		"retry": "Eseye ankò",
 		"all_routes": "Tout Wout",
 		"clear": "Efase",
 		"collapse": "Fèmen rechèch la"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "rive alè",
 		"scheduled_not_real_time": "Pwograme/pa an tan reyèl",
 		"canceled": "Anile",
-		"canceled_arrival": "Arive anile",
-		"canceled_departure": "Depa anile",
 		"frequency_from": "Chak {headway} min apati {time}",
 		"frequency_until": "Chak {headway} min jiska {time}",
 		"late_without_arrive_depart": "{delay} min anreta",
@@ -161,8 +160,7 @@
 		"load_failed": "Nou pa t ka chaje arive yo.",
 		"update_failed": "Nou pa t ka mete arive yo ajou.",
 		"may_be_outdated": "Lè sa yo gendwa pa ajou.",
-		"last_updated": "Dènye mizajou: {time}.",
-		"retry": "Eseye ankò"
+		"last_updated": "Dènye mizajou: {time}."
 	},
 	"arrivals_and_departures": "Arive ak depa",
 	"show_more": "Montre plis",

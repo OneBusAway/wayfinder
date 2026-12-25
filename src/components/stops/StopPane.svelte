@@ -87,6 +87,7 @@
 	let arrivalsAndDepartures = $state(
 		withVisibleArrivals(arrivalsAndDeparturesResponse?.data?.entry)
 	);
+	let hasArrivals = $derived((arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0);
 	const region = useCurrentRegion();
 	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
 	let loadFailed = $state(false);
@@ -430,7 +431,6 @@
 				previousRouteState.stopID === stopID && !previousRouteState.hasRouteIds && nowHasRouteIds;
 			previousRouteState = { stopID, hasRouteIds: nowHasRouteIds };
 			if (!gainedRouteIds || !stopID) return;
-			const hasArrivals = (arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0;
 			if (noMoreArrivals || hasArrivals) return;
 			resetDataFetchInterval(stopID, { allowAutoExtend: true, preserveWindow: true });
 		});
@@ -442,8 +442,6 @@
 		// Abort any in-flight request so it can't mutate state after unmount.
 		if (abortController) abortController.abort();
 	});
-
-	let hasArrivals = $derived((arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0);
 
 	let routeShortNames = $derived(routeShortNamesForStop(arrivalsAndDeparturesResponse, stop));
 
@@ -591,7 +589,7 @@
 						</div>
 					{/if}
 					<Button class="mt-2" onclick={refresh} size="sm" variant="outline">
-						{loading ? $t('loading') : $t('arrivals.retry')}
+						{loading ? $t('loading') : $t('search.retry')}
 					</Button>
 				</Alert.Description>
 			</Alert.Root>

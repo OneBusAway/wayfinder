@@ -108,8 +108,7 @@
 	let stops = $state<Stop[] | null>(null);
 	let location = $state<GeocodingResult | null>(null);
 	let query = $state<string | null>(null);
-	// Set only by a finished search, never by picking one of its results.
-	let hasNoResults = $state(false);
+	let hasNoResults = $derived(!!query && !location && !routes?.length && !stops?.length);
 	let polylines: Polyline[] = [];
 	let currentIntervalId: number | null = null;
 	// Bumped on every route click so a slower, superseded load can detect a newer
@@ -336,8 +335,6 @@
 		stops = results.stops;
 		location = results.location;
 		query = results.query;
-		hasNoResults =
-			!!results.query && !results.location && !results.routes?.length && !results.stops?.length;
 	}
 
 	/**
@@ -361,7 +358,6 @@
 		stops = null;
 		location = null;
 		query = null;
-		hasNoResults = false;
 
 		clearVehicleMarkersMap();
 		mapProvider.clearVehicleMarkers();
@@ -405,7 +401,6 @@
 		stops = null;
 		location = null;
 		query = null;
-		hasNoResults = false;
 	});
 
 	function handlePlanTripTabClick() {

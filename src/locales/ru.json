@@ -95,6 +95,7 @@
 		"no_routes_found": "Маршруты не найдены",
 		"no_results": "Нет остановок, маршрутов или мест по запросу «{query}».",
 		"no_results_hint": "Проверьте написание или введите номер остановки, маршрут или название улицы.",
+		"retry": "Повторить",
 		"all_routes": "Все маршруты",
 		"clear": "Очистить",
 		"collapse": "Свернуть поиск"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "прибывает вовремя",
 		"scheduled_not_real_time": "По расписанию (без данных в реальном времени)",
 		"canceled": "Отменён",
-		"canceled_arrival": "Прибытие отменено",
-		"canceled_departure": "Отправление отменено",
 		"frequency_from": "Каждые {headway} мин с {time}",
 		"frequency_until": "Каждые {headway} мин до {time}",
 		"late_without_arrive_depart": "Опоздание {delay} мин",
@@ -161,8 +160,7 @@
 		"load_failed": "Не удалось загрузить прибытия.",
 		"update_failed": "Не удалось обновить прибытия.",
 		"may_be_outdated": "Это время может быть неактуальным.",
-		"last_updated": "Последнее обновление: {time}.",
-		"retry": "Повторить"
+		"last_updated": "Последнее обновление: {time}."
 	},
 	"arrivals_and_departures": "Прибытие и отправление",
 	"show_more": "Показать больше",

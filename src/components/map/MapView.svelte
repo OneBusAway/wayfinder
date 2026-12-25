@@ -138,6 +138,8 @@
 	/** @type {ReturnType<typeof debounce> | null} */
 	let debouncedLoadMarkers = null;
 	let isDestroyed = false;
+	/** @type {string | null} The open stop's id, if its pin was drawn without its routes */
+	let pinWithoutRoutes = null;
 
 	// Whether the server left stops out of the latest answer because there were too many.
 	let stopsLimited = $state(false);
@@ -146,9 +148,11 @@
 	// Only the newest load may change the two above.
 	let latestStopLoad = 0;
 
-	// An open stop, route or trip has the rider's attention: report once it closes.
+	// False while an open stop, route or trip has the rider's attention.
+	let isBrowsingMap = $derived(followRegion && mapMode === Modes.NORMAL);
+
 	$effect(() => {
-		if (failedStopLoads === 0 || !followRegion || mapMode !== Modes.NORMAL) return;
+		if (failedStopLoads === 0 || !isBrowsingMap) return;
 		const id = untrack(() =>
 			notifications.show({
 				message: $t('notifications.stops_load_failed'),
@@ -206,7 +210,7 @@
 				// The refresh corrects this once the current viewport's stops land.
 				batchAddMarkers(stops);
 
-				refreshStops().then(() => batchAddMarkers(allStops));
+				refreshStops();
 			} else {
 				batchAddMarkers(stops);
 			}
@@ -268,12 +272,13 @@
 	 * @param {number} lat
 	 * @param {number} lng
 	 * @param {number} zoomLevel
-	 * @param {boolean} [firstCall]
+	 * @param {boolean} [firstCall] - Ask for the stops around the point if the map has no extent yet
 	 * @returns {Promise<import('onebusaway-sdk/resources/stops-for-location').StopsForLocationListResponse | null>}
 	 */
 	async function loadStopsForLocation(lat, lng, zoomLevel, firstCall = false) {
 		const normalizedLng = (((lng % 360) + 540) % 360) - 180;
-		if (firstCall) {
+		const boundingBox = getBoundingBox();
+		if (!boundingBox && firstCall) {
 			const response = await fetch(
 				`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&radius=2500`
 			);
@@ -283,7 +288,6 @@
 			return await response.json();
 		}
 
-		const boundingBox = getBoundingBox();
 		if (!boundingBox) {
 			// A provider can briefly have no valid extent while initializing or
 			// tearing down. Never turn that into a Null Island stop request.
@@ -358,20 +362,18 @@
 				await refreshStops();
 			}, 300);
 
-			// With many regions the first stops can take a while, and the rider can go to
-			// another region meanwhile: that move must not be missed.
-			if (region.pocketMode) mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
+			// Before the first stops load, which can take a while: a move made meanwhile,
+			// to a shared stop or another region, must not be missed.
+			mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
 
 			// Shared trip links enter trip-plan mode immediately; loading region-center
 			// stops here would race with the itinerary and leave stray markers on the map.
 			if (!startInTripPlanMode) {
-				await loadStopsAndAddMarkers(mapCenterLat, mapCenterLng, true);
+				await loadStopsAndAddMarkers(mapCenterLat, mapCenterLng, true, mapInstance.getZoom());
 				viewportTick += 1;
 			}
 
 			if (isDestroyed) return;
-
-			if (!region.pocketMode) mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
 
 			if (tripPlannerEnabled()) {
 				mapProvider.enableContextMenu();
@@ -460,7 +462,17 @@
 
 		// The open stop always gets a pin, even when the server left it out of a
 		// crowded area's stops or a shared link opened it before they loaded.
-		const wanted = stop && !stops.some((s) => s.id === stop.id) ? [...stops, stop] : stops;
+		const wanted = stop && !allStopsMap.has(stop.id) ? [...stops, stop] : stops;
+
+		// A saved favorite opens before its routes are known. Redraw its pin once they
+		// are, since they pick its icon.
+		if (stop && stop.id === pinWithoutRoutes) {
+			const known = allStopsMap.get(stop.id) ?? stop;
+			if (known.routes?.length) {
+				activeMap.removeMarker(activeMap.getMarker(stop.id));
+				pinWithoutRoutes = null;
+			}
+		}
 		const stopsToAdd = wanted.filter((s) => !activeMap.hasMarker(s.id));
 
 		if (stopsToAdd.length === 0) {
@@ -502,6 +514,8 @@
 		const tier = routeLayerActive
 			? (emphasisByStopId.get(s.id) ?? { emphasis: 'muted', dotColor: null })
 			: null;
+
+		if (shouldHighlight && !s.routes?.length) pinWithoutRoutes = s.id;
 
 		const markerObj = mapInstance.addMarker({
 			position: { lat: s.lat, lng: s.lon },
@@ -649,7 +663,7 @@
 </div>
 
 <div class="controls">
-	{#if stopsLimited && followRegion && mapMode === Modes.NORMAL}
+	{#if stopsLimited && isBrowsingMap}
 		<div class="absolute bottom-6 left-1/2 z-5 -translate-x-1/2 rounded-lg bg-background">
 			<Button onclick={zoomToShowStops} size="sm" variant="outline">
 				<ZoomIn />

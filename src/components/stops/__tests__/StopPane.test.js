@@ -158,7 +158,7 @@ vi.mock('svelte-i18n', () => ({
 					'arrivals.load_failed': "Couldn't load arrivals.",
 					'arrivals.update_failed': "Couldn't update arrivals.",
 					'arrivals.last_updated': 'Last updated {time}.',
-					'arrivals.retry': 'Try again',
+					'search.retry': 'Try again',
 					no_arrivals_found_in_next_minutes: 'No arrivals found in the next {minutes} minutes',
 					no_arrivals_found_in_next_hours:
 						options?.values?.hours === 1

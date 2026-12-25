@@ -95,6 +95,7 @@
 		"no_routes_found": "ບໍ່ພົບເສັ້ນທາງ",
 		"no_results": "ບໍ່ພົບປ້າຍ, ເສັ້ນທາງ ຫຼື ສະຖານທີ່ທີ່ກົງກັບ \"{query}\".",
 		"no_results_hint": "ກວດສອບການສະກົດຄຳ ຫຼື ລອງໃຊ້ເລກປ້າຍ, ເສັ້ນທາງ ຫຼື ຊື່ຖະໜົນ.",
+		"retry": "ລອງໃໝ່",
 		"all_routes": "ທຸກເສັ້ນທາງ",
 		"clear": "ລຶບ",
 		"collapse": "ຫຍໍ້ການຄົ້ນຫາ"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "ມາຮອດຕົງເວລາ",
 		"scheduled_not_real_time": "ຕາມກຳນົດ/ບໍ່ແມ່ນເວລາຈິງ",
 		"canceled": "ຍົກເລີກແລ້ວ",
-		"canceled_arrival": "ການມາຮອດຖືກຍົກເລີກ",
-		"canceled_departure": "ການອອກເດີນທາງຖືກຍົກເລີກ",
 		"frequency_from": "ທຸກໆ {headway} ນາທີ ຈາກ {time}",
 		"frequency_until": "ທຸກໆ {headway} ນາທີ ຈົນຮອດ {time}",
 		"late_without_arrive_depart": "ຊ້າ {delay} ນາທີ",
@@ -161,8 +160,7 @@
 		"load_failed": "ບໍ່ສາມາດໂຫຼດການມາຮອດໄດ້.",
 		"update_failed": "ບໍ່ສາມາດອັບເດດການມາຮອດໄດ້.",
 		"may_be_outdated": "ເວລາເຫຼົ່ານີ້ອາດຈະບໍ່ເປັນປັດຈຸບັນ.",
-		"last_updated": "ອັບເດດຫຼ້າສຸດ: {time}.",
-		"retry": "ລອງໃໝ່"
+		"last_updated": "ອັບເດດຫຼ້າສຸດ: {time}."
 	},
 	"arrivals_and_departures": "ການມາຮອດ ແລະ ການອອກເດີນທາງ",
 	"show_more": "ສະແດງເພີ່ມເຕີມ",

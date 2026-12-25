@@ -95,6 +95,7 @@
 		"no_routes_found": "Không tìm thấy tuyến đường",
 		"no_results": "Không có trạm dừng, tuyến đường hoặc địa điểm nào khớp với \"{query}\".",
 		"no_results_hint": "Hãy kiểm tra chính tả hoặc thử số trạm dừng, tuyến đường hay tên đường.",
+		"retry": "Thử lại",
 		"all_routes": "Tất cả các tuyến đường",
 		"clear": "Xóa",
 		"collapse": "Thu gọn tìm kiếm"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "đến đúng giờ",
 		"scheduled_not_real_time": "Lên lịch/không thời gian thực",
 		"canceled": "Đã hủy",
-		"canceled_arrival": "Đến đã hủy",
-		"canceled_departure": "Đi đã hủy",
 		"frequency_from": "Mỗi {headway} phút từ {time}",
 		"frequency_until": "Mỗi {headway} phút đến {time}",
 		"late_without_arrive_depart": "{delay} phút trễ",
@@ -161,8 +160,7 @@
 		"load_failed": "Không thể tải thông tin chuyến đến.",
 		"update_failed": "Không thể cập nhật thông tin chuyến đến.",
 		"may_be_outdated": "Những giờ này có thể chưa được cập nhật.",
-		"last_updated": "Cập nhật lần cuối: {time}.",
-		"retry": "Thử lại"
+		"last_updated": "Cập nhật lần cuối: {time}."
 	},
 	"arrivals_and_departures": "Đến và đi",
 	"show_more": "Xem thêm",

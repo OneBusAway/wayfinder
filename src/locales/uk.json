@@ -95,6 +95,7 @@
 		"no_routes_found": "Маршрутів не знайдено",
 		"no_results": "Немає зупинок, маршрутів або місць за запитом «{query}».",
 		"no_results_hint": "Перевірте написання або введіть номер зупинки, маршрут чи назву вулиці.",
+		"retry": "Спробувати ще раз",
 		"all_routes": "Усі маршрути",
 		"clear": "Очистити",
 		"collapse": "Згорнути пошук"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "прибуває вчасно",
 		"scheduled_not_real_time": "За розкладом (без даних у реальному часі)",
 		"canceled": "Скасовано",
-		"canceled_arrival": "Прибуття скасовано",
-		"canceled_departure": "Відправлення скасовано",
 		"frequency_from": "Кожні {headway} хв з {time}",
 		"frequency_until": "Кожні {headway} хв до {time}",
 		"late_without_arrive_depart": "Запізнення {delay} хв",
@@ -161,8 +160,7 @@
 		"load_failed": "Не вдалося завантажити прибуття.",
 		"update_failed": "Не вдалося оновити прибуття.",
 		"may_be_outdated": "Цей час може бути неактуальним.",
-		"last_updated": "Останнє оновлення: {time}.",
-		"retry": "Спробувати ще раз"
+		"last_updated": "Останнє оновлення: {time}."
 	},
 	"arrivals_and_departures": "Прибуття та відправлення",
 	"show_more": "Показати більше",

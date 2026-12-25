@@ -95,6 +95,7 @@
 		"no_routes_found": "E leai ni auala na maua",
 		"no_results": "E leai ni nofoaga taofi, auala po o ni nofoaga e fetaui ma le \"{query}\".",
 		"no_results_hint": "Siaki le sipelaga, pe taumafai i se numera o le nofoaga taofi, auala, po o le igoa o le alatele.",
+		"retry": "Toe taumafai",
 		"all_routes": "Auala Uma",
 		"clear": "Tapeʻe",
 		"collapse": "Faʻapuupuu le sailiga"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "taunuʻu i le taimi saʻo",
 		"scheduled_not_real_time": "Fuataina/e le o le taimi moni",
 		"canceled": "Faʻaleaogaina",
-		"canceled_arrival": "Taunuʻuga faʻaleaogaina",
-		"canceled_departure": "Folau atu faʻaleaogaina",
 		"frequency_from": "I {headway} min mai le {time}",
 		"frequency_until": "I {headway} min seʻia oʻo i le {time}",
 		"late_without_arrive_depart": "{delay} min tuai",
@@ -161,8 +160,7 @@
 		"load_failed": "E leʻi mafai ona utaina taunuʻuga.",
 		"update_failed": "E leʻi mafai ona faʻafouina taunuʻuga.",
 		"may_be_outdated": "Atonu e leʻi faʻafouina nei taimi.",
-		"last_updated": "Faʻafouga mulimuli: {time}.",
-		"retry": "Toe taumafai"
+		"last_updated": "Faʻafouga mulimuli: {time}."
 	},
 	"arrivals_and_departures": "Taunuʻuga ma alu atu",
 	"show_more": "Faʻaali atili",

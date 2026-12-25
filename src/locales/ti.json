@@ -95,6 +95,7 @@
 		"no_routes_found": "መስመር ኣይተረኽበን",
 		"no_results": "ምስ \"{query}\" ዝሰማማዕ መዕረፊ፣ መስመር ወይ ቦታ ኣይተረኽበን።",
 		"no_results_hint": "ኣጸሓሕፋኡ ኣረጋግጽ፣ ወይ ቁጽሪ መዕረፊ፣ መስመር ወይ ስም ጎደና ፈትን።",
+		"retry": "ደጊምካ ፈትን",
 		"all_routes": "ኩሎም መስመራት",
 		"clear": "ደምስስ",
 		"collapse": "ድልያ ጽመቕ"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "ብሰዓቱ ይበጽሕ",
 		"scheduled_not_real_time": "ዝተመደበ/ብቐጥታ ዘይኮነ",
 		"canceled": "ተሰሪዙ",
-		"canceled_arrival": "ምብጻሕ ተሰሪዙ",
-		"canceled_departure": "ምብጋስ ተሰሪዙ",
 		"frequency_from": "ኣብ ነፍሲ ወከፍ {headway} ደቂቕ ካብ {time}",
 		"frequency_until": "ኣብ ነፍሲ ወከፍ {headway} ደቂቕ ክሳብ {time}",
 		"late_without_arrive_depart": "{delay} ደቂቕ ደንጉዩ",
@@ -161,8 +160,7 @@
 		"load_failed": "ምብጻሓት ክጽዓን ኣይከኣለን።",
 		"update_failed": "ምብጻሓት ክሕደስ ኣይከኣለን።",
 		"may_be_outdated": "እዞም ሰዓታት እዚኦም ዘይተሓደሱ ክኾኑ ይኽእሉ።",
-		"last_updated": "ንመወዳእታ ግዜ ዝተሓደሰ፦ {time}።",
-		"retry": "ደጊምካ ፈትን"
+		"last_updated": "ንመወዳእታ ግዜ ዝተሓደሰ፦ {time}።"
 	},
 	"arrivals_and_departures": "ምብጻሕን ምብጋስን",
 	"show_more": "ተወሳኺ ኣርኢ",

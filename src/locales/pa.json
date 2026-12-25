@@ -95,6 +95,7 @@
 		"no_routes_found": "ਕੋਈ ਰੂਟ ਨਹੀਂ ਮਿਲੇ",
 		"no_results": "\"{query}\" ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਕੋਈ ਸਟਾਪ, ਰੂਟ ਜਾਂ ਥਾਂ ਨਹੀਂ ਮਿਲੀ।",
 		"no_results_hint": "ਸਪੈਲਿੰਗ ਜਾਂਚੋ, ਜਾਂ ਕੋਈ ਸਟਾਪ ਨੰਬਰ, ਰੂਟ ਜਾਂ ਸੜਕ ਦਾ ਨਾਮ ਅਜ਼ਮਾਓ।",
+		"retry": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
 		"all_routes": "ਸਾਰੇ ਰੂਟ",
 		"clear": "ਸਾਫ਼ ਕਰੋ",
 		"collapse": "ਖੋਜ ਸਮੇਟੋ"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "ਸਮੇਂ ਸਿਰ ਪਹੁੰਚਦਾ ਹੈ",
 		"scheduled_not_real_time": "ਨਿਰਧਾਰਿਤ/ਅਸਲ-ਸਮੇਂ ਨਹੀਂ",
 		"canceled": "ਰੱਦ ਕੀਤਾ ਗਿਆ",
-		"canceled_arrival": "ਆਗਮਨ ਰੱਦ",
-		"canceled_departure": "ਰਵਾਨਗੀ ਰੱਦ",
 		"frequency_from": "ਹਰ {headway} ਮਿੰਟ {time} ਤੋਂ",
 		"frequency_until": "ਹਰ {headway} ਮਿੰਟ {time} ਤੱਕ",
 		"late_without_arrive_depart": "{delay} ਮਿੰਟ ਦੇਰੀ ਨਾਲ",
@@ -161,8 +160,7 @@
 		"load_failed": "ਆਗਮਨ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ।",
 		"update_failed": "ਆਗਮਨ ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕੇ।",
 		"may_be_outdated": "ਹੋ ਸਕਦਾ ਹੈ ਕਿ ਇਹ ਸਮੇਂ ਪੁਰਾਣੇ ਹੋਣ।",
-		"last_updated": "ਆਖਰੀ ਅੱਪਡੇਟ: {time}।",
-		"retry": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
+		"last_updated": "ਆਖਰੀ ਅੱਪਡੇਟ: {time}।"
 	},
 	"arrivals_and_departures": "ਆਗਮਨ ਅਤੇ ਰਵਾਨਗੀਆਂ",
 	"show_more": "ਹੋਰ ਦਿਖਾਓ",

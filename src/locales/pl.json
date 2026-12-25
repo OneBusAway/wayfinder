@@ -95,6 +95,7 @@
 		"no_routes_found": "Nie znaleziono tras",
 		"no_results": "Brak przystanków, tras i miejsc pasujących do „{query}”.",
 		"no_results_hint": "Sprawdź pisownię albo wpisz numer przystanku, trasę lub nazwę ulicy.",
+		"retry": "Spróbuj ponownie",
 		"all_routes": "Wszystkie trasy",
 		"clear": "Wyczyść",
 		"collapse": "Zwiń wyszukiwanie"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "przyjeżdża na czas",
 		"scheduled_not_real_time": "Zaplanowane/nie w czasie rzeczywistym",
 		"canceled": "Anulowany",
-		"canceled_arrival": "Przyjazd anulowany",
-		"canceled_departure": "Odjazd anulowany",
 		"frequency_from": "Co {headway} min od {time}",
 		"frequency_until": "Co {headway} min do {time}",
 		"late_without_arrive_depart": "{delay} min spóźnienia",
@@ -161,8 +160,7 @@
 		"load_failed": "Nie udało się wczytać przyjazdów.",
 		"update_failed": "Nie udało się zaktualizować przyjazdów.",
 		"may_be_outdated": "Te godziny mogą być nieaktualne.",
-		"last_updated": "Ostatnia aktualizacja: {time}.",
-		"retry": "Spróbuj ponownie"
+		"last_updated": "Ostatnia aktualizacja: {time}."
 	},
 	"arrivals_and_departures": "Przyjazdy i odjazdy",
 	"show_more": "Pokaż więcej",

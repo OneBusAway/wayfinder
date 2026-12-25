@@ -95,6 +95,7 @@
 		"no_routes_found": "找不到路線",
 		"no_results": "找不到符合「{query}」的站牌、路線或地點。",
 		"no_results_hint": "請檢查拼字，或嘗試輸入站牌編號、路線或街道名稱。",
+		"retry": "再試一次",
 		"all_routes": "所有路線",
 		"clear": "清除",
 		"collapse": "收合搜尋"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "準點到達",
 		"scheduled_not_real_time": "預定時間／非即時",
 		"canceled": "已取消",
-		"canceled_arrival": "到站已取消",
-		"canceled_departure": "發車已取消",
 		"frequency_from": "從 {time} 起每 {headway} 分鐘一班",
 		"frequency_until": "每 {headway} 分鐘一班，直到 {time}",
 		"late_without_arrive_depart": "延誤 {delay} 分鐘",
@@ -161,8 +160,7 @@
 		"load_failed": "無法載入到站資訊。",
 		"update_failed": "無法更新到站資訊。",
 		"may_be_outdated": "這些時間可能不是最新資訊。",
-		"last_updated": "上次更新：{time}。",
-		"retry": "再試一次"
+		"last_updated": "上次更新：{time}。"
 	},
 	"arrivals_and_departures": "到站與發車",
 	"show_more": "顯示更多",

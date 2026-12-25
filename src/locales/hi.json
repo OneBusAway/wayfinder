@@ -181,8 +181,6 @@
 		"arrives_on_time": "समय पर पहुंचेगा",
 		"scheduled_not_real_time": "निर्धारित/वास्तविक समय नहीं",
 		"canceled": "रद्द",
-		"canceled_arrival": "आगमन रद्द",
-		"canceled_departure": "प्रस्थान रद्द",
 		"frequency_from": "हर {headway} मिनट में {time} से",
 		"frequency_until": "हर {headway} मिनट में {time} तक",
 		"late_without_arrive_depart": "{delay} मिनट देरी से",
@@ -206,8 +204,7 @@
 		"load_failed": "आगमन लोड नहीं हो सके।",
 		"update_failed": "आगमन अपडेट नहीं हो सके।",
 		"may_be_outdated": "हो सकता है कि ये समय पुराने हों।",
-		"last_updated": "पिछला अपडेट: {time}।",
-		"retry": "फिर से कोशिश करें"
+		"last_updated": "पिछला अपडेट: {time}।"
 	},
 	"arrivals_and_departures": "आगमन और प्रस्थान",
 	"show_more": "और दिखाएं",

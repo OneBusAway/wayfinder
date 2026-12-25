@@ -95,6 +95,7 @@
 		"no_routes_found": "No se encontraron rutas",
 		"no_results": "Ninguna parada, ruta o lugar coincide con \"{query}\".",
 		"no_results_hint": "Revisa la ortografía o prueba con un número de parada, una ruta o el nombre de una calle.",
+		"retry": "Reintentar",
 		"all_routes": "Todas las rutas",
 		"clear": "Borrar",
 		"collapse": "Contraer búsqueda"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "llega a tiempo",
 		"scheduled_not_real_time": "Programado/no en tiempo real",
 		"canceled": "Cancelado",
-		"canceled_arrival": "Llegada cancelada",
-		"canceled_departure": "Salida cancelada",
 		"frequency_from": "Cada {headway} min desde {time}",
 		"frequency_until": "Cada {headway} min hasta {time}",
 		"late_without_arrive_depart": "{delay} min tarde",
@@ -161,8 +160,7 @@
 		"load_failed": "No se pudieron cargar las llegadas.",
 		"update_failed": "No se pudieron actualizar las llegadas.",
 		"may_be_outdated": "Es posible que estos horarios no estén actualizados.",
-		"last_updated": "Última actualización: {time}.",
-		"retry": "Reintentar"
+		"last_updated": "Última actualización: {time}."
 	},
 	"arrivals_and_departures": "Llegadas y salidas",
 	"show_more": "Mostrar más",

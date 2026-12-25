@@ -95,6 +95,7 @@
 		"no_routes_found": "노선을 찾을 수 없습니다",
 		"no_results": "\"{query}\"와(과) 일치하는 정류장, 노선 또는 장소가 없습니다.",
 		"no_results_hint": "철자를 확인하거나 정류장 번호, 노선 또는 도로명으로 검색해 보세요.",
+		"retry": "다시 시도",
 		"all_routes": "전체 노선",
 		"clear": "지우기",
 		"collapse": "검색 접기"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "정시 도착",
 		"scheduled_not_real_time": "예정 시간/실시간 아님",
 		"canceled": "운행 취소",
-		"canceled_arrival": "도착 취소",
-		"canceled_departure": "출발 취소",
 		"frequency_from": "{time}부터 {headway}분 간격",
 		"frequency_until": "{time}까지 {headway}분 간격",
 		"late_without_arrive_depart": "{delay}분 지연",
@@ -161,8 +160,7 @@
 		"load_failed": "도착 정보를 불러오지 못했습니다.",
 		"update_failed": "도착 정보를 업데이트하지 못했습니다.",
 		"may_be_outdated": "표시된 시간이 최신 정보가 아닐 수 있습니다.",
-		"last_updated": "마지막 업데이트: {time}",
-		"retry": "다시 시도"
+		"last_updated": "마지막 업데이트: {time}"
 	},
 	"arrivals_and_departures": "도착 및 출발",
 	"show_more": "더 보기",

@@ -95,6 +95,7 @@
 		"no_routes_found": "خطی یافت نشد",
 		"no_results": "هیچ ایستگاه، خط یا مکانی با «{query}» مطابقت ندارد.",
 		"no_results_hint": "املای عبارت را بررسی کنید یا شماره ایستگاه، نام خط یا نام خیابان را امتحان کنید.",
+		"retry": "تلاش دوباره",
 		"all_routes": "همه خطوط",
 		"clear": "پاک کردن",
 		"collapse": "جمع کردن جستجو"
@@ -138,8 +139,6 @@
 		"arrives_on_time": "به موقع می‌رسد",
 		"scheduled_not_real_time": "برنامه‌ریزی شده/بدون اطلاعات لحظه‌ای",
 		"canceled": "لغو شده",
-		"canceled_arrival": "ورود لغو شده",
-		"canceled_departure": "حرکت لغو شده",
 		"frequency_from": "هر {headway} دقیقه از {time}",
 		"frequency_until": "هر {headway} دقیقه تا {time}",
 		"late_without_arrive_depart": "{delay} دقیقه تأخیر",
@@ -161,8 +160,7 @@
 		"load_failed": "بارگذاری ورودی‌ها ممکن نشد.",
 		"update_failed": "به‌روزرسانی ورودی‌ها ممکن نشد.",
 		"may_be_outdated": "ممکن است این زمان‌ها به‌روز نباشند.",
-		"last_updated": "آخرین به‌روزرسانی: {time}.",
-		"retry": "تلاش دوباره"
+		"last_updated": "آخرین به‌روزرسانی: {time}."
 	},
 	"arrivals_and_departures": "ورود و خروج",
 	"show_more": "نمایش بیشتر",
