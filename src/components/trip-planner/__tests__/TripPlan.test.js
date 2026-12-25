@@ -3,7 +3,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
 import TripPlan from '../TripPlan.svelte';
+import TripOptionsModal from '../TripOptionsModal.svelte';
 import * as navigation from '$app/navigation';
 import { recentTrips } from '$stores/recentTripsStore';
 import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
@@ -433,6 +435,275 @@ describe('TripPlan shared URL round trip', () => {
 		unmount();
 	});
 
+	describe('trip options in the shared URL', () => {
+		const planUrl = () => new URL(global.fetch.mock.calls.at(-1)[0], 'http://localhost');
+		const openLink = (detail) =>
+			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail }));
+
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+			vi.setSystemTime(new Date('2026-12-17T20:00:00Z'));
+			tripOptions.set({ ...DEFAULT_TRIP_OPTIONS });
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+			tripOptions.set({ ...DEFAULT_TRIP_OPTIONS });
+		});
+
+		it('writes arrive by, time, date and wheelchair to the shared URL', async () => {
+			mockPlanSuccess();
+			tripOptions.set({
+				...DEFAULT_TRIP_OPTIONS,
+				departureType: 'arriveBy',
+				departureTime: '09:00',
+				departureDate: '2026-12-18',
+				wheelchair: true
+			});
+			const { unmount } = render(TripPlan, { props });
+
+			await selectFromAndTo(props.mapProvider);
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const url = navigation.replaceState.mock.calls.at(-1)[0];
+			expect(url.searchParams.get('timeType')).toBe('arriveBy');
+			expect(url.searchParams.get('time')).toBe('09:00');
+			expect(url.searchParams.get('date')).toBe('2026-12-18');
+			expect(url.searchParams.get('wheelchair')).toBe('true');
+
+			unmount();
+		});
+
+		it('plans the shared trip with the options the link carries', async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			window.dispatchEvent(
+				new CustomEvent('loadSharedTrip', {
+					detail: {
+						...sharedTrip,
+						options: {
+							departureType: 'arriveBy',
+							departureTime: '09:00',
+							departureDate: '2026-12-18',
+							wheelchair: true
+						}
+					}
+				})
+			);
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			const params = planUrl().searchParams;
+			expect(params.get('arriveBy')).toBe('true');
+			expect(params.get('wheelchair')).toBe('true');
+			expect(params.has('time')).toBe(true);
+			expect(params.has('date')).toBe(true);
+			// Opening a link must not overwrite the recipient's saved options.
+			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_wheelchair', 'true');
+			expect(get(tripOptions).wheelchair).toBe(false);
+
+			unmount();
+		});
+
+		it('writes the options the plan was requested with, even if they change before it returns', async () => {
+			let resolvePlan;
+			global.fetch = vi.fn(
+				() =>
+					new Promise((resolve) => {
+						resolvePlan = () =>
+							resolve({
+								ok: true,
+								json: () => Promise.resolve({ plan: { itineraries: [{ id: 'itin-1' }] } })
+							});
+					})
+			);
+			const { unmount } = render(TripPlan, { props });
+
+			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
+
+			// The rider turns wheelchair on while the plan is still loading.
+			tripOptions.setSession('wheelchair', true);
+			resolvePlan();
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const url = navigation.replaceState.mock.calls.at(-1)[0];
+			expect(url.searchParams.has('wheelchair')).toBe(false);
+
+			unmount();
+		});
+
+		it('plans for "Leave now" when the link has no departure time', async () => {
+			mockPlanSuccess();
+			// An earlier schedule from this session must not carry over to the link.
+			tripOptions.set({
+				...DEFAULT_TRIP_OPTIONS,
+				departureType: 'arriveBy',
+				departureTime: '09:00',
+				departureDate: '2026-12-18'
+			});
+			const { unmount } = render(TripPlan, { props });
+
+			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			const params = planUrl().searchParams;
+			expect(params.get('arriveBy')).toBe('false');
+			expect(params.has('time')).toBe(false);
+			expect(params.has('date')).toBe(false);
+
+			unmount();
+		});
+
+		it("keeps the recipient's wheelchair setting when the link has none", async () => {
+			mockPlanSuccess();
+			tripOptions.set({ ...DEFAULT_TRIP_OPTIONS, wheelchair: true });
+			const { unmount } = render(TripPlan, { props });
+
+			window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			expect(planUrl().searchParams.get('wheelchair')).toBe('true');
+
+			unmount();
+		});
+
+		it("does not carry a link's wheelchair option over to the next trip", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalledTimes(1));
+			expect(planUrl().searchParams.get('wheelchair')).toBe('true');
+			expect(navigation.replaceState.mock.calls[0][0].searchParams.get('wheelchair')).toBe('true');
+
+			openLink(sharedTrip);
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalledTimes(2));
+			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
+			expect(navigation.replaceState.mock.calls[1][0].searchParams.has('wheelchair')).toBe(false);
+
+			unmount();
+		});
+
+		it("shows a link's wheelchair option and keeps it when the rider plans the same trip again", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalledTimes(1));
+			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalledTimes(2));
+
+			expect(planUrl().searchParams.get('wheelchair')).toBe('true');
+			expect(navigation.replaceState.mock.calls[1][0].searchParams.get('wheelchair')).toBe('true');
+
+			unmount();
+		});
+
+		it("drops a link's wheelchair option when Trip Options is confirmed, without saving it", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+			const modal = render(TripOptionsModal, { props: { open: true } });
+			await fireEvent.click(screen.getByText('trip-planner.done'));
+			// The dialog locks the page until it has closed, so wait before going on.
+			await waitFor(() => {
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+				expect(document.body.style.pointerEvents).toBe('');
+			});
+
+			expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
+			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_wheelchair', 'true');
+
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
+
+			modal.unmount();
+			unmount();
+		});
+
+		it("drops a link's wheelchair option when the rider picks a new location", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+			window.dispatchEvent(
+				new CustomEvent('setTripPlanLocation', { detail: { type: 'to', lat: 47.8, lng: -122.5 } })
+			);
+			await waitFor(() =>
+				expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument()
+			);
+			expect(screen.getByDisplayValue('47.80000, -122.50000')).toBeInTheDocument();
+
+			unmount();
+		});
+
+		it("drops a link's wheelchair option when the locations are swapped", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.swap_locations' }));
+
+			expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
+			expect(get(tripOptions).wheelchair).toBe(false);
+
+			unmount();
+		});
+
+		it("drops a link's wheelchair option when an input is cleared", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { wheelchair: true } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+			const user = userEvent.setup();
+			await user.click(screen.getAllByRole('button', { name: 'search.clear' })[0]);
+
+			expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
+
+			unmount();
+		});
+
+		it('plans for "Leave now" when the time in the link has passed', async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({
+				...sharedTrip,
+				options: {
+					departureType: 'arriveBy',
+					departureTime: '09:00',
+					departureDate: '2026-12-16'
+				}
+			});
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			expect(planUrl().searchParams.get('arriveBy')).toBe('false');
+			expect(planUrl().searchParams.has('date')).toBe(false);
+			expect(navigation.replaceState.mock.calls[0][0].searchParams.has('timeType')).toBe(false);
+
+			unmount();
+		});
+	});
+
 	it('clears trip params from the URL when an input is cleared', async () => {
 		mockPlanSuccess();
 		const { unmount } = render(TripPlan, { props });
@@ -672,6 +943,12 @@ describe('TripPlan pending location selection', () => {
 	let props;
 	let resolveGeocode;
 	let consoleSpy;
+	const sharedLink = {
+		selectedFrom: { lat: 47.6, lng: -122.3 },
+		selectedTo: { lat: 47.7, lng: -122.4 },
+		fromPlace: 'Shared from',
+		toPlace: 'Shared to'
+	};
 
 	beforeEach(() => {
 		let markerId = 0;
@@ -1046,6 +1323,25 @@ describe('TripPlan pending location selection', () => {
 			/^\/api\/otp\/plan\?.*fromPlace=47\.60*%2C-122\.30*/
 		);
 		expect(props.clearTripItineraries).not.toHaveBeenCalled();
+		unmount();
+	});
+
+	it.each([
+		['a refusal written for riders', { message: 'Too far.', code: 'REQUEST_REFUSED' }, 'Too far.'],
+		['any other', { message: 'Missing fromPlace' }, 'trip-planner.request_failed'],
+		['one without JSON', null, 'trip-planner.request_failed']
+	])('shows why the server would not plan the trip: %s', async (_name, body, msg) => {
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: false,
+			status: 400,
+			statusText: 'Bad Request',
+			json: () => (body ? Promise.resolve(body) : Promise.reject(new SyntaxError('not JSON')))
+		});
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { unmount } = render(TripPlan, { props: { ...props, tripPlanAttempted: true } });
+		await selectFromAndTo(mapProvider);
+		await vi.waitFor(() => expect(props.handleTripPlan).toHaveBeenCalled());
+		expect(props.handleTripPlan.mock.lastCall[0]).toMatchObject({ data: { error: { msg } } });
 		unmount();
 	});
 
@@ -1427,6 +1723,62 @@ describe('TripPlan pending location selection', () => {
 			{ lat: 47.62, lng: -122.32 },
 			expect.anything()
 		);
+		recentTrips.clearAll();
+		unmount();
+	});
+
+	it("drops a shared link's wheelchair option when a new location is picked from search", async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+
+		window.dispatchEvent(
+			new CustomEvent('loadSharedTrip', {
+				detail: { ...sharedLink, options: { wheelchair: true } }
+			})
+		);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+		resolveGeocode();
+		await vi.advanceTimersByTimeAsync(0);
+		await tick();
+
+		expect(fromInput).toHaveValue('Capitol Hill');
+		expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it("drops a shared link's wheelchair option when a recent trip is picked", async () => {
+		const { unmount } = render(TripPlan, { props });
+
+		window.dispatchEvent(
+			new CustomEvent('loadSharedTrip', {
+				detail: { ...sharedLink, options: { wheelchair: true } }
+			})
+		);
+		await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+		expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
+
+		recentTrips.clearAll();
+		recentTrips.addTrip({
+			fromPlace: 'Home',
+			toPlace: 'Work',
+			selectedFrom: { lat: 47.5, lng: -122.2 },
+			selectedTo: { lat: 47.8, lng: -122.5 }
+		});
+		await fireEvent.click(await screen.findByRole('button', { name: /trip-planner\.recents/ }));
+		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.recent_trip' }));
+		await waitFor(() =>
+			expect(global.fetch).toHaveBeenLastCalledWith(expect.stringContaining('/api/otp/plan'))
+		);
+
+		const planUrl = new URL(global.fetch.mock.calls.at(-1)[0], 'http://localhost');
+		expect(planUrl.searchParams.get('wheelchair')).toBe('false');
+		expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
 		recentTrips.clearAll();
 		unmount();
 	});

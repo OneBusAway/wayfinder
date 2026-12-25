@@ -2,6 +2,7 @@
 <script>
 	// @ts-check
 	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
+	import { routeLabel } from '$lib/stopNumber';
 	// The direction caret is an inline SVG matching FA's faCaretUp filled triangle.
 
 	/**
@@ -39,7 +40,7 @@
 
 	const routeNames = $derived(
 		(stop?.routes || [])
-			.map((r) => r?.shortName || r?.code || (r?.id ? String(r.id).split('_').pop() : null))
+			.map((r) => routeLabel(r ?? {}) || r?.code || (r?.id ? String(r.id).split('_').pop() : null))
 			.filter(Boolean)
 	);
 

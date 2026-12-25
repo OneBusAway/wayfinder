@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
-import { env } from '$env/dynamic/public';
 import { getTodayDateForInput } from '$lib/dateTimeInput';
 import { getRouteSchedules } from '$lib/scheduleForStop';
 import { getScheduleForStop } from '$lib/server/obaScheduleForStop';
+import { timeZoneForStop } from '$lib/server/regionTimeZone';
 import { getAgencyFilter, filterRoutes, filterRouteIds, filterByRouteId } from '$lib/agencyFilter';
 
 /**
@@ -10,7 +10,8 @@ import { getAgencyFilter, filterRoutes, filterRouteIds, filterByRouteId } from '
  * applying agency filtering if configured.
  */
 export async function load({ params }) {
-	const serviceDay = getTodayDateForInput(env.PUBLIC_OBA_TIMEZONE);
+	const timeZone = await timeZoneForStop(params.stopID);
+	const serviceDay = getTodayDateForInput(timeZone);
 	const response = await getScheduleForStop(params.stopID, serviceDay);
 
 	// OBA answers for a stop that doesn't exist with an empty response (or code 404).
@@ -52,7 +53,7 @@ export async function load({ params }) {
 
 	return {
 		routes: scheduleForStop.references?.routes ?? [],
-		schedules: getRouteSchedules(scheduleForStop, serviceDay, env.PUBLIC_OBA_TIMEZONE || undefined),
+		schedules: getRouteSchedules(scheduleForStop, serviceDay, timeZone || undefined),
 		serviceDay,
 		stop,
 		stopId

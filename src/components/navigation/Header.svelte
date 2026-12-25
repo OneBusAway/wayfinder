@@ -1,18 +1,17 @@
 <script lang="ts">
-	import {
-		PUBLIC_OBA_REGION_NAME,
-		PUBLIC_OBA_LOGO_URL,
-		PUBLIC_NAV_BAR_LINKS
-	} from '$env/static/public';
+	import { PUBLIC_OBA_LOGO_URL, PUBLIC_NAV_BAR_LINKS } from '$env/static/public';
 
 	import { browser } from '$app/environment';
 	import { onMount, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import OverflowMenu from './OverflowMenu.svelte';
+	import RegionPicker from './RegionPicker.svelte';
 	import LanguageSwitcher from './LanguageSwitcher/LanguageSwitcher.svelte';
 	import { Button } from '$components/ui/button/';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
 	const showRegionName = __SHOW_REGION_NAME_IN_NAV_BAR__;
+	const region = useCurrentRegion();
 
 	let isDarkMode = $state(false);
 
@@ -97,7 +96,7 @@
 		// Calculate logo container width (logo + region name if shown + gaps + padding)
 		const regionNameEl = logoContainer?.querySelector<HTMLElement>('.region-name');
 		const regionNameWidth = regionNameEl?.offsetWidth || 0;
-		const logoContainerGap = showRegionName && regionNameWidth > 0 ? 8 : 0; // gap-x-2
+		const logoContainerGap = regionNameWidth > 0 ? 8 : 0; // gap-x-2
 
 		// Calculate available width with current logo height
 		const currentLogoWidth =
@@ -184,6 +183,7 @@
 
 	$effect(() => {
 		void $t; // re-run when the language changes
+		void region.name; // or the region's name, which takes up room too
 		untrack(() => {
 			measureLinkWidths();
 			checkOverflow();
@@ -260,7 +260,7 @@
 	class="relative z-9999 flex items-center justify-between border-b border-gray-500 bg-brand-accent/80 backdrop-blur-md [--ring:var(--foreground)] md:flex-row md:px-8 dark:bg-surface-dark"
 	bind:this={navContainerEl}
 >
-	{#if logoUrl || PUBLIC_OBA_REGION_NAME}
+	{#if logoUrl || region.name}
 		<div class="logo-container flex items-center gap-2 px-1 py-1 md:gap-4 md:px-2 md:py-2">
 			<!-- FIXME: navigation path not built with resolve() -->
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
@@ -274,16 +274,21 @@
 						style="height: {logoHeight}px"
 					/>
 				{/if}
-				{#if PUBLIC_OBA_REGION_NAME}
+				{#if region.pocketMode}
+					<span class="sr-only">{$t('regions.home')}</span>
+				{:else if region.name}
 					<span
 						class={showRegionName
 							? 'region-name block text-xl font-extrabold text-brand-foreground'
 							: 'sr-only'}
 					>
-						{PUBLIC_OBA_REGION_NAME}
+						{region.name}
 					</span>
 				{/if}
 			</a>
+			{#if region.pocketMode}
+				<RegionPicker showName={showRegionName} />
+			{/if}
 		</div>
 	{/if}
 

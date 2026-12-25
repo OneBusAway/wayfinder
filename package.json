@@ -69,6 +69,7 @@
 		"leaflet": "^1.9.4",
 		"leaflet-polylinedecorator": "^1.6.0",
 		"maplibre-gl": "^4.7.1",
+		"onebusaway-pocket-wasm": "0.1.0",
 		"onebusaway-sdk": "^1.6.0",
 		"polyline-encoded": "^0.0.9",
 		"prom-client": "^15.1.3",

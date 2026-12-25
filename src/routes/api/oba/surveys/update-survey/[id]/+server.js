@@ -1,9 +1,12 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
+import { isPocketMode } from '$lib/server/pocket/config';
 import { buildURL } from '$lib/urls';
 import { getSidecarBaseURL, warnSidecarNotConfigured } from '$lib/sidecarConfig.js';
 
 export async function POST({ request, params }) {
+	if (isPocketMode()) return json({ error: 'Survey service not configured' }, { status: 503 });
+
 	const { id } = params;
 
 	if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) {

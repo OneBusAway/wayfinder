@@ -1,9 +1,10 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
-import { PUBLIC_OBA_SERVER_URL } from '$env/static/public';
-import { PRIVATE_OBA_API_KEY } from '$env/static/private';
+import * as privateEnv from '$env/static/private';
 import { buildURL } from '$lib/urls';
 import { getAgencyFilter } from '$lib/agencyFilter.js';
+import { serverSetting } from '$lib/pocket/mode';
+import { isPocketMode } from '$lib/server/pocket/config';
 import {
 	isKnownUnsupported,
 	isSuccessWithoutEnvelope,
@@ -23,11 +24,13 @@ import {
  * @returns {Promise<UpstreamReply>}
  */
 export async function fetchOnDemand(path, params) {
-	const query = { key: PRIVATE_OBA_API_KEY };
+	const query = { key: privateEnv.PRIVATE_OBA_API_KEY };
 	for (const [name, value] of Object.entries(params)) {
 		if (value != null && value !== '') query[name] = String(value);
 	}
-	const response = await fetch(buildURL(PUBLIC_OBA_SERVER_URL, `api/ondemand/${path}`, query));
+	const response = await fetch(
+		buildURL(serverSetting('PUBLIC_OBA_SERVER_URL'), `api/ondemand/${path}`, query)
+	);
 	const body = parseJson(await response.text());
 	const isEnvelope = body !== null && typeof body === 'object' && typeof body.code === 'number';
 	return { status: response.status, body: isEnvelope ? body : null, isEnvelope };
@@ -46,7 +49,8 @@ function parseJson(text) {
  * @returns {Promise<OnDemandResult>}
  */
 export async function loadServicesForLocation(params) {
-	if (isKnownUnsupported()) return { kind: 'unsupported' };
+	// Pocket regions have no on-demand services, and there is no server to ask.
+	if (isPocketMode() || isKnownUnsupported()) return { kind: 'unsupported' };
 	const reply = await fetchOrNull('services-for-location.json', params);
 	if (!reply) return { kind: 'error' };
 	recordProbeReply(reply);
@@ -61,7 +65,7 @@ export async function loadServicesForLocation(params) {
  * @returns {Promise<OnDemandResult>}
  */
 export async function loadServiceEntry(id, geometryDetail) {
-	if (isKnownUnsupported()) return { kind: 'unsupported' };
+	if (isPocketMode() || isKnownUnsupported()) return { kind: 'unsupported' };
 	const reply = await fetchOrNull(`service/${encodeURIComponent(id)}.json`, { geometryDetail });
 	if (!reply) return { kind: 'error' };
 	const isNotFound = reply.status === 404 || (reply.isEnvelope && reply.body.code === 404);

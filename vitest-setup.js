@@ -52,6 +52,10 @@ Element.prototype.animate = function () {
 // Test files that need to mutate env values should declare their own vi.mock with a getter pattern.
 vi.mock('$env/dynamic/public', () => ({
 	env: {
+		PUBLIC_OBA_SERVER_URL: 'https://api.test.com',
+		PUBLIC_OBA_REGION_NAME: 'Test Region',
+		PUBLIC_OBA_REGION_CENTER_LAT: '47.6',
+		PUBLIC_OBA_REGION_CENTER_LNG: '-122.3',
 		PUBLIC_ANALYTICS_PROVIDER: 'none',
 		PUBLIC_ANALYTICS_DOMAIN: '',
 		PUBLIC_ANALYTICS_API_HOST: '',

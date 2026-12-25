@@ -1,4 +1,5 @@
 /* eslint-disable no-restricted-syntax */
+import { pocketModeEnabled } from '$lib/pocket/mode';
 import { markSurveyAnswered, surveyStore } from '$stores/surveyStore.js';
 
 function hasEntries(list) {
@@ -56,6 +57,8 @@ export async function loadSurveys(stop = null, userId = null) {
 	const requestId = ++latestSurveyRequestId;
 	// Don't show the previous context's survey while loading or after a failure.
 	surveyStore.set(null);
+	// Surveys come from a OneBusAway server's sidecar, which Pocket mode has none of.
+	if (pocketModeEnabled()) return;
 
 	try {
 		const endpoint = userId
