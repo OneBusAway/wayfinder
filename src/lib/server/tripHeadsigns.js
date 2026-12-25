@@ -8,7 +8,7 @@ const MAX_CACHE_ENTRIES = 100;
 const cache = new Map();
 
 async function fetchTripHeadsigns(routeId, date) {
-	const response = await oba.scheduleForRoute.retrieve(encodeURIComponent(routeId), { date });
+	const response = await oba.scheduleForRoute.retrieve(routeId, { date });
 	const trips = response?.data?.references?.trips;
 	if (response?.code !== 200 || !Array.isArray(trips)) {
 		throw new Error('Invalid schedule-for-route response');

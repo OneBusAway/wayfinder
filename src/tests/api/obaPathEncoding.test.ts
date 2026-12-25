@@ -1,5 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const { fetchSpy, publicEnv, pocketStopRetrieve } = vi.hoisted(() => ({
+	fetchSpy: vi.fn(),
+	publicEnv: {
+		PUBLIC_OBA_TIMEZONE: 'America/Los_Angeles',
+		PUBLIC_OBA_SERVER_URL: 'https://test-api.example.com'
+	} as Record<string, string>,
+	pocketStopRetrieve: vi.fn()
+}));
+
+vi.mock('onebusaway-sdk', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('onebusaway-sdk')>();
+	class SpyOneBusAway extends actual.default {
+		constructor(opts: ConstructorParameters<typeof actual.default>[0]) {
+			super({ ...opts, fetch: fetchSpy as unknown as typeof fetch });
+		}
+	}
+	return {
+		...actual,
+		default: SpyOneBusAway
+	};
+});
+
 vi.mock('$env/static/public', () => ({
 	PUBLIC_OBA_SERVER_URL: 'https://test-api.example.com'
 }));
@@ -15,8 +37,14 @@ vi.mock('$env/dynamic/private', () => ({
 }));
 
 vi.mock('$env/dynamic/public', () => ({
-	env: {
-		PUBLIC_OBA_TIMEZONE: 'America/Los_Angeles'
+	env: publicEnv
+}));
+
+vi.mock('$lib/server/pocket/oba', () => ({
+	pocketOba: {
+		stop: {
+			retrieve: pocketStopRetrieve
+		}
 	}
 }));
 
@@ -41,13 +69,13 @@ function jsonResponse(body: unknown) {
 }
 
 describe('Upstream OBA SDK path ID encoding', () => {
-	const fetchSpy = vi.fn();
-	const obaWithFetch = oba as unknown as { fetch: typeof fetch };
-
 	beforeEach(() => {
 		clearCache();
 		fetchSpy.mockReset();
-		obaWithFetch.fetch = fetchSpy as unknown as typeof fetch;
+		pocketStopRetrieve.mockReset();
+		publicEnv.PUBLIC_OBA_SERVER_URL = 'https://test-api.example.com';
+		delete publicEnv.PUBLIC_POCKET_BUCKET_URL;
+		delete publicEnv.PUBLIC_POCKET_RELAY_URL;
 	});
 
 	function capturedUrls(): URL[] {
@@ -242,5 +270,33 @@ describe('Upstream OBA SDK path ID encoding', () => {
 		const [, routesUrl] = capturedUrls();
 		expect(routesUrl.pathname).toBe('/api/where/routes-for-agency/agency%23A%2FB.json');
 		expect(routesUrl.hash).toBe('');
+	});
+
+	it('passes raw scoped IDs unencoded to pocketOba in Pocket mode', async () => {
+		publicEnv.PUBLIC_OBA_SERVER_URL = '';
+		publicEnv.PUBLIC_POCKET_BUCKET_URL = 'https://bucket.example/prod/';
+		publicEnv.PUBLIC_POCKET_RELAY_URL = 'https://relay.example';
+		pocketStopRetrieve.mockResolvedValue({
+			code: 200,
+			data: { entry: { id: 'test-region_agency:1@stop' } }
+		});
+
+		await getStop({
+			params: { stopID: 'test-region_agency:1@stop' }
+		} as unknown as Parameters<typeof getStop>[0]);
+
+		expect(pocketStopRetrieve).toHaveBeenCalledWith('test-region_agency:1@stop');
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
+	it('forwards object query arguments on server resources without altering them', async () => {
+		fetchSpy.mockResolvedValue(jsonResponse({ code: 200, data: { list: [] } }));
+
+		await oba.stopsForLocation.list({ lat: 47.6, lon: -122.3 });
+
+		const [url] = capturedUrls();
+		expect(url.pathname).toBe('/api/where/stops-for-location.json');
+		expect(url.searchParams.get('lat')).toBe('47.6');
+		expect(url.searchParams.get('lon')).toBe('-122.3');
 	});
 });

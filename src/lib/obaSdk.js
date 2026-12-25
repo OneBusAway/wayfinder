@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import onebusaway, { APIError, APIConnectionError, OnebusawaySDKError } from 'onebusaway-sdk';
+import { APIResource } from 'onebusaway-sdk/resource';
 // The whole module: naming an export it lacks would fail the build of a deployment without a key.
 import * as privateEnv from '$env/static/private';
 import { error, isHttpError, json } from '@sveltejs/kit';
@@ -40,6 +41,44 @@ function pocketResource(resource) {
 	);
 }
 
+const serverProxies = new WeakMap();
+
+/**
+ * Wraps a server-side SDK resource so string path IDs passed to endpoints like
+ * `oba.stop.retrieve(id)` or `oba.tripDetails.retrieve(id, query)` are
+ * percent-encoded before `onebusaway-sdk` interpolates them into request URLs.
+ * Pocket mode is left unencoded because `splitId` expects raw scoped IDs.
+ *
+ * @param {string | symbol} resource
+ */
+function serverResource(resource) {
+	const client = serverClient();
+	const target = client[resource];
+	if (typeof target === 'function') {
+		return target.bind(client);
+	}
+	if (!(target instanceof APIResource)) {
+		return target;
+	}
+	let proxy = serverProxies.get(target);
+	if (!proxy) {
+		proxy = new Proxy(target, {
+			get(obj, prop, receiver) {
+				const value = Reflect.get(obj, prop, receiver);
+				if (typeof value !== 'function') return value;
+				return (...args) => {
+					if (typeof args[0] === 'string') {
+						args[0] = encodeURIComponent(args[0]);
+					}
+					return value.apply(obj, args);
+				};
+			}
+		});
+		serverProxies.set(target, proxy);
+	}
+	return proxy;
+}
+
 /**
  * The client for the transit data this deployment shows: the SDK's for a
  * OneBusAway server, or in Pocket mode one with the same methods and
@@ -49,7 +88,7 @@ function pocketResource(resource) {
  */
 const oba = new Proxy(/** @type {onebusaway} */ ({}), {
 	get(_, resource) {
-		return isPocketMode() ? pocketResource(String(resource)) : serverClient()[resource];
+		return isPocketMode() ? pocketResource(String(resource)) : serverResource(resource);
 	}
 });
 

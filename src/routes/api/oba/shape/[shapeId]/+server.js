@@ -5,7 +5,7 @@ import oba, { callOBA } from '$lib/obaSdk.js';
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params }) {
 	const shapeId = params.shapeId;
-	const response = await callOBA(() => oba.shape.retrieve(encodeURIComponent(shapeId)), 'shape');
+	const response = await callOBA(() => oba.shape.retrieve(shapeId), 'shape');
 
 	return json(response);
 }

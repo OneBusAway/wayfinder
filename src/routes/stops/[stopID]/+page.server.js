@@ -14,10 +14,10 @@ import {
 export async function load({ params }) {
 	const stopID = params.stopID;
 
-	const stopResponse = await callOBA(() => oba.stop.retrieve(encodeURIComponent(stopID)), 'stop');
+	const stopResponse = await callOBA(() => oba.stop.retrieve(stopID), 'stop');
 
 	const arrivalsAndDeparturesResponse = await callOBA(
-		() => oba.arrivalAndDeparture.list(encodeURIComponent(stopID)),
+		() => oba.arrivalAndDeparture.list(stopID),
 		'arrivals-and-departures-for-stop'
 	);
 

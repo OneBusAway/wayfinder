@@ -23,7 +23,7 @@ export async function GET({ params, url }) {
 	}
 
 	const retrieve = (query) =>
-		callOBA(() => oba.tripDetails.retrieve(encodeURIComponent(tripId), query), 'trip-details');
+		callOBA(() => oba.tripDetails.retrieve(tripId, query), 'trip-details');
 
 	let response;
 	try {

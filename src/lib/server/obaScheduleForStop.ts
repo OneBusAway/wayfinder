@@ -21,7 +21,7 @@ export async function getScheduleForStop(
 	stopId: string,
 	date: string
 ): Promise<ScheduleForStopRetrieveResponse | null> {
-	const response = await oba.scheduleForStop.retrieve(encodeURIComponent(stopId), { date });
+	const response = await oba.scheduleForStop.retrieve(stopId, { date });
 
 	if (response?.data?.entry?.stopRouteSchedules) {
 		const routeSchedules = filterByRouteId(

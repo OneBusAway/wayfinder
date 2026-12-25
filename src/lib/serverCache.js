@@ -114,7 +114,7 @@ async function fetchRoutesData() {
 		}
 
 		const routesPromises = agencies.map(async (agency) => {
-			const routesResponse = await oba.routesForAgency.list(encodeURIComponent(agency.agencyId));
+			const routesResponse = await oba.routesForAgency.list(agency.agencyId);
 			const routes = routesResponse.data.list;
 			const references = routesResponse.data.references;
 
