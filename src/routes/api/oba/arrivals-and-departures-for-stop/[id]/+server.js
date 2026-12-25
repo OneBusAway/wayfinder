@@ -21,7 +21,7 @@ export async function GET({ params, url }) {
 	}
 
 	const response = await callOBA(
-		() => oba.arrivalAndDeparture.list(stopID, query),
+		() => oba.arrivalAndDeparture.list(encodeURIComponent(stopID), query),
 		'arrivals-and-departures-for-stop'
 	);
 

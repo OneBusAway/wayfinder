@@ -580,13 +580,13 @@
 									<!-- FIXME: navigation path not built with resolve() -->
 									<!-- eslint-disable svelte/no-navigation-without-resolve -->
 									<a
-										href={`/stops/${stop.id}`}
+										href={`/stops/${encodeURIComponent(stop.id)}`}
 										class="inline-block rounded-lg border border-brand-accent bg-brand-accent px-3 py-1 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand-accent-dark"
 									>
 										{$isLoading ? '' : $t('stop_details.view_details')}
 									</a>
 									<a
-										href={`/stops/${stop.id}/schedule`}
+										href={`/stops/${encodeURIComponent(stop.id)}/schedule`}
 										class="inline-block rounded-lg border border-brand-accent bg-brand-accent px-3 py-1 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand-accent-dark"
 									>
 										{$isLoading ? '' : $t('schedule_for_stop.view_schedule')}

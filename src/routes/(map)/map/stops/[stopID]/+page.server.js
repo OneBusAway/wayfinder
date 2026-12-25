@@ -13,7 +13,10 @@ import oba, { callOBA } from '$lib/obaSdk.js';
  */
 export async function load({ params }) {
 	try {
-		const response = await callOBA(() => oba.stop.retrieve(params.stopID), 'stop');
+		const response = await callOBA(
+			() => oba.stop.retrieve(encodeURIComponent(params.stopID)),
+			'stop'
+		);
 		return { stopData: response.data.entry };
 	} catch (err) {
 		if (isHttpError(err) && (err.status === 400 || err.status === 404)) {

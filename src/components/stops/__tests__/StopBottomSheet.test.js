@@ -72,6 +72,20 @@ describe('StopBottomSheet', () => {
 		);
 	});
 
+	test('URL-encodes stop.id with reserved path characters in the Stop Info link', () => {
+		render(StopBottomSheet, {
+			props: {
+				...defaultProps,
+				stop: { ...mockStopData, id: '1_stop#A/B' }
+			}
+		});
+
+		expect(screen.getByRole('link', { name: 'stop_details.stop_info' })).toHaveAttribute(
+			'href',
+			'/stops/1_stop%23A%2FB'
+		);
+	});
+
 	test('renders a favorite toggle in the action row', () => {
 		render(StopBottomSheet, { props: defaultProps });
 

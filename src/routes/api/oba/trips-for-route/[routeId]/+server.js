@@ -15,7 +15,7 @@ export async function GET({ params, url }) {
 	};
 
 	const response = await callOBA(
-		() => oba.tripsForRoute.list(routeId, queryParams),
+		() => oba.tripsForRoute.list(encodeURIComponent(routeId), queryParams),
 		'trips-for-route'
 	);
 

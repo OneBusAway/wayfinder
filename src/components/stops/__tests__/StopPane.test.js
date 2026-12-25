@@ -1528,7 +1528,8 @@ describe('StopPane', () => {
 
 		render(StopPane, {
 			props: {
-				stop: { ...mockStopData, id: '1_stop#A/B' }
+				stop: { ...mockStopData, id: '1_stop#A/B' },
+				tripSelected: vi.fn()
 			}
 		});
 
@@ -1536,6 +1537,14 @@ describe('StopPane', () => {
 			expect(global.fetch).toHaveBeenCalledWith(
 				expect.stringMatching(/^\/api\/oba\/arrivals-and-departures-for-stop\/1_stop%23A%2FB\?/),
 				expect.any(Object)
+			);
+			expect(screen.getByText('stop_details.view_details').closest('a')).toHaveAttribute(
+				'href',
+				'/stops/1_stop%23A%2FB'
+			);
+			expect(screen.getByText('View Schedule').closest('a')).toHaveAttribute(
+				'href',
+				'/stops/1_stop%23A%2FB/schedule'
 			);
 		});
 	});
