@@ -97,9 +97,9 @@
 	<title>{stop.name}{$isLoading ? '' : ` - ${$t('schedule_for_stop.route_schedules')}`}</title>
 	<link
 		rel="manifest"
-		href="/api/manifest?start=/stops/{encodeURIComponent(stopId)}/schedule&name={encodeURIComponent(
-			stop.name
-		)}"
+		href="/api/manifest?start={encodeURIComponent(
+			`/stops/${encodeURIComponent(stopId)}/schedule`
+		)}&name={encodeURIComponent(stop.name)}"
 	/>
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="default" />

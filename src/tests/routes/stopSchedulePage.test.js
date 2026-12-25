@@ -438,4 +438,30 @@ describe('/stops/[stopID]/schedule', () => {
 		);
 		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
 	});
+
+	test('encodes reserved characters inside the manifest start query parameter', () => {
+		const reservedStop = { ...stop, id: '1_stop#A/B' };
+		render(StopSchedulePage, {
+			props: {
+				data: {
+					schedules: getRouteSchedules(
+						{
+							entry: { stopId: reservedStop.id, stopRouteSchedules: [] },
+							references: { routes: [], stops: [reservedStop] }
+						},
+						dateToServiceDay(new Date()),
+						env.PUBLIC_OBA_TIMEZONE
+					),
+					serviceDay: dateToServiceDay(new Date()),
+					stop: reservedStop,
+					stopId: reservedStop.id
+				}
+			}
+		});
+
+		const manifestLink = document.head.querySelector('link[rel="manifest"]');
+		expect(manifestLink).not.toBeNull();
+		const manifestUrl = new URL(manifestLink.getAttribute('href'), 'http://localhost');
+		expect(manifestUrl.searchParams.get('start')).toBe('/stops/1_stop%23A%2FB/schedule');
+	});
 });
