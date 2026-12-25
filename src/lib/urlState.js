@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { browser } from '$app/environment';
 import { replaceState } from '$app/navigation';
+import { validateDateInput, validateTimeInput } from '$lib/otp/validators.js';
 
 /**
  * Centralized serialization and parsing of shareable URL state.
@@ -10,10 +11,19 @@ import { replaceState } from '$app/navigation';
  *
  * Trip params: `from` and `to` are "lat,lng" strings; `fromName` and `toName`
  * are optional human readable labels.
+ *
+ * Trip option params: `timeType` is "departAt" or "arriveBy", with `time`
+ * ("HH:MM") and `date` ("YYYY-MM-DD") in the region's timezone; `wheelchair` is
+ * "true". All are optional, and a link without `timeType` means "Leave now".
+ * `timeType` needs a `time` or a `date`; a missing time is the current time.
  */
 
 /** Number of decimal places kept for coordinates (about 1 meter precision). */
 const COORD_PRECISION = 5;
+
+/** Departure types that carry a time. "Leave now" is left out of the link. */
+const TIME_TYPES = ['departAt', 'arriveBy'];
+const TRIP_OPTION_PARAMS = ['timeType', 'time', 'date', 'wheelchair'];
 
 /**
  * Rounds a coordinate pair and renders it as a compact "lat,lng" string.
@@ -86,12 +96,48 @@ export function parseTripParams(searchParams) {
 	const fromName = searchParams.get('fromName');
 	const toName = searchParams.get('toName');
 
-	return {
+	const trip = {
 		selectedFrom,
 		selectedTo,
 		fromPlace: fromName || formatCoord(selectedFrom),
 		toPlace: toName || formatCoord(selectedTo)
 	};
+
+	const options = parseTripOptions(searchParams);
+	if (options) trip.options = options;
+
+	return trip;
+}
+
+/**
+ * Reads trip options from URL search params. Invalid values are dropped rather
+ * than failing the whole link: a bad `time` or `date` drops only that value, and
+ * a bad `timeType`, or one with neither a time nor a date, falls back to "Leave
+ * now".
+ *
+ * @param {URLSearchParams} searchParams
+ * @returns {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } | null}
+ *          The trip options, or null when the URL has none
+ */
+export function parseTripOptions(searchParams) {
+	if (!searchParams) return null;
+
+	const options = {};
+
+	const timeType = searchParams.get('timeType');
+	const time = searchParams.get('time');
+	const date = searchParams.get('date');
+	if (TIME_TYPES.includes(timeType) && (isValidTime(time) || isValidDate(date))) {
+		options.departureType = timeType;
+		options.departureTime = isValidTime(time) ? time : null;
+		options.departureDate = isValidDate(date) ? date : null;
+	}
+
+	if (searchParams.get('wheelchair') === 'true') {
+		options.wheelchair = true;
+	}
+
+	return Object.keys(options).length > 0 ? options : null;
 }
 
 /**
@@ -99,7 +145,7 @@ export function parseTripParams(searchParams) {
  * either coordinate is invalid so a broken link is never produced.
  *
  * @param {URL} url - URL whose searchParams will be mutated
- * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string }} trip
+ * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string, options?: { departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } }} trip
  * @returns {URL} The same url, for chaining
  */
 export function applyTripParams(url, trip) {
@@ -123,7 +169,34 @@ export function applyTripParams(url, trip) {
 		url.searchParams.delete('toName');
 	}
 
+	applyTripOptions(url, trip.options);
+
 	return url;
+}
+
+/**
+ * Writes trip options onto a URL's search params in place. Clears the old ones
+ * first so options from a previous trip never stay in the link. A departure with
+ * neither a time nor a date is left out, since planning treats it as "Leave now".
+ *
+ * @param {URL} url - URL whose searchParams will be mutated
+ * @param {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } | undefined} options
+ */
+function applyTripOptions(url, options) {
+	for (const key of TRIP_OPTION_PARAMS) url.searchParams.delete(key);
+	if (!options) return;
+
+	const hasTime = isValidTime(options.departureTime);
+	const hasDate = isValidDate(options.departureDate);
+	if (TIME_TYPES.includes(options.departureType) && (hasTime || hasDate)) {
+		url.searchParams.set('timeType', options.departureType);
+		if (hasTime) url.searchParams.set('time', options.departureTime);
+		if (hasDate) url.searchParams.set('date', options.departureDate);
+	}
+
+	if (options.wheelchair) {
+		url.searchParams.set('wheelchair', 'true');
+	}
 }
 
 /**
@@ -137,6 +210,7 @@ export function removeTripParams(url) {
 	url.searchParams.delete('to');
 	url.searchParams.delete('fromName');
 	url.searchParams.delete('toName');
+	for (const key of TRIP_OPTION_PARAMS) url.searchParams.delete(key);
 	return url;
 }
 
@@ -170,4 +244,13 @@ function isValidLat(lat) {
 
 function isValidLng(lng) {
 	return typeof lng === 'number' && isFinite(lng) && lng >= -180 && lng <= 180;
+}
+
+// Planning reads the time as two-digit "HH:MM", so "9:00" is dropped too.
+function isValidTime(value) {
+	return /^\d{2}:\d{2}$/.test(value) && validateTimeInput(value).valid;
+}
+
+function isValidDate(value) {
+	return validateDateInput(value).valid;
 }

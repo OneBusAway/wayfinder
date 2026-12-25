@@ -1,6 +1,10 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { getTodayDateForInput, getCurrentTimeForInput } from '$lib/dateTimeInput';
+import {
+	getTodayDateForInput,
+	getCurrentTimeForInput,
+	isPastDateTimeInput
+} from '$lib/dateTimeInput';
 
 describe('getTodayDateForInput', () => {
 	beforeEach(() => {
@@ -74,5 +78,36 @@ describe('getCurrentTimeForInput', () => {
 			expect.stringContaining('getCurrentTimeForInput: invalid timezone "Invalid/Timezone"')
 		);
 		spy.mockRestore();
+	});
+});
+
+describe('isPastDateTimeInput', () => {
+	const tz = 'America/Los_Angeles';
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		// 6:30 PM on Jan 15 in Los Angeles, already Jan 16 in UTC
+		vi.setSystemTime(new Date('2024-01-16T02:30:00Z'));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('compares the date and time in the given timezone', () => {
+		expect(isPastDateTimeInput('2024-01-15', '18:29', tz)).toBe(true);
+		expect(isPastDateTimeInput('2024-01-15', '18:30', tz)).toBe(false);
+		expect(isPastDateTimeInput('2024-01-14', '23:00', tz)).toBe(true);
+		expect(isPastDateTimeInput('2024-01-16', '08:00', tz)).toBe(false);
+	});
+
+	it('treats a missing date as today', () => {
+		expect(isPastDateTimeInput(null, '08:00', tz)).toBe(true);
+		expect(isPastDateTimeInput(null, '20:00', tz)).toBe(false);
+	});
+
+	it('only compares the day when the time is missing', () => {
+		expect(isPastDateTimeInput('2024-01-14', null, tz)).toBe(true);
+		expect(isPastDateTimeInput('2024-01-15', null, tz)).toBe(false);
 	});
 });

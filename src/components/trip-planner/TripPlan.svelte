@@ -25,6 +25,7 @@
 	import { replaceState } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { applyTripParams, clearTripUrl } from '$lib/urlState';
+	import { isPastDateTimeInput } from '$lib/dateTimeInput';
 
 	const region = useCurrentRegion();
 	const regionTz = $derived(region.timezone);
@@ -61,6 +62,10 @@
 	// so the fields always show the locations being planned.
 	let isFromEdited = $derived(fromQuery !== fromPlace);
 	let isToEdited = $derived(toQuery !== toPlace);
+
+	// A shared link's wheelchair option, kept for its trip only and never saved.
+	let linkWheelchair = $state(false);
+	let wheelchair = $derived($tripOptions.wheelchair || linkWheelchair);
 
 	let fromMarker;
 	let toMarker;
@@ -286,6 +291,7 @@
 					mapProvider.removePinMarker(fromMarker);
 				}
 				selectedFrom = response.location.geometry.location;
+				linkWheelchair = false;
 				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
 				fromPlace = fromQuery = suggestion.name;
 			} else {
@@ -293,6 +299,7 @@
 					mapProvider.removePinMarker(toMarker);
 				}
 				selectedTo = response.location.geometry.location;
+				linkWheelchair = false;
 				toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
 				toPlace = toQuery = suggestion.name;
 			}
@@ -325,6 +332,7 @@
 		planRequestId++;
 		loading = false;
 		deferredReplanPending = false;
+		linkWheelchair = false;
 		if (isFrom) {
 			isLookupPendingFrom = false;
 			fromResultsDismissed = false;
@@ -408,6 +416,7 @@
 		toPlace = toQuery = result.toPlace;
 		selectedFrom = result.selectedFrom;
 		selectedTo = result.selectedTo;
+		linkWheelchair = false;
 		fromMarker = result.fromMarker;
 		toMarker = result.toMarker;
 		fromLocationError = '';
@@ -422,7 +431,7 @@
 	// error, non-2xx response) is surfaced as an { error } result instead of
 	// being swallowed — the caller can then always call handleTripPlan and let
 	// the itinerary modal show a message rather than leaving a blank screen.
-	async function fetchTripPlan(from, to) {
+	async function fetchTripPlan(from, to, options) {
 		const fromValidation = validateCoordinates(from);
 		const toValidation = validateCoordinates(to);
 
@@ -433,7 +442,7 @@
 		}
 
 		try {
-			const request = createRequestFromTripOptions(from, to, $tripOptions);
+			const request = createRequestFromTripOptions(from, to, options);
 			const params = buildOTPParams(request);
 
 			const url = `/api/otp/plan?${params}`;
@@ -464,13 +473,21 @@
 	// replaceState to keep the shareable link current without stacking history.
 	// Guarded: replaceState throws if called before SvelteKit's router has
 	// initialized, and failing to update the shareable link should never break
-	// the actual trip the user just planned.
-	function syncTripUrl() {
+	// the actual trip the user just planned. The options are the ones the plan was
+	// requested with, which can differ from $tripOptions if they changed meanwhile.
+	function syncTripUrl(options) {
 		if (!browser || !selectedFrom || !selectedTo) return;
 		try {
 			const base = window?.location?.href || $page.url;
 			const url = new URL(base);
-			applyTripParams(url, { selectedFrom, selectedTo, fromPlace, toPlace });
+			const { departureType, departureTime, departureDate, wheelchair } = options;
+			applyTripParams(url, {
+				selectedFrom,
+				selectedTo,
+				fromPlace,
+				toPlace,
+				options: { departureType, departureTime, departureDate, wheelchair }
+			});
 			// using `resolve` would drop trip params
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			replaceState(url, {});
@@ -488,6 +505,8 @@
 		// Swap and recent-trip selection can start a plan while another is still in
 		// flight, and responses may arrive out of order.
 		const requestId = ++planRequestId;
+		// The link must describe this request, even if the options change before it returns.
+		const options = { ...$tripOptions, wheelchair };
 		loading = true;
 		// A region picked from the list is newer than this trip, which would take
 		// the rider back. Listened for here, not in onMount: on a phone a stop opened
@@ -513,12 +532,12 @@
 			// fetchTripPlan always resolves (never null/throws), so the itinerary
 			// modal opens either with results or a visible error — a shared-link
 			// recipient never lands on a blank, dead-end map.
-			const data = await fetchTripPlan(selectedFrom, selectedTo);
+			const data = await fetchTripPlan(selectedFrom, selectedTo, options);
 			if (requestId !== planRequestId) return;
 			handleTripPlan({ data });
 
 			if (!data.error) {
-				syncTripUrl();
+				syncTripUrl(options);
 
 				try {
 					if (
@@ -571,6 +590,7 @@
 
 		// A lookup in flight is for the location being replaced, so drop it.
 		dismissSearchResults(type === 'from');
+		linkWheelchair = false;
 
 		if (type === 'from') {
 			fromRequestId++;
@@ -602,14 +622,28 @@
 	// try/catch: this runs from a window event with no caller to report to, so a
 	// malformed detail payload must not become an unhandled rejection — planTrip
 	// itself already can't throw, but this also guards the destructuring above it.
+	// The link's departure is set for the session, or reset to "Leave now" when it is
+	// missing or has passed. Its wheelchair option is kept for this trip only, so it
+	// never reaches the recipient's later trips or saved options.
 	async function handleLoadSharedTrip(e) {
 		try {
-			const { selectedFrom: from, selectedTo: to, fromPlace: fp, toPlace: tp } = e.detail;
+			const { selectedFrom: from, selectedTo: to, fromPlace: fp, toPlace: tp, options } = e.detail;
 			cancelPendingLookups();
+			if (
+				options?.departureType &&
+				!isPastDateTimeInput(options.departureDate, options.departureTime, regionTz)
+			) {
+				tripOptions.setSession('departureType', options.departureType);
+				tripOptions.setSession('departureTime', options.departureTime ?? null);
+				tripOptions.setSession('departureDate', options.departureDate ?? null);
+			} else {
+				tripOptions.resetSession();
+			}
 			fromPlace = fromQuery = fp;
 			toPlace = toQuery = tp;
 			selectedFrom = from;
 			selectedTo = to;
+			linkWheelchair = !!options?.wheelchair;
 			fromLocationError = '';
 			toLocationError = '';
 			await planTrip();
@@ -627,8 +661,14 @@
 		});
 	}
 
+	// The rider's own choice in Trip Options replaces the link's wheelchair option.
+	function handleTripOptionsDone() {
+		linkWheelchair = false;
+	}
+
 	let loadSharedTripHandler;
 	let invalidSharedTripHandler;
+	let tripOptionsDoneHandler;
 
 	onMount(() => {
 		if (browser) {
@@ -640,11 +680,13 @@
 			tripPlanModalClosedHandler = handleTripPlanModalClosed;
 			loadSharedTripHandler = handleLoadSharedTrip;
 			invalidSharedTripHandler = handleInvalidSharedTrip;
+			tripOptionsDoneHandler = handleTripOptionsDone;
 			window.addEventListener('tabSwitched', tabSwitchedHandler);
 			window.addEventListener('setTripPlanLocation', setTripPlanLocationHandler);
 			window.addEventListener('tripPlanModalClosed', tripPlanModalClosedHandler);
 			window.addEventListener('loadSharedTrip', loadSharedTripHandler);
 			window.addEventListener('invalidSharedTrip', invalidSharedTripHandler);
+			window.addEventListener('tripOptionsDone', tripOptionsDoneHandler);
 		}
 	});
 
@@ -671,6 +713,9 @@
 			if (invalidSharedTripHandler) {
 				window.removeEventListener('invalidSharedTrip', invalidSharedTripHandler);
 			}
+			if (tripOptionsDoneHandler) {
+				window.removeEventListener('tripOptionsDone', tripOptionsDoneHandler);
+			}
 		}
 	});
 
@@ -681,6 +726,7 @@
 		toPlace = toQuery = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
+		linkWheelchair = false;
 		fromLocationError = '';
 		toLocationError = '';
 
@@ -773,12 +819,12 @@
 	</div>
 
 	<!-- Options Pills (only show non-default options) -->
-	{#if $tripOptions.departureType !== 'now' || $tripOptions.wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
+	{#if $tripOptions.departureType !== 'now' || wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
 		<div class="mt-3 flex flex-wrap gap-1.5">
 			{#if $tripOptions.departureType !== 'now'}
 				<OptionsPill icon="🕐" label={formatDepartureDisplay($tripOptions, $t, regionTz)} />
 			{/if}
-			{#if $tripOptions.wheelchair}
+			{#if wheelchair}
 				<OptionsPill icon="♿" label={$t('trip-planner.wheelchair')} />
 			{/if}
 			{#if $tripOptions.optimize === 'fewestTransfers'}
