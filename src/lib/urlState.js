@@ -2,6 +2,7 @@
 import { browser } from '$app/environment';
 import { replaceState } from '$app/navigation';
 import { validateDateInput, validateTimeInput } from '$lib/otp/validators.js';
+import { getWalkDistanceOptions, UNIT_IMPERIAL, UNIT_METRIC } from '$lib/distanceUtils';
 
 /**
  * Centralized serialization and parsing of shareable URL state.
@@ -14,8 +15,10 @@ import { validateDateInput, validateTimeInput } from '$lib/otp/validators.js';
  *
  * Trip option params: `timeType` is "departAt" or "arriveBy", with `time`
  * ("HH:MM") and `date` ("YYYY-MM-DD") in the region's timezone; `wheelchair` is
- * "true". All are optional, and a link without `timeType` means "Leave now".
- * `timeType` needs a `time` or a `date`; a missing time is the current time.
+ * "true"; `optimize` is "fastest" or "fewestTransfers"; `maxWalkDistance` is one
+ * of the walking distance choices, in meters. All are optional, and a link
+ * without `timeType` means "Leave now". `timeType` needs a `time` or a `date`; a
+ * missing time is the current time.
  */
 
 /** Number of decimal places kept for coordinates (about 1 meter precision). */
@@ -23,7 +26,19 @@ const COORD_PRECISION = 5;
 
 /** Departure types that carry a time. "Leave now" is left out of the link. */
 const TIME_TYPES = ['departAt', 'arriveBy'];
-const TRIP_OPTION_PARAMS = ['timeType', 'time', 'date', 'wheelchair'];
+const OPTIMIZE_TYPES = ['fastest', 'fewestTransfers'];
+/** Walking distances, in meters, that Trip Options offers in either unit. */
+const WALK_DISTANCES = [UNIT_IMPERIAL, UNIT_METRIC].flatMap((unit) =>
+	getWalkDistanceOptions(unit).map((option) => option.value)
+);
+const TRIP_OPTION_PARAMS = [
+	'timeType',
+	'time',
+	'date',
+	'wheelchair',
+	'optimize',
+	'maxWalkDistance'
+];
 
 /**
  * Rounds a coordinate pair and renders it as a compact "lat,lng" string.
@@ -116,7 +131,7 @@ export function parseTripParams(searchParams) {
  * now".
  *
  * @param {URLSearchParams} searchParams
- * @returns {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } | null}
+ * @returns {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean, optimize?: 'fastest' | 'fewestTransfers', maxWalkDistance?: number } | null}
  *          The trip options, or null when the URL has none
  */
 export function parseTripOptions(searchParams) {
@@ -137,6 +152,16 @@ export function parseTripOptions(searchParams) {
 		options.wheelchair = true;
 	}
 
+	const optimize = searchParams.get('optimize');
+	if (OPTIMIZE_TYPES.includes(optimize)) {
+		options.optimize = optimize;
+	}
+
+	const maxWalkDistance = searchParams.get('maxWalkDistance');
+	if (/^\d+$/.test(maxWalkDistance) && WALK_DISTANCES.includes(Number(maxWalkDistance))) {
+		options.maxWalkDistance = Number(maxWalkDistance);
+	}
+
 	return Object.keys(options).length > 0 ? options : null;
 }
 
@@ -145,7 +170,7 @@ export function parseTripOptions(searchParams) {
  * either coordinate is invalid so a broken link is never produced.
  *
  * @param {URL} url - URL whose searchParams will be mutated
- * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string, options?: { departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } }} trip
+ * @param {{ selectedFrom: object, selectedTo: object, fromPlace?: string, toPlace?: string, options?: { departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean, optimize?: 'fastest' | 'fewestTransfers', maxWalkDistance?: number } }} trip
  * @returns {URL} The same url, for chaining
  */
 export function applyTripParams(url, trip) {
@@ -180,7 +205,7 @@ export function applyTripParams(url, trip) {
  * neither a time nor a date is left out, since planning treats it as "Leave now".
  *
  * @param {URL} url - URL whose searchParams will be mutated
- * @param {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean } | undefined} options
+ * @param {{ departureType?: string, departureTime?: string | null, departureDate?: string | null, wheelchair?: boolean, optimize?: 'fastest' | 'fewestTransfers', maxWalkDistance?: number } | undefined} options
  */
 function applyTripOptions(url, options) {
 	for (const key of TRIP_OPTION_PARAMS) url.searchParams.delete(key);
@@ -196,6 +221,14 @@ function applyTripOptions(url, options) {
 
 	if (options.wheelchair) {
 		url.searchParams.set('wheelchair', 'true');
+	}
+
+	if (OPTIMIZE_TYPES.includes(options.optimize)) {
+		url.searchParams.set('optimize', options.optimize);
+	}
+
+	if (WALK_DISTANCES.includes(options.maxWalkDistance)) {
+		url.searchParams.set('maxWalkDistance', String(options.maxWalkDistance));
 	}
 }
 

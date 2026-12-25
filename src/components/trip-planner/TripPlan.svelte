@@ -63,9 +63,22 @@
 	let isFromEdited = $derived(fromQuery !== fromPlace);
 	let isToEdited = $derived(toQuery !== toPlace);
 
-	// A shared link's wheelchair option, kept for its trip only and never saved.
-	let linkWheelchair = $state(false);
-	let wheelchair = $derived($tripOptions.wheelchair || linkWheelchair);
+	// A shared link's wheelchair, optimize and walking distance options, kept for its
+	// trip only and never saved.
+	let linkOptions = $state(null);
+	let wheelchair = $derived($tripOptions.wheelchair || !!linkOptions?.wheelchair);
+	let optimize = $derived(linkOptions?.optimize ?? $tripOptions.optimize);
+	let maxWalkDistance = $derived(linkOptions?.maxWalkDistance ?? $tripOptions.maxWalkDistance);
+
+	// A pill shows an option that isn't the default, or a link's option that replaces
+	// the rider's own.
+	let showOptimizePill = $derived(
+		optimize === 'fewestTransfers' || optimize !== $tripOptions.optimize
+	);
+	let showWalkPill = $derived(
+		maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS ||
+			maxWalkDistance !== $tripOptions.maxWalkDistance
+	);
 
 	let fromMarker;
 	let toMarker;
@@ -291,7 +304,7 @@
 					mapProvider.removePinMarker(fromMarker);
 				}
 				selectedFrom = response.location.geometry.location;
-				linkWheelchair = false;
+				linkOptions = null;
 				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
 				fromPlace = fromQuery = suggestion.name;
 			} else {
@@ -299,7 +312,7 @@
 					mapProvider.removePinMarker(toMarker);
 				}
 				selectedTo = response.location.geometry.location;
-				linkWheelchair = false;
+				linkOptions = null;
 				toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
 				toPlace = toQuery = suggestion.name;
 			}
@@ -332,7 +345,7 @@
 		planRequestId++;
 		loading = false;
 		deferredReplanPending = false;
-		linkWheelchair = false;
+		linkOptions = null;
 		if (isFrom) {
 			isLookupPendingFrom = false;
 			fromResultsDismissed = false;
@@ -416,7 +429,7 @@
 		toPlace = toQuery = result.toPlace;
 		selectedFrom = result.selectedFrom;
 		selectedTo = result.selectedTo;
-		linkWheelchair = false;
+		linkOptions = null;
 		fromMarker = result.fromMarker;
 		toMarker = result.toMarker;
 		fromLocationError = '';
@@ -480,13 +493,21 @@
 		try {
 			const base = window?.location?.href || $page.url;
 			const url = new URL(base);
-			const { departureType, departureTime, departureDate, wheelchair } = options;
+			const { departureType, departureTime, departureDate, wheelchair, optimize, maxWalkDistance } =
+				options;
 			applyTripParams(url, {
 				selectedFrom,
 				selectedTo,
 				fromPlace,
 				toPlace,
-				options: { departureType, departureTime, departureDate, wheelchair }
+				options: {
+					departureType,
+					departureTime,
+					departureDate,
+					wheelchair,
+					optimize,
+					maxWalkDistance
+				}
 			});
 			// using `resolve` would drop trip params
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -506,7 +527,7 @@
 		// flight, and responses may arrive out of order.
 		const requestId = ++planRequestId;
 		// The link must describe this request, even if the options change before it returns.
-		const options = { ...$tripOptions, wheelchair };
+		const options = { ...$tripOptions, wheelchair, optimize, maxWalkDistance };
 		loading = true;
 		// A region picked from the list is newer than this trip, which would take
 		// the rider back. Listened for here, not in onMount: on a phone a stop opened
@@ -590,7 +611,7 @@
 
 		// A lookup in flight is for the location being replaced, so drop it.
 		dismissSearchResults(type === 'from');
-		linkWheelchair = false;
+		linkOptions = null;
 
 		if (type === 'from') {
 			fromRequestId++;
@@ -623,8 +644,9 @@
 	// malformed detail payload must not become an unhandled rejection — planTrip
 	// itself already can't throw, but this also guards the destructuring above it.
 	// The link's departure is set for the session, or reset to "Leave now" when it is
-	// missing or has passed. Its wheelchair option is kept for this trip only, so it
-	// never reaches the recipient's later trips or saved options.
+	// missing or has passed. Its wheelchair, optimize and walking distance options are
+	// kept for this trip only, so they never reach the recipient's later trips or
+	// saved options.
 	async function handleLoadSharedTrip(e) {
 		try {
 			const { selectedFrom: from, selectedTo: to, fromPlace: fp, toPlace: tp, options } = e.detail;
@@ -643,7 +665,7 @@
 			toPlace = toQuery = tp;
 			selectedFrom = from;
 			selectedTo = to;
-			linkWheelchair = !!options?.wheelchair;
+			linkOptions = options ?? null;
 			fromLocationError = '';
 			toLocationError = '';
 			await planTrip();
@@ -661,9 +683,9 @@
 		});
 	}
 
-	// The rider's own choice in Trip Options replaces the link's wheelchair option.
+	// The rider's own choice in Trip Options replaces the link's options.
 	function handleTripOptionsDone() {
-		linkWheelchair = false;
+		linkOptions = null;
 	}
 
 	let loadSharedTripHandler;
@@ -726,7 +748,7 @@
 		toPlace = toQuery = trip.toPlace;
 		selectedFrom = trip.fromCoords;
 		selectedTo = trip.toCoords;
-		linkWheelchair = false;
+		linkOptions = null;
 		fromLocationError = '';
 		toLocationError = '';
 
@@ -818,8 +840,8 @@
 		</div>
 	</div>
 
-	<!-- Options Pills (only show non-default options) -->
-	{#if $tripOptions.departureType !== 'now' || wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
+	<!-- Options Pills (non-default options and a link's options) -->
+	{#if $tripOptions.departureType !== 'now' || wheelchair || showOptimizePill || showWalkPill}
 		<div class="mt-3 flex flex-wrap gap-1.5">
 			{#if $tripOptions.departureType !== 'now'}
 				<OptionsPill icon="🕐" label={formatDepartureDisplay($tripOptions, $t, regionTz)} />
@@ -827,18 +849,17 @@
 			{#if wheelchair}
 				<OptionsPill icon="♿" label={$t('trip-planner.wheelchair')} />
 			{/if}
-			{#if $tripOptions.optimize === 'fewestTransfers'}
-				<OptionsPill icon="🔄" label={$t('trip-planner.fewest_transfers')} />
+			{#if showOptimizePill}
+				{#if optimize === 'fewestTransfers'}
+					<OptionsPill icon="🔄" label={$t('trip-planner.fewest_transfers')} />
+				{:else}
+					<OptionsPill icon="⚡" label={$t('trip-planner.fastest_trip')} />
+				{/if}
 			{/if}
-			{#if $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
+			{#if showWalkPill}
 				<OptionsPill
 					icon="🚶"
-					label={formatWalkDistance(
-						$tripOptions.maxWalkDistance,
-						$effectiveDistanceUnit,
-						$t,
-						$locale
-					)}
+					label={formatWalkDistance(maxWalkDistance, $effectiveDistanceUnit, $t, $locale)}
 				/>
 			{/if}
 		</div>

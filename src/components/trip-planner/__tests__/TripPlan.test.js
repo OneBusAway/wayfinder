@@ -682,6 +682,117 @@ describe('TripPlan shared URL round trip', () => {
 			unmount();
 		});
 
+		it('writes optimize and walking distance to the shared URL, even when they are the defaults', async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			await selectFromAndTo(props.mapProvider);
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const url = navigation.replaceState.mock.calls.at(-1)[0];
+			expect(url.searchParams.get('optimize')).toBe('fastest');
+			expect(url.searchParams.get('maxWalkDistance')).toBe('1609');
+
+			unmount();
+		});
+
+		it("plans the shared trip with the link's optimize and walking distance, without saving them", async () => {
+			mockPlanSuccess();
+			tripOptions.set({ ...DEFAULT_TRIP_OPTIONS, distanceUnit: 'imperial' });
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { optimize: 'fewestTransfers', maxWalkDistance: 3219 } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const params = planUrl().searchParams;
+			expect(params.get('transferPenalty')).toBe('600');
+			expect(params.get('maxWalkDistance')).toBe('3219');
+			expect(screen.getByText('trip-planner.fewest_transfers')).toBeInTheDocument();
+			expect(screen.getByText('2 units.miles')).toBeInTheDocument();
+			const url = navigation.replaceState.mock.calls.at(-1)[0];
+			expect(url.searchParams.get('optimize')).toBe('fewestTransfers');
+			expect(url.searchParams.get('maxWalkDistance')).toBe('3219');
+			// Opening a link must not overwrite the recipient's saved options.
+			expect(localStorage.setItem).not.toHaveBeenCalledWith(
+				'tripOptions_optimize',
+				'fewestTransfers'
+			);
+			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_maxWalkDistance', '3219');
+			expect(get(tripOptions).optimize).toBe('fastest');
+			expect(get(tripOptions).maxWalkDistance).toBe(1609);
+
+			unmount();
+		});
+
+		it("keeps the recipient's optimize and walking distance when the link has none", async () => {
+			mockPlanSuccess();
+			tripOptions.set({
+				...DEFAULT_TRIP_OPTIONS,
+				optimize: 'fewestTransfers',
+				maxWalkDistance: 805
+			});
+			const { unmount } = render(TripPlan, { props });
+
+			openLink(sharedTrip);
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			const params = planUrl().searchParams;
+			expect(params.get('transferPenalty')).toBe('600');
+			expect(params.get('maxWalkDistance')).toBe('805');
+
+			unmount();
+		});
+
+		it("shows a link's default optimize and walking distance when they replace the recipient's own", async () => {
+			mockPlanSuccess();
+			tripOptions.set({
+				...DEFAULT_TRIP_OPTIONS,
+				optimize: 'fewestTransfers',
+				maxWalkDistance: 805,
+				distanceUnit: 'imperial'
+			});
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { optimize: 'fastest', maxWalkDistance: 1609 } });
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			expect(planUrl().searchParams.get('transferPenalty')).toBe('0');
+			expect(planUrl().searchParams.get('maxWalkDistance')).toBe('1609');
+			expect(screen.getByText('trip-planner.fastest_trip')).toBeInTheDocument();
+			expect(screen.getByText('1 units.mile')).toBeInTheDocument();
+			expect(screen.queryByText('trip-planner.fewest_transfers')).not.toBeInTheDocument();
+
+			unmount();
+		});
+
+		it("drops a link's optimize and walking distance when Trip Options is confirmed", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { optimize: 'fewestTransfers', maxWalkDistance: 805 } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+			expect(screen.getByText('trip-planner.fewest_transfers')).toBeInTheDocument();
+
+			const modal = render(TripOptionsModal, { props: { open: true } });
+			await fireEvent.click(screen.getByText('trip-planner.done'));
+			// The dialog locks the page until it has closed, so wait before going on.
+			await waitFor(() => {
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+				expect(document.body.style.pointerEvents).toBe('');
+			});
+
+			expect(screen.queryByText('trip-planner.fewest_transfers')).not.toBeInTheDocument();
+
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+			expect(planUrl().searchParams.get('transferPenalty')).toBe('0');
+			expect(planUrl().searchParams.get('maxWalkDistance')).toBe('1609');
+
+			modal.unmount();
+			unmount();
+		});
+
 		it('plans for "Leave now" when the time in the link has passed', async () => {
 			mockPlanSuccess();
 			const { unmount } = render(TripPlan, { props });
