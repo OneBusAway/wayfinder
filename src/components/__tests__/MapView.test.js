@@ -169,6 +169,23 @@ describe('first stop load', () => {
 	});
 });
 
+test('a short pan while zoomed in asks for the stops in the new view', async () => {
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const mapProvider = makeProvider();
+	const view = { north: 47.603, south: 47.601, east: -122.301, west: -122.303 };
+	mapProvider.getBoundingBox.mockReturnValue(view);
+	render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+	await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+	mapProvider.getBoundingBox.mockReturnValue({ ...view, north: 47.6045, south: 47.6025 });
+	mapProvider.eventListeners.mock.calls[0][1]();
+
+	await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+});
+
 test("redraws the open stop's pin once its routes are known", async () => {
 	global.fetch = vi.fn().mockResolvedValue({
 		ok: true,

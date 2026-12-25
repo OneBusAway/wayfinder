@@ -251,7 +251,9 @@
 	 * @param {{ north: number, south: number, east: number, west: number }} boundingBox
 	 */
 	function cacheKey(zoomLevel, boundingBox) {
-		const multiplier = 100; // 2 decimal places
+		// 5 decimal places, about a meter: an answer covers only the area asked for, so a
+		// coarser key would reuse it after a short pan and leave out the stops there.
+		const multiplier = 100000;
 		const north = Math.round(boundingBox.north * multiplier);
 		const south = Math.round(boundingBox.south * multiplier);
 		const east = Math.round(boundingBox.east * multiplier);

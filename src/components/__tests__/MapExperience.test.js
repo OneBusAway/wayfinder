@@ -1050,3 +1050,31 @@ test('a shared stop link is framed only once the map can move', async () => {
 		mapStartsReady = true;
 	}
 });
+
+test('closing a shared stop before the map is ready clears its expanded arrival', async () => {
+	mapStartsReady = false;
+	try {
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		capturedSheetProps.tripSelected({
+			detail: { tripId: '1_trip', routeId: '1_100', routeShortName: '10' }
+		});
+		capturedSheetProps.handleUpdateRouteMap({ detail: { show: true } });
+		await tick();
+		expect(capturedMapContainerProps.showRouteMap).toBe(true);
+
+		setPage(emptyMapPage());
+		await tick();
+		capturedMapContainerProps.onMapReady();
+		await tick();
+
+		expect(capturedMapContainerProps.selectedTrip).toBeNull();
+		expect(capturedMapContainerProps.selectedRoute).toBeNull();
+		expect(capturedMapContainerProps.isRouteSelected).toBe(false);
+		expect(capturedMapContainerProps.showRouteMap).toBe(false);
+		expect(capturedMapContainerProps.mapProvider.flyTo).not.toHaveBeenCalled();
+	} finally {
+		mapStartsReady = true;
+	}
+});

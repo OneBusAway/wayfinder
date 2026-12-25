@@ -102,6 +102,8 @@
 	// on a prior run — used to decide animate (cold load snaps; in-app taps animate).
 	let appliedStopId = null;
 	let mapWasReady = false;
+	// Whether the open stop was selected before the map could move to it.
+	let needsFraming = false;
 
 	const Modal = {
 		ROUTE: 'route',
@@ -263,9 +265,17 @@
 		const id = selectedStopId; // track
 		const provider = mapProvider; // track — null until MapContainer mounts
 
-		if (!provider || !mapReady) return; // wait for the map, or the stop is never framed
+		const canFrame = mapReady; // track — a stop opened earlier is framed then
+
+		// Everything but framing runs without waiting for the map: a stop closed
+		// before it is ready still needs its selection torn down below.
+		if (!provider) return;
 
 		if (id === appliedStopId) {
+			if (needsFraming && canFrame && selectedStopData) {
+				needsFraming = false;
+				frameStop(provider, selectedStopData, false);
+			}
 			// On a cold /map/stops/{id} load this branch runs first with both ids null
 			// (page.state isn't seeded until afterNavigate). Don't flip mapWasReady then,
 			// or the deferred stop selection would animate instead of snapping. A normal
@@ -290,11 +300,10 @@
 			// opens once its page has loaded, so a region picked meanwhile is newer.
 			switchToRegionOf(id, { keepPick: get(page).data?.stopData?.id === id });
 
-			const offsetY =
-				browser && window.innerWidth < DESKTOP_MIN_WIDTH_PX ? MOBILE_STOP_MAP_OFFSET_Y : 0;
 			// mapWasReady is false only on the very first framing (cold load) → snap
 			// instantly; later in-app selections animate.
-			provider.flyTo(data.lat, data.lon, 16, { offsetY, animate: mapWasReady });
+			needsFraming = !canFrame;
+			if (canFrame) frameStop(provider, data, mapWasReady);
 
 			if (currentHighlightedStopId !== null) provider.unHighlightMarker(currentHighlightedStopId);
 			provider.highlightMarker(id);
@@ -307,6 +316,7 @@
 			);
 		} else {
 			// Closed (back button or close): tear down the stop overlay.
+			needsFraming = false;
 			if (currentHighlightedStopId !== null) {
 				provider.unHighlightMarker(currentHighlightedStopId);
 				currentHighlightedStopId = null;
@@ -342,6 +352,12 @@
 		appliedStopId = id;
 		mapWasReady = true;
 	});
+
+	function frameStop(provider, stopData, animate) {
+		const offsetY =
+			browser && window.innerWidth < DESKTOP_MIN_WIDTH_PX ? MOBILE_STOP_MAP_OFFSET_Y : 0;
+		provider.flyTo(stopData.lat, stopData.lon, 16, { offsetY, animate });
+	}
 
 	/**
 	 * Detach vehicle markers from the map and reset the module-level tracking map
