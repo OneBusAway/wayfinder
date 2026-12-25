@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "si aad u aragto liiska waddooyinka la heli karo",
 		"search_for_routes": "Raadi wadooyin...",
 		"no_routes_found": "Wax waddo ah lama helin",
+		"no_results": "Lama helin joogsi, waddo ama meel u dhiganta \"{query}\".",
+		"no_results_hint": "Hubi higgaadda, ama isku day lambarka joogsiga, waddo ama magaca jidka.",
 		"all_routes": "Dhammaan wadooyinka",
 		"clear": "Nadiifi",
 		"collapse": "Laabo raadinta"
@@ -155,6 +157,13 @@
 		"more_info": "Macluumaad dheeraad ah",
 		"close": "Xidh"
 	},
+	"arrivals": {
+		"load_failed": "Imaatinnada lama soo rari karin.",
+		"update_failed": "Imaatinnada lama cusboonaysiin karin.",
+		"may_be_outdated": "Waqtiyadani waxaa laga yaabaa inaan la cusboonaysiin.",
+		"last_updated": "Markii ugu dambaysay ee la cusboonaysiiyey: {time}.",
+		"retry": "Mar kale isku day"
+	},
 	"arrivals_and_departures": "Imaatinka iyo baxsashada",
 	"show_more": "Muuji wax dheeraad ah",
 	"show_less": "Muuji wax yar",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "Waddadan laguma sawiri karin khariidadda.",
 		"route_shape_partial": "Qayb ka mid ah waddadan lama sawiri karin. Khariidadda waxaa laga yaabaa inay qayb ka maqan tahay.",
 		"search_failed": "Raadinta lama dhammaystiri karin.",
+		"stops_load_failed": "Joogsiyada laguma soo rari karin khariidadda.",
 		"favorite_saved": "Waxaa lagu kaydiyay kuwa aad jeceshahay.",
 		"favorite_removed": "Waxaa laga saaray kuwa aad jeceshahay.",
 		"tap_to_retry": "Taabo si aad mar kale isugu daydo.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Raadi Goobteeyda",
 		"zoom_in": "Weynee",
-		"zoom_out": "Yaree"
+		"zoom_out": "Yaree",
+		"zoom_in_for_all_stops": "Weynee si aad u aragto dhammaan joogsiyada"
 	},
 	"context-menu": {
 		"start_here": "Halkan ka bilow",

@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "pou yon lis wout ki disponib",
 		"search_for_routes": "Chèche wout...",
 		"no_routes_found": "Pa jwenn okenn wout",
+		"no_results": "Pa gen okenn arè, wout oswa kote ki koresponn ak \"{query}\".",
+		"no_results_hint": "Verifye òtograf la, oswa eseye yon nimewo arè, yon wout oswa non yon lari.",
 		"all_routes": "Tout Wout",
 		"clear": "Efase",
 		"collapse": "Fèmen rechèch la"
@@ -155,6 +157,13 @@
 		"more_info": "Plis enfòmasyon",
 		"close": "Fèmen"
 	},
+	"arrivals": {
+		"load_failed": "Nou pa t ka chaje arive yo.",
+		"update_failed": "Nou pa t ka mete arive yo ajou.",
+		"may_be_outdated": "Lè sa yo gendwa pa ajou.",
+		"last_updated": "Dènye mizajou: {time}.",
+		"retry": "Eseye ankò"
+	},
 	"arrivals_and_departures": "Arive ak depa",
 	"show_more": "Montre plis",
 	"show_less": "Montre mwens",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "Nou pa t ka trase wout sa a sou kat la.",
 		"route_shape_partial": "Nou pa t ka trase yon pati nan wout sa a. Petèt gen yon segman ki manke sou kat la.",
 		"search_failed": "Nou pa t ka fini rechèch la.",
+		"stops_load_failed": "Nou pa t ka chaje arè yo sou kat la.",
 		"favorite_saved": "Anrejistre nan favori yo.",
 		"favorite_removed": "Retire nan favori yo.",
 		"tap_to_retry": "Peze pou eseye ankò.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Jwenn kote mwen ye",
 		"zoom_in": "Agrandi",
-		"zoom_out": "Diminye"
+		"zoom_out": "Diminye",
+		"zoom_in_for_all_stops": "Agrandi pou wè tout arè yo"
 	},
 	"context-menu": {
 		"start_here": "Kòmanse isit",

@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "pour la liste des lignes disponibles",
 		"search_for_routes": "Rechercher des lignes...",
 		"no_routes_found": "Aucune ligne trouvée",
+		"no_results": "Aucun arrêt, ligne ou lieu ne correspond à « {query} ».",
+		"no_results_hint": "Vérifiez l'orthographe ou essayez un numéro d'arrêt, une ligne ou un nom de rue.",
 		"all_routes": "Toutes les lignes",
 		"clear": "Effacer",
 		"collapse": "Réduire la recherche"
@@ -155,6 +157,13 @@
 		"more_info": "Plus d'infos",
 		"close": "Fermer"
 	},
+	"arrivals": {
+		"load_failed": "Impossible de charger les arrivées.",
+		"update_failed": "Impossible d'actualiser les arrivées.",
+		"may_be_outdated": "Ces horaires ne sont peut-être plus à jour.",
+		"last_updated": "Dernière mise à jour : {time}.",
+		"retry": "Réessayer"
+	},
 	"arrivals_and_departures": "Arrivées et départs",
 	"show_more": "Afficher plus",
 	"show_less": "Afficher moins",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "Impossible de tracer cette ligne sur la carte.",
 		"route_shape_partial": "Une partie de cette ligne n'a pas pu être tracée. Il manque peut-être un segment sur la carte.",
 		"search_failed": "Impossible d'effectuer la recherche.",
+		"stops_load_failed": "Impossible de charger les arrêts sur la carte.",
 		"favorite_saved": "Ajouté aux favoris.",
 		"favorite_removed": "Retiré des favoris.",
 		"tap_to_retry": "Appuyez pour réessayer.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Trouver ma position",
 		"zoom_in": "Zoom avant",
-		"zoom_out": "Zoom arrière"
+		"zoom_out": "Zoom arrière",
+		"zoom_in_for_all_stops": "Zoomer pour voir tous les arrêts"
 	},
 	"context-menu": {
 		"start_here": "Partir d'ici",

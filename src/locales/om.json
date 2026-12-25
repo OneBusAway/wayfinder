@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "tarree sararawwan jiraniif",
 		"search_for_routes": "Sarara barbaadi...",
 		"no_routes_found": "Sarari hin argamne",
+		"no_results": "Dhaabbiin, sararri yookaan bakki \"{query}\" waliin wal simu hin argamne.",
+		"no_results_hint": "Qubee isaa mirkaneessi, yookaan lakkoofsa dhaabbii, sarara yookaan maqaa daandii yaali.",
 		"all_routes": "Sarara Hunda",
 		"clear": "Haqi",
 		"collapse": "Barbaacha dhoksi"
@@ -155,6 +157,13 @@
 		"more_info": "Odeeffannoo dabalataa",
 		"close": "Cufi"
 	},
+	"arrivals": {
+		"load_failed": "Dhufaatii fe'uun hin danda'amne.",
+		"update_failed": "Dhufaatii haaromsuun hin danda'amne.",
+		"may_be_outdated": "Yeroowwan kun kan hin haaromfamne ta'uu danda'u.",
+		"last_updated": "Yeroo dhumaaf kan haaromfame: {time}.",
+		"retry": "Irra deebi'ii yaali"
+	},
 	"arrivals_and_departures": "Dhufaatii fi ka'umsa",
 	"show_more": "Dabalataa agarsiisi",
 	"show_less": "Dabalataa dhoksi",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "Sarara kana kaartaa irratti agarsiisuun hin danda'amne.",
 		"route_shape_partial": "Kutaa sarara kanaa tokko agarsiisuun hin danda'amne. Kaartaa irraa kutaan tokko hir'achuu danda'a.",
 		"search_failed": "Barbaacha xumuruun hin danda'amne.",
+		"stops_load_failed": "Dhaabbiiwwan kaartaa irratti fe'uun hin danda'amne.",
 		"favorite_saved": "Jaalatamootti kaa'ame.",
 		"favorite_removed": "Jaalatamoo keessaa baafame.",
 		"tap_to_retry": "Irra deebi'ii yaaluuf tuqi.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Bakka Koo Barbaadi",
 		"zoom_in": "Guddisi",
-		"zoom_out": "Xiqqeessi"
+		"zoom_out": "Xiqqeessi",
+		"zoom_in_for_all_stops": "Dhaabbii hunda arguuf guddisi"
 	},
 	"context-menu": {
 		"start_here": "As'itti eegali",

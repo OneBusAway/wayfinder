@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "이용 가능한 노선 목록 보기",
 		"search_for_routes": "노선 검색...",
 		"no_routes_found": "노선을 찾을 수 없습니다",
+		"no_results": "\"{query}\"와(과) 일치하는 정류장, 노선 또는 장소가 없습니다.",
+		"no_results_hint": "철자를 확인하거나 정류장 번호, 노선 또는 도로명으로 검색해 보세요.",
 		"all_routes": "전체 노선",
 		"clear": "지우기",
 		"collapse": "검색 접기"
@@ -155,6 +157,13 @@
 		"more_info": "자세히 보기",
 		"close": "닫기"
 	},
+	"arrivals": {
+		"load_failed": "도착 정보를 불러오지 못했습니다.",
+		"update_failed": "도착 정보를 업데이트하지 못했습니다.",
+		"may_be_outdated": "표시된 시간이 최신 정보가 아닐 수 있습니다.",
+		"last_updated": "마지막 업데이트: {time}",
+		"retry": "다시 시도"
+	},
 	"arrivals_and_departures": "도착 및 출발",
 	"show_more": "더 보기",
 	"show_less": "접기",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "이 노선을 지도에 표시하지 못했습니다.",
 		"route_shape_partial": "이 노선의 일부를 지도에 표시하지 못했습니다. 일부 구간이 빠져 있을 수 있습니다.",
 		"search_failed": "검색을 완료하지 못했습니다.",
+		"stops_load_failed": "지도에 정류장을 불러오지 못했습니다.",
 		"favorite_saved": "즐겨찾기에 추가되었습니다.",
 		"favorite_removed": "즐겨찾기에서 삭제되었습니다.",
 		"tap_to_retry": "다시 시도하려면 누르세요.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "내 위치 찾기",
 		"zoom_in": "확대",
-		"zoom_out": "축소"
+		"zoom_out": "축소",
+		"zoom_in_for_all_stops": "확대하여 모든 정류장 보기"
 	},
 	"context-menu": {
 		"start_here": "여기에서 출발",

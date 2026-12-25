@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "ਉਪਲਬਧ ਰੂਟਾਂ ਦੀ ਸੂਚੀ ਲਈ",
 		"search_for_routes": "ਰੂਟ ਖੋਜੋ...",
 		"no_routes_found": "ਕੋਈ ਰੂਟ ਨਹੀਂ ਮਿਲੇ",
+		"no_results": "\"{query}\" ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਕੋਈ ਸਟਾਪ, ਰੂਟ ਜਾਂ ਥਾਂ ਨਹੀਂ ਮਿਲੀ।",
+		"no_results_hint": "ਸਪੈਲਿੰਗ ਜਾਂਚੋ, ਜਾਂ ਕੋਈ ਸਟਾਪ ਨੰਬਰ, ਰੂਟ ਜਾਂ ਸੜਕ ਦਾ ਨਾਮ ਅਜ਼ਮਾਓ।",
 		"all_routes": "ਸਾਰੇ ਰੂਟ",
 		"clear": "ਸਾਫ਼ ਕਰੋ",
 		"collapse": "ਖੋਜ ਸਮੇਟੋ"
@@ -155,6 +157,13 @@
 		"more_info": "ਹੋਰ ਜਾਣਕਾਰੀ",
 		"close": "ਬੰਦ ਕਰੋ"
 	},
+	"arrivals": {
+		"load_failed": "ਆਗਮਨ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ।",
+		"update_failed": "ਆਗਮਨ ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕੇ।",
+		"may_be_outdated": "ਹੋ ਸਕਦਾ ਹੈ ਕਿ ਇਹ ਸਮੇਂ ਪੁਰਾਣੇ ਹੋਣ।",
+		"last_updated": "ਆਖਰੀ ਅੱਪਡੇਟ: {time}।",
+		"retry": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ"
+	},
 	"arrivals_and_departures": "ਆਗਮਨ ਅਤੇ ਰਵਾਨਗੀਆਂ",
 	"show_more": "ਹੋਰ ਦਿਖਾਓ",
 	"show_less": "ਘੱਟ ਦਿਖਾਓ",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "ਇਹ ਰੂਟ ਨਕਸ਼ੇ 'ਤੇ ਨਹੀਂ ਖਿੱਚਿਆ ਜਾ ਸਕਿਆ।",
 		"route_shape_partial": "ਇਸ ਰੂਟ ਦਾ ਕੁਝ ਹਿੱਸਾ ਨਹੀਂ ਖਿੱਚਿਆ ਜਾ ਸਕਿਆ। ਨਕਸ਼ੇ ਵਿੱਚੋਂ ਕੋਈ ਖੰਡ ਗਾਇਬ ਹੋ ਸਕਦਾ ਹੈ।",
 		"search_failed": "ਖੋਜ ਪੂਰੀ ਨਹੀਂ ਹੋ ਸਕੀ।",
+		"stops_load_failed": "ਨਕਸ਼ੇ 'ਤੇ ਸਟਾਪ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ।",
 		"favorite_saved": "ਮਨਪਸੰਦ ਵਿੱਚ ਸੰਭਾਲਿਆ ਗਿਆ।",
 		"favorite_removed": "ਮਨਪਸੰਦ ਵਿੱਚੋਂ ਹਟਾਇਆ ਗਿਆ।",
 		"tap_to_retry": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰਨ ਲਈ ਟੈਪ ਕਰੋ।",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "ਮੇਰੀ ਸਥਿਤੀ ਲੱਭੋ",
 		"zoom_in": "ਜ਼ੂਮ ਇਨ ਕਰੋ",
-		"zoom_out": "ਜ਼ੂਮ ਆਉਟ ਕਰੋ"
+		"zoom_out": "ਜ਼ੂਮ ਆਉਟ ਕਰੋ",
+		"zoom_in_for_all_stops": "ਸਾਰੇ ਸਟਾਪ ਦੇਖਣ ਲਈ ਜ਼ੂਮ ਇਨ ਕਰੋ"
 	},
 	"context-menu": {
 		"start_here": "ਇੱਥੋਂ ਸ਼ੁਰੂ ਕਰੋ",

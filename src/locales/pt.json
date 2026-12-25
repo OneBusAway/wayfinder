@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "para ver a lista de linhas disponíveis",
 		"search_for_routes": "Buscar linhas...",
 		"no_routes_found": "Nenhuma linha encontrada",
+		"no_results": "Nenhuma parada, linha ou local corresponde a \"{query}\".",
+		"no_results_hint": "Verifique a ortografia ou tente um número de parada, uma linha ou o nome de uma rua.",
 		"all_routes": "Todas as Linhas",
 		"clear": "Limpar",
 		"collapse": "Recolher busca"
@@ -155,6 +157,13 @@
 		"more_info": "Mais informações",
 		"close": "Fechar"
 	},
+	"arrivals": {
+		"load_failed": "Não foi possível carregar as chegadas.",
+		"update_failed": "Não foi possível atualizar as chegadas.",
+		"may_be_outdated": "Estes horários podem estar desatualizados.",
+		"last_updated": "Última atualização: {time}.",
+		"retry": "Tentar novamente"
+	},
 	"arrivals_and_departures": "Chegadas e partidas",
 	"show_more": "Mostrar mais",
 	"show_less": "Mostrar menos",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "Não foi possível desenhar esta linha no mapa.",
 		"route_shape_partial": "Não foi possível desenhar parte desta linha. Pode faltar um trecho no mapa.",
 		"search_failed": "Não foi possível concluir a pesquisa.",
+		"stops_load_failed": "Não foi possível carregar as paradas no mapa.",
 		"favorite_saved": "Salvo nos favoritos.",
 		"favorite_removed": "Removido dos favoritos.",
 		"tap_to_retry": "Toque para tentar novamente.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Encontrar minha localização",
 		"zoom_in": "Aumentar zoom",
-		"zoom_out": "Diminuir zoom"
+		"zoom_out": "Diminuir zoom",
+		"zoom_in_for_all_stops": "Aumente o zoom para ver todas as paradas"
 	},
 	"context-menu": {
 		"start_here": "Começar aqui",

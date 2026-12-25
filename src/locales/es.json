@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "para una lista de rutas disponibles",
 		"search_for_routes": "Buscar rutas...",
 		"no_routes_found": "No se encontraron rutas",
+		"no_results": "Ninguna parada, ruta o lugar coincide con \"{query}\".",
+		"no_results_hint": "Revisa la ortografía o prueba con un número de parada, una ruta o el nombre de una calle.",
 		"all_routes": "Todas las rutas",
 		"clear": "Borrar",
 		"collapse": "Contraer búsqueda"
@@ -155,6 +157,13 @@
 		"more_info": "Más información",
 		"close": "Cerrar"
 	},
+	"arrivals": {
+		"load_failed": "No se pudieron cargar las llegadas.",
+		"update_failed": "No se pudieron actualizar las llegadas.",
+		"may_be_outdated": "Es posible que estos horarios no estén actualizados.",
+		"last_updated": "Última actualización: {time}.",
+		"retry": "Reintentar"
+	},
 	"arrivals_and_departures": "Llegadas y salidas",
 	"show_more": "Mostrar más",
 	"show_less": "Mostrar menos",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "No se pudo dibujar esta ruta en el mapa.",
 		"route_shape_partial": "No se pudo dibujar una parte de esta ruta. Es posible que falte un tramo en el mapa.",
 		"search_failed": "No se pudo completar la búsqueda.",
+		"stops_load_failed": "No se pudieron cargar las paradas en el mapa.",
 		"favorite_saved": "Se guardó en favoritos.",
 		"favorite_removed": "Se quitó de favoritos.",
 		"tap_to_retry": "Toca para reintentar.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Encontrar mi ubicación",
 		"zoom_in": "Acercar",
-		"zoom_out": "Alejar"
+		"zoom_out": "Alejar",
+		"zoom_in_for_all_stops": "Acercar para ver todas las paradas"
 	},
 	"context-menu": {
 		"start_here": "Comenzar aquí",

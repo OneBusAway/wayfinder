@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "ዝርዝር ዘለዉ መስመራት ንምርኣይ",
 		"search_for_routes": "መስመራት ድለ...",
 		"no_routes_found": "መስመር ኣይተረኽበን",
+		"no_results": "ምስ \"{query}\" ዝሰማማዕ መዕረፊ፣ መስመር ወይ ቦታ ኣይተረኽበን።",
+		"no_results_hint": "ኣጸሓሕፋኡ ኣረጋግጽ፣ ወይ ቁጽሪ መዕረፊ፣ መስመር ወይ ስም ጎደና ፈትን።",
 		"all_routes": "ኩሎም መስመራት",
 		"clear": "ደምስስ",
 		"collapse": "ድልያ ጽመቕ"
@@ -155,6 +157,13 @@
 		"more_info": "ተወሳኺ ሓበሬታ",
 		"close": "ዕጸው"
 	},
+	"arrivals": {
+		"load_failed": "ምብጻሓት ክጽዓን ኣይከኣለን።",
+		"update_failed": "ምብጻሓት ክሕደስ ኣይከኣለን።",
+		"may_be_outdated": "እዞም ሰዓታት እዚኦም ዘይተሓደሱ ክኾኑ ይኽእሉ።",
+		"last_updated": "ንመወዳእታ ግዜ ዝተሓደሰ፦ {time}።",
+		"retry": "ደጊምካ ፈትን"
+	},
 	"arrivals_and_departures": "ምብጻሕን ምብጋስን",
 	"show_more": "ተወሳኺ ኣርኢ",
 	"show_less": "ውሑድ ኣርኢ",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "እዚ መስመር ኣብ ካርታ ክስኣል ኣይከኣለን።",
 		"route_shape_partial": "ክፋል እዚ መስመር ክስኣል ኣይከኣለን። ኣብ ካርታ ሓደ ክፋል ጎዲሉ ክኸውን ይኽእል።",
 		"search_failed": "እቲ ምድላይ ክዛዘም ኣይከኣለን።",
+		"stops_load_failed": "መዕረፊታት ኣብ ካርታ ክጽዓን ኣይከኣለን።",
 		"favorite_saved": "ናብ ተፈተውቲ ተቐሚጡ።",
 		"favorite_removed": "ካብ ተፈተውቲ ተኣልዩ።",
 		"tap_to_retry": "ንምድጋም ጠውቕ።",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "ቦታይ ፈልጥ",
 		"zoom_in": "ኣዕቢ",
-		"zoom_out": "ኣንእስ"
+		"zoom_out": "ኣንእስ",
+		"zoom_in_for_all_stops": "ኩሎም መዕረፊታት ንምርኣይ ኣዕቢ"
 	},
 	"context-menu": {
 		"start_here": "ካብዚ ጀምር",

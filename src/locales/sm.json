@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "mo se lisi o auala o loʻo avanoa",
 		"search_for_routes": "Saili mo auala...",
 		"no_routes_found": "E leai ni auala na maua",
+		"no_results": "E leai ni nofoaga taofi, auala po o ni nofoaga e fetaui ma le \"{query}\".",
+		"no_results_hint": "Siaki le sipelaga, pe taumafai i se numera o le nofoaga taofi, auala, po o le igoa o le alatele.",
 		"all_routes": "Auala Uma",
 		"clear": "Tapeʻe",
 		"collapse": "Faʻapuupuu le sailiga"
@@ -148,12 +150,19 @@
 		"depart_delayed": "Folau atu {delay} min tuai",
 		"depart_early": "Folau atu {delay} min vave",
 		"departed_ontime": "Folau atu i le taimi saʻo",
-		"scheduled_arrival": "Fuataina taunuʻu",
+		"scheduled_arrival": "Taunuʻuga fuataina",
 		"scheduled_departure": "Fuataina folau atu"
 	},
 	"alert": {
 		"more_info": "Faʻamatalaga atili",
 		"close": "Tapuni"
+	},
+	"arrivals": {
+		"load_failed": "E leʻi mafai ona utaina taunuʻuga.",
+		"update_failed": "E leʻi mafai ona faʻafouina taunuʻuga.",
+		"may_be_outdated": "Atonu e leʻi faʻafouina nei taimi.",
+		"last_updated": "Faʻafouga mulimuli: {time}.",
+		"retry": "Toe taumafai"
 	},
 	"arrivals_and_departures": "Taunuʻuga ma alu atu",
 	"show_more": "Faʻaali atili",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "E leʻi mafai ona tusia lenei auala i le faʻafanua.",
 		"route_shape_partial": "E leʻi mafai ona tusia se vaega o lenei auala. Atonu o loʻo misi se vaega i le faʻafanua.",
 		"search_failed": "E leʻi mafai ona faʻamaeʻa le sailiga.",
+		"stops_load_failed": "E leʻi mafai ona utaina nofoaga taofi i le faʻafanua.",
 		"favorite_saved": "Ua teu i mea pele.",
 		"favorite_removed": "Ua aveʻese mai mea pele.",
 		"tap_to_retry": "Paʻi e toe taumafai.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Su'e Lo'u Nofoaga",
 		"zoom_in": "Faʻalāpoʻa",
-		"zoom_out": "Faʻalaʻititi"
+		"zoom_out": "Faʻalaʻititi",
+		"zoom_in_for_all_stops": "Faʻalāpoʻa e vaʻai i nofoaga taofi uma"
 	},
 	"context-menu": {
 		"start_here": "Amata mai iinei",

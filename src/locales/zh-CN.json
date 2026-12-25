@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "查看可用线路列表",
 		"search_for_routes": "搜索线路...",
 		"no_routes_found": "未找到线路",
+		"no_results": "没有与“{query}”匹配的站点、线路或地点。",
+		"no_results_hint": "请检查拼写，或尝试输入站点编号、线路或街道名称。",
 		"all_routes": "所有线路",
 		"clear": "清除",
 		"collapse": "收起搜索"
@@ -155,6 +157,13 @@
 		"more_info": "更多信息",
 		"close": "关闭"
 	},
+	"arrivals": {
+		"load_failed": "无法加载到站信息。",
+		"update_failed": "无法更新到站信息。",
+		"may_be_outdated": "这些时间可能不是最新的。",
+		"last_updated": "上次更新：{time}。",
+		"retry": "重试"
+	},
 	"arrivals_and_departures": "到站与发车",
 	"show_more": "显示更多",
 	"show_less": "收起",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "无法在地图上绘制该线路。",
 		"route_shape_partial": "该线路部分路段无法绘制，地图上可能缺少一段。",
 		"search_failed": "无法完成搜索。",
+		"stops_load_failed": "无法在地图上加载站点。",
 		"favorite_saved": "已添加到收藏。",
 		"favorite_removed": "已从收藏中移除。",
 		"tap_to_retry": "点击重试。",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "查找我的位置",
 		"zoom_in": "放大",
-		"zoom_out": "缩小"
+		"zoom_out": "缩小",
+		"zoom_in_for_all_stops": "放大以查看所有站点"
 	},
 	"context-menu": {
 		"start_here": "从这里出发",

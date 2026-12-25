@@ -57,6 +57,18 @@ function toArcGISPadding(padding) {
 	};
 }
 
+const EARTH_RADIUS_METERS = 6378137;
+
+/**
+ * The latitude a distance south of `lat`, measured in Web Mercator meters.
+ * @param {number} lat
+ * @param {number} meters
+ */
+function latitudeSouthOf(lat, meters) {
+	const y = Math.asinh(Math.tan((lat * Math.PI) / 180)) - meters / EARTH_RADIUS_METERS;
+	return (Math.atan(Math.sinh(y)) * 180) / Math.PI;
+}
+
 /** ArcGIS Maps SDK implementation of Wayfinder's map-provider contract. */
 export default class ArcGISMapProvider {
 	/**
@@ -1062,8 +1074,16 @@ export default class ArcGISMapProvider {
 
 	flyTo(lat, lng, zoom = 15, options = {}) {
 		if (!this.view) return;
+		// `offsetY` (fraction of the map height) moves the center south of the target,
+		// so the marker rises that far above center, clearing the mobile bottom sheet.
+		let centerLat = lat;
+		if (options.offsetY) {
+			// Scaled from the current view: what a zoom level means depends on the basemap.
+			const metersPerPixel = this.view.resolution * 2 ** (this.view.zoom - zoom);
+			centerLat = latitudeSouthOf(lat, this.view.height * options.offsetY * metersPerPixel);
+		}
 		this.view
-			.goTo({ center: [lng, lat], zoom }, { animate: options.animate ?? true })
+			.goTo({ center: [lng, centerLat], zoom }, { animate: options.animate ?? true })
 			.catch(() => {});
 	}
 

@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "利用可能な路線一覧を表示",
 		"search_for_routes": "路線を検索...",
 		"no_routes_found": "路線が見つかりませんでした",
+		"no_results": "「{query}」に一致する停留所、路線、場所はありません。",
+		"no_results_hint": "入力内容を確認するか、停留所番号、路線、通りの名前でお試しください。",
 		"all_routes": "全路線",
 		"clear": "クリア",
 		"collapse": "検索を折りたたむ"
@@ -155,6 +157,13 @@
 		"more_info": "詳細情報",
 		"close": "閉じる"
 	},
+	"arrivals": {
+		"load_failed": "到着情報を読み込めませんでした。",
+		"update_failed": "到着情報を更新できませんでした。",
+		"may_be_outdated": "表示中の時刻は最新でない可能性があります。",
+		"last_updated": "最終更新: {time}",
+		"retry": "再試行"
+	},
 	"arrivals_and_departures": "到着・出発",
 	"show_more": "もっと見る",
 	"show_less": "折りたたむ",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "この路線を地図上に表示できませんでした。",
 		"route_shape_partial": "この路線の一部を地図上に表示できませんでした。表示されていない区間がある可能性があります。",
 		"search_failed": "検索を完了できませんでした。",
+		"stops_load_failed": "地図に停留所を読み込めませんでした。",
 		"favorite_saved": "お気に入りに保存しました。",
 		"favorite_removed": "お気に入りから削除しました。",
 		"tap_to_retry": "タップして再試行してください。",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "現在地を表示",
 		"zoom_in": "拡大",
-		"zoom_out": "縮小"
+		"zoom_out": "縮小",
+		"zoom_in_for_all_stops": "拡大してすべての停留所を表示"
 	},
 	"context-menu": {
 		"start_here": "ここから出発",

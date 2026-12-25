@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "查看可用路線列表",
 		"search_for_routes": "搜尋路線...",
 		"no_routes_found": "找不到路線",
+		"no_results": "找不到符合「{query}」的站牌、路線或地點。",
+		"no_results_hint": "請檢查拼字，或嘗試輸入站牌編號、路線或街道名稱。",
 		"all_routes": "所有路線",
 		"clear": "清除",
 		"collapse": "收合搜尋"
@@ -155,6 +157,13 @@
 		"more_info": "更多資訊",
 		"close": "關閉"
 	},
+	"arrivals": {
+		"load_failed": "無法載入到站資訊。",
+		"update_failed": "無法更新到站資訊。",
+		"may_be_outdated": "這些時間可能不是最新資訊。",
+		"last_updated": "上次更新：{time}。",
+		"retry": "再試一次"
+	},
 	"arrivals_and_departures": "到站與發車",
 	"show_more": "顯示更多",
 	"show_less": "顯示較少",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "無法在地圖上繪製此路線。",
 		"route_shape_partial": "此路線有部分無法繪製，地圖上可能缺少部分路段。",
 		"search_failed": "無法完成搜尋。",
+		"stops_load_failed": "無法在地圖上載入站牌。",
 		"favorite_saved": "已加入我的最愛。",
 		"favorite_removed": "已從我的最愛移除。",
 		"tap_to_retry": "點選以重試。",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "尋找我的位置",
 		"zoom_in": "放大",
-		"zoom_out": "縮小"
+		"zoom_out": "縮小",
+		"zoom_in_for_all_stops": "放大以查看所有站牌"
 	},
 	"context-menu": {
 		"start_here": "從這裡出發",

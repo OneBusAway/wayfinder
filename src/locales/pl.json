@@ -93,6 +93,8 @@
 		"for_a_list_of_available_routes": "dla listy dostępnych tras",
 		"search_for_routes": "Szukaj tras...",
 		"no_routes_found": "Nie znaleziono tras",
+		"no_results": "Brak przystanków, tras i miejsc pasujących do „{query}”.",
+		"no_results_hint": "Sprawdź pisownię albo wpisz numer przystanku, trasę lub nazwę ulicy.",
 		"all_routes": "Wszystkie trasy",
 		"clear": "Wyczyść",
 		"collapse": "Zwiń wyszukiwanie"
@@ -155,6 +157,13 @@
 		"more_info": "Więcej informacji",
 		"close": "Zamknij"
 	},
+	"arrivals": {
+		"load_failed": "Nie udało się wczytać przyjazdów.",
+		"update_failed": "Nie udało się zaktualizować przyjazdów.",
+		"may_be_outdated": "Te godziny mogą być nieaktualne.",
+		"last_updated": "Ostatnia aktualizacja: {time}.",
+		"retry": "Spróbuj ponownie"
+	},
 	"arrivals_and_departures": "Przyjazdy i odjazdy",
 	"show_more": "Pokaż więcej",
 	"show_less": "Pokaż mniej",
@@ -174,6 +183,7 @@
 		"route_shape_failed": "Nie udało się narysować tej trasy na mapie.",
 		"route_shape_partial": "Nie udało się narysować części tej trasy. Na mapie może brakować odcinka.",
 		"search_failed": "Nie udało się wykonać wyszukiwania.",
+		"stops_load_failed": "Nie udało się wczytać przystanków na mapie.",
 		"favorite_saved": "Zapisano w ulubionych.",
 		"favorite_removed": "Usunięto z ulubionych.",
 		"tap_to_retry": "Dotknij, aby spróbować ponownie.",
@@ -291,7 +301,8 @@
 	"map": {
 		"find_my_location": "Znajdź moją lokalizację",
 		"zoom_in": "Powiększ",
-		"zoom_out": "Pomniejsz"
+		"zoom_out": "Pomniejsz",
+		"zoom_in_for_all_stops": "Powiększ, aby zobaczyć wszystkie przystanki"
 	},
 	"context-menu": {
 		"start_here": "Rozpocznij tutaj",
