@@ -210,6 +210,33 @@ test("redraws the open stop's pin once its routes are known", async () => {
 	await vi.waitFor(() => expect(markers.get('1_1')?.stop.routes).toEqual(routes));
 });
 
+test("redraws a closed stop's pin once its routes are known", async () => {
+	let finishRequest;
+	global.fetch = vi.fn(() => new Promise((resolve) => (finishRequest = resolve)));
+	const markers = new Map();
+	const mapProvider = makeProvider();
+	mapProvider.hasMarker.mockImplementation((id) => markers.has(id));
+	mapProvider.getMarker.mockImplementation((id) => markers.get(id));
+	mapProvider.addMarker.mockImplementation(({ stop }) => markers.set(stop.id, { stop }));
+	mapProvider.removeMarker.mockImplementation(({ stop }) => markers.delete(stop.id));
+	const favorite = { id: '1_1', name: 'Ferry dock', lat: 47.6, lon: -122.3 };
+	const { rerender } = render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, stop: favorite }
+	});
+	await vi.waitFor(() => expect(markers.has('1_1')).toBe(true));
+
+	await rerender({ stop: null });
+	const routes = [{ id: '1_10', type: 4 }];
+	finishRequest({
+		ok: true,
+		json: async () => ({
+			data: { list: [{ ...favorite, routeIds: ['1_10'] }], references: { routes } }
+		})
+	});
+
+	await vi.waitFor(() => expect(markers.get('1_1')?.stop.routes).toEqual(routes));
+});
+
 test('pins a stop opened from the Plan tab, and hides stops again once it closes', async () => {
 	global.fetch = vi.fn().mockResolvedValue({
 		ok: true,

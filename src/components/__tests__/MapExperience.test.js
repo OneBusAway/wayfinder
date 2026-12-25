@@ -1078,3 +1078,20 @@ test('closing a shared stop before the map is ready clears its expanded arrival'
 		mapStartsReady = true;
 	}
 });
+
+test('a stop opened after the map is remounted waits for the new map', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	await tick();
+
+	const newProvider = { ...capturedMapContainerProps.mapProvider, flyTo: vi.fn() };
+	capturedMapContainerProps.mapProvider = newProvider;
+	await tick();
+	setPage(pageWithStop());
+	await tick();
+	expect(newProvider.flyTo).not.toHaveBeenCalled();
+
+	capturedMapContainerProps.onMapReady();
+
+	await vi.waitFor(() => expect(newProvider.flyTo).toHaveBeenCalledOnce());
+});

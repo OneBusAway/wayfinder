@@ -138,8 +138,10 @@
 	/** @type {ReturnType<typeof debounce> | null} */
 	let debouncedLoadMarkers = null;
 	let isDestroyed = false;
-	/** @type {string | null} The open stop's id, if its pin was drawn without its routes */
-	let pinWithoutRoutes = null;
+	/** @type {Set<string>} Stops opened, and pinned, before their routes were known */
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	let pinsWithoutRoutes = new Set();
 
 	// Whether the server left stops out of the latest answer because there were too many.
 	let stopsLimited = $state(false);
@@ -469,12 +471,12 @@
 		const wanted = stop && !allStopsMap.has(stop.id) ? [...stops, stop] : stops;
 
 		// A saved favorite opens before its routes are known. Redraw its pin once they
-		// are, since they pick its icon.
-		if (stop && stop.id === pinWithoutRoutes) {
-			const known = allStopsMap.get(stop.id) ?? stop;
-			if (known.routes?.length) {
-				activeMap.removeMarker(activeMap.getMarker(stop.id));
-				pinWithoutRoutes = null;
+		// are, since they pick its icon. The stop may have been closed by then.
+		for (const id of pinsWithoutRoutes) {
+			const known = allStopsMap.get(id) ?? (stop?.id === id ? stop : null);
+			if (known?.routes?.length) {
+				activeMap.removeMarker(activeMap.getMarker(id));
+				pinsWithoutRoutes.delete(id);
 			}
 		}
 		const stopsToAdd = wanted.filter((s) => !activeMap.hasMarker(s.id));
@@ -519,7 +521,7 @@
 			? (emphasisByStopId.get(s.id) ?? { emphasis: 'muted', dotColor: null })
 			: null;
 
-		if (shouldHighlight && !s.routes?.length) pinWithoutRoutes = s.id;
+		if (shouldHighlight && !s.routes?.length) pinsWithoutRoutes.add(s.id);
 
 		const markerObj = mapInstance.addMarker({
 			position: { lat: s.lat, lng: s.lon },

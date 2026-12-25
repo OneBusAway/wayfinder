@@ -83,8 +83,10 @@
 	let selectedRoute = $state(null);
 	let showRouteMap = $state(false);
 	let mapProvider = $state(null);
-	// The provider exists before its map does, and ignores flyTo until then.
-	let mapReady = $state(false);
+	// The provider exists before its map does, and ignores flyTo until then. Kept per
+	// provider: loading a language remounts the map with a new one.
+	let readyProvider = $state.raw(null);
+	let mapReady = $derived(mapProvider !== null && readyProvider === mapProvider);
 	let currentIntervalId = null;
 	let alert = $state(null);
 	let showAlertModal = $state(false);
@@ -913,7 +915,7 @@
 		{activeRoutes}
 		{routeColors}
 		{stopSheetOpen}
-		onMapReady={() => (mapReady = true)}
+		onMapReady={() => (readyProvider = mapProvider)}
 		bind:mapProvider
 	/>
 {/if}
