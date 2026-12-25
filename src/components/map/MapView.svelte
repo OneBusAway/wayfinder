@@ -214,6 +214,8 @@
 				// The refresh corrects this once the current viewport's stops land.
 				batchAddMarkers(stops);
 
+				// The refresh replaces any load that failed before the rider left.
+				failedStopLoads = 0;
 				refreshStops();
 			} else {
 				batchAddMarkers(stops);
@@ -670,8 +672,16 @@
 
 <div class="controls">
 	{#if stopsLimited && isBrowsingMap}
-		<div class="absolute bottom-6 left-1/2 z-5 -translate-x-1/2 rounded-lg bg-background">
-			<Button onclick={zoomToShowStops} size="sm" variant="outline">
+		<!-- Leaves room for the zoom buttons on a phone: long translations wrap. -->
+		<div
+			class="absolute bottom-6 left-1/2 z-5 w-max max-w-[calc(100%-7.5rem)] -translate-x-1/2 rounded-lg bg-background"
+		>
+			<Button
+				class="h-auto min-h-8 py-1 whitespace-normal"
+				onclick={zoomToShowStops}
+				size="sm"
+				variant="outline"
+			>
 				<ZoomIn />
 				{$t('map.zoom_in_for_all_stops')}
 			</Button>

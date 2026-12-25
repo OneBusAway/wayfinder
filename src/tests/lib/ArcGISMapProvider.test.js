@@ -228,6 +228,22 @@ describe('ArcGISMapProvider', () => {
 		expect(provider.view.goTo.mock.lastCall[0].center).toEqual([-122.3, 47.6]);
 	});
 
+	test('flyTo converts offsetY for a basemap measured in feet', async () => {
+		const provider = await initializedProvider();
+		Object.assign(provider.view, {
+			height: 800,
+			resolution: 1 / 0.3048,
+			zoom: 16,
+			spatialReference: { isWebMercator: false, metersPerUnit: 0.3048 }
+		});
+
+		provider.flyTo(0, -122.3, 16, { offsetY: 0.25 });
+
+		// 200px at 1 meter per pixel.
+		const [{ center }] = provider.view.goTo.mock.lastCall;
+		expect(center[1]).toBeCloseTo(-200 / 111319.49, 6);
+	});
+
 	test('repeat zooms build on the level already being animated to', async () => {
 		const provider = await initializedProvider();
 		let finishAnimation;

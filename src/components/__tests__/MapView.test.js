@@ -339,6 +339,24 @@ describe('incomplete and failed stop loads', () => {
 		expect(get(notifications)?.message).toBe('notifications.stops_load_failed');
 	});
 
+	test('does not repeat an old failure while reloading after a trip plan', async () => {
+		const mapProvider = makeProvider();
+		global.fetch = vi.fn().mockResolvedValueOnce({ ok: false });
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+		await vi.waitFor(() =>
+			expect(get(notifications)?.message).toBe('notifications.stops_load_failed')
+		);
+		await tick();
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		await vi.waitFor(() => expect(get(notifications)).toBeNull());
+
+		global.fetch.mockReturnValue(new Promise(() => {}));
+		window.dispatchEvent(new CustomEvent('tabSwitched'));
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+
+		expect(get(notifications)).toBeNull();
+	});
+
 	test('pins the open stop even when it is missing from the loaded stops', async () => {
 		const mapProvider = makeProvider();
 		global.fetch = vi.fn().mockResolvedValue(stopsResponse({ limitExceeded: true }));
