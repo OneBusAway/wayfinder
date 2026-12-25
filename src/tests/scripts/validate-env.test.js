@@ -43,6 +43,47 @@ const BASE =
 		.filter((line) => !/^\s*(PRIVATE_SIDECAR_|PRIVATE_OBACO_|PRIVATE_REGION_ID)/.test(line))
 		.join('\n') + '\n';
 
+describe('validate-env in Pocket mode', () => {
+	const POCKET = [
+		'PUBLIC_POCKET_BUCKET_URL="https://bucket.example/"',
+		'PUBLIC_POCKET_RELAY_URL="https://relay.example/"'
+	];
+	const ONE_REGION =
+		/^(PRIVATE_OBA_API_KEY|PUBLIC_OBA_(REGION_CENTER_LAT|REGION_CENTER_LNG|SERVER_URL|TIMEZONE))=/;
+	const NO_SERVER = BASE.split('\n')
+		.filter((line) => !ONE_REGION.test(line))
+		.join('\n');
+
+	it('needs no OneBusAway server, region center, timezone or key', () => {
+		expect(validate([NO_SERVER, ...POCKET].join('\n'))).toMatchObject({ code: 0 });
+	});
+
+	it('accepts them left empty', () => {
+		const emptied = BASE.replace(new RegExp(ONE_REGION.source + '.*$', 'gm'), '$1=""');
+		const { code, output } = validate([emptied, ...POCKET].join('\n'));
+
+		expect(code).toBe(0);
+		expect(output).not.toContain('empty');
+	});
+
+	it('still needs them with only one of the two addresses', () => {
+		const { code, output } = validate([NO_SERVER, POCKET[0]].join('\n'));
+
+		expect(code).toBe(1);
+		expect(output).toContain('PUBLIC_POCKET_RELAY_URL: required when PUBLIC_POCKET_BUCKET_URL');
+		expect(output).toContain('PUBLIC_OBA_SERVER_URL: missing (required)');
+	});
+
+	it('still needs them when a server is set, which Pocket mode gives way to', () => {
+		const { code, output } = validate(
+			[NO_SERVER, ...POCKET, 'PUBLIC_OBA_SERVER_URL="https://api.example/"'].join('\n')
+		);
+
+		expect(code).toBe(1);
+		expect(output).toContain('PUBLIC_OBA_TIMEZONE: missing (required)');
+	});
+});
+
 describe('validate-env deprecated aliases', () => {
 	it('accepts a deprecated name and asks for the rename', () => {
 		const { code, output } = validate(

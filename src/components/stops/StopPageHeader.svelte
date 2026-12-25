@@ -10,10 +10,12 @@
 	import { removeAgencyPrefix, stopSubtitle } from '$lib/utils';
 	import { compareRoutes } from '$lib/routeUtils';
 	import { mapStopPath } from '$lib/mapStopUrl.js';
+	import { routeLabel } from '$lib/stopNumber';
 
 	interface RouteReference {
 		id: string;
 		shortName?: string;
+		longName?: string;
 		color?: string;
 		textColor?: string;
 		type?: number;
@@ -102,7 +104,7 @@
 				{#each stopRoutes as route (route.id)}
 					<li>
 						<RoutePill
-							shortName={route.shortName || removeAgencyPrefix(route.id)}
+							shortName={routeLabel(route) || removeAgencyPrefix(route.id)}
 							color={route.color}
 							textColor={route.textColor}
 							routeType={route.type}

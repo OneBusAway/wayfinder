@@ -3,7 +3,7 @@
 	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import ServiceAlertItem from './ServiceAlertItem.svelte';
 	import { t, locale } from 'svelte-i18n';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import {
 		orderAlertsByRelevance,
 		activeWindowRange,
@@ -28,7 +28,8 @@
 	let currentPage = $state(1);
 	const alertsPerPage = 3;
 
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 
 	const relevance = $derived(orderAlertsByRelevance(serviceAlerts, { stopId, routeIds }));
 	const orderedAlerts = $derived(relevance.ordered);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import RouteScheduleTable from '$components/schedule-for-stop/RouteScheduleTable.svelte';
 	import StopPageHeader from '$components/stops/StopPageHeader.svelte';
 	import StandalonePage from '$components/StandalonePage.svelte';
@@ -20,7 +20,8 @@
 
 	let { data } = $props();
 
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 
 	// Today's schedules come from the server, already grouped. Other dates
 	// replace them here in the browser only, so a refresh always starts from today.

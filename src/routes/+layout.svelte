@@ -12,6 +12,8 @@
 	import analytics from '$lib/Insights';
 	import { initSystemTheme } from '$lib/systemTheme.js';
 	import { env } from '$env/dynamic/public';
+	import { page } from '$app/stores';
+	import { adoptPageData, useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import Toast from '$components/notification/Toast.svelte';
 
 	const faviconUrl = env.PUBLIC_FAVICON_URL || '/favicon.png';
@@ -24,6 +26,11 @@
 
 	/** @type {Props} */
 	let { children } = $props();
+	// Take the region from the first page's data before anything renders, then from
+	// any later page whose address names one.
+	useCurrentRegion();
+	$effect.pre(() => adoptPageData($page.data?.pocket));
+
 	config.autoAddCss = false; // Tell Font Awesome to skip adding the CSS automatically since it's being imported above
 
 	onMount(() => {

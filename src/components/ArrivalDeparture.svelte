@@ -1,7 +1,7 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	import { t } from 'svelte-i18n';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Clock, Rss } from '@lucide/svelte';
@@ -18,7 +18,8 @@
 	} = $props();
 
 	const MS_IN_MINS = 60000;
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 
 	let routeShortName = $derived(arrivalDeparture.routeShortName);
 	let tripHeadsign = $derived(arrivalDeparture.tripHeadsign);

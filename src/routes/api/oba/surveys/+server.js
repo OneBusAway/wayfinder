@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
+import { isPocketMode } from '$lib/server/pocket/config';
 import { buildURL } from '$lib/urls';
 import {
 	getSidecarBaseURL,
@@ -8,6 +9,9 @@ import {
 } from '$lib/sidecarConfig.js';
 
 export async function GET({ url }) {
+	// Surveys belong to one OneBusAway server's region.
+	if (isPocketMode()) return json({ surveys: [] });
+
 	const baseURL = getSidecarBaseURL();
 	const regionPath = getSidecarRegionPath();
 	const missing = [];

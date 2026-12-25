@@ -149,14 +149,6 @@ vi.mock('svelte-i18n', () => ({
 	}
 }));
 
-// Region center coords aren't in the global vitest-setup mock; MapExperience reads
-// them at module init for initialCoords.
-vi.mock('$env/static/public', () => ({
-	PUBLIC_OBA_REGION_NAME: 'Test Region',
-	PUBLIC_OBA_REGION_CENTER_LAT: '47.6',
-	PUBLIC_OBA_REGION_CENTER_LNG: '-122.3'
-}));
-
 // Per-test controllable page store (overrides the global vitest-setup mock).
 // A real writable, not a one-shot subscribe, so a test can simulate navigating
 // away from a stop after render — which is how the teardown path is reached.

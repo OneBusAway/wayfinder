@@ -7,8 +7,9 @@
 	import type { SearchResults } from '$lib/types';
 	import analytics from '$lib/Insights';
 	import { t } from 'svelte-i18n';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { notifications } from '$stores/notificationStore';
+	import { useCurrentRegion, withRegion } from '$lib/pocket/currentRegion.svelte';
 
 	interface Props {
 		handleSearchResults: (results: SearchResults) => void;
@@ -39,9 +40,10 @@
 		searchController = controller;
 		searchingFor = query;
 		try {
-			const response = await fetch(`/api/oba/search?query=${encodeURIComponent(query)}`, {
-				signal: controller.signal
-			});
+			const response = await fetch(
+				withRegion(`/api/oba/search?query=${encodeURIComponent(query)}`),
+				{ signal: controller.signal }
+			);
 			// A failed search answers with an error body, not results.
 			if (!response.ok) {
 				throw new Error(`Search request failed with status ${response.status}`);
@@ -75,6 +77,17 @@
 		searchController = null;
 		searchingFor = null;
 	}
+
+	// A search under way when the region changes is for the old one: ask again.
+	const region = useCurrentRegion();
+	let searchedRegionId = region.id;
+	$effect(() => {
+		if (region.id === searchedRegionId) return;
+		searchedRegionId = region.id;
+		untrack(() => {
+			if (searchingFor !== null) handleSearch(searchingFor);
+		});
+	});
 
 	onDestroy(() => {
 		searchController?.abort();

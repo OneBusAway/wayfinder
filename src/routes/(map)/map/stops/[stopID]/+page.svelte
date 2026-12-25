@@ -6,15 +6,17 @@
     emits the head tags a shared link needs, which SSR from the server load.
 -->
 <script>
-	import { PUBLIC_OBA_REGION_NAME } from '$env/static/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+
+	const region = useCurrentRegion();
 
 	let { data } = $props();
 	let stop = $derived(data.stopData);
 </script>
 
 <svelte:head>
-	<title>{stop?.name ?? PUBLIC_OBA_REGION_NAME}</title>
+	<title>{stop?.name ?? region.name}</title>
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
-	<meta name="apple-mobile-web-app-title" content={stop?.name ?? PUBLIC_OBA_REGION_NAME} />
+	<meta name="apple-mobile-web-app-title" content={stop?.name ?? region.name} />
 </svelte:head>

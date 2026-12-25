@@ -2,11 +2,12 @@
 <script>
 	import { _ } from 'svelte-i18n';
 	import { untrack } from 'svelte';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { Check, MapPin, RadioTower } from '@lucide/svelte';
 	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
 	import { faBus } from '@fortawesome/free-solid-svg-icons';
 	import { formatScheduleTimeFromSeconds } from '$lib/dateTimeFormat';
+	import { routeLabel } from '$lib/stopNumber';
 	import {
 		resolveLiveState,
 		resolveVehicleStopIndex,
@@ -28,7 +29,8 @@
 	let { stop, tripId, serviceDate = null, vehicleId = null, stopSequence = null } = $props();
 
 	// Stop times are shown in the region's wall-clock time, matching the arrival cards.
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 
 	let tripDetails = $state(null);
 	let routeInfo = $state(null);
@@ -179,7 +181,7 @@
 		{:else if routeInfo}
 			<h2 class="text-sm font-semibold">
 				{$_('trip_details.route')}
-				{routeInfo.shortName}
+				{routeLabel(routeInfo)}
 			</h2>
 		{/if}
 		{#if tripDetails.schedule?.stopTimes.length > 0}

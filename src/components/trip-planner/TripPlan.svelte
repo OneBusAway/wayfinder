@@ -1,7 +1,7 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	import { debounce } from '$lib/utils';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, untrack } from 'svelte';
 	import { Button } from '$components/ui/button/';
 	import TripPlanSearchField from './TripPlanSearchField.svelte';
 	import OptionsPill from './OptionsPill.svelte';
@@ -16,7 +16,7 @@
 		DEFAULT_WALK_DISTANCE_METERS
 	} from '$stores/tripOptionsStore';
 	import { formatDepartureDisplay } from '$lib/dateTimeFormat';
-	import { env } from '$env/dynamic/public';
+	import { useCurrentRegion, withRegion } from '$lib/pocket/currentRegion.svelte';
 	import { createRequestFromTripOptions, buildOTPParams, validateCoordinates } from '$lib/otp';
 	import { swapTripLocations, clearTripPlanPins } from '$lib/tripPlanUtils';
 	import { recentTrips } from '$stores/recentTripsStore';
@@ -26,7 +26,8 @@
 	import { page } from '$app/stores';
 	import { applyTripParams, clearTripUrl } from '$lib/urlState';
 
-	const regionTz = env.PUBLIC_OBA_TIMEZONE || undefined;
+	const region = useCurrentRegion();
+	const regionTz = $derived(region.timezone);
 
 	let { handleTripPlan, mapProvider, clearTripItineraries, tripPlanAttempted } = $props();
 
@@ -80,7 +81,9 @@
 	let showRecentTrips = $state(false);
 
 	async function fetchAutocompleteResults(query) {
-		const response = await fetch(`/api/oba/place-suggestions?query=${encodeURIComponent(query)}`);
+		const response = await fetch(
+			withRegion(`/api/oba/place-suggestions?query=${encodeURIComponent(query)}`)
+		);
 
 		if (!response.ok) {
 			throw new Error('Error fetching location results');
@@ -158,7 +161,7 @@
 
 	async function geocodeLocation(locationName) {
 		const response = await fetch(
-			`/api/oba/geocode-location?query=${encodeURIComponent(locationName)}`
+			withRegion(`/api/oba/geocode-location?query=${encodeURIComponent(locationName)}`)
 		);
 
 		if (!response.ok) {
@@ -212,6 +215,17 @@
 		const fetchResults = isFrom ? fetchFromLocationResults : fetchToLocationResults;
 		fetchResults(query, requestId);
 	}
+
+	// Suggestions are for the region they were looked up in: look again in the new one.
+	let suggestedRegionId = region.id;
+	$effect(() => {
+		if (region.id === suggestedRegionId) return;
+		suggestedRegionId = region.id;
+		untrack(() => {
+			if (isLookupPendingFrom || fromResults.length > 0) handleSearchInput(fromQuery, true);
+			if (isLookupPendingTo || toResults.length > 0) handleSearchInput(toQuery, false);
+		});
+	});
 
 	// Re-plan only a trip the rider already asked for. A plan still in flight is
 	// for the replaced location, so it is replaced too. While the other field has
@@ -426,6 +440,13 @@
 			const response = await fetch(url);
 
 			if (!response.ok) {
+				// The server marks a refusal that says why in words for riders
+				// ("These two places aren't in the same transit region."). Any
+				// other message isn't shown.
+				const body = await response.json().catch(() => null);
+				if (body?.code === 'REQUEST_REFUSED') {
+					return { error: { id: body.code, msg: body.message } };
+				}
 				throw new Error(`Error planning trip: ${response.statusText}`);
 			}
 
@@ -468,6 +489,14 @@
 		// flight, and responses may arrive out of order.
 		const requestId = ++planRequestId;
 		loading = true;
+		// A region picked from the list is newer than this trip, which would take
+		// the rider back. Listened for here, not in onMount: on a phone a stop opened
+		// meanwhile takes this form's place, and the trip is still being planned.
+		const dropPlan = () => {
+			planRequestId++;
+			loading = false;
+		};
+		window.addEventListener('regionChosen', dropPlan);
 		try {
 			mapProvider.clearAllPolylines();
 
@@ -511,6 +540,7 @@
 		} catch (error) {
 			console.error('Unexpected error while planning trip:', error);
 		} finally {
+			window.removeEventListener('regionChosen', dropPlan);
 			if (requestId === planRequestId) {
 				loading = false;
 			}

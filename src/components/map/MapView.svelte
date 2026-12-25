@@ -2,16 +2,13 @@
 <script>
 	// @ts-check
 	import { browser } from '$app/environment';
-	import { onMount, onDestroy } from 'svelte';
-	import {
-		PUBLIC_OBA_MAP_PROVIDER,
-		PUBLIC_OBA_REGION_CENTER_LAT as initialLat,
-		PUBLIC_OBA_REGION_CENTER_LNG as initialLng
-	} from '$env/static/public';
-	import { env } from '$env/dynamic/public';
+	import { onMount, onDestroy, untrack } from 'svelte';
+	import { PUBLIC_OBA_MAP_PROVIDER } from '$env/static/public';
 
 	import { MapSource } from '$config/mapSource.js';
 	import { debounce } from '$lib/utils';
+	import { followMap, stopFollowing, useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
@@ -38,6 +35,8 @@
 	 * @property {Map<string, RouteColors>} [routeColors]
 	 * @property {boolean} [startInTripPlanMode] - Seeds the map's starting mode as trip-plan (not just the initial
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
+	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
+	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
 	 */
 	/**
 	 * @type {Props}
@@ -53,8 +52,11 @@
 		initialCoords = null,
 		activeRoutes = [],
 		routeColors = new Map(),
-		startInTripPlanMode = false
+		startInTripPlanMode = false,
+		followRegion = true
 	} = $props();
+
+	const region = useCurrentRegion();
 
 	// Highlight the vehicle by the trip it is actually running, not the trip of
 	// the expanded row. For a laid-over bus the list shows only the next trip's
@@ -191,6 +193,30 @@
 		previousMapMode = mode;
 	});
 
+	// Zoomed out past a metro area, the middle of the map says little about where
+	// the rider is looking, and panning across the country would load every region
+	// on the way.
+	const MIN_FOLLOW_ZOOM = 9;
+
+	function followRegionUnderMap() {
+		if (!region.pocketMode || !followRegion || !mapInstance) return;
+		const center = mapInstance.getCenter();
+		if (!center || mapInstance.getZoom() < MIN_FOLLOW_ZOOM) return;
+		followMap(center.lat, center.lng);
+	}
+
+	// Set while the map is on its way to a region picked from the list: until it
+	// settles there it is still over the last one, which must not undo the pick.
+	let isHeadingToRegion = false;
+
+	// Runs when the map is ready, and again when closing a stop, route or trip lets
+	// the region follow the map once more.
+	$effect(() => {
+		if (!mapInstance) return;
+		if (!followRegion) stopFollowing();
+		else if (!isHeadingToRegion) untrack(followRegionUnderMap);
+	});
+
 	/**
 	 * @param {number} zoomLevel
 	 * @param {{ north: number, south: number, east: number, west: number }} boundingBox
@@ -271,15 +297,21 @@
 	async function initMap() {
 		if (!mapProvider) return;
 		try {
-			// Use URL-provided coordinates if available, otherwise use region center
-			const mapCenterLat = initialCoords?.lat ?? Number(initialLat);
-			const mapCenterLng = initialCoords?.lng ?? Number(initialLng);
+			// Use URL-provided coordinates if available, otherwise where the region opens
+			let { lat: mapCenterLat, lng: mapCenterLng } = initialCoords ?? region.start;
 
 			await mapProvider.initMap(mapElement, {
 				lat: mapCenterLat,
 				lng: mapCenterLng
 			});
 			if (isDestroyed) return;
+
+			// A region picked while the map was being made: there was no map to fly.
+			if (isHeadingToRegion) {
+				isHeadingToRegion = false;
+				({ lat: mapCenterLat, lng: mapCenterLng } = region.center);
+				mapProvider.setCenter({ lat: mapCenterLat, lng: mapCenterLng });
+			}
 
 			mapInstance = mapProvider;
 
@@ -288,16 +320,9 @@
 			// dot on it or seed the userLocation store (which feeds the analytics
 			// distance-to-stop bucket) with coordinates that aren't the user's.
 
-			// Shared trip links enter trip-plan mode immediately; loading region-center
-			// stops here would race with the itinerary and leave stray markers on the map.
-			if (!startInTripPlanMode) {
-				await loadStopsAndAddMarkers(mapCenterLat, mapCenterLng, true);
-				viewportTick += 1;
-			}
-
-			if (isDestroyed) return;
-
 			debouncedLoadMarkers = debounce(async () => {
+				isHeadingToRegion = false;
+				if (!isDestroyed) followRegionUnderMap();
 				if (isDestroyed || mapMode !== Modes.NORMAL || !mapInstance) {
 					return;
 				}
@@ -309,9 +334,22 @@
 				await loadStopsAndAddMarkers(center.lat, center.lng, false, zoomLevel);
 			}, 300);
 
-			mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
+			// With many regions the first stops can take a while, and the rider can go to
+			// another region meanwhile: that move must not be missed.
+			if (region.pocketMode) mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
 
-			if (env.PUBLIC_OTP_SERVER_URL) {
+			// Shared trip links enter trip-plan mode immediately; loading region-center
+			// stops here would race with the itinerary and leave stray markers on the map.
+			if (!startInTripPlanMode) {
+				await loadStopsAndAddMarkers(mapCenterLat, mapCenterLng, true);
+				viewportTick += 1;
+			}
+
+			if (isDestroyed) return;
+
+			if (!region.pocketMode) mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
+
+			if (tripPlannerEnabled()) {
 				mapProvider.enableContextMenu();
 			}
 
@@ -457,9 +495,18 @@
 	let planTripHandler = null;
 	/** @type {(() => void) | null} */
 	let tabSwitchHandler = null;
+	/** @type {(() => void) | null} */
+	let regionChosenHandler = null;
 
 	onMount(async () => {
 		isDestroyed = false;
+		// Before the map is ready: a region can be picked while it still loads.
+		regionChosenHandler = () => {
+			isHeadingToRegion = true;
+			// A shared trip that was still to open doesn't: see SearchPane.
+			isTripPlanModeActive = false;
+		};
+		window.addEventListener('regionChosen', regionChosenHandler);
 		await initMap();
 		if (isDestroyed) return;
 		isMapLoaded.set(true);
@@ -493,6 +540,7 @@
 
 			if (planTripHandler) window.removeEventListener('planTripTabClicked', planTripHandler);
 			if (tabSwitchHandler) window.removeEventListener('tabSwitched', tabSwitchHandler);
+			if (regionChosenHandler) window.removeEventListener('regionChosen', regionChosenHandler);
 		}
 
 		if (modeChangeTimeout) {

@@ -2,11 +2,13 @@
 import { bingGeocode, googleGeocode } from '$lib/geocoder';
 import { getBoundsCache } from '$lib/serverCache.js';
 
-import { PRIVATE_OBA_GEOCODER_PROVIDER as geocoderProvider } from '$env/static/private';
-import { error } from '@sveltejs/kit';
+import * as privateEnv from '$env/static/private';
+import { error, json } from '@sveltejs/kit';
 
 import { env } from '$env/dynamic/private';
+import { isPocketMode } from '$lib/server/pocket/config';
 
+const geocoderProvider = privateEnv.PRIVATE_OBA_GEOCODER_PROVIDER;
 let geocoderApiKey = env.PRIVATE_OBA_GEOCODER_API_KEY;
 
 async function locationSearch(query, bounds) {
@@ -27,8 +29,14 @@ export async function GET({ url }) {
 		});
 	}
 
-	const bounds = getBoundsCache();
-	if (!bounds) {
+	let bounds = getBoundsCache();
+	if (isPocketMode()) {
+		const { contextBounds, geocodeStop } = await import('$lib/server/pocket/places');
+		if (!geocoderProvider || !geocoderApiKey) {
+			return json({ location: await geocodeStop(searchInput) });
+		}
+		bounds = await contextBounds();
+	} else if (!bounds) {
 		throw error(503, {
 			message: 'Service initializing, please try again',
 			code: 'SERVICE_UNAVAILABLE'
