@@ -155,13 +155,17 @@
 
 	$effect(() => {
 		if (failedStopLoads === 0 || !isBrowsingMap) return;
-		const id = untrack(() =>
-			notifications.show({
+		const id = untrack(() => {
+			// Any toast still up here is someone else's: ours is dismissed before this
+			// runs again. Don't take away the only way to retry a failed route or search.
+			// Moving the map reloads the stops anyway.
+			if ($notifications?.onRetry) return null;
+			return notifications.show({
 				message: $t('notifications.stops_load_failed'),
 				variant: 'error',
 				onRetry: refreshStops
-			})
-		);
+			});
+		});
 		return () => {
 			if (id !== null) notifications.dismiss(id);
 		};

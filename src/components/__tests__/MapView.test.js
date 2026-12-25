@@ -339,6 +339,20 @@ describe('incomplete and failed stop loads', () => {
 		expect(get(notifications)?.message).toBe('notifications.stops_load_failed');
 	});
 
+	test("keeps another failed load's retry on screen", async () => {
+		const mapProvider = makeProvider();
+		global.fetch = vi.fn().mockResolvedValue({ ok: false });
+		notifications.show({ message: 'route failed', onRetry: vi.fn() });
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+
+		await vi.waitFor(() =>
+			expect(console.error).toHaveBeenCalledWith('Error loading stops:', expect.any(Error))
+		);
+		await tick();
+
+		expect(get(notifications)?.message).toBe('route failed');
+	});
+
 	test('does not repeat an old failure while reloading after a trip plan', async () => {
 		const mapProvider = makeProvider();
 		global.fetch = vi.fn().mockResolvedValueOnce({ ok: false });
