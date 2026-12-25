@@ -1283,6 +1283,31 @@ describe('TripPlan pending location selection', () => {
 		unmount();
 	});
 
+	it('uses the location a suggestion comes with instead of looking it up', async () => {
+		vi.useFakeTimers();
+		const location = { lat: 47.6, lng: -122.3 };
+		global.fetch = vi.fn(() =>
+			Promise.resolve({
+				ok: true,
+				json: () =>
+					Promise.resolve({
+						suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill', location }]
+					})
+			})
+		);
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		expect(props.mapProvider.addPinMarker).toHaveBeenCalledWith(location, 'trip-planner.from');
+		expect(fromInput).toHaveValue('Capitol Hill');
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('geocode-location'));
+		unmount();
+	});
+
 	it('shows no matches when autocomplete returns no results', async () => {
 		vi.useFakeTimers();
 		global.fetch = vi.fn(() =>

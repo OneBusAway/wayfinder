@@ -7,6 +7,7 @@ import { getBoundsCache } from '$lib/serverCache.js';
 import * as privateEnv from '$env/static/private';
 
 import { env } from '$env/dynamic/private';
+import { obaSuggestPlaces, usesObaGeocoder } from '$lib/server/obaGeocoder';
 import { isPocketMode } from '$lib/server/pocket/config';
 
 const geocoderProvider = privateEnv.PRIVATE_OBA_GEOCODER_PROVIDER;
@@ -15,6 +16,7 @@ let geocoderApiKey = env.PRIVATE_OBA_GEOCODER_API_KEY;
 /** @param {import('@sveltejs/kit').RequestEvent} event */
 export async function GET({ url }) {
 	const searchInput = url.searchParams.get('query')?.trim() ?? '';
+	if (usesObaGeocoder) return json({ suggestions: await obaSuggestPlaces(searchInput) });
 
 	let bounds = getBoundsCache();
 	if (isPocketMode()) {

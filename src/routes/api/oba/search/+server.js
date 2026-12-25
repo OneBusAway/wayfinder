@@ -6,6 +6,7 @@ import { getAgencyFilter, filterRoutes, filterStops } from '$lib/agencyFilter.js
 
 import { isHttpError } from '@sveltejs/kit';
 import { serverSetting } from '$lib/pocket/mode';
+import { obaGeocode, usesObaGeocoder } from '$lib/server/obaGeocoder';
 import { isPocketMode } from '$lib/server/pocket/config';
 
 import * as privateEnv from '$env/static/private';
@@ -63,6 +64,15 @@ async function searchBounds() {
 }
 
 async function locationSearch(query, bounds) {
+	if (usesObaGeocoder) {
+		try {
+			return await obaGeocode(query);
+		} catch (error) {
+			// The stops and routes found are still worth showing.
+			console.error('Geocoder failure:', error);
+			return null;
+		}
+	}
 	// A geocoder is optional in Pocket mode: the stops found say where they are.
 	if (isPocketMode() && !geocoderApiKey) return null;
 	if (geocoderProvider === 'google') {

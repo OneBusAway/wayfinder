@@ -24,13 +24,13 @@ running server sets it to an empty value.
 
 These are optional:
 
-| Variable                                                        | Use                                                                     |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `PUBLIC_POCKET_DEFAULT_REGION`                                  | Region to open in when nothing says where the visitor is (`wa-seattle`) |
-| `PUBLIC_OBA_REGION_CENTER_LAT` / `PUBLIC_OBA_REGION_CENTER_LNG` | The same, as a place on the map. Used before the default region         |
-| `PRIVATE_POCKET_GEOIP_URL`                                      | A service that says where an IP address is. See below                   |
-| `PRIVATE_POCKET_MAX_BUNDLE_MB`                                  | Megabytes of bundles to keep in memory. The default is 1024             |
-| `PRIVATE_OBA_GEOCODER_API_KEY`                                  | Lets riders search for addresses. Without it they can search for stops  |
+| Variable                                                        | Use                                                                                                 |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `PUBLIC_POCKET_DEFAULT_REGION`                                  | Region to open in when nothing says where the visitor is (`wa-seattle`)                             |
+| `PUBLIC_OBA_REGION_CENTER_LAT` / `PUBLIC_OBA_REGION_CENTER_LNG` | The same, as a place on the map. Used before the default region                                     |
+| `PRIVATE_POCKET_GEOIP_URL`                                      | A service that says where an IP address is. See below                                               |
+| `PRIVATE_POCKET_MAX_BUNDLE_MB`                                  | Megabytes of bundles to keep in memory. The default is 1024                                         |
+| `PRIVATE_OBA_GEOCODER_API_KEY` or `PRIVATE_OBA_GEOCODER_URL`    | Lets riders search for addresses: see Geocoding in the README. Without it they can search for stops |
 
 `PRIVATE_OBA_API_KEY`, `PUBLIC_OBA_TIMEZONE`, `PUBLIC_OTP_SERVER_URL` and `PRIVATE_OBA_AGENCY_FILTER`
 aren't used.
@@ -124,7 +124,7 @@ visitor's address: see `ADDRESS_HEADER` in the
 ## What is different
 
 - There are no surveys and no on-demand services. Both need a OneBusAway server.
-- Without a geocoder key, search and the trip planner find stops, not addresses.
+- Without a geocoder, search and the trip planner find stops, not addresses.
 - Walking parts of a trip have a line on the map, a distance and a time, but no turn-by-turn steps.
 - The trip planner always uses transit and walking.
 - Alerts come from the agencies' real-time feeds.

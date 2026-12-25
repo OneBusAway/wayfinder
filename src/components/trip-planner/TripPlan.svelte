@@ -276,7 +276,8 @@
 		}
 
 		try {
-			const response = await geocodeLocation(suggestion.name);
+			const location =
+				suggestion.location ?? (await geocodeLocation(suggestion.name)).location.geometry.location;
 
 			const isStale = isFrom
 				? currentRequestId !== fromRequestId
@@ -290,7 +291,7 @@
 				if (fromMarker) {
 					mapProvider.removePinMarker(fromMarker);
 				}
-				selectedFrom = response.location.geometry.location;
+				selectedFrom = location;
 				linkWheelchair = false;
 				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
 				fromPlace = fromQuery = suggestion.name;
@@ -298,7 +299,7 @@
 				if (toMarker) {
 					mapProvider.removePinMarker(toMarker);
 				}
-				selectedTo = response.location.geometry.location;
+				selectedTo = location;
 				linkWheelchair = false;
 				toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
 				toPlace = toQuery = suggestion.name;

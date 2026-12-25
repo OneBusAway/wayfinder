@@ -14,8 +14,14 @@
 	"PRIVATE_OBA_GEOCODER_PROVIDER": {
 		"required": false,
 		"type": "enum",
-		"enum": ["google"],
-		"description": "Geocoding provider (currently only 'google' is supported)"
+		"enum": ["google", "onebusaway"],
+		"description": "Geocoding provider: 'google' (needs PRIVATE_OBA_GEOCODER_API_KEY) or 'onebusaway' (needs PRIVATE_OBA_GEOCODER_URL)"
+	},
+	"PRIVATE_OBA_GEOCODER_URL": {
+		"required": false,
+		"type": "url",
+		"allowEmpty": true,
+		"description": "Address of OneBusAway's geocoder, when the geocoding provider is 'onebusaway'"
 	},
 	"PRIVATE_SIDECAR_API_BASE_URL": {
 		"required": false,
