@@ -148,7 +148,7 @@
 		"depart_delayed": "ចេញដំណើរយឺត {delay} នាទី",
 		"depart_early": "ចេញដំណើរមុន {delay} នាទី",
 		"departed_ontime": "ចេញដំណើរទាន់ម៉ោង",
-		"scheduled_arrival": "គ្រោងមកដល់នៅម៉ោង",
+		"scheduled_arrival": "គ្រោងមកដល់",
 		"scheduled_departure": "គ្រោងចេញដំណើរ"
 	},
 	"alert": {

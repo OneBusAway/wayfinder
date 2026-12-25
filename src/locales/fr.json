@@ -148,7 +148,7 @@
 		"depart_delayed": "Parti avec {delay} min de retard",
 		"depart_early": "Parti avec {delay} min d'avance",
 		"departed_ontime": "Parti à l'heure",
-		"scheduled_arrival": "Arrivée prévue à",
+		"scheduled_arrival": "Arrivée prévue",
 		"scheduled_departure": "Départ prévu"
 	},
 	"alert": {

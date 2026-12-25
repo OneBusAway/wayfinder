@@ -14,7 +14,12 @@ import oba, { callOBA } from '$lib/obaSdk.js';
 export async function load({ params }) {
 	try {
 		const response = await callOBA(() => oba.stop.retrieve(params.stopID), 'stop');
-		return { stopData: response.data.entry };
+		const stop = response.data.entry;
+		// A marker's stop carries its routes, which pick its icon (bus, train, ferry).
+		const routes = (response.data.references?.routes ?? []).filter((route) =>
+			stop.routeIds?.includes(route.id)
+		);
+		return { stopData: routes.length > 0 ? { ...stop, routes } : stop };
 	} catch (err) {
 		if (isHttpError(err) && (err.status === 400 || err.status === 404)) {
 			throw err;

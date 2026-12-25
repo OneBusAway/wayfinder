@@ -13,6 +13,10 @@
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
 	import OnDemandZonesLayer from './OnDemandZonesLayer.svelte';
+	import { Button } from '$components/ui/button';
+	import { ZoomIn } from '@lucide/svelte';
+	import { t } from 'svelte-i18n';
+	import { notifications } from '$stores/notificationStore';
 
 	import { isMapLoaded } from '$src/stores/mapStore';
 	import { userLocation } from '$src/stores/userLocationStore';
@@ -37,6 +41,7 @@
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
 	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
+	 * @property {() => void} [onMapReady] - Called once the map can be moved, or has failed to start.
 	 */
 	/**
 	 * @type {Props}
@@ -53,7 +58,8 @@
 		activeRoutes = [],
 		routeColors = new Map(),
 		startInTripPlanMode = false,
-		followRegion = true
+		followRegion = true,
+		onMapReady = () => {}
 	} = $props();
 
 	const region = useCurrentRegion();
@@ -133,6 +139,28 @@
 	let debouncedLoadMarkers = null;
 	let isDestroyed = false;
 
+	// Whether the server left stops out of the latest answer because there were too many.
+	let stopsLimited = $state(false);
+	// Failed stop loads since the last one that worked, so each failure is reported.
+	let failedStopLoads = $state(0);
+	// Only the newest load may change the two above.
+	let latestStopLoad = 0;
+
+	// An open stop, route or trip has the rider's attention: report once it closes.
+	$effect(() => {
+		if (failedStopLoads === 0 || !followRegion || mapMode !== Modes.NORMAL) return;
+		const id = untrack(() =>
+			notifications.show({
+				message: $t('notifications.stops_load_failed'),
+				variant: 'error',
+				onRetry: refreshStops
+			})
+		);
+		return () => {
+			if (id !== null) notifications.dismiss(id);
+		};
+	});
+
 	$effect(() => {
 		let newMode;
 		if (isTripPlanModeActive) {
@@ -178,12 +206,7 @@
 				// The refresh corrects this once the current viewport's stops land.
 				batchAddMarkers(stops);
 
-				const center = mapInstance.getCenter();
-				if (!center) return;
-				const zoomLevel = mapInstance.getZoom();
-				loadStopsAndAddMarkers(center.lat, center.lng, false, zoomLevel)
-					.then(() => batchAddMarkers(allStops))
-					.catch((error) => console.error('Error refreshing stops on return to map:', error));
+				refreshStops().then(() => batchAddMarkers(allStops));
 			} else {
 				batchAddMarkers(stops);
 			}
@@ -280,8 +303,10 @@
 			console.debug('Stop cache miss: ', key);
 		}
 
+		// No radius: OBA servers use it instead of the spans, so zooming in would keep
+		// returning the same crowded circle and never the stops left out of it.
 		const response = await fetch(
-			`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&latSpan=${latSpan}&lngSpan=${lngSpan}&radius=1500`
+			`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&latSpan=${latSpan}&lngSpan=${lngSpan}`
 		);
 
 		if (!response.ok) {
@@ -314,6 +339,7 @@
 			}
 
 			mapInstance = mapProvider;
+			onMapReady();
 
 			// `initialCoords` only says where to center the map — it's a deep-linked
 			// stop or ?lat/?lng, never a geolocation fix. Don't drop a "you are here"
@@ -327,11 +353,9 @@
 					return;
 				}
 
-				const center = mapInstance.getCenter();
-				if (!center) return;
-				const zoomLevel = mapInstance.getZoom();
+				if (!mapInstance.getCenter()) return;
 				viewportTick += 1;
-				await loadStopsAndAddMarkers(center.lat, center.lng, false, zoomLevel);
+				await refreshStops();
 			}, 300);
 
 			// With many regions the first stops can take a while, and the rider can go to
@@ -358,10 +382,20 @@
 			}
 		} catch (error) {
 			console.error('Error initializing map:', error);
+			if (!isDestroyed && !mapInstance) onMapReady();
 		}
 	}
 
+	/** Loads the stops in the current view. */
+	async function refreshStops() {
+		const center = mapInstance?.getCenter();
+		if (!center) return;
+		await loadStopsAndAddMarkers(center.lat, center.lng, false, mapInstance?.getZoom());
+	}
+
 	/**
+	 * Never rejects: a failed load is reported to the rider, and must not stop the
+	 * rest of the map from being set up.
 	 * @param {number} lat
 	 * @param {number} lng
 	 * @param {boolean} [firstCall]
@@ -369,8 +403,20 @@
 	 * @returns {Promise<void>}
 	 */
 	async function loadStopsAndAddMarkers(lat, lng, firstCall = false, zoomLevel = 15) {
-		const stopsData = await loadStopsForLocation(lat, lng, zoomLevel, firstCall);
+		const thisLoad = ++latestStopLoad;
+		let stopsData;
+		try {
+			stopsData = await loadStopsForLocation(lat, lng, zoomLevel, firstCall);
+		} catch (error) {
+			console.error('Error loading stops:', error);
+			if (!isDestroyed && thisLoad === latestStopLoad) failedStopLoads += 1;
+			return;
+		}
 		if (isDestroyed || !stopsData) return;
+		if (thisLoad === latestStopLoad) {
+			failedStopLoads = 0;
+			stopsLimited = !!stopsData.data.limitExceeded;
+		}
 		const newStops = stopsData.data.list;
 		const routeReference = stopsData.data.references.routes || [];
 
@@ -412,7 +458,10 @@
 		const activeMap = mapInstance;
 		if (!activeMap) return;
 
-		const stopsToAdd = stops.filter((s) => !activeMap.hasMarker(s.id));
+		// The open stop always gets a pin, even when the server left it out of a
+		// crowded area's stops or a shared link opened it before they loaded.
+		const wanted = stop && !stops.some((s) => s.id === stop.id) ? [...stops, stop] : stops;
+		const stopsToAdd = wanted.filter((s) => !activeMap.hasMarker(s.id));
 
 		if (stopsToAdd.length === 0) {
 			return;
@@ -470,6 +519,14 @@
 		});
 
 		return markerObj;
+	}
+
+	// Zooms at least this far, so one tap is useful from a wide view.
+	const STOPS_ZOOM = 14;
+
+	function zoomToShowStops() {
+		if (!mapInstance) return;
+		mapInstance.zoomBy(Math.max(1, STOPS_ZOOM - mapInstance.getZoom()));
 	}
 
 	/** @param {Event} event */
@@ -592,6 +649,15 @@
 </div>
 
 <div class="controls">
+	{#if stopsLimited && followRegion && mapMode === Modes.NORMAL}
+		<div class="absolute bottom-6 left-1/2 z-5 -translate-x-1/2 rounded-lg bg-background">
+			<Button onclick={zoomToShowStops} size="sm" variant="outline">
+				<ZoomIn />
+				{$t('map.zoom_in_for_all_stops')}
+			</Button>
+		</div>
+	{/if}
+
 	<!-- Google and ArcGIS place the zoom buttons higher, above their attribution bars. -->
 	<LocationButton
 		class={PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||

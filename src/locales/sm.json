@@ -148,7 +148,7 @@
 		"depart_delayed": "Folau atu {delay} min tuai",
 		"depart_early": "Folau atu {delay} min vave",
 		"departed_ontime": "Folau atu i le taimi saʻo",
-		"scheduled_arrival": "Fuataina taunuʻu i le",
+		"scheduled_arrival": "Fuataina taunuʻu",
 		"scheduled_departure": "Fuataina folau atu"
 	},
 	"alert": {

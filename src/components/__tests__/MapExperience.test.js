@@ -6,6 +6,7 @@ import { render } from '@testing-library/svelte';
 // mock captures the props MapExperience passes it (incl. handleStopMarkerSelect)
 // so the DataCloneError regression test below can invoke the handler directly.
 let capturedMapContainerProps = null;
+let mapStartsReady = true;
 vi.mock('$components/MapContainer.svelte', () => ({
 	default: function MapContainer(anchor, props) {
 		capturedMapContainerProps = props;
@@ -25,6 +26,7 @@ vi.mock('$components/MapContainer.svelte', () => ({
 			clearAllPolylines: vi.fn(),
 			removeStopMarkers: vi.fn()
 		};
+		if (mapStartsReady) props.onMapReady();
 		return {};
 	}
 }));
@@ -1029,4 +1031,22 @@ test('a slow stop load does not replace a stop the rider has since switched to',
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
 
 	expect(replaceState).not.toHaveBeenCalledWith('/map/stops/1_75403', expect.anything());
+});
+
+test('a shared stop link is framed only once the map can move', async () => {
+	mapStartsReady = false;
+	try {
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		const provider = capturedMapContainerProps.mapProvider;
+		expect(provider.flyTo).not.toHaveBeenCalled();
+
+		capturedMapContainerProps.onMapReady();
+
+		await vi.waitFor(() => expect(provider.flyTo).toHaveBeenCalledOnce());
+		expect(provider.flyTo.mock.calls[0][3]).toMatchObject({ animate: false });
+	} finally {
+		mapStartsReady = true;
+	}
 });

@@ -155,6 +155,10 @@ vi.mock('svelte-i18n', () => ({
 					'trip_details.previous_trip': 'Vehicle is finishing a previous trip',
 					load_more_arrivals: 'Load more arrivals',
 					loading: 'Loading...',
+					'arrivals.load_failed': "Couldn't load arrivals.",
+					'arrivals.update_failed': "Couldn't update arrivals.",
+					'arrivals.last_updated': 'Last updated {time}.',
+					'arrivals.retry': 'Try again',
 					no_arrivals_found_in_next_minutes: 'No arrivals found in the next {minutes} minutes',
 					no_arrivals_found_in_next_hours:
 						options?.values?.hours === 1
@@ -288,8 +292,46 @@ describe('StopPane', () => {
 		render(StopPane, { props: defaultProps });
 
 		await waitFor(() => {
-			expect(screen.getByText('Unable to fetch arrival/departure data')).toBeInTheDocument();
+			expect(screen.getByText("Couldn't load arrivals.")).toBeInTheDocument();
 		});
+	});
+
+	test('a failed first load is announced and can be retried', async () => {
+		global.fetch.mockRejectedValueOnce(new Error('API Error'));
+		render(StopPane, { props: defaultProps });
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent("Couldn't load arrivals.");
+		expect(alert).not.toHaveTextContent('Last updated');
+
+		global.fetch.mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		});
+		await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+		await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+	});
+
+	test('a failed refresh says the arrivals on screen may be out of date', async () => {
+		global.fetch.mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		});
+		const { component } = render(StopPane, { props: defaultProps });
+		await waitFor(() => expect(screen.getByText('Load more arrivals')).toBeInTheDocument());
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+		global.fetch.mockRejectedValue(new Error('Offline'));
+		component.refresh();
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent("Couldn't update arrivals.");
+		expect(alert).toHaveTextContent('arrivals.may_be_outdated');
+		expect(alert).toHaveTextContent(/Last updated \d/);
+		expect(screen.getByText('Load more arrivals')).toBeInTheDocument();
 	});
 
 	test('displays empty arrivals message when no arrivals after auto-extending', async () => {
@@ -536,7 +578,7 @@ describe('StopPane', () => {
 		render(StopPane, { props: defaultProps });
 
 		await waitFor(() => {
-			expect(screen.getByText('Unable to fetch arrival/departure data')).toBeInTheDocument();
+			expect(screen.getByText("Couldn't load arrivals.")).toBeInTheDocument();
 		});
 	});
 
@@ -547,7 +589,7 @@ describe('StopPane', () => {
 		render(StopPane, { props: defaultProps });
 
 		await waitFor(() => {
-			expect(screen.getByText('Unable to fetch arrival/departure data')).toBeInTheDocument();
+			expect(screen.getByText("Couldn't load arrivals.")).toBeInTheDocument();
 		});
 	});
 
@@ -1067,7 +1109,7 @@ describe('StopPane', () => {
 		});
 
 		await waitFor(() => {
-			expect(screen.getByText('Unable to fetch arrival/departure data')).toBeInTheDocument();
+			expect(screen.getByText("Couldn't load arrivals.")).toBeInTheDocument();
 		});
 
 		// Stop header remains visible even after fetch failure
@@ -1446,7 +1488,7 @@ describe('StopPane', () => {
 
 		// Wait for initial failure to settle
 		await waitFor(() => {
-			expect(screen.getByText('Unable to fetch arrival/departure data')).toBeInTheDocument();
+			expect(screen.getByText("Couldn't load arrivals.")).toBeInTheDocument();
 		});
 
 		// Now mock recovery: first call empty (35m), then second call finds arrivals (95m)
@@ -1467,7 +1509,7 @@ describe('StopPane', () => {
 
 		// The background poll retried auto-extension and successfully cleared the error
 		await waitFor(() => {
-			expect(screen.queryByText('Unable to fetch arrival/departure data')).not.toBeInTheDocument();
+			expect(screen.queryByText("Couldn't load arrivals.")).not.toBeInTheDocument();
 			expect(screen.queryByText(/No arrivals found in the next/)).not.toBeInTheDocument();
 		});
 
@@ -1491,7 +1533,7 @@ describe('StopPane', () => {
 		const { component } = render(StopPane, { props: defaultProps });
 
 		await waitFor(() => {
-			expect(screen.getByText('Unable to fetch arrival/departure data')).toBeInTheDocument();
+			expect(screen.getByText("Couldn't load arrivals.")).toBeInTheDocument();
 		});
 
 		// When user triggers manual refresh, auto-extension is allowed again
@@ -1510,7 +1552,7 @@ describe('StopPane', () => {
 		component.refresh();
 
 		await waitFor(() => {
-			expect(screen.queryByText('Unable to fetch arrival/departure data')).not.toBeInTheDocument();
+			expect(screen.queryByText("Couldn't load arrivals.")).not.toBeInTheDocument();
 		});
 
 		expect(global.fetch).toHaveBeenCalledWith(

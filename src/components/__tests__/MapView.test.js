@@ -1,9 +1,13 @@
 /* eslint-disable no-restricted-syntax */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { get } from 'svelte/store';
+import { notifications } from '$stores/notificationStore';
 import { tick } from 'svelte';
 import MapView from '$components/map/MapView.svelte';
 
+vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$components/map/RouteMap.svelte', () => ({ default: () => null }));
 let capturedLocationButtonProps = null;
 vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({
@@ -55,7 +59,8 @@ function makeProvider() {
 		setStopInteractivity: vi.fn(),
 		resetStopEmphasis: vi.fn(),
 		setBasemapDimmed: vi.fn(),
-		setTheme: vi.fn()
+		setTheme: vi.fn(),
+		zoomBy: vi.fn()
 	};
 }
 
@@ -115,6 +120,111 @@ describe('stop loading', () => {
 
 		const requestUrl = new URL(fetch.mock.calls[1][0], 'http://localhost');
 		expect(requestUrl.searchParams.get('lng')).toBe('-160');
+		// A radius would override the visible area on the server.
+		expect(requestUrl.searchParams.has('latSpan')).toBe(true);
+		expect(requestUrl.searchParams.has('radius')).toBe(false);
+	});
+});
+
+describe('incomplete and failed stop loads', () => {
+	const stopsResponse = (data) => ({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] }, ...data } })
+	});
+	const ZOOM_HINT = 'map.zoom_in_for_all_stops';
+
+	beforeEach(() => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+	});
+
+	afterEach(() => {
+		notifications.dismiss();
+		vi.restoreAllMocks();
+	});
+
+	test('offers to zoom in when the server left stops out', async () => {
+		const mapProvider = makeProvider();
+		mapProvider.getZoom.mockReturnValue(11);
+		global.fetch = vi.fn().mockResolvedValue(stopsResponse({ limitExceeded: true }));
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+
+		await userEvent.click(await screen.findByRole('button', { name: ZOOM_HINT }));
+
+		expect(mapProvider.zoomBy).toHaveBeenCalledWith(3);
+	});
+
+	test('drops the zoom hint once every stop is shown', async () => {
+		const mapProvider = makeProvider();
+		global.fetch = vi
+			.fn()
+			.mockResolvedValueOnce(stopsResponse({ limitExceeded: true }))
+			.mockResolvedValue(stopsResponse({ limitExceeded: false }));
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+		await screen.findByRole('button', { name: ZOOM_HINT });
+
+		mapProvider.eventListeners.mock.calls[0][1]();
+
+		await vi.waitFor(() =>
+			expect(screen.queryByRole('button', { name: ZOOM_HINT })).not.toBeInTheDocument()
+		);
+	});
+
+	test('a failed first load offers a retry and leaves the map working', async () => {
+		const mapProvider = makeProvider();
+		global.fetch = vi.fn().mockResolvedValueOnce({ ok: false });
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+
+		await vi.waitFor(() =>
+			expect(get(notifications)?.message).toBe('notifications.stops_load_failed')
+		);
+		// Moving the map must still load stops.
+		await vi.waitFor(() => expect(mapProvider.eventListeners).toHaveBeenCalledOnce());
+
+		global.fetch.mockResolvedValue(stopsResponse({}));
+		get(notifications).onRetry();
+
+		await vi.waitFor(() => expect(get(notifications)).toBeNull());
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	test('holds the failure back while a stop is open', async () => {
+		const mapProvider = makeProvider();
+		global.fetch = vi.fn().mockResolvedValue({ ok: false });
+		const { rerender } = render(MapView, {
+			props: { handleStopMarkerSelect: vi.fn(), mapProvider, followRegion: false }
+		});
+		await vi.waitFor(() => expect(mapProvider.eventListeners).toHaveBeenCalledOnce());
+		expect(get(notifications)).toBeNull();
+
+		await rerender({ followRegion: true });
+
+		expect(get(notifications)?.message).toBe('notifications.stops_load_failed');
+	});
+
+	test('pins the open stop even when it is missing from the loaded stops', async () => {
+		const mapProvider = makeProvider();
+		global.fetch = vi.fn().mockResolvedValue(stopsResponse({ limitExceeded: true }));
+		const stop = { id: '1_1', lat: 47.6, lon: -122.3, name: 'Pine St' };
+		render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider, stop } });
+
+		await vi.waitFor(() =>
+			expect(mapProvider.addMarker).toHaveBeenCalledWith(
+				expect.objectContaining({ stop, isHighlighted: true })
+			)
+		);
+	});
+
+	test('says when the map is ready, including when it could not start', async () => {
+		global.fetch = vi.fn().mockResolvedValue(stopsResponse({}));
+		for (const initMap of [
+			vi.fn().mockResolvedValue(undefined),
+			vi.fn().mockRejectedValue(new Error('no map'))
+		]) {
+			const onMapReady = vi.fn();
+			const mapProvider = { ...makeProvider(), initMap };
+			render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapReady } });
+			await vi.waitFor(() => expect(onMapReady).toHaveBeenCalledOnce());
+		}
 	});
 });
 

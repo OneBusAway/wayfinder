@@ -14,7 +14,10 @@
 		// markers all use one color per route. mapContrastColor adjusts most
 		// GTFS colors for the basemap, so without this the badge and the line would
 		// differ for nearly every route in dark mode.
-		routeColors = null
+		routeColors = null,
+		// The last refresh failed, so these times may be out of date: show them muted
+		// and without the live icon.
+		stale = false
 	} = $props();
 
 	const MS_IN_MINS = 60000;
@@ -31,14 +34,16 @@
 	let frequency = $derived(arrivalDeparture.frequency);
 	let stopSequence = $derived(arrivalDeparture.stopSequence ?? 1); // Default to 1 if not provided
 
+	let isCanceled = $derived(tripStatus?.status === 'CANCELED');
+
 	function computeColor(roundedDelay, isPredicted) {
 		// Each colored branch returns the 600 shade for light mode (passes WCAG AA
 		// on white) paired with the 400 shade in dark mode (passes on gray-800).
 		// The colored 500 shades fail 4.5:1 in both modes for normal-size status
 		// text — the neutral gray-500/400 below is the exception (gray-500 ≈ 4.8:1
 		// on white, gray-400 passes on gray-800), so it's safe here.
-		if (!isPredicted) {
-			// Scheduled (no real-time) arrivals read fully muted, per the mockup.
+		if (!isPredicted || stale) {
+			// Scheduled (no real-time) and stale arrivals read fully muted, per the mockup.
 			// gray-500 passes WCAG AA on white; gray-400 passes on the dark gray-800 surface.
 			return 'text-gray-500 dark:text-gray-400';
 		}
@@ -98,7 +103,6 @@
 			displayTime = scheduled;
 		}
 
-		const isCanceled = tripStatus && tripStatus.status === 'CANCELED';
 		const isScheduledPast = !isPredicted && eta < 0 && !frequency && scheduled > 0;
 		const color = computeColor(roundedDelay, isPredicted);
 		const statusText = computeStatusLabel(
@@ -127,12 +131,8 @@
 	}
 
 	function computeStatusLabel(now, isPredicted, delay, isArrival, eta, scheduledTime) {
-		// CANCELED trips
-		if (tripStatus && tripStatus.status === 'CANCELED') {
-			if (!includeArrivalDepartureInStatusLabel) {
-				return $t('status.canceled');
-			}
-			return isArrival ? $t('status.canceled_arrival') : $t('status.canceled_departure');
+		if (isCanceled) {
+			return $t('status.canceled');
 		}
 
 		// Frequency (exact_times=0) trips
@@ -266,25 +266,39 @@
 		<p class="line-clamp-2 text-lg font-semibold text-gray-900 dark:text-white">
 			{tripHeadsign}
 		</p>
-		<p class="truncate text-sm">
-			{#if !arrivalInfo.hideTimePrefix && arrivalInfo.displayTime > 0}
-				<span class="text-gray-500 dark:text-gray-400"
-					>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)} ·</span
-				>
+		<!-- Wraps instead of truncating: translated statuses can be long. -->
+		<p class="text-sm">
+			{#if isCanceled}
+				{#if arrivalInfo.displayTime > 0}
+					<s class="text-gray-500 dark:text-gray-400"
+						>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)}</s
+					>
+				{/if}
+			{:else}
+				{#if !arrivalInfo.hideTimePrefix && arrivalInfo.displayTime > 0}
+					<span class="text-gray-500 dark:text-gray-400"
+						>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)} ·</span
+					>
+				{/if}
+				<span class={arrivalInfo.color}>{arrivalInfo.statusText}</span>
 			{/if}
-			<span class={arrivalInfo.color}>{arrivalInfo.statusText}</span>
 		</p>
 	</div>
 
 	<div class="flex shrink-0 flex-col items-center gap-1">
-		{#if arrivalInfo.timeText || arrivalInfo.isPredicted}
+		{#if isCanceled}
+			<!-- Takes the countdown's place, so nobody waits for a trip that isn't coming. -->
+			<span class="text-sm leading-none font-bold text-red-600 dark:text-red-400"
+				>{arrivalInfo.statusText}</span
+			>
+		{:else if arrivalInfo.timeText || (arrivalInfo.isPredicted && !stale)}
 			<div class="flex items-start gap-0.5">
 				{#if arrivalInfo.timeText}
 					<span class="text-xl leading-none font-bold {arrivalInfo.color}"
 						>{arrivalInfo.timeText}</span
 					>
 				{/if}
-				{#if arrivalInfo.isPredicted}
+				{#if arrivalInfo.isPredicted && !stale}
 					<Rss class="h-3 w-3 {arrivalInfo.color}" />
 				{:else if arrivalInfo.timeText}
 					<Clock class="h-3 w-3 {arrivalInfo.color}" />

@@ -22,6 +22,11 @@
 	import { routeShortNamesForStop } from '$lib/utils';
 	import { makeKey, visibleArrivals } from '$lib/arrivalFiltering';
 	import { fade } from 'svelte/transition';
+	import * as Alert from '$components/ui/alert';
+	import { Button } from '$components/ui/button';
+	import { CircleAlert } from '@lucide/svelte';
+	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
 	/**
 	 * @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse} ArrivalAndDepartureListResponse
@@ -82,7 +87,11 @@
 	let arrivalsAndDepartures = $state(
 		withVisibleArrivals(arrivalsAndDeparturesResponse?.data?.entry)
 	);
-	let error = $state();
+	const region = useCurrentRegion();
+	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
+	let loadFailed = $state(false);
+	/** @type {number | null} When the rows on screen were fetched (ms) */
+	let lastUpdated = $state(arrivalsAndDeparturesResponse?.currentTime ?? null);
 	let autoExtending = $state(shouldAutoExtendOnSeed(arrivalsAndDeparturesResponse, stop));
 	// Seed alerts from the same server-rendered response so they show on first
 	// render instead of waiting for the initial client fetch to complete.
@@ -249,6 +258,7 @@
 				// are cleared before widening.
 				arrivalsAndDeparturesResponse = data;
 				arrivalsAndDepartures = entry;
+				lastUpdated = Date.now();
 				serviceAlerts = filterActiveAlerts(data?.data?.references?.situations || []);
 
 				const nextIncrement =
@@ -260,7 +270,7 @@
 					if (!isExhaustedEmpty || count > 0) {
 						minutesAfter = currentMinutes;
 					}
-					error = null;
+					loadFailed = false;
 					if (count === 0 && currentMinutes >= getMaxAutoExtendMinutes()) {
 						noMoreArrivals = true;
 						noMoreArrivalsBoundary = 0;
@@ -289,7 +299,8 @@
 		} catch (err) {
 			// @ts-expect-error Errors must be typechecked at runtime w/ `instanceof`
 			if (err.name !== 'AbortError') {
-				error = 'Unable to fetch arrival/departure data';
+				console.error('Error fetching arrivals:', err);
+				loadFailed = true;
 			}
 			return null;
 		} finally {
@@ -385,9 +396,11 @@
 			noMoreArrivals = false;
 			noMoreArrivalsBoundary = 0;
 			isFirstLoad = true;
+			loadFailed = false;
 			if (arrivalsAndDepartures && arrivalsAndDepartures.stopId !== stopID) {
 				arrivalsAndDepartures = null;
 				arrivalsAndDeparturesResponse = null;
+				lastUpdated = null;
 				serviceAlerts = [];
 			}
 			autoExtending = shouldAutoExtendOnSeed(arrivalsAndDeparturesResponse, stop);
@@ -429,6 +442,8 @@
 		// Abort any in-flight request so it can't mutate state after unmount.
 		if (abortController) abortController.abort();
 	});
+
+	let hasArrivals = $derived((arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0);
 
 	let routeShortNames = $derived(routeShortNamesForStop(arrivalsAndDeparturesResponse, stop));
 
@@ -556,8 +571,30 @@
 	{@render skeletonList()}
 {:else}
 	<div>
-		{#if error}
-			<p>{error}</p>
+		{#if loadFailed}
+			<Alert.Root class="mt-2 mb-4">
+				<CircleAlert class="text-destructive" />
+				<Alert.Title>
+					{hasArrivals ? $t('arrivals.update_failed') : $t('arrivals.load_failed')}
+				</Alert.Title>
+				<Alert.Description>
+					{#if hasArrivals}
+						<div>
+							{$t('arrivals.may_be_outdated')}
+							{#if lastUpdated}
+								{$t('arrivals.last_updated', {
+									values: {
+										time: msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone)
+									}
+								})}
+							{/if}
+						</div>
+					{/if}
+					<Button class="mt-2" onclick={refresh} size="sm" variant="outline">
+						{loading ? $t('loading') : $t('arrivals.retry')}
+					</Button>
+				</Alert.Description>
+			</Alert.Root>
 		{/if}
 		{#if arrivalsAndDepartures}
 			<!-- No space-y here: the survey banner and the arrivals list must sit
@@ -688,6 +725,7 @@
 													route={routeById.get(arrival.routeId)}
 													routeColors={routeColors?.get(arrival.routeId) ?? null}
 													expanded={isActive}
+													stale={loadFailed}
 												/>
 											</span>
 										{/snippet}
@@ -708,7 +746,7 @@
 					</div>
 				{/if}
 			</div>
-		{:else if !error}
+		{:else if !loadFailed}
 			{@render skeletonList()}
 		{/if}
 	</div>

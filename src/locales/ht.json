@@ -148,7 +148,7 @@
 		"depart_delayed": "Pati {delay} min anreta",
 		"depart_early": "Pati {delay} min bonè",
 		"departed_ontime": "Pati alè",
-		"scheduled_arrival": "Arive pwograme a",
+		"scheduled_arrival": "Arive pwograme",
 		"scheduled_departure": "Depa pwograme"
 	},
 	"alert": {

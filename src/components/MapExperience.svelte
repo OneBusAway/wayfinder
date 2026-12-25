@@ -83,6 +83,8 @@
 	let selectedRoute = $state(null);
 	let showRouteMap = $state(false);
 	let mapProvider = $state(null);
+	// The provider exists before its map does, and ignores flyTo until then.
+	let mapReady = $state(false);
 	let currentIntervalId = null;
 	let alert = $state(null);
 	let showAlertModal = $state(false);
@@ -268,7 +270,7 @@
 		const id = selectedStopId; // track
 		const provider = mapProvider; // track — null until MapContainer mounts
 
-		if (!provider) return; // wait for the map (re-runs when mapProvider is set)
+		if (!provider || !mapReady) return; // wait for the map, or the stop is never framed
 
 		if (id === appliedStopId) {
 			// On a cold /map/stops/{id} load this branch runs first with both ids null
@@ -902,6 +904,7 @@
 		{activeRoutes}
 		{routeColors}
 		{stopSheetOpen}
+		onMapReady={() => (mapReady = true)}
 		bind:mapProvider
 	/>
 {/if}

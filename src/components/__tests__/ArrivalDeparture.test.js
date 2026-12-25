@@ -11,7 +11,7 @@ vi.mock('svelte-i18n', () => {
 	const messages = {
 		'time.now': 'now',
 		'time.min_compact': '{n}m',
-		'status.scheduled_arrival': 'Scheduled arriving at',
+		'status.scheduled_arrival': 'Scheduled',
 		'status.scheduled_departure': 'Scheduled departure',
 		'status.arrived_at_time': 'Arrived at {time}',
 		'status.departed_at_time': 'Departed at {time}',
@@ -21,7 +21,7 @@ vi.mock('svelte-i18n', () => {
 		'status.departed_ontime': 'Departed on time',
 		'status.depart_delayed': 'Departed {delay}m late',
 		'status.depart_early': 'Departed {delay}m early',
-		'status.canceled_arrival': 'Canceled',
+		'status.canceled': 'Canceled',
 		'status.frequency_from': 'Every {headway} min from {time}',
 		'status.frequency_until': 'Every {headway} min until {time}',
 		'status.scheduled': 'Scheduled',
@@ -123,7 +123,7 @@ describe('ArrivalDeparture', () => {
 			screen.getByText(`Arrived at ${msToLocalArrivalDepartureTimeString(scheduledTime)}`)
 		).toBeInTheDocument();
 		expect(screen.queryByText('-4m')).not.toBeInTheDocument();
-		expect(screen.queryByText(/Scheduled arriving at/)).not.toBeInTheDocument();
+		expect(screen.queryByText('Scheduled')).not.toBeInTheDocument();
 		expect(screen.queryByText('11:56 AM ·')).not.toBeInTheDocument();
 		expect(container.querySelector('svg.lucide-clock')).not.toBeInTheDocument();
 		expect(container.querySelector('svg.lucide-rss')).not.toBeInTheDocument();
@@ -208,7 +208,7 @@ describe('ArrivalDeparture', () => {
 		expect(screen.queryByText(/·/)).not.toBeInTheDocument();
 	});
 
-	test('renders "Scheduled arriving at" with positive ETA badge for future scheduled arrival', () => {
+	test('renders "Scheduled" with positive ETA badge for future scheduled arrival', () => {
 		render(ArrivalDeparture, {
 			props: {
 				arrivalDeparture: baseArrival({
@@ -219,7 +219,7 @@ describe('ArrivalDeparture', () => {
 				})
 			}
 		});
-		expect(screen.getByText('Scheduled arriving at')).toBeInTheDocument();
+		expect(screen.getByText('Scheduled')).toBeInTheDocument();
 		expect(screen.getByText('10m')).toBeInTheDocument();
 	});
 
@@ -241,7 +241,7 @@ describe('ArrivalDeparture', () => {
 		expect(container.querySelector('svg.lucide-rss')).toBeInTheDocument();
 	});
 
-	test('renders canceled status with scheduled time prefix for past canceled trip', () => {
+	test('strikes through the scheduled time of a past canceled trip', () => {
 		const scheduledTime = Date.now() - 4 * MIN;
 		render(ArrivalDeparture, {
 			props: {
@@ -255,9 +255,40 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(screen.getByText('Canceled')).toBeInTheDocument();
-		expect(
-			screen.getByText(`${msToLocalArrivalDepartureTimeString(scheduledTime)} ·`)
-		).toBeInTheDocument();
+		expect(screen.getByText(msToLocalArrivalDepartureTimeString(scheduledTime)).tagName).toBe('S');
+	});
+
+	test('a canceled trip shows "Canceled" where the countdown would be', () => {
+		const time = Date.now() + 32 * MIN;
+		const { container } = render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({
+					tripStatus: { status: 'CANCELED' },
+					predicted: true,
+					predictedArrivalTime: time,
+					scheduledArrivalTime: time
+				})
+			}
+		});
+		expect(screen.getByText('Canceled')).toHaveClass('text-red-600');
+		expect(screen.queryByText(/^3[12]m$/)).not.toBeInTheDocument();
+		expect(container.querySelector('svg.lucide-rss')).not.toBeInTheDocument();
+	});
+
+	test('a stale prediction is muted and loses its live icon', () => {
+		const time = Date.now() + 10 * MIN;
+		const { container } = render(ArrivalDeparture, {
+			props: {
+				stale: true,
+				arrivalDeparture: baseArrival({
+					predicted: true,
+					predictedArrivalTime: time,
+					scheduledArrivalTime: time
+				})
+			}
+		});
+		expect(container.querySelector('svg.lucide-rss')).not.toBeInTheDocument();
+		expect(container.querySelector('.text-green-600')).not.toBeInTheDocument();
 	});
 
 	test.each([

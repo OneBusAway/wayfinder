@@ -148,7 +148,7 @@
 		"depart_delayed": "Отправился с опозданием на {delay} мин",
 		"depart_early": "Отправился раньше на {delay} мин",
 		"departed_ontime": "Отправился вовремя",
-		"scheduled_arrival": "Прибытие по расписанию в",
+		"scheduled_arrival": "Прибытие по расписанию",
 		"scheduled_departure": "Отправление по расписанию"
 	},
 	"alert": {
