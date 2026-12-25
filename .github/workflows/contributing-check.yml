@@ -1,0 +1,120 @@
+# Checks that a pull request follows CONTRIBUTING.md and the PR template:
+# the linked issue was assigned to the author before the PR was opened, the template
+# is filled in (root cause, testing, every checklist box once ready for review), and
+# the author has no other open PR. Maintainers and bots are skipped.
+#
+# A passing PR gets the follows-contributing label. A failing one gets a single
+# comment, edited in place, and a red check. Add skip-contributing-check to a PR to
+# turn the check off for it.
+#
+# pull_request_target gives fork PRs a token that can label and comment. That token
+# can write, so this workflow only ever checks out and runs the base branch, and reads
+# the PR from the event file. It never runs code from the pull request.
+
+name: Contributing check
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+      - ready_for_review
+      - converted_to_draft
+      - labeled
+      - unlabeled
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+env:
+  FOLLOWS_LABEL: follows-contributing
+  FOLLOWS_LABEL_COLOR: 0E8A16
+
+concurrency:
+  group: contributing-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Contributing check
+    runs-on: ubuntu-latest
+    # Label changes rerun the full check rather than skipping it, because a skipped run
+    # would replace a failing check with "skipped", which counts as passing. The label
+    # this job sets can't loop: changes made with GITHUB_TOKEN don't trigger workflows.
+    if: >-
+      github.repository == 'OneBusAway/wayfinder' &&
+      github.event.pull_request.user.type != 'Bot' &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-contributing-check')
+    steps:
+      # Pinned to commit SHAs because this job holds a write token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+
+      # The script has no dependencies, so there is nothing to install.
+      - name: Check the pull request
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          node scripts/contributing-check.ts --report "$RUNNER_TEMP/report.md"
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
+
+      # One comment per PR, found by its marker and edited in place. It's posted only
+      # when the check fails, then kept up to date. An API error here must not turn a
+      # passing check red, so the result comes only from the last step.
+      - name: Update the PR comment
+        if: steps.check.outputs.exit_code == '0' || steps.check.outputs.exit_code == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXIT_CODE: ${{ steps.check.outputs.exit_code }}
+        run: |
+          comment_id=$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- wayfinder-contributing-check -->"))) | .id' \
+            | head -n 1)
+          if [ -n "$comment_id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$comment_id" -F body=@"$RUNNER_TEMP/report.md" > /dev/null
+          elif [ "$EXIT_CODE" = "1" ]; then
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@"$RUNNER_TEMP/report.md" > /dev/null
+          fi
+
+      - name: Update the follows-contributing label
+        if: steps.check.outputs.exit_code == '0' || steps.check.outputs.exit_code == '1'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXIT_CODE: ${{ steps.check.outputs.exit_code }}
+        run: |
+          if [ "$EXIT_CODE" = "0" ]; then
+            # Create the label green on first use; adding a missing label would create
+            # it gray. Another PR's run may create it first, which is fine.
+            if ! gh api "repos/$REPO/labels/$FOLLOWS_LABEL" > /dev/null 2>&1; then
+              gh api -X POST "repos/$REPO/labels" -f "name=$FOLLOWS_LABEL" -f "color=$FOLLOWS_LABEL_COLOR" \
+                -f "description=The PR follows CONTRIBUTING.md and the PR template" > /dev/null \
+                || gh api "repos/$REPO/labels/$FOLLOWS_LABEL" > /dev/null
+            fi
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/labels" -f "labels[]=$FOLLOWS_LABEL" > /dev/null
+          # Read the labels live: the event payload can predate an earlier run's change.
+          elif gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name' | grep -qxF "$FOLLOWS_LABEL"; then
+            gh api -X DELETE "repos/$REPO/issues/$PR_NUMBER/labels/$FOLLOWS_LABEL" > /dev/null
+          fi
+
+      - name: Fail if the PR doesn't follow CONTRIBUTING.md
+        if: steps.check.outputs.exit_code != '0'
+        run: |
+          echo "See the PR comment, or the 'Check the pull request' step above."
+          exit 1
