@@ -128,6 +128,7 @@
 	"search": {
 		"placeholder": "स्टॉप, मार्ग और स्थान खोजें",
 		"results_for": "खोज परिणाम",
+		"no_results_for": "कोई परिणाम नहीं मिला",
 		"clear_results": "परिणाम साफ़ करें",
 		"search": "खोजें",
 		"click_here": "यहां क्लिक करें",
