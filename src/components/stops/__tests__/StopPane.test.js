@@ -314,6 +314,19 @@ describe('StopPane', () => {
 		await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 	});
 
+	test('the failure alert keeps its text while a retry is running', async () => {
+		global.fetch.mockRejectedValueOnce(new Error('API Error'));
+		render(StopPane, { props: defaultProps });
+		const alert = await screen.findByRole('alert');
+		const text = alert.textContent;
+
+		global.fetch.mockReturnValue(new Promise(() => {}));
+		await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+		await waitFor(() => expect(alert.querySelector('.animate-spin')).toBeInTheDocument());
+		expect(alert.textContent).toBe(text);
+	});
+
 	test('a failed refresh says the arrivals on screen may be out of date', async () => {
 		global.fetch.mockResolvedValue({
 			ok: true,

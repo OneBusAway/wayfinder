@@ -167,7 +167,9 @@
 
 	$effect(() => {
 		let newMode;
-		if (isTripPlanModeActive) {
+		if (isTripPlanModeActive && !stop) {
+			// A favorite can be opened from the Plan tab, and its pin is only drawn in
+			// NORMAL mode. Closing it goes back to the trip plan.
 			newMode = Modes.TRIP_PLAN;
 			// A selected stop owns the map: expanding one of its arrival rows sets
 			// selectedTrip/isRouteSelected/showRouteMap, and without this guard that

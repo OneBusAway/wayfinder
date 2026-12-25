@@ -193,6 +193,32 @@ test("redraws the open stop's pin once its routes are known", async () => {
 	await vi.waitFor(() => expect(markers.get('1_1')?.stop.routes).toEqual(routes));
 });
 
+test('pins a stop opened from the Plan tab, and hides stops again once it closes', async () => {
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const mapProvider = makeProvider();
+	const { rerender } = render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, startInTripPlanMode: true }
+	});
+	await vi.waitFor(() => expect(mapProvider.eventListeners).toHaveBeenCalledOnce());
+
+	const favorite = { id: '1_1', name: 'Ferry dock', lat: 47.6, lon: -122.3 };
+	await rerender({ stop: favorite });
+
+	await vi.waitFor(() =>
+		expect(mapProvider.addMarker).toHaveBeenCalledWith(
+			expect.objectContaining({ stop: favorite, isHighlighted: true })
+		)
+	);
+
+	mapProvider.clearAllStopMarkers.mockClear();
+	await rerender({ stop: null });
+
+	await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
+});
+
 describe('incomplete and failed stop loads', () => {
 	const stopsResponse = (data) => ({
 		ok: true,

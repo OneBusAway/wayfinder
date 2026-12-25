@@ -24,7 +24,7 @@
 	import { fade } from 'svelte/transition';
 	import * as Alert from '$components/ui/alert';
 	import { Button } from '$components/ui/button';
-	import { CircleAlert } from '@lucide/svelte';
+	import { CircleAlert, RefreshCw } from '@lucide/svelte';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
@@ -588,8 +588,11 @@
 							{/if}
 						</div>
 					{/if}
+					<!-- The label stays the same while loading: a screen reader reads the
+					     whole alert again when its text changes, so on every poll. -->
 					<Button class="mt-2" onclick={refresh} size="sm" variant="outline">
-						{loading ? $t('loading') : $t('search.retry')}
+						<RefreshCw class={loading ? 'animate-spin' : undefined} />
+						{$t('search.retry')}
 					</Button>
 				</Alert.Description>
 			</Alert.Root>
