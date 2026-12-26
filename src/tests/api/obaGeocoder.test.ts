@@ -105,7 +105,11 @@ describe("with OneBusAway's geocoder", () => {
 		vi.spyOn(console, 'error').mockReturnValue(undefined);
 		fetchSpy.mockResolvedValue(new Response('', { status: 502 }));
 		expect(await ask(search)).toMatchObject({ location: null, stops: [{ id: '1_431' }] });
-		await expect(ask(placeSuggestions)).rejects.toThrow('502');
+		const response = await placeSuggestions({
+			url: new URL('http://localhost/?query=needle')
+		} as Parameters<typeof placeSuggestions>[0]);
+		expect(response.status).toBe(500);
+		expect(await response.json()).toMatchObject({ message: 'The geocoder answered 502' });
 	});
 
 	it('does not follow redirects, whose errors can have the search in them', async () => {
