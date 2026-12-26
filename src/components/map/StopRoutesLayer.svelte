@@ -9,10 +9,13 @@
     list and owns its own teardown, so a stop selection and a trip expansion can
     coexist.
 
+    Routes that share a street run side by side along it (see routeLanes.ts).
+
     @prop {Object} mapProvider
-    @prop {ActiveRoute[]} activeRoutes - soonest arrival first; drives draw order
+    @prop {ActiveRoute[]} activeRoutes - soonest arrival first
     @prop {Map<string, RouteColors>} routeColors
-    @prop {string|null} promotedRouteId - the expanded arrival's route, drawn on top
+    @prop {string|null} promotedRouteId - the expanded arrival's route, drawn wider, on top,
+        with the others faded
     @prop {StopVehicle[]} vehicles - the buses behind the listed arrivals (see stopVehicles.ts)
     @prop {string|null} highlightedTripId - the expanded arrival's trip; its vehicle glows
     @prop {string|null} highlightedVehicleId - the expanded arrival's vehicle, if it has one
@@ -20,10 +23,19 @@
 -->
 <script>
 	import { onDestroy, untrack } from 'svelte';
+	import PolylineUtil from 'polyline-encoded';
 	// From the provider-neutral module, NOT from a provider: importing either
 	// provider here would pull its whole map stack into the bundle regardless of
 	// which one PUBLIC_OBA_MAP_PROVIDER selects.
 	import { ROUTE_PANE } from '$lib/mapPanes.js';
+	import {
+		FADED_OPACITY,
+		OPENED_EXTRA_WEIGHT,
+		lanePath,
+		lanesNeedRedraw,
+		laneStyle,
+		layOutLanes
+	} from '$lib/routeLanes';
 	import { notifyPartialRouteShape } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
 
@@ -38,14 +50,6 @@
 		routeStopIds = $bindable(new Map())
 	} = $props();
 
-	// Widest route draws first and each subsequent route is a little narrower, so
-	// a route underneath shows as a colored fringe either side of the one above
-	// it. This is what keeps two routes legible in a shared corridor: all casings
-	// live in one pane below all colored strokes, so the fringe isn't covered.
-	// A true perpendicular offset would need a zoom-reactive screen-space
-	// transform and has no cross-provider primitive — see the design spec.
-	const BASE_WEIGHT = 7;
-	const MIN_WEIGHT = 4;
 	// Bound the degraded path: a busy route can have dozens of arrivals in the
 	// loaded window, but trying all of them serially would amplify an upstream
 	// outage. Three candidates cover the immediate service without an unbounded
@@ -61,10 +65,9 @@
 	const VEHICLE_REFRESH_MS = 30_000;
 
 	/**
-	 * What this layer has drawn, or is drawing, per route. `slot` is the route's
-	 * place in the stacking order, kept for as long as it stays on the map: the
-	 * live arrival order reshuffles, but a drawn line's width can't follow it.
-	 * @typedef {{ slot: number, color: string | undefined, polylines: Object[], stopIds: string[], failed: boolean }} DrawnRoute
+	 * What this layer has drawn, or is drawing, per route. `paths` holds the true
+	 * path of each of its polylines, which are drawn to one side of it.
+	 * @typedef {{ color: string | undefined, polylines: Object[], paths: import('$lib/routeLanes').LatLng[][], stopIds: string[], failed: boolean }} DrawnRoute
 	 */
 	/** @type {Map<string, DrawnRoute>} */
 	// bookkeeping, not read reactively
@@ -87,17 +90,10 @@
 	// The route currently sitting in ROUTE_PANE.PROMOTED, so the promotion
 	// effect can demote it before promoting a new one.
 	let currentlyPromotedRouteId = null;
-
-	function weightFor(slot) {
-		return Math.max(MIN_WEIGHT, BASE_WEIGHT - slot);
-	}
-
-	function lowestFreeSlot() {
-		const used = new Set(Array.from(drawnRoutes.values(), (drawn) => drawn.slot));
-		let slot = 0;
-		while (used.has(slot)) slot++;
-		return slot;
-	}
+	/** @type {Map<string, import('$lib/routeLanes').Lane[]>} route id -> the lane of each polyline */
+	let lanes = new Map();
+	// The zoom the lanes were last drawn at.
+	let lanesZoom = null;
 
 	function cachedShapeRequest(cache, key, load) {
 		const cached = cache.get(key);
@@ -244,15 +240,19 @@
 		notifications.dismiss(notificationId);
 
 		const wanted = new Map(routes.map((route) => [route.id, colors.get(route.id)?.line]));
+		let removed = false;
 		for (const [routeId, drawn] of drawnRoutes) {
 			// A route that failed gets another try whenever the set changes.
 			if (drawn.failed || isWiped(drawn) || !wanted.has(routeId)) {
 				removeRoute(routeId);
+				removed = true;
 			} else if (wanted.get(routeId) !== drawn.color) {
 				drawn.color = wanted.get(routeId);
 				recolor(drawn);
 			}
 		}
+		// New routes are laid out as their shapes arrive.
+		if (removed) layOut();
 		// Straight away, not once new shapes arrive: a leftover ring lies about which
 		// routes are drawn, while a missing one just looks momentary.
 		publishStopIds();
@@ -261,9 +261,9 @@
 			.filter((route) => !drawnRoutes.has(route.id))
 			.map((route) => {
 				const drawn = {
-					slot: lowestFreeSlot(),
 					color: wanted.get(route.id),
 					polylines: [],
+					paths: [],
 					stopIds: [],
 					failed: false
 				};
@@ -297,15 +297,15 @@
 		const isPromoted = promotedRouteId != null && route.id === promotedRouteId;
 		const color = drawn.color;
 		const polylines = [];
+		const paths = [];
 		for (const shape of shapes) {
 			let polyline = null;
 			try {
 				polyline = await mapProvider.createPolyline(shape.points, {
 					color,
-					casing: true,
-					weight: weightFor(drawn.slot),
-					pane: isPromoted ? ROUTE_PANE.PROMOTED : ROUTE_PANE.LINE,
-					casingPane: ROUTE_PANE.CASING
+					lane: true,
+					weight: laneStyle(mapProvider.getScaleZoom()).weight,
+					pane: isPromoted ? ROUTE_PANE.PROMOTED : ROUTE_PANE.LINE
 				});
 			} catch (error) {
 				console.error('StopRoutesLayer: could not create polyline', route.id, error);
@@ -324,6 +324,7 @@
 				continue;
 			}
 			polylines.push(polyline);
+			paths.push(PolylineUtil.decode(shape.points).map(([lat, lng]) => ({ lat, lng })));
 		}
 
 		if (polylines.length === 0) {
@@ -332,17 +333,17 @@
 		}
 
 		drawn.polylines = polylines;
+		drawn.paths = paths;
 		drawn.stopIds = shapes.flatMap((shape) => shape.stopIds);
 		// The theme can change while Google is still creating the lines.
 		if (drawn.color !== color) recolor(drawn);
 		if (isPromoted) currentlyPromotedRouteId = route.id;
 
+		layOut();
+
 		// Reveal only this route: its neighbors may already be drawn, and
 		// re-animating them on every resolution would look like a glitch.
 		mapProvider.revealPolylines({ only: polylines, duration: 0.8 });
-		// Lines are added in the order their shapes load, which is not their
-		// stacking order.
-		reassertLinePaintOrder();
 		publishStopIds();
 	}
 
@@ -364,19 +365,51 @@
 		if (currentlyPromotedRouteId === routeId) currentlyPromotedRouteId = null;
 	}
 
-	/** A stop on several routes takes the color of the one lowest in the stack. */
+	/**
+	 * Gives every route its lane. Adding or removing one can move the others over
+	 * wherever they share a street with it.
+	 */
+	function layOut() {
+		lanes = layOutLanes(inLaneOrder().map(([id, { paths }]) => ({ id, paths })));
+		drawLanes();
+		stackLines();
+	}
+
+	function drawLanes() {
+		const zoom = mapProvider.getScaleZoom();
+		const { weight, spacing } = laneStyle(zoom);
+		lanesZoom = zoom;
+		// Nothing fades until the opened route has a line to stand out.
+		const opened = drawnRoutes.get(currentlyPromotedRouteId)?.polylines.length
+			? currentlyPromotedRouteId
+			: null;
+		for (const [routeId, { polylines }] of drawnRoutes) {
+			const isOpened = routeId === opened;
+			polylines.forEach((polyline, i) =>
+				mapProvider.setLane(polyline, {
+					path: lanePath(lanes.get(routeId)[i], spacing, zoom),
+					weight: weight + (isOpened ? OPENED_EXTRA_WEIGHT : 0),
+					opacity: opened && !isOpened ? FADED_OPACITY : 1
+				})
+			);
+		}
+	}
+
+	/** A stop on several routes takes the color of the first in lane order. */
 	function publishStopIds() {
 		// local to this function
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const next = new Map();
-		for (const { stopIds, color } of inSlotOrder().reverse()) {
+		for (const [, { stopIds, color }] of inLaneOrder().reverse()) {
 			for (const stopId of stopIds) next.set(stopId, color);
 		}
 		routeStopIds = next;
 	}
 
-	function inSlotOrder() {
-		return Array.from(drawnRoutes.values()).sort((a, b) => a.slot - b.slot);
+	// By id, because arrival order rolls over as buses leave, and would swap the
+	// lines from side to side.
+	function inLaneOrder() {
+		return [...drawnRoutes].sort(([a], [b]) => (a < b ? -1 : 1));
 	}
 
 	// Self-scoped: this must remove only what THIS layer drew, never the whole map.
@@ -394,19 +427,15 @@
 		vehicleMarkers.clear();
 	}
 
-	// Keeps the widest line backmost and the narrowest frontmost. Lines join their
-	// pane in the order they load, and setPolylineLayer's OSM implementation
-	// re-adds a demoted line in front of the rest; either way the widest one could
-	// end up covering its narrower neighbors, hiding the fringe the widths exist to
-	// keep visible. Ascending, so the last call — the narrowest line — wins.
-	// bringToFront is a Leaflet Path method; other providers don't have it.
-	// The promoted route has a pane of its own above these, so it's left out.
-	function reassertLinePaintOrder() {
-		const promoted = drawnRoutes.get(currentlyPromotedRouteId);
-		for (const drawn of inSlotOrder()) {
-			if (drawn === promoted) continue;
-			for (const polyline of drawn.polylines) polyline.bringToFront?.();
-		}
+	// Lines still cross, and close up when zoomed out. Which is on top must not depend
+	// on the order they loaded, or on which was opened last. The opened route has a
+	// layer of its own above these, so it's left out.
+	function stackLines() {
+		mapProvider.stackPolylines(
+			inLaneOrder()
+				.filter(([routeId]) => routeId !== currentlyPromotedRouteId)
+				.flatMap(([, { polylines }]) => polylines)
+		);
 	}
 
 	function syncVehicles() {
@@ -504,7 +533,16 @@
 			}
 
 			currentlyPromotedRouteId = promoted;
-			reassertLinePaintOrder();
+			drawLanes();
+			stackLines();
+		});
+	});
+
+	// Lanes are a set number of pixels apart, so each zoom has its own.
+	$effect(() => {
+		if (!mapProvider) return;
+		return mapProvider.onZoomChange(() => {
+			if (lanesNeedRedraw(lanesZoom, mapProvider.getScaleZoom())) drawLanes();
 		});
 	});
 

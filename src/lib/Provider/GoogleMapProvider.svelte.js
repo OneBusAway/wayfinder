@@ -27,6 +27,15 @@ import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateM
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
+import {
+	CHEVRON,
+	CHEVRON_SPACING,
+	CHEVRON_STROKE,
+	LANE_CASING_EXTRA,
+	chevronColor,
+	hasChevrons,
+	laneCasingColor
+} from '$lib/routeLanes';
 import { ROUTE_PANE, vehicleZIndex } from '$lib/mapPanes.js';
 import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 
@@ -35,12 +44,13 @@ import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 // Google orders polylines by zIndex rather than by pane. Same contract as the
 // OSM panes: every casing below every colored stroke, promoted above its peers.
 const ROUTE_LAYER_Z_INDEX = {
-	[ROUTE_PANE.CASING]: 10,
-	[ROUTE_PANE.LINE]: 20,
-	[ROUTE_PANE.PROMOTED]: 30
+	// Far enough apart for stackPolylines to order the lines within a layer.
+	[ROUTE_PANE.CASING]: 100,
+	[ROUTE_PANE.LINE]: 200,
+	[ROUTE_PANE.PROMOTED]: 300
 };
 
-// Zones draw under every route casing (10) so routes stay legible over them.
+// Zones draw under every route casing so routes stay legible over them.
 const ZONE_Z_INDEX = 5;
 
 export default class GoogleMapProvider {
@@ -595,9 +605,12 @@ export default class GoogleMapProvider {
 	 */
 	_getRoutePaths() {
 		return this.polylines
-			.map((polyline) => polyline.getPath()?.getArray() ?? [])
-			.filter((points) => points.length >= 2)
-			.map((points) => points.map((ll) => ({ lat: ll.lat(), lng: ll.lng() })));
+			.map(
+				(polyline) =>
+					polyline._routePath ??
+					(polyline.getPath()?.getArray() ?? []).map((ll) => ({ lat: ll.lat(), lng: ll.lng() }))
+			)
+			.filter((points) => points.length >= 2);
 	}
 
 	cleanupInfoWindow() {
@@ -617,6 +630,14 @@ export default class GoogleMapProvider {
 
 	getZoom() {
 		return this.map.getZoom() ?? 0;
+	}
+
+	/**
+	 * The zoom at which the world is 256 * 2^zoom pixels wide. Other maps number their
+	 * levels otherwise, so anything measured in pixels needs this one.
+	 */
+	getScaleZoom() {
+		return this.getZoom();
 	}
 
 	// The limits belong to the map type, which Google may not have loaded yet.
@@ -767,16 +788,7 @@ export default class GoogleMapProvider {
 		};
 
 		const zIndex = ROUTE_LAYER_Z_INDEX[options.pane];
-		if (zIndex !== undefined) {
-			polylineOptions.zIndex = zIndex;
-		} else if (options.casing) {
-			// The casing below always gets an explicit zIndex (its own default or
-			// ROUTE_LAYER_Z_INDEX[ROUTE_PANE.CASING]). Google documents no default
-			// for PolylineOptions.zIndex, so an explicit casing zIndex beats an
-			// unset line zIndex — without this, an unpaned casing:true call would
-			// paint the white casing over its own colored line.
-			polylineOptions.zIndex = ROUTE_LAYER_Z_INDEX[ROUTE_PANE.LINE];
-		}
+		if (zIndex !== undefined) polylineOptions.zIndex = zIndex;
 
 		const icons = [];
 
@@ -794,7 +806,9 @@ export default class GoogleMapProvider {
 			});
 		}
 
-		if (withArrow) {
+		if (options.lane) {
+			icons.push(...this._chevrons(options.color, weight, polylineOptions.strokeOpacity));
+		} else if (withArrow) {
 			const arrowColor = polylineArrowColor(options.color);
 			const arrowSymbol = {
 				path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
@@ -820,18 +834,19 @@ export default class GoogleMapProvider {
 
 		polyline.setMap(this.map);
 
-		// White casing underneath, so the route reads on any basemap tile without a
-		// halo hack. Kept off this.polylines (same shape as OSM) so
-		// fitToPolylines/getPolylinesCount/_getRoutePaths don't double-count it,
-		// and torn down alongside its polyline.
-		if (options.casing) {
+		if (options.lane) {
+			polyline._isLane = true;
+			polyline._routePath = path;
+			// Kept off this.polylines (same shape as OSM) so
+			// fitToPolylines/getPolylinesCount/_getRoutePaths don't double-count it,
+			// and torn down alongside its polyline.
 			polyline._casing = new window.google.maps.Polyline({
 				path,
 				geodesic: true,
-				strokeColor: '#ffffff',
-				strokeOpacity: 0.95,
-				strokeWeight: weight + 5,
-				zIndex: ROUTE_LAYER_Z_INDEX[options.casingPane] ?? ROUTE_LAYER_Z_INDEX[ROUTE_PANE.CASING],
+				strokeColor: laneCasingColor(options.color),
+				strokeOpacity: polylineOptions.strokeOpacity,
+				strokeWeight: weight + LANE_CASING_EXTRA,
+				zIndex: ROUTE_LAYER_Z_INDEX[ROUTE_PANE.CASING],
 				map: this.map
 			});
 		}
@@ -841,9 +856,70 @@ export default class GoogleMapProvider {
 		return polyline;
 	}
 
+	/** The icons for a lane's direction, if it has room for them. */
+	_chevrons(color, weight, opacity) {
+		if (!hasChevrons(weight)) return [];
+		// Google's symbols point up, where the chevron points along +x.
+		const points = CHEVRON.map(([x, y]) => `${y},${-x}`);
+		return [
+			{
+				icon: {
+					path: `M ${points.join(' L ')}`,
+					scale: 1,
+					strokeColor: chevronColor(color),
+					strokeOpacity: opacity,
+					strokeWeight: CHEVRON_STROKE,
+					fillOpacity: 0
+				},
+				offset: `${CHEVRON_SPACING / 2}px`,
+				repeat: `${CHEVRON_SPACING}px`
+			}
+		];
+	}
+
+	/**
+	 * Redraws a line created with `lane: true`: moved to its place beside the routes
+	 * it shares streets with, and as wide and as faint as asked. Its chevrons come and
+	 * go with the room for them. The true path is kept for vehicles to follow.
+	 *
+	 * @param {Object} polyline
+	 * @param {{ path: import('$lib/routeLanes').LatLng[], weight: number, opacity: number }} lane
+	 */
+	setLane(polyline, { path, weight, opacity }) {
+		// Not a line cleared off the map: its casing is gone.
+		if (!this.map || !this.hasPolyline(polyline)) return;
+		polyline.setOptions({
+			path,
+			strokeWeight: weight,
+			strokeOpacity: opacity,
+			icons: this._chevrons(polyline.get('strokeColor'), weight, opacity)
+		});
+		polyline._casing.setOptions({
+			path,
+			strokeWeight: weight + LANE_CASING_EXTRA,
+			strokeOpacity: opacity
+		});
+	}
+
+	/** Puts these lines, which share a layer, in order: the last one on top. */
+	stackPolylines(polylines) {
+		const bottom = ROUTE_LAYER_Z_INDEX[ROUTE_PANE.LINE];
+		// However many there are, they stay under the opened route.
+		const top = ROUTE_LAYER_Z_INDEX[ROUTE_PANE.PROMOTED] - 1;
+		polylines.forEach((polyline, i) => polyline.setOptions({ zIndex: Math.min(bottom + i, top) }));
+	}
+
 	// Recolor in place so a theme switch preserves the camera, casing and reveal.
 	setPolylineColor(polyline, color) {
 		if (!polyline) return;
+		if (polyline._isLane) {
+			polyline.setOptions({
+				strokeColor: color,
+				icons: this._chevrons(color, polyline.get('strokeWeight'), polyline.get('strokeOpacity'))
+			});
+			polyline._casing.setOptions({ strokeColor: laneCasingColor(color) });
+			return;
+		}
 		const icons = (polyline.get('icons') || []).map((entry) => {
 			const isArrow = entry.icon.path === google.maps.SymbolPath.FORWARD_CLOSED_ARROW;
 			const iconColor = isArrow ? polylineArrowColor(color) : color || COLORS.POLYLINE;

@@ -11,6 +11,15 @@ import {
 import 'leaflet/dist/leaflet.css';
 import './../../assets/styles/leaflet-map.css';
 import PolylineUtil from 'polyline-encoded';
+import {
+	CHEVRON,
+	CHEVRON_SPACING,
+	CHEVRON_STROKE,
+	LANE_CASING_EXTRA,
+	chevronColor,
+	hasChevrons,
+	laneCasingColor
+} from '$lib/routeLanes';
 import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
@@ -33,6 +42,7 @@ import { t } from 'svelte-i18n';
 import {
 	MARKER_Z_INDEX,
 	ROUTE_ARROW_PANE,
+	ROUTE_PANE,
 	ROUTE_PANE_Z_INDEX,
 	ZONE_PANE,
 	ZONE_PANE_Z_INDEX,
@@ -82,6 +92,24 @@ export function toLeafletPadding(padding) {
 		paddingTopLeft: [padding.left ?? 50, padding.top ?? 50],
 		paddingBottomRight: [padding.right ?? 50, padding.bottom ?? 50]
 	};
+}
+
+/**
+ * A line that isn't rounded to whole pixels, as Leaflet does to every point it draws.
+ * That bends something as small as a chevron out of shape, and makes the gaps between
+ * lanes uneven.
+ */
+function exactPolyline(L, points, options) {
+	// Leaflet also drops points that move a line by less than smoothFactor. The default,
+	// a pixel, is half the gap between lanes.
+	const polyline = new L.Polyline(points, { smoothFactor: 0.2, ...options });
+	polyline._projectLatlngs = function (latLngs, result, bounds) {
+		const origin = this._map.getPixelOrigin();
+		const points = latLngs.map((latLng) => this._map.project(latLng).subtract(origin));
+		for (const point of points) bounds.extend(point);
+		result.push(points);
+	};
+	return polyline;
 }
 
 export default class OpenStreetMapProvider {
@@ -662,7 +690,7 @@ export default class OpenStreetMapProvider {
 	_getRoutePaths() {
 		return (
 			this.polylines
-				.map((polyline) => polyline.getLatLngs())
+				.map((polyline) => polyline._routePath ?? polyline.getLatLngs())
 				// getLatLngs() nests one level for multi-segment polylines; flatten
 				// that single level so a vertex list is always one level deep.
 				.map((points) => (Array.isArray(points) ? points.flat(1) : []))
@@ -720,6 +748,14 @@ export default class OpenStreetMapProvider {
 	getZoom() {
 		if (!browser || !this.map) return 0;
 		return this.map.getZoom();
+	}
+
+	/**
+	 * The zoom at which the world is 256 * 2^zoom pixels wide. Other maps number their
+	 * levels otherwise, so anything measured in pixels needs this one.
+	 */
+	getScaleZoom() {
+		return this.getZoom();
 	}
 
 	getMaxZoom() {
@@ -820,22 +856,6 @@ export default class OpenStreetMapProvider {
 		const weight = options.weight || 4;
 		const pane = options.pane;
 
-		// White casing underneath, so the route reads on any basemap tile without a
-		// halo hack. Created first so it renders below; kept off this.polylines (like
-		// arrowDecorator) so fitToPolylines/getPolylinesCount/_getRoutePaths don't
-		// double-count it, and torn down with its polyline.
-		let casing = null;
-		if (options.casing) {
-			casing = new this.L.Polyline(decodedPolyline, {
-				color: '#ffffff',
-				weight: weight + 5,
-				opacity: 0.95,
-				lineCap: 'round',
-				lineJoin: 'round',
-				...(options.casingPane ? { pane: options.casingPane } : {})
-			}).addTo(this.map);
-		}
-
 		const polylineOpts = {
 			color: options.color || COLORS.POLYLINE,
 			weight,
@@ -847,24 +867,100 @@ export default class OpenStreetMapProvider {
 		if (options.dashArray) {
 			polylineOpts.dashArray = options.dashArray;
 		}
-		const polyline = new this.L.Polyline(decodedPolyline, polylineOpts).addTo(this.map);
-		polyline._casing = casing;
+		const polyline = options.lane
+			? exactPolyline(this.L, decodedPolyline, polylineOpts)
+			: new this.L.Polyline(decodedPolyline, polylineOpts);
+		polyline.addTo(this.map);
+
+		if (options.lane) {
+			polyline._isLane = true;
+			polyline._routePath = decodedPolyline.map(([lat, lng]) => ({ lat, lng }));
+			// Kept off this.polylines (like arrowDecorator) so fitToPolylines,
+			// getPolylinesCount and _getRoutePaths don't double-count it, and torn down
+			// with its polyline.
+			polyline._casing = exactPolyline(this.L, decodedPolyline, {
+				...polylineOpts,
+				color: laneCasingColor(options.color),
+				weight: weight + LANE_CASING_EXTRA,
+				pane: ROUTE_PANE.CASING
+			}).addTo(this.map);
+		}
 
 		this.polylines.push(polyline);
 
-		if (!withArrow) return polyline;
-
-		polyline.arrowDecorator = this.L.polylineDecorator(polyline, {
-			patterns: this._arrowPatterns(options.color, pane)
-		}).addTo(this.map);
+		if (withArrow) this._drawArrows(polyline, options.color);
 
 		return polyline;
 	}
 
+	/** (Re)draws a line's arrows, which can't follow a change of path or pane. */
+	_drawArrows(polyline, color) {
+		polyline.arrowDecorator?.remove();
+		polyline.arrowDecorator = null;
+		if (polyline._isLane && !hasChevrons(polyline.options.weight)) return;
+		polyline.arrowDecorator = this.L.polylineDecorator(polyline, {
+			patterns: this._arrowPatterns(polyline, color)
+		}).addTo(this.map);
+	}
+
+	/**
+	 * Redraws a line created with `lane: true`: moved to its place beside the routes
+	 * it shares streets with, and as wide and as faint as asked. Its chevrons come and
+	 * go with the room for them. The true path is kept for vehicles to follow.
+	 *
+	 * @param {Object} polyline
+	 * @param {{ path: import('$lib/routeLanes').LatLng[], weight: number, opacity: number }} lane
+	 */
+	setLane(polyline, { path, weight, opacity }) {
+		// Not a line cleared off the map: its new arrows would go back on without it.
+		if (!this.map || !this.hasPolyline(polyline)) return;
+		polyline.setLatLngs(path);
+		polyline.setStyle({ weight, opacity });
+		polyline._casing.setLatLngs(path);
+		polyline._casing.setStyle({ weight: weight + LANE_CASING_EXTRA, opacity });
+		this._drawArrows(polyline, polyline.options.color);
+	}
+
+	/** Puts these lines, which share a layer, in order: the last one on top. */
+	stackPolylines(polylines) {
+		for (const polyline of polylines) polyline.bringToFront();
+	}
+
+	/** How long a lane is on screen at this zoom. */
+	_pixelLength(polyline) {
+		const points = polyline.getLatLngs().map((latLng) => this.map.project(latLng));
+		return points
+			.slice(1)
+			.reduce((sum, { x, y }, i) => sum + Math.hypot(x - points[i].x, y - points[i].y), 0);
+	}
+
 	/** Direction arrows for a line, stacked just above the pane the line is in. */
-	_arrowPatterns(lineColor, linePane) {
-		const color = polylineArrowColor(lineColor);
+	_arrowPatterns(polyline, lineColor) {
+		const linePane = polyline.options.pane;
 		const pane = ROUTE_ARROW_PANE[linePane] ?? linePane;
+		if (polyline._isLane) {
+			const style = {
+				color: chevronColor(lineColor),
+				weight: CHEVRON_STROKE,
+				opacity: polyline.options.opacity,
+				interactive: false,
+				...(pane ? { pane } : {})
+			};
+			const buildSymbol = (place, _path, map) => {
+				const center = map.project(place.latLng);
+				// Measured from straight up, where the chevron points along +x.
+				const angle = ((place.heading - 90) * Math.PI) / 180;
+				const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+				const points = CHEVRON.map(([x, y]) =>
+					map.unproject([center.x + x * cos - y * sin, center.y + x * sin + y * cos])
+				);
+				return exactPolyline(this.L, points, style);
+			};
+			// The decorator puts the first one at its offset even if the line ends sooner.
+			const offset = Math.min(CHEVRON_SPACING, this._pixelLength(polyline)) / 2;
+			return [{ offset, repeat: CHEVRON_SPACING, symbol: { buildSymbol } }];
+		}
+		const color = polylineArrowColor(lineColor);
 		return [
 			{
 				offset: 0,
@@ -888,8 +984,9 @@ export default class OpenStreetMapProvider {
 		if (!polyline) return;
 		polyline.setStyle({ color: color || COLORS.POLYLINE });
 		if (polyline.arrowDecorator) {
-			polyline.arrowDecorator.setPatterns(this._arrowPatterns(color, polyline.options.pane));
+			polyline.arrowDecorator.setPatterns(this._arrowPatterns(polyline, color));
 		}
+		if (polyline._isLane) polyline._casing.setStyle({ color: laneCasingColor(color) });
 	}
 
 	/**
@@ -919,7 +1016,8 @@ export default class OpenStreetMapProvider {
 	 * (and its arrows) move.
 	 */
 	setPolylineLayer(polyline, pane) {
-		if (!this.map || !polyline) return;
+		// Not a line cleared off the map: this would put it back.
+		if (!this.map || !this.hasPolyline(polyline)) return;
 
 		if (polyline._drawTimeoutId) {
 			clearTimeout(polyline._drawTimeoutId);
@@ -930,12 +1028,7 @@ export default class OpenStreetMapProvider {
 		polyline.options.pane = pane;
 		polyline.addTo(this.map);
 
-		if (polyline.arrowDecorator) {
-			polyline.arrowDecorator.remove();
-			polyline.arrowDecorator = this.L.polylineDecorator(polyline, {
-				patterns: this._arrowPatterns(polyline.options.color, pane)
-			}).addTo(this.map);
-		}
+		if (polyline.arrowDecorator) this._drawArrows(polyline, polyline.options.color);
 	}
 
 	removePolyline(polyline) {
