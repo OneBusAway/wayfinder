@@ -329,6 +329,20 @@ describe('TripPlan autocomplete dismissal', () => {
 		unmount();
 	});
 
+	it('drops a pending lookup when it closes', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn();
+		const { container, unmount } = render(TripPlan, { props });
+		const input = (id) => container.querySelector(id);
+		await fireEvent.input(input('#from-location-input'), { target: { value: 'Capitol' } });
+		await fireEvent.input(input('#to-location-input'), { target: { value: 'Pine' } });
+
+		unmount();
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
 	it('does not strand a loading field when the other field is typed during its debounce', async () => {
 		vi.useFakeTimers();
 		const resolveSuggestions = [];
