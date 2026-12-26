@@ -3,6 +3,8 @@
 	import { t } from 'svelte-i18n';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { delayTextClass, getArrivalTimes } from '$lib/arrivalTimes';
+	import { isolate } from '$lib/bidi';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Clock, Rss } from '@lucide/svelte';
 	let {
@@ -26,98 +28,35 @@
 
 	let routeShortName = $derived(arrivalDeparture.routeShortName);
 	let tripHeadsign = $derived(arrivalDeparture.tripHeadsign);
-	let scheduledArrivalTime = $derived(arrivalDeparture.scheduledArrivalTime);
-	let predictedArrivalTime = $derived(arrivalDeparture.predictedArrivalTime);
-	let scheduledDepartureTime = $derived(arrivalDeparture.scheduledDepartureTime);
-	let predictedDepartureTime = $derived(arrivalDeparture.predictedDepartureTime);
 	let tripStatus = $derived(arrivalDeparture.tripStatus);
 	let frequency = $derived(arrivalDeparture.frequency);
-	let stopSequence = $derived(arrivalDeparture.stopSequence ?? 1); // Default to 1 if not provided
-
 	let isCanceled = $derived(tripStatus?.status === 'CANCELED');
-
-	function computeColor(roundedDelay, isPredicted) {
-		// Each colored branch returns the 600 shade for light mode (passes WCAG AA
-		// on white) paired with the 400 shade in dark mode (passes on gray-800).
-		// The colored 500 shades fail 4.5:1 in both modes for normal-size status
-		// text — the neutral gray-500/400 below is the exception (gray-500 ≈ 4.8:1
-		// on white, gray-400 passes on gray-800), so it's safe here.
-		if (!isPredicted || stale) {
-			// Scheduled (no real-time) and stale arrivals read fully muted, per the mockup.
-			// gray-500 passes WCAG AA on white; gray-400 passes on the dark gray-800 surface.
-			return 'text-gray-500 dark:text-gray-400';
-		}
-
-		if (roundedDelay > 0) {
-			return 'text-violet-600 dark:text-violet-400';
-		} else if (roundedDelay < -1) {
-			return 'text-red-600 dark:text-red-400';
-		} else {
-			return 'text-green-600 dark:text-green-400';
-		}
-	}
 
 	function computeArrivalInfo(now = Date.now()) {
 		const nowMins = Math.floor(now / MS_IN_MINS);
 
-		let scheduled, predicted, isArrival;
-
-		// Determine if this is the first stop in sequence (show departure) or not (show arrival)
-		if (stopSequence !== 0) {
-			scheduled = scheduledArrivalTime;
-			predicted = predictedArrivalTime;
-			isArrival = true;
-		} else {
-			isArrival = false;
-			const hasDepartureTime =
-				(arrivalDeparture.predicted && predictedDepartureTime > 0) || scheduledDepartureTime > 0;
-			if (hasDepartureTime) {
-				scheduled = scheduledDepartureTime;
-				predicted = predictedDepartureTime;
-			} else {
-				scheduled = scheduledArrivalTime;
-				predicted = predictedArrivalTime;
-			}
-		}
-
-		const scheduledMins = scheduled ? Math.floor(scheduled / MS_IN_MINS) : 0;
-		const predictedMins = predicted ? Math.floor(predicted / MS_IN_MINS) : 0;
-		const delayMs = predicted - scheduled;
-		const delay = scheduled > 0 && predicted > 0 ? delayMs / MS_IN_MINS : 0;
-		const roundedDelay = delay < 0 ? -Math.round(Math.abs(delay)) : Math.round(Math.abs(delay));
+		const { scheduled, displayTime, isPredicted, isArrival, delay, differsFromSchedule } =
+			getArrivalTimes(arrivalDeparture);
 
 		// eta is "estimated time of arrival" in minutes:
 		// - Positive number: Bus arrives/departs in X minutes from now (e.g., eta = 5 means "5 minutes from now")
 		// - Negative number: Bus already arrived/departed X minutes ago (e.g., eta = -3 means "3 minutes ago")
 		// - Zero: Bus is arriving/departing right now
 		// reference: Android App - ArrivalInfo.java
-		let eta, displayTime, isPredicted;
-
-		if (arrivalDeparture.predicted && predicted > 0) {
-			isPredicted = true;
-			eta = predictedMins - nowMins;
-			displayTime = predicted;
-		} else {
-			isPredicted = false;
-			eta = scheduledMins - nowMins;
-			displayTime = scheduled;
-		}
+		const eta = Math.floor(displayTime / MS_IN_MINS) - nowMins;
 
 		const isScheduledPast = !isPredicted && eta < 0 && !frequency && scheduled > 0;
-		const color = computeColor(roundedDelay, isPredicted);
-		const statusText = computeStatusLabel(
-			now,
-			isPredicted,
-			roundedDelay,
-			isArrival,
-			eta,
-			scheduled
-		);
+		// Colors the status text only; the countdown stays neutral.
+		const color =
+			isPredicted && !stale ? delayTextClass(delay) : 'text-gray-500 dark:text-gray-400';
+		const statusText = computeStatusLabel(now, isPredicted, delay, isArrival, eta, scheduled);
 		const timeText = computeTimeLabel(eta);
 
 		return {
 			eta,
+			scheduled,
 			displayTime,
+			differsFromSchedule,
 			isPredicted,
 			color,
 			statusText,
@@ -144,7 +83,7 @@
 				return $t('status.frequency_from', {
 					values: {
 						headway: headwayAsMinutes,
-						time: label
+						time: isolate(label)
 					}
 				});
 			} else {
@@ -152,7 +91,7 @@
 				return $t('status.frequency_until', {
 					values: {
 						headway: headwayAsMinutes,
-						time: label
+						time: isolate(label)
 					}
 				});
 			}
@@ -206,8 +145,8 @@
 				}
 				const formattedTime = msToLocalArrivalDepartureTimeString(scheduledTime, regionTz);
 				return isArrival
-					? $t('status.arrived_at_time', { values: { time: formattedTime } })
-					: $t('status.departed_at_time', { values: { time: formattedTime } });
+					? $t('status.arrived_at_time', { values: { time: isolate(formattedTime) } })
+					: $t('status.departed_at_time', { values: { time: isolate(formattedTime) } });
 			}
 
 			if (!includeArrivalDepartureInStatusLabel) {
@@ -253,6 +192,12 @@
 	});
 
 	let arrivalInfo = $derived(computeArrivalInfo(currentTime));
+	// The countdown and its icon: neutral when live, muted when not.
+	let countdownColor = $derived(
+		arrivalInfo.isPredicted && !stale
+			? 'text-gray-900 dark:text-white'
+			: 'text-gray-500 dark:text-gray-400'
+	);
 </script>
 
 <div class="flex w-full min-w-0 items-center gap-3 pr-1">
@@ -266,21 +211,33 @@
 		<p class="line-clamp-2 text-lg font-semibold text-gray-900 dark:text-white">
 			{tripHeadsign}
 		</p>
-		<!-- Wraps instead of truncating: translated statuses can be long. -->
+		<!-- Wraps instead of truncating: translated statuses can be long. Each part is
+		     isolated so right-to-left languages don't mix the times into the status. -->
 		<p class="text-sm">
 			{#if isCanceled}
 				{#if arrivalInfo.displayTime > 0}
 					<s class="text-gray-500 dark:text-gray-400"
-						>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)}</s
+						><bdi>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)}</bdi></s
 					>
 				{/if}
 			{:else}
 				{#if !arrivalInfo.hideTimePrefix && arrivalInfo.displayTime > 0}
-					<span class="text-gray-500 dark:text-gray-400"
-						>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)} ·</span
+					{#if arrivalInfo.differsFromSchedule}
+						<!-- Screen readers don't announce a strikethrough. -->
+						<span class="sr-only">{$t('status.scheduled')}</span>
+						<s class="whitespace-nowrap text-gray-500 dark:text-gray-400"
+							><bdi>{msToLocalArrivalDepartureTimeString(arrivalInfo.scheduled, regionTz)}</bdi></s
+						>
+					{/if}
+					<bdi
+						class="whitespace-nowrap {arrivalInfo.differsFromSchedule && !stale
+							? 'font-semibold text-gray-900 dark:text-white'
+							: 'text-gray-500 dark:text-gray-400'}"
+						>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)}</bdi
 					>
+					<span class="text-gray-500 dark:text-gray-400" aria-hidden="true">·</span>
 				{/if}
-				<span class={arrivalInfo.color}>{arrivalInfo.statusText}</span>
+				<bdi class="inline-block {arrivalInfo.color}">{arrivalInfo.statusText}</bdi>
 			{/if}
 		</p>
 	</div>
@@ -294,14 +251,13 @@
 		{:else if arrivalInfo.timeText || (arrivalInfo.isPredicted && !stale)}
 			<div class="flex items-start gap-0.5">
 				{#if arrivalInfo.timeText}
-					<span class="text-xl leading-none font-bold {arrivalInfo.color}"
-						>{arrivalInfo.timeText}</span
+					<span class="text-xl leading-none font-bold {countdownColor}">{arrivalInfo.timeText}</span
 					>
 				{/if}
 				{#if arrivalInfo.isPredicted && !stale}
-					<Rss class="h-3 w-3 {arrivalInfo.color}" />
+					<Rss class="h-3 w-3 {countdownColor}" />
 				{:else if arrivalInfo.timeText}
-					<Clock class="h-3 w-3 {arrivalInfo.color}" />
+					<Clock class="h-3 w-3 {countdownColor}" />
 				{/if}
 			</div>
 		{/if}

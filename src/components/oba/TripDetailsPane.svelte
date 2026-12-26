@@ -3,10 +3,14 @@
 	import { _ } from 'svelte-i18n';
 	import { untrack } from 'svelte';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
-	import { Check, MapPin, RadioTower } from '@lucide/svelte';
+	import { Check, Clock, MapPin, RadioTower, Rss } from '@lucide/svelte';
 	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
 	import { faBus } from '@fortawesome/free-solid-svg-icons';
-	import { formatScheduleTimeFromSeconds } from '$lib/dateTimeFormat';
+	import {
+		formatScheduleTimeFromSeconds,
+		msToLocalArrivalDepartureTimeString
+	} from '$lib/dateTimeFormat';
+	import { isolate } from '$lib/bidi';
 	import { routeLabel } from '$lib/stopNumber';
 	import {
 		resolveLiveState,
@@ -23,10 +27,22 @@
 	 * @property {string | null} [vehicleId]
 	 * @property {number | null} [stopSequence] the arrival's zero-based position in
 	 *   the trip's stop list; picks the right visit when a trip visits the stop twice
+	 * @property {import('$lib/arrivalTimes').ArrivalTimes | null} [riderTimes] the
+	 *   arrival row's own times, so the rider's stop shows the same time as the row
+	 * @property {boolean} [stale] the last arrivals refresh failed, so riderTimes may
+	 *   be out of date
 	 */
 
 	/** @type {Props} */
-	let { stop, tripId, serviceDate = null, vehicleId = null, stopSequence = null } = $props();
+	let {
+		stop,
+		tripId,
+		serviceDate = null,
+		vehicleId = null,
+		stopSequence = null,
+		riderTimes = null,
+		stale = false
+	} = $props();
 
 	// Stop times are shown in the region's wall-clock time, matching the arrival cards.
 	const region = useCurrentRegion();
@@ -174,7 +190,9 @@
 		{#if liveState.isLive}
 			<h2 class="flex items-center gap-2 text-sm font-semibold">
 				<RadioTower class="h-4 w-4 text-brand" />
-				{$_('trip_details.live_vehicle', { values: { vehicleId: tripDetails.status.vehicleId } })}
+				{$_('trip_details.live_vehicle', {
+					values: { vehicleId: isolate(tripDetails.status.vehicleId) }
+				})}
 			</h2>
 		{:else if liveState.state === 'previous-trip'}
 			<h2 class="text-sm font-semibold">{$_('trip_details.previous_trip')}</h2>
@@ -185,6 +203,13 @@
 			</h2>
 		{/if}
 		{#if tripDetails.schedule?.stopTimes.length > 0}
+			<!-- The times below are the schedule. Only the rider's stop has a live time. -->
+			<p
+				class="flex items-center justify-end gap-1 text-xs font-medium text-gray-500 dark:text-gray-400"
+			>
+				<Clock class="h-3 w-3" aria-hidden="true" />
+				<span class="block first-letter:uppercase">{$_('status.scheduled')}</span>
+			</p>
 			<div>
 				{#each stopSegments as segment, i (segment.type === 'stop' ? `stop-${segment.index}` : 'collapsed')}
 					{@const isFirst = i === 0}
@@ -265,13 +290,44 @@
 								>
 									{stopInfo[tripStop.stopId] ? stopInfo[tripStop.stopId].name : tripStop.stopId}
 								</div>
-								<div class="text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
-									{formatScheduleTimeFromSeconds(
-										tripStop.arrivalTime,
-										tripDetails.serviceDate ?? serviceDate,
-										regionTz
-									)}
-								</div>
+								{#if index === riderIndex && riderTimes?.isPredicted}
+									<div class="flex shrink-0 flex-col items-end text-sm whitespace-nowrap">
+										<span
+											class="flex items-start gap-0.5 {stale
+												? 'text-gray-500 dark:text-gray-400'
+												: 'font-semibold text-gray-900 dark:text-white'}"
+										>
+											<bdi
+												>{msToLocalArrivalDepartureTimeString(
+													riderTimes.displayTime,
+													regionTz
+												)}</bdi
+											>
+											{#if !stale}
+												<Rss class="h-3 w-3" aria-hidden="true" />
+											{/if}
+										</span>
+										{#if riderTimes.differsFromSchedule}
+											<span class="sr-only">{$_('status.scheduled')}</span>
+											<s class="text-gray-500 dark:text-gray-400"
+												><bdi
+													>{msToLocalArrivalDepartureTimeString(
+														riderTimes.scheduled,
+														regionTz
+													)}</bdi
+												></s
+											>
+										{/if}
+									</div>
+								{:else}
+									<bdi class="text-sm whitespace-nowrap text-gray-500 dark:text-gray-400"
+										>{formatScheduleTimeFromSeconds(
+											tripStop.arrivalTime,
+											tripDetails.serviceDate ?? serviceDate,
+											regionTz
+										)}</bdi
+									>
+								{/if}
 							</div>
 						</div>
 					{/if}

@@ -6,6 +6,8 @@
  * straightforward to unit-test without mocking Svelte or the DOM.
  */
 
+import { getArrivalTimes } from '$lib/arrivalTimes';
+
 const MS_IN_MINS = 60000;
 
 /** @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse['data']['entry']['arrivalsAndDepartures'][number]} ArrivalsAndDeparture */
@@ -32,12 +34,7 @@ export function makeKey(arrival) {
  *
  * ETA is computed as:
  *   bestTimeMins - nowMins
- * where bestTime is the predicted time when prediction is available and > 0,
- * otherwise the scheduled time.
- *
- * Must stay aligned with ArrivalDeparture.svelte, which distinguishes first-stop
- * origin rows (stopSequence === 0) as departures (using departure times) from
- * intermediate/final stop rows (using arrival times).
+ * where bestTime is the time the row displays (see getArrivalTimes).
  *
  * @param {ArrivalsAndDeparture[]} arrivals - Arrival/departure rows from the OBA API
  * @param {number} now - Current time in milliseconds since epoch
@@ -49,28 +46,7 @@ export function filterDeparted(arrivals, now) {
 	const nowMins = Math.floor(now / MS_IN_MINS);
 
 	return arrivals.filter((arrival) => {
-		const isFirstStop = (arrival.stopSequence ?? 1) === 0;
-		let predicted, scheduled;
-
-		if (isFirstStop) {
-			const hasDepartureTime =
-				(arrival.predicted && arrival.predictedDepartureTime > 0) ||
-				arrival.scheduledDepartureTime > 0;
-			if (hasDepartureTime) {
-				predicted = arrival.predictedDepartureTime;
-				scheduled = arrival.scheduledDepartureTime;
-			} else {
-				predicted = arrival.predictedArrivalTime;
-				scheduled = arrival.scheduledArrivalTime;
-			}
-		} else {
-			predicted = arrival.predictedArrivalTime;
-			scheduled = arrival.scheduledArrivalTime;
-		}
-
-		const bestTime = arrival.predicted && predicted > 0 ? predicted : scheduled;
-
-		const eta = Math.floor(bestTime / MS_IN_MINS) - nowMins;
+		const eta = Math.floor(getArrivalTimes(arrival).displayTime / MS_IN_MINS) - nowMins;
 		return eta >= 0;
 	});
 }

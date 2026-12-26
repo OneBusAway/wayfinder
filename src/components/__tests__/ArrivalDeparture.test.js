@@ -3,6 +3,7 @@ import { env } from '$env/dynamic/public';
 import { render, screen } from '@testing-library/svelte';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+import { isolate } from '$lib/bidi';
 
 // Local i18n mock that interpolates {name} values (the global setup mock returns keys).
 // A small dictionary stands in for en.json's format strings so interpolated keys
@@ -120,11 +121,11 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(
-			screen.getByText(`Arrived at ${msToLocalArrivalDepartureTimeString(scheduledTime)}`)
+			screen.getByText(`Arrived at ${isolate(msToLocalArrivalDepartureTimeString(scheduledTime))}`)
 		).toBeInTheDocument();
 		expect(screen.queryByText('-4m')).not.toBeInTheDocument();
 		expect(screen.queryByText('Scheduled')).not.toBeInTheDocument();
-		expect(screen.queryByText('11:56 AM ·')).not.toBeInTheDocument();
+		expect(screen.queryByText('11:56 AM')).not.toBeInTheDocument();
 		expect(container.querySelector('svg.lucide-clock')).not.toBeInTheDocument();
 		expect(container.querySelector('svg.lucide-rss')).not.toBeInTheDocument();
 	});
@@ -144,7 +145,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(
-			screen.getByText(`Departed at ${msToLocalArrivalDepartureTimeString(scheduledTime)}`)
+			screen.getByText(`Departed at ${isolate(msToLocalArrivalDepartureTimeString(scheduledTime))}`)
 		).toBeInTheDocument();
 		expect(screen.queryByText('-5m')).not.toBeInTheDocument();
 		expect(screen.queryByText(/Scheduled departure/)).not.toBeInTheDocument();
@@ -187,7 +188,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(
-			screen.getByText(`${msToLocalArrivalDepartureTimeString(scheduledTime)} ·`)
+			screen.getByText(msToLocalArrivalDepartureTimeString(scheduledTime))
 		).toBeInTheDocument();
 		expect(screen.getByText(/Every 10 min until/)).toBeInTheDocument();
 	});
@@ -255,7 +256,9 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(screen.getByText('Canceled')).toBeInTheDocument();
-		expect(screen.getByText(msToLocalArrivalDepartureTimeString(scheduledTime)).tagName).toBe('S');
+		expect(
+			screen.getByText(msToLocalArrivalDepartureTimeString(scheduledTime)).closest('s')
+		).not.toBeNull();
 	});
 
 	test('a canceled trip shows "Canceled" where the countdown would be', () => {
@@ -288,7 +291,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(container.querySelector('svg.lucide-rss')).not.toBeInTheDocument();
-		expect(container.querySelector('.text-green-600')).not.toBeInTheDocument();
+		expect(container.querySelector('.text-green-700')).not.toBeInTheDocument();
 	});
 
 	test.each([
@@ -312,9 +315,7 @@ describe('ArrivalDeparture', () => {
 			});
 
 			expect(
-				screen.getByText(
-					`${msToLocalArrivalDepartureTimeString(Date.now() + expectedMinutes * MIN)} ·`
-				)
+				screen.getByText(msToLocalArrivalDepartureTimeString(Date.now() + expectedMinutes * MIN))
 			).toBeInTheDocument();
 		}
 	);
@@ -334,7 +335,7 @@ describe('ArrivalDeparture', () => {
 		});
 
 		expect(
-			screen.getByText(`${msToLocalArrivalDepartureTimeString(firstArrivalTime)} ·`)
+			screen.getByText(msToLocalArrivalDepartureTimeString(firstArrivalTime))
 		).toBeInTheDocument();
 		expect(screen.getByText('14m')).toBeInTheDocument();
 
@@ -347,10 +348,10 @@ describe('ArrivalDeparture', () => {
 		});
 
 		expect(
-			screen.queryByText(`${msToLocalArrivalDepartureTimeString(firstArrivalTime)} ·`)
+			screen.queryByText(msToLocalArrivalDepartureTimeString(firstArrivalTime))
 		).not.toBeInTheDocument();
 		expect(
-			screen.getByText(`${msToLocalArrivalDepartureTimeString(refreshedArrivalTime)} ·`)
+			screen.getByText(msToLocalArrivalDepartureTimeString(refreshedArrivalTime))
 		).toBeInTheDocument();
 		expect(screen.queryByText('14m')).not.toBeInTheDocument();
 		expect(screen.getByText('34m')).toBeInTheDocument();
@@ -371,7 +372,7 @@ describe('ArrivalDeparture', () => {
 		});
 
 		expect(
-			screen.getByText(`${msToLocalArrivalDepartureTimeString(firstPrediction)} ·`)
+			screen.getByText(msToLocalArrivalDepartureTimeString(firstPrediction))
 		).toBeInTheDocument();
 		expect(screen.getByText('3m late')).toBeInTheDocument();
 
@@ -384,17 +385,19 @@ describe('ArrivalDeparture', () => {
 		});
 
 		expect(
-			screen.queryByText(`${msToLocalArrivalDepartureTimeString(firstPrediction)} ·`)
+			screen.queryByText(msToLocalArrivalDepartureTimeString(firstPrediction))
 		).not.toBeInTheDocument();
 		expect(
-			screen.getByText(`${msToLocalArrivalDepartureTimeString(refreshedPrediction)} ·`)
+			screen.getByText(msToLocalArrivalDepartureTimeString(refreshedPrediction))
 		).toBeInTheDocument();
 		expect(screen.getByText('5m late')).toBeInTheDocument();
 	});
 
 	test.each([
-		['late', 60000, '1m late'],
-		['early', -60000, '1m early'],
+		['late', 2 * MIN, '2m late'],
+		['early', -2 * MIN, '2m early'],
+		['one minute late as on time', MIN, 'On time'],
+		['one minute early as on time', -MIN, 'On time'],
 		['on time', 0, 'On time']
 	])('calculates %s from the exact timestamp difference', (_label, difference, expectedLabel) => {
 		const scheduledTime = Date.now() + 10 * MIN + 5000;
@@ -423,7 +426,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 
-		expect(screen.getByText('On time')).toHaveClass('text-green-600');
+		expect(screen.getByText('On time')).toHaveClass('text-green-700');
 		expect(screen.queryByText('0m late')).not.toBeInTheDocument();
 	});
 
@@ -439,11 +442,11 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 
-		expect(screen.getByText('On time')).toHaveClass('text-green-600');
+		expect(screen.getByText('On time')).toHaveClass('text-green-700');
 		expect(screen.queryByText('0m early')).not.toBeInTheDocument();
 	});
 
-	test('rounds a 30-second deviation to one minute when both times show the same minute', () => {
+	test('never calls a bus late when both times show the same minute', () => {
 		const scheduledTime = Date.now() + 10 * MIN + 5000;
 		const predictedTime = scheduledTime + 30000;
 		expect(msToLocalArrivalDepartureTimeString(predictedTime)).toBe(
@@ -460,7 +463,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 
-		expect(screen.getByText('1m late')).toBeInTheDocument();
+		expect(screen.getByText('On time')).toBeInTheDocument();
 	});
 
 	test.each([
@@ -485,17 +488,15 @@ describe('ArrivalDeparture', () => {
 				}
 			});
 
-			expect(screen.getByText(expectedLabel)).toHaveClass('text-green-600');
+			expect(screen.getByText(expectedLabel)).toHaveClass('text-green-700');
 		}
 	);
 
 	test.each([
-		['arrival late', 1, 60000, 'Arrived 1m late', 'text-violet-600'],
-		['arrival early', 1, -60000, 'Arrived 1m early', 'text-green-600'],
-		['arrival early', 1, -120000, 'Arrived 2m early', 'text-red-600'],
-		['departure late', 0, 60000, 'Departed 1m late', 'text-violet-600'],
-		['departure early', 0, -60000, 'Departed 1m early', 'text-green-600'],
-		['departure early', 0, -120000, 'Departed 2m early', 'text-red-600']
+		['arrival late', 1, 2 * MIN, 'Arrived 2m late', 'text-amber-700'],
+		['arrival early', 1, -2 * MIN, 'Arrived 2m early', 'text-fuchsia-700'],
+		['departure late', 0, 2 * MIN, 'Departed 2m late', 'text-amber-700'],
+		['departure early', 0, -2 * MIN, 'Departed 2m early', 'text-fuchsia-700']
 	])(
 		'preserves direction and color for a non-zero %s',
 		(_label, stopSequence, difference, expectedLabel, expectedColor) => {
@@ -516,6 +517,69 @@ describe('ArrivalDeparture', () => {
 			expect(screen.getByText(expectedLabel)).toHaveClass(expectedColor);
 		}
 	);
+
+	test('shows the scheduled time struck through beside a live time that differs', () => {
+		const scheduled = Date.now() + 10 * MIN;
+		const live = Date.now() + 7 * MIN;
+		render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({
+					scheduledArrivalTime: scheduled,
+					predictedArrivalTime: live
+				})
+			}
+		});
+
+		const struck = screen.getByText(msToLocalArrivalDepartureTimeString(scheduled));
+		expect(struck.closest('s')).not.toBeNull();
+		// A strikethrough isn't announced, so the time is also labeled in text.
+		expect(screen.getByText('Scheduled')).toHaveClass('sr-only');
+		expect(screen.getByText(msToLocalArrivalDepartureTimeString(live)).closest('s')).toBeNull();
+	});
+
+	test('shows only the live time when the bus is on time', () => {
+		const { container } = render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({
+					scheduledArrivalTime: Date.now() + 10 * MIN,
+					predictedArrivalTime: Date.now() + 9 * MIN
+				})
+			}
+		});
+		expect(container.querySelector('s')).toBeNull();
+		expect(
+			screen.getByText(msToLocalArrivalDepartureTimeString(Date.now() + 9 * MIN))
+		).toBeInTheDocument();
+	});
+
+	test.each([
+		['early', -5],
+		['late', 5]
+	])('keeps the countdown neutral when a bus is %s', (_label, minutes) => {
+		render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({
+					predictedArrivalTime: Date.now() + (10 + minutes) * MIN
+				})
+			}
+		});
+		expect(screen.getByText(`${10 + minutes}m`)).toHaveClass('text-gray-900');
+	});
+
+	test('isolates each part of the status line for right-to-left languages', () => {
+		render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({ predictedArrivalTime: Date.now() + 15 * MIN })
+			}
+		});
+		for (const text of [
+			msToLocalArrivalDepartureTimeString(Date.now() + 10 * MIN),
+			msToLocalArrivalDepartureTimeString(Date.now() + 15 * MIN),
+			'5m late'
+		]) {
+			expect(screen.getByText(text).tagName).toBe('BDI');
+		}
+	});
 
 	// Regression guard for the overflow bug: a long headsign must wrap to a
 	// second line (and clamp/shrink after) rather than push the ETA off the
@@ -630,7 +694,7 @@ describe('ArrivalDeparture', () => {
 					})
 				}
 			});
-			expect(screen.getByText(/Departed at 09:15 AM/)).toBeInTheDocument();
+			expect(screen.getByText(`Departed at ${isolate('09:15 AM')}`)).toBeInTheDocument();
 		});
 
 		test('formats the frequency end time in PUBLIC_OBA_TIMEZONE', () => {
@@ -648,7 +712,7 @@ describe('ArrivalDeparture', () => {
 					})
 				}
 			});
-			expect(screen.getByText(/Every 10 min until 12:00 PM/)).toBeInTheDocument();
+			expect(screen.getByText(`Every 10 min until ${isolate('12:00 PM')}`)).toBeInTheDocument();
 		});
 
 		test('formats the frequency start time in PUBLIC_OBA_TIMEZONE', () => {
@@ -666,7 +730,7 @@ describe('ArrivalDeparture', () => {
 					})
 				}
 			});
-			expect(screen.getByText(/Every 10 min from 08:30 AM/)).toBeInTheDocument();
+			expect(screen.getByText(`Every 10 min from ${isolate('08:30 AM')}`)).toBeInTheDocument();
 		});
 	});
 });

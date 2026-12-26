@@ -26,6 +26,8 @@
 	import { Button } from '$components/ui/button';
 	import { CircleAlert, RefreshCw } from '@lucide/svelte';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { getArrivalTimes } from '$lib/arrivalTimes';
+	import { isolate } from '$lib/bidi';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
 	/**
@@ -110,6 +112,11 @@
 	let isFlexOnlyStop = $derived(onDemandServices.length > 0 && !stop?.routeIds?.length);
 	let minutesAfter = $state(DEFAULT_MINUTES_AFTER);
 	let loadingMore = $state(false);
+	// Whether the last "load more" failed. Reported beside the button, because the
+	// alert above the list is scrolled out of view from there.
+	let loadMoreFailed = $state(false);
+	/** @type {HTMLElement | null} */
+	let loadMoreArea = $state(null);
 	let noMoreArrivals = $state(false);
 	// Skip fade-in on the first render so arrivals appear instantly; subsequent
 	// polls animate new/departed items via the keyed {#each} block.
@@ -211,11 +218,14 @@
 	 * widens `minutesAfter` and re-fetches (up to the configured maximum window) before
 	 * concluding that no arrivals are available.
 	 * @param {string} stopID
-	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean }} [options]
+	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean, isLoadMore?: boolean }} [options]
 	 * @returns {Promise<number|null>} the number of arrivals fetched, or `null`
 	 *     when the request was aborted or failed (count is then unknown).
 	 */
-	async function loadData(stopID, { allowAutoExtend = false, preserveWindow = false } = {}) {
+	async function loadData(
+		stopID,
+		{ allowAutoExtend = false, preserveWindow = false, isLoadMore = false } = {}
+	) {
 		// Do not let routine background polling abort an in-flight auto-extension loop
 		if (autoExtending && !allowAutoExtend) {
 			return null;
@@ -274,6 +284,7 @@
 						minutesAfter = currentMinutes;
 					}
 					loadFailed = false;
+					loadMoreFailed = false;
 					if (count === 0 && currentMinutes >= getMaxAutoExtendMinutes()) {
 						noMoreArrivals = true;
 						noMoreArrivalsBoundary = 0;
@@ -303,7 +314,8 @@
 			// @ts-expect-error Errors must be typechecked at runtime w/ `instanceof`
 			if (err.name !== 'AbortError') {
 				console.error('Error fetching arrivals:', err);
-				loadFailed = true;
+				if (isLoadMore) loadMoreFailed = true;
+				else loadFailed = true;
 			}
 			return null;
 		} finally {
@@ -320,11 +332,11 @@
 
 	/**
 	 * @param {string} stopID
-	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean }} [options]
+	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean, isLoadMore?: boolean }} [options]
 	 */
 	function resetDataFetchInterval(
 		stopID,
-		{ allowAutoExtend = false, preserveWindow = false } = {}
+		{ allowAutoExtend = false, preserveWindow = false, isLoadMore = false } = {}
 	) {
 		if (interval) {
 			clearInterval(interval);
@@ -332,7 +344,7 @@
 		}
 
 		const currentGen = ++fetchGeneration;
-		const promise = loadData(stopID, { allowAutoExtend, preserveWindow });
+		const promise = loadData(stopID, { allowAutoExtend, preserveWindow, isLoadMore });
 
 		// Once the fetch settles, schedule the 30s timer so subsequent polls
 		// are timed from the completion of the request
@@ -364,16 +376,24 @@
 
 		loadingMore = true;
 		noMoreArrivals = false;
-		minutesAfter += MINUTES_AFTER_INCREMENT;
+		// A retry asks again for the window that failed instead of widening past it.
+		if (!loadMoreFailed) minutesAfter += MINUTES_AFTER_INCREMENT;
+		loadMoreFailed = false;
 
 		// Reset the poll timer so a background refresh doesn't abort this request
 		// mid-flight (which would make us wrongly report "no more arrivals").
 		const count = await resetDataFetchInterval(stop.id, {
 			allowAutoExtend: false,
-			preserveWindow: true
+			preserveWindow: true,
+			isLoadMore: true
 		});
 
 		loadingMore = false;
+		if (loadMoreFailed) {
+			// The error makes this area taller, which can push the retry out of view.
+			await tick();
+			loadMoreArea?.scrollIntoView?.({ block: 'nearest' });
+		}
 		// Only conclude "no more arrivals" from a request that actually completed.
 		if (count !== null) {
 			const newFurthest = furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures);
@@ -400,6 +420,7 @@
 			noMoreArrivalsBoundary = 0;
 			isFirstLoad = true;
 			loadFailed = false;
+			loadMoreFailed = false;
 			if (arrivalsAndDepartures && arrivalsAndDepartures.stopId !== stopID) {
 				arrivalsAndDepartures = null;
 				arrivalsAndDeparturesResponse = null;
@@ -584,7 +605,7 @@
 							{#if lastUpdated}
 								{$t('arrivals.last_updated', {
 									values: {
-										time: msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone)
+										time: isolate(msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone))
 									}
 								})}
 							{/if}
@@ -674,8 +695,16 @@
 				/>
 
 				{#snippet loadMoreButton(emptyResults = false)}
-					<div class="flex flex-col items-center gap-2">
-						{#if emptyResults}
+					<div bind:this={loadMoreArea} class="flex scroll-mb-4 flex-col items-center gap-2">
+						{#if loadMoreFailed}
+							<p
+								role="alert"
+								class="flex items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-white"
+							>
+								<CircleAlert class="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+								{$t('arrivals.load_failed')}
+							</p>
+						{:else if emptyResults}
 							{#if !autoExtending}
 								<p class="text-sm text-gray-600 dark:text-gray-400">
 									{isFlexOnlyStop
@@ -702,7 +731,13 @@
 							disabled={loadingMore || autoExtending}
 							class="inline-flex items-center gap-2 rounded-lg border border-brand-accent bg-brand-accent px-4 py-2 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand disabled:cursor-not-allowed disabled:opacity-60"
 						>
-							{loadingMore || autoExtending ? $t('loading') : $t('load_more_arrivals')}
+							{#if loadingMore || autoExtending}
+								{$t('loading')}
+							{:else if loadMoreFailed}
+								{$t('search.retry')}
+							{:else}
+								{$t('load_more_arrivals')}
+							{/if}
 						</button>
 					</div>
 				{/snippet}
@@ -743,6 +778,10 @@
 											serviceDate={arrival.serviceDate}
 											vehicleId={arrival.vehicleId}
 											stopSequence={arrival.stopSequence}
+											riderTimes={arrival.tripStatus?.status === 'CANCELED'
+												? null
+												: getArrivalTimes(arrival)}
+											stale={loadFailed}
 										/>
 									</AccordionItem>
 								</div>

@@ -363,8 +363,36 @@ describe('StopPane', () => {
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent("Couldn't update arrivals.");
 		expect(alert).toHaveTextContent('arrivals.may_be_outdated');
-		expect(alert).toHaveTextContent(/Last updated \d/);
+		expect(alert).toHaveTextContent(/Last updated \u2068\d/);
 		expect(screen.getByText('Load more arrivals')).toBeInTheDocument();
+	});
+
+	test('a failed load-more is reported beside the button, and a retry asks for the same window', async () => {
+		const ok = {
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		};
+		global.fetch.mockResolvedValue(ok);
+		render(StopPane, { props: defaultProps });
+		const button = await screen.findByRole('button', { name: 'Load more arrivals' });
+
+		global.fetch.mockRejectedValue(new Error('Offline'));
+		await userEvent.click(button);
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent("Couldn't load arrivals.");
+		// Beside the button, not in the alert above the list.
+		expect(alert.parentElement).toContainElement(button);
+		expect(button).toHaveAccessibleName('Try again');
+
+		global.fetch.mockClear();
+		global.fetch.mockResolvedValue(ok);
+		await userEvent.click(button);
+
+		await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+		expect(global.fetch.mock.calls[0][0]).toContain('minutesAfter=65');
+		expect(button).toHaveAccessibleName('Load more arrivals');
 	});
 
 	test('displays empty arrivals message when no arrivals after auto-extending', async () => {

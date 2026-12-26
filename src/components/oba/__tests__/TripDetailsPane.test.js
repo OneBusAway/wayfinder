@@ -2,7 +2,11 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { env } from '$env/dynamic/public';
-import { formatSecondsFromMidnight } from '$lib/dateTimeFormat';
+import {
+	formatSecondsFromMidnight,
+	msToLocalArrivalDepartureTimeString
+} from '$lib/dateTimeFormat';
+import { isolate } from '$lib/bidi';
 import { tick } from 'svelte';
 
 // Local i18n mock that interpolates {vehicleId}.
@@ -118,7 +122,9 @@ describe('TripDetailsPane', () => {
 		render(TripDetailsPane, { props: { stop, tripId: '1_trip', serviceDate: 123 } });
 
 		await waitFor(() => {
-			expect(screen.getByText('trip_details.live_vehicle 1_8129001')).toBeInTheDocument();
+			expect(
+				screen.getByText(`trip_details.live_vehicle ${isolate('1_8129001')}`)
+			).toBeInTheDocument();
 		});
 	});
 
@@ -198,6 +204,59 @@ describe('TripDetailsPane', () => {
 			expect(screen.getByText(stop.name)).toBeInTheDocument();
 		});
 		expect(screen.queryByText(/trip_details\.collapsed_stops/)).not.toBeInTheDocument();
+	});
+
+	describe("the rider's stop", () => {
+		const MIN = 60000;
+		const scheduled = new Date('2026-07-22T19:50:00Z').valueOf();
+		const live = scheduled - 3 * MIN;
+		const time = (ms) => msToLocalArrivalDepartureTimeString(ms, env.PUBLIC_OBA_TIMEZONE);
+		const riderTimes = {
+			isArrival: true,
+			scheduled,
+			displayTime: live,
+			isPredicted: true,
+			delay: -3,
+			differsFromSchedule: true
+		};
+
+		beforeEach(() => {
+			vi.stubGlobal(
+				'fetch',
+				vi.fn().mockResolvedValue({
+					ok: true,
+					json: async () => mockTripResponse({ vehicleId: '1_8129001' })
+				})
+			);
+		});
+
+		test('shows the same live time as the arrival row, with the schedule struck through', async () => {
+			const { container } = render(TripDetailsPane, {
+				props: { stop, tripId: '1_trip', serviceDate: 123, riderTimes }
+			});
+
+			expect((await screen.findByText(time(live))).closest('s')).toBeNull();
+			expect(screen.getByText(time(scheduled)).closest('s')).not.toBeNull();
+			expect(container.querySelector('svg.lucide-rss')).toBeInTheDocument();
+		});
+
+		test('drops the live icon when the arrivals are out of date', async () => {
+			const { container } = render(TripDetailsPane, {
+				props: { stop, tripId: '1_trip', serviceDate: 123, riderTimes, stale: true }
+			});
+
+			await screen.findByText(time(live));
+			expect(container.querySelector('svg.lucide-rss')).not.toBeInTheDocument();
+		});
+
+		test('labels the times as scheduled when there is no live time', async () => {
+			const { container } = render(TripDetailsPane, {
+				props: { stop, tripId: '1_trip', serviceDate: 123, riderTimes: null }
+			});
+
+			expect(await screen.findByText('status.scheduled')).toBeInTheDocument();
+			expect(container.querySelector('s')).toBeNull();
+		});
 	});
 
 	describe('scheduled stop time zone', () => {
@@ -538,7 +597,9 @@ describe('TripDetailsPane', () => {
 			expect(screen.getByText('trip_details.previous_trip')).toBeInTheDocument();
 			expect(screen.getByText('Start Stop')).toBeInTheDocument();
 		});
-		expect(screen.queryByText('trip_details.live_vehicle 1_8129001')).not.toBeInTheDocument();
+		expect(
+			screen.queryByText(`trip_details.live_vehicle ${isolate('1_8129001')}`)
+		).not.toBeInTheDocument();
 	});
 
 	test.each([
@@ -590,7 +651,9 @@ describe('TripDetailsPane', () => {
 		});
 
 		await waitFor(() =>
-			expect(screen.getByText('trip_details.live_vehicle 1_expected_vehicle')).toBeInTheDocument()
+			expect(
+				screen.getByText(`trip_details.live_vehicle ${isolate('1_expected_vehicle')}`)
+			).toBeInTheDocument()
 		);
 	});
 
@@ -620,7 +683,7 @@ describe('TripDetailsPane', () => {
 		await waitFor(() => expect(screen.getByText(stop.name)).toBeInTheDocument());
 		expect(screen.queryByText('trip_details.previous_trip')).not.toBeInTheDocument();
 		expect(
-			screen.queryByText('trip_details.live_vehicle 1_response_vehicle')
+			screen.queryByText(`trip_details.live_vehicle ${isolate('1_response_vehicle')}`)
 		).not.toBeInTheDocument();
 		expect(warn).toHaveBeenCalledWith(
 			'Trip details vehicle did not match the selected arrival',

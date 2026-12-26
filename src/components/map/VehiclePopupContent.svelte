@@ -4,6 +4,7 @@
 	import RoutePill from '$components/map/RoutePill.svelte';
 	import { formatLastUpdated } from '$lib/dateTimeFormat';
 	import { isStaleVehicle } from '$lib/vehicleFreshness';
+	import { delayInMinutes, delayTextClass } from '$lib/arrivalTimes';
 	import '$lib/i18n';
 	import { t } from 'svelte-i18n';
 
@@ -50,11 +51,11 @@
 
 	const deviation = $derived.by(() => {
 		if (isStale || !Number.isFinite(scheduleDeviation)) return null;
-		const minutes = Math.round(scheduleDeviation / 60);
-		if (minutes === 0) return { text: $t('vehicle.on_time'), late: false };
-		if (minutes > 0)
-			return { text: $t('vehicle.min_late', { values: { n: minutes } }), late: true };
-		return { text: $t('vehicle.min_early', { values: { n: -minutes } }), late: false };
+		const minutes = delayInMinutes(scheduleDeviation * 1000);
+		const color = delayTextClass(minutes);
+		if (minutes === 0) return { text: $t('vehicle.on_time'), color };
+		if (minutes > 0) return { text: $t('vehicle.min_late', { values: { n: minutes } }), color };
+		return { text: $t('vehicle.min_early', { values: { n: -minutes } }), color };
 	});
 
 	const etaText = $derived.by(() => {
@@ -139,11 +140,7 @@
 							<div class="font-bold tabular-nums">{etaText}</div>
 						{/if}
 						{#if deviation}
-							<div
-								class="text-[11px] font-medium {deviation.late
-									? 'text-amber-700 dark:text-amber-300'
-									: 'text-green-700 dark:text-green-400'}"
-							>
+							<div class="text-[11px] font-medium {deviation.color}">
 								{deviation.text}
 							</div>
 						{/if}
