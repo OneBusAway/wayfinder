@@ -205,11 +205,33 @@
 	}
 
 	/**
+	 * Leave the Plan a Trip tab before opening a favorited stop or route.
+	 * Dispatching `'openStopsTab'` lets SearchPane tear down its trip pins,
+	 * itineraries, and shareable trip URL params while emitting `'tabSwitched'`
+	 * for MapExperience and MapView; if Plan mode is still active afterward,
+	 * clear it locally so MapView and mobile search chrome stay in sync.
+	 */
+	function exitPlanTab() {
+		if (browser) {
+			window.dispatchEvent(new CustomEvent('openStopsTab'));
+		}
+		if (planTabActive) {
+			if (browser) {
+				window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
+				window.dispatchEvent(new CustomEvent('tabSwitched'));
+			}
+			planTabActive = false;
+			clearTripItineraries();
+		}
+	}
+
+	/**
 	 * Open a favorited stop from the map floating control.
 	 * @param {Object} favorite
 	 */
 	async function handleFavoriteStopClick(favorite) {
 		if (!mapProvider) return;
+		exitPlanTab();
 		// Seed the marker so the selection effect has something to highlight, then
 		// hand off. Framing is the effect's job — flying here too would fight it.
 		mapProvider.addMarker({
@@ -248,6 +270,7 @@
 		// The listener drives the map straight away (clearAllPolylines et al), so
 		// don't fire before MapContainer has handed us a provider.
 		if (!mapProvider) return;
+		exitPlanTab();
 		window.dispatchEvent(
 			new CustomEvent('routeSelectedFromModal', {
 				detail: {
