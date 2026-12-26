@@ -39,7 +39,13 @@ vi.mock('$components/search/SearchPane.svelte', () => ({
 	}
 }));
 
-vi.mock('$components/search/CollapsedSearchField.svelte', () => ({ default: () => ({}) }));
+let capturedCollapsedSearchProps = null;
+vi.mock('$components/search/CollapsedSearchField.svelte', () => ({
+	default: function CollapsedSearchField(anchor, props) {
+		capturedCollapsedSearchProps = props;
+		return {};
+	}
+}));
 let capturedRouteModalProps = null;
 vi.mock('$components/routes/RouteModal.svelte', () => ({
 	default: function RouteModal(anchor, props) {
@@ -219,6 +225,7 @@ beforeEach(() => {
 	capturedTripPlanModalProps = null;
 	capturedRouteModalProps = null;
 	capturedAlertsModalProps = null;
+	capturedCollapsedSearchProps = null;
 });
 
 test('reports distance using current userLocation when stop is opened after mount', async () => {
@@ -1029,4 +1036,140 @@ test('a slow stop load does not replace a stop the rider has since switched to',
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
 
 	expect(replaceState).not.toHaveBeenCalledWith('/map/stops/1_75403', expect.anything());
+});
+
+async function openMobilePlanWithItinerary() {
+	const restoreViewport = useNarrowViewport();
+	setPage(emptyMapPage());
+	render(MapExperience);
+	const provider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	capturedMapContainerProps.mapProvider = provider;
+	await tick();
+
+	window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+	await tick();
+
+	capturedSearchPaneProps.handleTripPlan({
+		data: { plan: { itineraries: [{ duration: 600 }] }, error: null }
+	});
+	await tick();
+	expect(capturedSearchPaneProps.embedTripPlan).toBe(false);
+	expect(capturedTripPlanModalProps.itineraries).toHaveLength(1);
+
+	return { provider, restoreViewport };
+}
+
+test('selecting a favorite stop from the Plan tab exits trip-plan mode on mobile and desktop', async () => {
+	const { provider, restoreViewport } = await openMobilePlanWithItinerary();
+	let dispatch;
+	try {
+		const favoriteStop = { type: 'stop', ...STOP, routeIds: ['1_100479'] };
+		preloadData.mockResolvedValueOnce({
+			type: 'loaded',
+			status: 200,
+			data: { stopData: favoriteStop }
+		});
+		followPushState();
+		dispatch = vi.spyOn(window, 'dispatchEvent');
+
+		await capturedFavoritesProps.onStopClick(favoriteStop);
+		await tick();
+
+		const dispatchedTypes = dispatch.mock.calls.map(([event]) => event.type);
+		expect(dispatchedTypes).toContain('openStopsTab');
+		expect(dispatchedTypes).toContain('tabSwitched');
+		expect(dispatchedTypes).toContain('tripPlanModalClosed');
+		expect(capturedSearchPaneProps.embedTripPlan).toBe(true);
+		expect(provider.clearAllPolylines).toHaveBeenCalled();
+
+		// Expanding the collapsed search pill over the stop sheet must actually reveal SearchPane.
+		capturedCollapsedSearchProps.onclick();
+		await tick();
+		expect(capturedSearchPaneProps.collapsed).toBe(false);
+
+		// Closing the stop sheet must return to the map, not re-open TripPlanModal.
+		capturedTripPlanModalProps = null;
+		capturedSheetProps.closePane();
+		setPage(emptyMapPage());
+		await tick();
+		expect(capturedTripPlanModalProps).toBeNull();
+	} finally {
+		dispatch?.mockRestore();
+		restoreViewport();
+	}
+});
+
+test('selecting a favorite route from the Plan tab exits trip-plan mode before opening the route', async () => {
+	const { provider, restoreViewport } = await openMobilePlanWithItinerary();
+	let dispatch;
+	try {
+		dispatch = vi.spyOn(window, 'dispatchEvent');
+		capturedFavoritesProps.onRouteClick({
+			type: 'route',
+			id: 'route_40',
+			shortName: '40',
+			description: 'Northgate',
+			routeType: 3
+		});
+		await tick();
+
+		const dispatchedTypes = dispatch.mock.calls.map(([event]) => event.type);
+		expect(dispatchedTypes).toContain('openStopsTab');
+		expect(dispatchedTypes).toContain('tabSwitched');
+		expect(dispatchedTypes).toContain('tripPlanModalClosed');
+		expect(dispatchedTypes.indexOf('openStopsTab')).toBeLessThan(
+			dispatchedTypes.indexOf('routeSelectedFromModal')
+		);
+		expect(capturedSearchPaneProps.embedTripPlan).toBe(true);
+		expect(provider.clearAllPolylines).toHaveBeenCalled();
+
+		capturedSearchPaneProps.handleRouteSelected({
+			route: { id: 'route_40', shortName: '40' },
+			polylines: [],
+			stops: [],
+			currentIntervalId: null
+		});
+		await tick();
+
+		// Closing RouteModal must not fall back into the mobile TripPlanModal.
+		capturedTripPlanModalProps = null;
+		capturedRouteModalProps.closePane();
+		await tick();
+		expect(capturedTripPlanModalProps).toBeNull();
+	} finally {
+		dispatch?.mockRestore();
+		restoreViewport();
+	}
+});
+
+test('selecting a favorite from the Stops tab does not emit tabSwitched or clear overlays', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		addMarker: vi.fn()
+	};
+	await tick();
+
+	const dispatch = vi.spyOn(window, 'dispatchEvent');
+	try {
+		capturedFavoritesProps.onRouteClick({
+			type: 'route',
+			id: 'route_40',
+			shortName: '40',
+			description: 'Northgate',
+			routeType: 3
+		});
+
+		const dispatchedTypes = dispatch.mock.calls.map(([event]) => event.type);
+		expect(dispatchedTypes).toContain('openStopsTab');
+		expect(dispatchedTypes).not.toContain('tabSwitched');
+		expect(dispatchedTypes).not.toContain('tripPlanModalClosed');
+		expect(capturedMapContainerProps.mapProvider.clearAllPolylines).not.toHaveBeenCalled();
+	} finally {
+		dispatch.mockRestore();
+	}
 });
