@@ -13,11 +13,13 @@
 		ref = $bindable(null),
 		class: className,
 		portalProps,
+		overlayProps,
 		children,
 		showCloseButton = true,
 		...restProps
 	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
+		overlayProps?: WithoutChildrenOrChild<DialogPrimitive.OverlayProps>;
 		children: Snippet;
 		showCloseButton?: boolean;
 	} = $props();
@@ -30,7 +32,7 @@
 </script>
 
 <DialogPortal {...portalProps}>
-	<Dialog.Overlay />
+	<Dialog.Overlay {...overlayProps} />
 	<DialogPrimitive.Content
 		bind:ref
 		data-slot="dialog-content"

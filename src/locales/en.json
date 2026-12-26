@@ -118,6 +118,8 @@
 		"add": "Add to favorites",
 		"remove": "Remove from favorites",
 		"clear_all": "Clear All",
+		"clear_all_title": "Clear favorites",
+		"clear_all_confirmation": "Are you sure you want to clear all favorites?",
 		"open_panel": "Open favorites",
 		"close_panel": "Close favorites",
 		"empty": "No favorites yet. Tap the star on a stop or route to save it here.",
