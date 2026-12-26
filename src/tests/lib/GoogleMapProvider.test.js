@@ -831,6 +831,15 @@ describe('createPolyline casing', () => {
 		expect(order.at(-1)).toBeLessThan(300);
 	});
 
+	test('keeps any number of lines under the opened route', () => {
+		setupGoogleMapsForPolylines();
+		const provider = new GoogleMapProvider('test-key', vi.fn());
+		const lines = Array.from({ length: 150 }, () => ({ setOptions: vi.fn() }));
+		provider.stackPolylines(lines);
+		const order = lines.map((line) => line.setOptions.mock.lastCall[0].zIndex);
+		expect(Math.max(...order)).toBeLessThan(300);
+	});
+
 	test('removes the casing with its polyline', async () => {
 		setupGoogleMapsForPolylines();
 		const provider = makeProvider();

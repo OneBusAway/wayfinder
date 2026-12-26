@@ -25,11 +25,14 @@ function layOut(...paths: LatLng[][]): Lane[] {
 	return paths.map((_, i) => lanes.get(`r${i}`)![0]);
 }
 
-/** How far north a line runs of the street through ORIGIN, in lanes, at a place along it. */
-function lanesNorth(lane: Lane, east: number): number {
+/**
+ * How far north a line runs of the street through ORIGIN, in pixels, at a place along
+ * it. With the default spacing of a pixel, that is also in lanes.
+ */
+function lanesNorth(lane: Lane, east: number, spacing = 1): number {
 	const zoom = 16;
 	const target = at(east, 0).lng;
-	const drawn = lanePath(lane, 1, zoom);
+	const drawn = lanePath(lane, spacing, zoom);
 	const nearest = drawn.reduce((a, b) =>
 		Math.abs(a.lng - target) < Math.abs(b.lng - target) ? a : b
 	);
@@ -69,6 +72,96 @@ describe('layOutLanes', () => {
 		const beside = (meters: number) => [at(0, meters), at(1000, meters)];
 		expect(layOut(eastward, beside(12))[0].points).not.toBeNull();
 		expect(layOut(eastward, beside(40))[0].points).toBeNull();
+	});
+
+	it('keeps lanes apart however far apart, and whichever way round, the routes were traced', () => {
+		const beside = (meters: number) => [at(0, meters), at(1000, meters)];
+		for (const meters of [-18, -12, -5, 5, 12, 18]) {
+			for (const other of [beside(meters), beside(meters).reverse()]) {
+				const north = layOut(eastward, other).map((lane) => lanesNorth(lane, 500, 8));
+				expect(north[0] - north[1]).toBeCloseTo(8, 1);
+			}
+		}
+	});
+
+	it('gives a route one lane when its two ways are traced down either side of the street', () => {
+		const lanes = layOutLanes([
+			{ id: 'both ways', paths: [eastward, [at(1000, 15), at(0, 15)]] },
+			{ id: 'other', paths: [eastward] }
+		]);
+		const [out, back] = lanes.get('both ways')!.map((lane) => lanesNorth(lane, 500, 8));
+		expect(back).toBeCloseTo(out, 1);
+		expect(out - lanesNorth(lanes.get('other')![0], 500, 8)).toBeCloseTo(8, 1);
+	});
+
+	it('keeps the way back in its lane right up to where it starts', () => {
+		const lanes = layOutLanes([
+			{ id: 'other', paths: [eastward] },
+			{ id: 'both ways', paths: [eastward, [at(1000, 15), at(0, 15)]] }
+		]);
+		const other = lanesNorth(lanes.get('other')![0], 1000, 8);
+		for (const lane of lanes.get('both ways')!) {
+			expect(other - lanesNorth(lane, 1000, 8)).toBeCloseTo(8, 1);
+		}
+	});
+
+	it('keeps a line that doubles back in its lane all the way through the turn', () => {
+		const doublesBack = [at(0, 0), at(1000, 0), at(0, 0)];
+		const [turning, other] = layOut(doublesBack, [at(0, 12), at(1000, 12)]);
+		const edge = lanesNorth(other, 500, 8);
+		const metersPerPixel = (40_075_017 * Math.cos((ORIGIN.lat * Math.PI) / 180)) / (256 * 2 ** 16);
+		for (const { lat } of lanePath(turning, 8, 16)) {
+			const north = ((lat - ORIGIN.lat) * METERS_PER_DEGREE) / metersPerPixel;
+			expect(north - edge).toBeCloseTo(8, 1);
+		}
+	});
+
+	it('turns within its lane where it does not double back quite along itself', () => {
+		const doublesBack = [at(0, 0), at(1000, 0), at(0, 5)];
+		const [turning, other] = layOut(doublesBack, [at(0, 12), at(1000, 12)]);
+		expect(lanesNorth(turning, 1000, 8) - lanesNorth(other, 1000, 8)).toBeCloseTo(8, 0);
+		const end = Math.max(...lanePath(turning, 8, 16).map(({ lng }) => lng));
+		expect((end - ORIGIN.lng) / (at(1000, 0).lng - ORIGIN.lng)).toBeCloseTo(1, 3);
+	});
+
+	it('keeps its lane up to a turn back down the other side of the street', () => {
+		const turnsBack = [at(0, 0), at(1000, 0), at(1000, 15), at(0, 15)];
+		const [turning, other] = layOut(turnsBack, eastward);
+		const street = lanesNorth(other, 500, 8);
+		const drawn = lanePath(turning, 8, 16);
+		const metersPerPixel = (40_075_017 * Math.cos((ORIGIN.lat * Math.PI) / 180)) / (256 * 2 ** 16);
+		// All but the two corners of the turn itself.
+		const straights = drawn.filter(({ lng }) => lng < at(985, 0).lng);
+		expect(straights.length).toBeGreaterThan(90);
+		for (const { lat } of straights) {
+			const north = ((lat - ORIGIN.lat) * METERS_PER_DEGREE) / metersPerPixel;
+			expect(north - street).toBeCloseTo(8, 1);
+		}
+	});
+
+	it('keeps its lane through a small step back just before a corner', () => {
+		const stepsBack = [at(0, 0), at(485, 0), at(483, 0), at(500, 0), at(500, 500)];
+		const [stepping] = layOut(stepsBack, [at(0, 0), at(500, 0), at(500, 500)]);
+		expect(lanesNorth(stepping, 485, 8)).toBeCloseTo(4, 1);
+		expect(lanesNorth(stepping, 483, 8)).toBeCloseTo(4, 1);
+	});
+
+	it('stays on the street past a jog in it', () => {
+		const jog = [at(0, 0), at(500, 0), at(500, 15), at(1000, 15)];
+		for (const other of [jog, [...jog].reverse()]) {
+			for (const { points, toMiddle } of layOut(jog, other)) {
+				expect(points).not.toBeNull();
+				for (const distance of toMiddle) expect(distance).toBeCloseTo(0, 9);
+			}
+		}
+	});
+
+	it('leaves a line with an impossibly long segment as it is, and lays out the rest', () => {
+		const corrupt = [at(0, 0), at(1000, 0), { lat: 0, lng: 0 }];
+		const [broken, ...rest] = layOut(corrupt, eastward, eastward);
+		expect(lanePath(broken, 8, 16)).toBe(corrupt);
+		const north = rest.map((lane) => lanesNorth(lane, 500));
+		expect(north[0] - north[1]).toBeCloseTo(1, 1);
 	});
 
 	it('ignores a street that only crosses', () => {

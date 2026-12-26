@@ -903,9 +903,10 @@ export default class GoogleMapProvider {
 
 	/** Puts these lines, which share a layer, in order: the last one on top. */
 	stackPolylines(polylines) {
-		polylines.forEach((polyline, i) =>
-			polyline.setOptions({ zIndex: ROUTE_LAYER_Z_INDEX[ROUTE_PANE.LINE] + i })
-		);
+		const bottom = ROUTE_LAYER_Z_INDEX[ROUTE_PANE.LINE];
+		// However many there are, they stay under the opened route.
+		const top = ROUTE_LAYER_Z_INDEX[ROUTE_PANE.PROMOTED] - 1;
+		polylines.forEach((polyline, i) => polyline.setOptions({ zIndex: Math.min(bottom + i, top) }));
 	}
 
 	// Recolor in place so a theme switch preserves the camera, casing and reveal.
