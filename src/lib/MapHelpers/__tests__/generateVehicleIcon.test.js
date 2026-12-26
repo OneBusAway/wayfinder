@@ -146,4 +146,21 @@ describe('createVehicleIconSvg', () => {
 			expect(ring.nextElementSibling.tagName).toBe('svg');
 		}
 	);
+
+	it('drops the heading of a stale vehicle and fades it over a solid backing', () => {
+		const parse = (stale) =>
+			new DOMParser().parseFromString(
+				createVehicleIconSvg(90, '#003366', 3, false, false, stale),
+				'image/svg+xml'
+			);
+		const live = parse(false);
+		const stale = parse(true);
+
+		expect(live.querySelectorAll('polygon').length).toBeGreaterThan(0);
+		expect(stale.querySelectorAll('polygon')).toHaveLength(0);
+		expect(live.querySelector('g').hasAttribute('opacity')).toBe(false);
+		expect(Number(stale.querySelector('g').getAttribute('opacity'))).toBeLessThan(1);
+		// The backing sits outside the faded group, so no route line shows through.
+		expect(stale.querySelector('circle[r="16"]').closest('[opacity]')).toBeNull();
+	});
 });

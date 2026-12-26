@@ -160,7 +160,8 @@
 		"load_failed": "Imaatinnada lama soo rari karin.",
 		"update_failed": "Imaatinnada lama cusboonaysiin karin.",
 		"may_be_outdated": "Waqtiyadani waxaa laga yaabaa inaan la cusboonaysiin.",
-		"last_updated": "Markii ugu dambaysay ee la cusboonaysiiyey: {time}."
+		"last_updated": "Markii ugu dambaysay ee la cusboonaysiiyey: {time}.",
+		"map_route_limit": "Khariidaddu waxay muujinaysaa {shown} ka mid ah {total} waddo. Fur imaatin si aad u aragto waddadiisa."
 	},
 	"arrivals_and_departures": "Imaatinka iyo baxsashada",
 	"show_more": "Muuji wax dheeraad ah",

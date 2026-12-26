@@ -204,7 +204,8 @@
 		"load_failed": "आगमन लोड नहीं हो सके।",
 		"update_failed": "आगमन अपडेट नहीं हो सके।",
 		"may_be_outdated": "हो सकता है कि ये समय पुराने हों।",
-		"last_updated": "पिछला अपडेट: {time}।"
+		"last_updated": "पिछला अपडेट: {time}।",
+		"map_route_limit": "मानचित्र पर {total} में से {shown} मार्ग दिखाए गए हैं। किसी आगमन का मार्ग देखने के लिए उसे खोलें।"
 	},
 	"arrivals_and_departures": "आगमन और प्रस्थान",
 	"show_more": "और दिखाएं",

@@ -31,6 +31,12 @@
 	filter: saturate(0.55) brightness(1.05) opacity(0.72);
 }
 
+/* Dim toward dark on the dark basemap. Fading it like the light one lets the
+   map's pale background through, which washes out the route lines. */
+.dark .leaflet-container.oba-dim-basemap .leaflet-tile-pane {
+	filter: saturate(0.55) brightness(0.6);
+}
+
 .leaflet-container .leaflet-tile-pane {
 	transition: filter 220ms ease;
 }

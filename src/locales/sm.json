@@ -160,7 +160,8 @@
 		"load_failed": "E leʻi mafai ona utaina taunuʻuga.",
 		"update_failed": "E leʻi mafai ona faʻafouina taunuʻuga.",
 		"may_be_outdated": "Atonu e leʻi faʻafouina nei taimi.",
-		"last_updated": "Faʻafouga mulimuli: {time}."
+		"last_updated": "Faʻafouga mulimuli: {time}.",
+		"map_route_limit": "O loʻo faʻaali i le faʻafanua auala e {shown} mai le {total}. Tatala se taunuʻuga e vaʻai ai i lona auala."
 	},
 	"arrivals_and_departures": "Taunuʻuga ma alu atu",
 	"show_more": "Faʻaali atili",

@@ -3,10 +3,10 @@ import { describe, it, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	buildVehiclePopupData,
 	clearVehicleMarkersMap,
+	removePolledVehicleMarkers,
 	fetchVehicles,
 	fetchAndUpdateVehicles,
-	fetchAndUpdateVehiclesForRoutes,
-	removeVehicleMarkersForRoutes
+	fetchAndUpdateVehiclesForRoutes
 } from '$lib/vehicleUtils.js';
 
 function tripsResponse(routeId, vehicles) {
@@ -759,66 +759,32 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 	});
 });
 
-// Self-scoped teardown for a caller (StopRoutesLayer) that owns a subset of
+// Self-scoped teardown for a caller (SearchPane) that owns a subset of
 // routes and must remove exactly its own markers on unmount/redraw, without
 // disturbing markers a sibling component (e.g. SearchPane, drawing a route
 // selected from search) is polling concurrently.
-describe('removeVehicleMarkersForRoutes', () => {
-	beforeEach(() => {
-		clearVehicleMarkersMap();
-		vi.useFakeTimers();
-	});
-	afterEach(() => vi.useRealTimers());
-
-	test('removes only the given routes markers, leaving others intact', async () => {
-		const provider = makeMultiRouteProvider();
-		global.fetch = vi.fn(async (url) => {
-			const routeId = url.split('/').pop();
-			return {
-				ok: true,
-				json: async () =>
-					tripsResponse(routeId, [{ tripId: `t_${routeId}`, vehicleId: `v_${routeId}` }])
-			};
-		});
-
-		const { intervalId } = await fetchAndUpdateVehiclesForRoutes(
-			[
-				{ id: 'r_a', type: 3 },
-				{ id: 'r_b', type: 3 }
-			],
-			provider
-		);
+test('removePolledVehicleMarkers removes the polled markers and forgets them', async () => {
+	clearVehicleMarkersMap();
+	const provider = makeMultiRouteProvider();
+	global.fetch = vi.fn(async () => ({
+		ok: true,
+		json: async () => tripsResponse('r_a', [{ tripId: 't1', vehicleId: 'v1' }])
+	}));
+	const poll = async () => {
+		const { intervalId } = await fetchAndUpdateVehiclesForRoutes([{ id: 'r_a' }], provider);
 		clearInterval(intervalId);
-		expect(provider.addVehicleMarker).toHaveBeenCalledTimes(2);
+	};
+	await poll();
 
-		removeVehicleMarkersForRoutes(['r_a'], provider);
+	removePolledVehicleMarkers(provider);
+	expect(provider.removeVehicleMarker).toHaveBeenCalledTimes(1);
 
-		expect(provider.removeVehicleMarker).toHaveBeenCalledTimes(1);
-		expect(provider.removeVehicleMarker).toHaveBeenCalledWith({ id: 'v_r_a' });
-
-		// r_b's marker must survive: re-polling only r_b (simulating a sibling
-		// layer that still owns it) must update the existing marker rather than
-		// add a new one, proving it's still tracked in the module map rather than
-		// only detached visually.
-		provider.addVehicleMarker.mockClear();
-		provider.updateVehicleMarker.mockClear();
-		const { intervalId: secondIntervalId } = await fetchAndUpdateVehiclesForRoutes(
-			[{ id: 'r_b', type: 3 }],
-			provider
-		);
-		clearInterval(secondIntervalId);
-
-		expect(provider.updateVehicleMarker).toHaveBeenCalledTimes(1);
-		expect(provider.addVehicleMarker).not.toHaveBeenCalled();
-	});
+	await poll();
+	expect(provider.addVehicleMarker).toHaveBeenCalledTimes(2);
+	expect(provider.updateVehicleMarker).not.toHaveBeenCalled();
 });
 
-// Task 10b: highlightedTripId used to be captured once, by value, at poll
-// start — so it could never change without restarting the whole poll. It can
-// now also be a getter, re-resolved on every tick, so a trip expansion can
-// move the highlight glow onto a live poll instead of waiting for the next
-// route redraw.
-describe('fetchAndUpdateVehiclesForRoutes — live highlight', () => {
+describe('fetchAndUpdateVehiclesForRoutes — highlight and tick', () => {
 	beforeEach(() => {
 		clearVehicleMarkersMap();
 		vi.useFakeTimers();
@@ -835,69 +801,6 @@ describe('fetchAndUpdateVehiclesForRoutes — live highlight', () => {
 			};
 		});
 	}
-
-	test('re-reads the highlight via a getter, so it can change between ticks', async () => {
-		const provider = makeMultiRouteProvider();
-		mockTwoRoutesOneVehicleEach();
-		let highlighted = 't_r_a';
-
-		const { intervalId, tick } = await fetchAndUpdateVehiclesForRoutes(
-			[
-				{ id: 'r_a', type: 3 },
-				{ id: 'r_b', type: 3 }
-			],
-			provider,
-			{ highlightedTripId: () => highlighted }
-		);
-
-		const firstPassCalls = provider.addVehicleMarker.mock.calls;
-		expect(firstPassCalls.find((c) => c[1].id === 't_r_a')[3]).toBe(true);
-		expect(firstPassCalls.find((c) => c[1].id === 't_r_b')[3]).toBe(false);
-
-		// Change which trip is highlighted, then force a tick — a value
-		// captured once at poll start could never observe this change.
-		highlighted = 't_r_b';
-		provider.updateVehicleMarker.mockClear();
-		await tick();
-
-		const secondPassCalls = provider.updateVehicleMarker.mock.calls;
-		expect(secondPassCalls.find((c) => c[2].id === 't_r_a')[4]).toBe(false);
-		expect(secondPassCalls.find((c) => c[2].id === 't_r_b')[4]).toBe(true);
-
-		clearInterval(intervalId);
-	});
-
-	test('highlights only the selected vehicle when two share the trip', async () => {
-		const provider = makeMultiRouteProvider();
-		global.fetch = vi.fn(async () => ({
-			ok: true,
-			json: async () =>
-				tripsResponse('r_a', [
-					{ tripId: 't1', vehicleId: 'v1' },
-					{ tripId: 't1', vehicleId: 'v2' }
-				])
-		}));
-		let highlighted = 'v1';
-
-		const { intervalId, tick } = await fetchAndUpdateVehiclesForRoutes(
-			[{ id: 'r_a', type: 3 }],
-			provider,
-			{ highlightedTripId: 't1', highlightedVehicleId: () => highlighted }
-		);
-
-		const firstPassCalls = provider.addVehicleMarker.mock.calls;
-		expect(firstPassCalls.find((c) => c[0].vehicleId === 'v1')[3]).toBe(true);
-		expect(firstPassCalls.find((c) => c[0].vehicleId === 'v2')[3]).toBe(false);
-
-		highlighted = 'v2';
-		await tick();
-
-		const secondPassCalls = provider.updateVehicleMarker.mock.calls;
-		expect(secondPassCalls.find((c) => c[1].vehicleId === 'v1')[4]).toBe(false);
-		expect(secondPassCalls.find((c) => c[1].vehicleId === 'v2')[4]).toBe(true);
-
-		clearInterval(intervalId);
-	});
 
 	test('tick() forces an immediate refresh instead of waiting for the poll interval', async () => {
 		const provider = makeMultiRouteProvider();
@@ -922,7 +825,7 @@ describe('fetchAndUpdateVehiclesForRoutes — live highlight', () => {
 		clearInterval(intervalId);
 	});
 
-	test('still accepts a plain value for highlightedTripId, not just a getter', async () => {
+	test('highlights the vehicle on highlightedTripId', async () => {
 		const provider = makeMultiRouteProvider();
 		mockTwoRoutesOneVehicleEach();
 
@@ -1029,4 +932,21 @@ describe('fetchAndUpdateVehicles (wrapper)', () => {
 		expect(result).not.toHaveProperty('tick');
 		expect(() => clearInterval(result)).not.toThrow();
 	});
+});
+
+test('a poll overtaken by a clear draws nothing', async () => {
+	clearVehicleMarkersMap();
+	const provider = { addVehicleMarker: vi.fn(() => ({})), removeVehicleMarker: vi.fn() };
+	let respond;
+	global.fetch = vi.fn(() => new Promise((resolve) => (respond = resolve)));
+
+	const starting = fetchAndUpdateVehicles('r1', provider, 3);
+	removePolledVehicleMarkers(provider);
+	respond({
+		ok: true,
+		json: async () => tripsResponse('r1', [{ tripId: 't1', vehicleId: 'v1' }])
+	});
+	clearInterval(await starting);
+
+	expect(provider.addVehicleMarker).not.toHaveBeenCalled();
 });

@@ -160,7 +160,8 @@
 		"load_failed": "도착 정보를 불러오지 못했습니다.",
 		"update_failed": "도착 정보를 업데이트하지 못했습니다.",
 		"may_be_outdated": "표시된 시간이 최신 정보가 아닐 수 있습니다.",
-		"last_updated": "마지막 업데이트: {time}"
+		"last_updated": "마지막 업데이트: {time}",
+		"map_route_limit": "지도에 노선 {total}개 중 {shown}개가 표시됩니다. 도착 정보를 열면 해당 노선을 볼 수 있습니다."
 	},
 	"arrivals_and_departures": "도착 및 출발",
 	"show_more": "더 보기",

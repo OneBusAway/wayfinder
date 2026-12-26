@@ -160,7 +160,8 @@
 		"load_failed": "ምብጻሓት ክጽዓን ኣይከኣለን።",
 		"update_failed": "ምብጻሓት ክሕደስ ኣይከኣለን።",
 		"may_be_outdated": "እዞም ሰዓታት እዚኦም ዘይተሓደሱ ክኾኑ ይኽእሉ።",
-		"last_updated": "ንመወዳእታ ግዜ ዝተሓደሰ፦ {time}።"
+		"last_updated": "ንመወዳእታ ግዜ ዝተሓደሰ፦ {time}።",
+		"map_route_limit": "እቲ ካርታ ካብ {total} መስመራት {shown} የርኢ። መስመሩ ንምርኣይ ሓደ ምብጻሕ ክፈት።"
 	},
 	"arrivals_and_departures": "ምብጻሕን ምብጋስን",
 	"show_more": "ተወሳኺ ኣርኢ",

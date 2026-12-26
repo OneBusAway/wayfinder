@@ -160,7 +160,8 @@
 		"load_failed": "መድረሻዎችን መጫን አልተቻለም።",
 		"update_failed": "መድረሻዎችን ማዘመን አልተቻለም።",
 		"may_be_outdated": "እነዚህ ሰዓቶች ወቅታዊ ላይሆኑ ይችላሉ።",
-		"last_updated": "ለመጨረሻ ጊዜ የዘመነው፦ {time}።"
+		"last_updated": "ለመጨረሻ ጊዜ የዘመነው፦ {time}።",
+		"map_route_limit": "ካርታው ከ{total} መንገዶች ውስጥ {shown} ያሳያል። የአንድን መድረሻ መንገድ ለማየት ይክፈቱት።"
 	},
 	"arrivals_and_departures": "መግቢያዎችና መውጫዎች",
 	"show_more": "ተጨማሪ አሳይ",

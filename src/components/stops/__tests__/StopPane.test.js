@@ -158,6 +158,7 @@ vi.mock('svelte-i18n', () => ({
 					'arrivals.load_failed': "Couldn't load arrivals.",
 					'arrivals.update_failed': "Couldn't update arrivals.",
 					'arrivals.last_updated': 'Last updated {time}.',
+					'arrivals.map_route_limit': 'The map shows {shown} of {total} routes.',
 					'search.retry': 'Try again',
 					no_arrivals_found_in_next_minutes: 'No arrivals found in the next {minutes} minutes',
 					no_arrivals_found_in_next_hours:
@@ -261,6 +262,25 @@ describe('StopPane', () => {
 
 		expect(screen.getByText('Stop #75403')).toBeInTheDocument();
 		expect(screen.getByText('Routes: 10, 11')).toBeInTheDocument();
+	});
+
+	test.each([
+		['says how many routes the map leaves out', { shown: 6, total: 16 }, true],
+		['says nothing when the map draws every route', null, false]
+	])('%s', async (_name, mapRouteCount, shows) => {
+		global.fetch.mockResolvedValue({
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		});
+
+		render(StopPane, { props: { ...defaultProps, mapRouteCount } });
+
+		await waitFor(() => expect(screen.getByText('Pine St & 3rd Ave')).toBeInTheDocument());
+		await waitFor(() => expect(arrivalDepartureMock.instances.length).toBeGreaterThan(0));
+		const note = screen.queryByText(/The map shows/);
+		if (shows) expect(note).toHaveTextContent('The map shows 6 of 16 routes.');
+		else expect(note).toBeNull();
 	});
 
 	test('loads and displays arrival data successfully', async () => {

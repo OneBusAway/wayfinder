@@ -160,7 +160,8 @@
 		"load_failed": "无法加载到站信息。",
 		"update_failed": "无法更新到站信息。",
 		"may_be_outdated": "这些时间可能不是最新的。",
-		"last_updated": "上次更新：{time}。"
+		"last_updated": "上次更新：{time}。",
+		"map_route_limit": "地图显示 {total} 条线路中的 {shown} 条。展开到站信息即可查看其线路。"
 	},
 	"arrivals_and_departures": "到站与发车",
 	"show_more": "显示更多",

@@ -160,7 +160,8 @@
 		"load_failed": "تعذّر تحميل الوصولات.",
 		"update_failed": "تعذّر تحديث الوصولات.",
 		"may_be_outdated": "قد تكون هذه الأوقات غير محدَّثة.",
-		"last_updated": "آخر تحديث: {time}."
+		"last_updated": "آخر تحديث: {time}.",
+		"map_route_limit": "المسارات المعروضة على الخريطة: {shown} من {total}. افتح أي وصول لعرض مساره."
 	},
 	"arrivals_and_departures": "الوصول والمغادرة",
 	"show_more": "عرض المزيد",

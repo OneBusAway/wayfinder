@@ -6,8 +6,9 @@ import OpenStreetMapProvider, {
 	toLeafletPadding
 } from '$lib/Provider/OpenStreetMapProvider.svelte.js';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconUrl } from '$lib/MapHelpers/generateVehicleIcon';
 import { polylineArrowColor } from '$lib/colorUtils';
+import { MARKER_Z_INDEX } from '$lib/mapPanes.js';
 import { square } from '../fixtures/onDemand.js';
 
 // Minimal Svelte component stubs — only imported by the module, never called
@@ -19,11 +20,10 @@ vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
-vi.mock('$lib/MapHelpers/generateVehicleIcon', () => ({
-	createVehicleIconSvg: vi.fn(() => '<svg></svg>'),
-	iconHeight: 40,
-	iconWidth: 40
-}));
+vi.mock('$lib/MapHelpers/generateVehicleIcon', async (importOriginal) => {
+	const actual = await importOriginal();
+	return { ...actual, vehicleIconUrl: vi.fn(actual.vehicleIconUrl) };
+});
 
 // updateVehicleMarker animates the marker to its new position via animateMarkerTo
 // (a requestAnimationFrame loop). Stub it out so these unit tests exercise only the
@@ -149,7 +149,7 @@ const STOP = { id: 'stop_1', name: 'Market & Main', lat: 47.6, lon: -122.3 };
 const VEHICLE = {
 	position: { lat: 47.6, lon: -122.3 },
 	vehicleId: 'v1',
-	lastUpdateTime: 0,
+	lastUpdateTime: Date.now(),
 	nextStop: 'stop_1',
 	predicted: true,
 	orientation: 90
@@ -309,10 +309,10 @@ describe('addVehicleMarker — accessible label', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
 
 		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, true);
-		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(2000);
+		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.HIGHLIGHTED_VEHICLE);
 
 		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, false);
-		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(1000);
+		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.VEHICLE);
 	});
 });
 
@@ -400,12 +400,15 @@ describe('addVehicleMarker — route color', () => {
 		provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
 		provider.map = {};
-		createVehicleIconSvg.mockClear();
+		vehicleIconUrl.mockClear();
 	});
 
 	test('passes the route color to the icon for a predicted vehicle', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, '#0a4ea2');
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#0a4ea2', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('gray override still wins for a non-predicted vehicle', () => {
@@ -416,18 +419,27 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#808080', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('null route color falls back to the icon default', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, null);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('passes the current dark-map state to the icon', () => {
 		provider._darkTheme = true;
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, true);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			true
+		);
 	});
 });
 
@@ -493,28 +505,22 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 		provider.L.divIcon = vi.fn(() => ({}));
 		provider.vehicleMarkers = [marker];
 
-		const actual = await vi.importActual('$lib/MapHelpers/generateVehicleIcon');
-		createVehicleIconSvg.mockImplementation(actual.createVehicleIconSvg);
-		try {
-			for (const theme of ['dark', 'light']) {
-				provider.setTheme(theme);
-				const html = provider.L.divIcon.mock.calls.at(-1)[0].html;
-				const url = new DOMParser()
-					.parseFromString(html, 'text/html')
-					.querySelector('img')
-					.getAttribute('src');
-				const svg = new DOMParser().parseFromString(
-					decodeURIComponent(url.split(',')[1]),
-					'image/svg+xml'
-				);
-				expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
-				expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
-					theme === 'dark' ? '#ffffff' : '#000000'
-				);
-				expect(svg.querySelector('filter')).not.toBeNull();
-			}
-		} finally {
-			createVehicleIconSvg.mockImplementation(() => '<svg></svg>');
+		for (const theme of ['dark', 'light']) {
+			provider.setTheme(theme);
+			const html = provider.L.divIcon.mock.calls.at(-1)[0].html;
+			const url = new DOMParser()
+				.parseFromString(html, 'text/html')
+				.querySelector('img')
+				.getAttribute('src');
+			const svg = new DOMParser().parseFromString(
+				decodeURIComponent(url.split(',')[1]),
+				'image/svg+xml'
+			);
+			expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
+			expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
+				theme === 'dark' ? '#ffffff' : '#000000'
+			);
+			expect(svg.querySelector('filter')).not.toBeNull();
 		}
 	});
 
@@ -820,15 +826,15 @@ describe('createPolyline casing', () => {
 		expect(line._casing.options.pane).toBe('obaRouteCasing');
 	});
 
-	// Without this the arrow decorator builds its polyline in overlayPane (400),
-	// below the casings at 402, and every arrow vanishes under a white stroke.
-	test('draws the arrow decorator in the same pane as its polyline', () => {
+	// In the line's own pane, bringToFront() lifts the line over its arrows and
+	// only their tips show.
+	test('draws the arrows in the pane above their polyline', () => {
 		const provider = makeProvider();
 		provider.createPolyline('encoded', { color: '#b02a37', pane: 'obaRoute' });
 
 		const decoratorOptions = provider.L.polylineDecorator.mock.calls[0][1];
 		expect(decoratorOptions.patterns[0].symbol).toBeDefined();
-		expect(provider.L.Symbol.arrowHead.mock.calls[0][0].pathOptions.pane).toBe('obaRoute');
+		expect(provider.L.Symbol.arrowHead.mock.calls[0][0].pathOptions.pane).toBe('obaRouteArrows');
 	});
 
 	// The casing must stay out of this.polylines or fitToPolylines,
@@ -908,7 +914,7 @@ describe('setPolylineLayer', () => {
 		expect(originalDecorator.remove).toHaveBeenCalledOnce();
 		expect(line.arrowDecorator).not.toBe(originalDecorator);
 		const lastPathOptions = provider.L.Symbol.arrowHead.mock.calls.at(-1)[0].pathOptions;
-		expect(lastPathOptions.pane).toBe('obaRoutePromoted');
+		expect(lastPathOptions.pane).toBe('obaRoutePromotedArrows');
 	});
 
 	// Must use layer.remove(), not provider.removePolyline() — that helper also
@@ -1201,5 +1207,27 @@ describe('polygons', () => {
 			{ a: [38.8, -77.1], b: [38.9, -77.0] },
 			expect.objectContaining({ padding: [40, 40] })
 		);
+	});
+});
+
+describe('marker stacking', () => {
+	test('keeps the open stop above ordinary vehicles and below the chosen one', () => {
+		// Leaflet adds the marker's y position, so the gaps must outlast a tall screen.
+		const tallScreen = 4000;
+		const { STOP, VEHICLE: BUS, SELECTED_STOP, HIGHLIGHTED_VEHICLE } = MARKER_Z_INDEX;
+		expect(BUS - STOP).toBeGreaterThan(tallScreen);
+		expect(SELECTED_STOP - BUS).toBeGreaterThan(tallScreen);
+		expect(HIGHLIGHTED_VEHICLE - SELECTED_STOP).toBeGreaterThan(tallScreen);
+	});
+
+	test('raises a stop while it is open and lowers it again after', () => {
+		const provider = new OpenStreetMapProvider(vi.fn());
+		const marker = { ...makeFakeMarker(), props: {} };
+		provider.markersMap.set('stop_1', marker);
+
+		provider.highlightMarker('stop_1');
+		expect(marker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.SELECTED_STOP);
+		provider.unHighlightMarker('stop_1');
+		expect(marker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.STOP);
 	});
 });

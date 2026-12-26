@@ -13,16 +13,13 @@
     @prop {ActiveRoute[]} activeRoutes - soonest arrival first; drives draw order
     @prop {Map<string, RouteColors>} routeColors
     @prop {string|null} promotedRouteId - the expanded arrival's route, drawn on top
+    @prop {StopVehicle[]} vehicles - the buses behind the listed arrivals (see stopVehicles.ts)
     @prop {string|null} highlightedTripId - the expanded arrival's trip; its vehicle glows
     @prop {string|null} highlightedVehicleId - the expanded arrival's vehicle, if it has one
     @prop {Map<string,string>} routeStopIds - bindable out: stop id -> ring-dot color
 -->
 <script>
 	import { onDestroy, untrack } from 'svelte';
-	import {
-		fetchAndUpdateVehiclesForRoutes,
-		removeVehicleMarkersForRoutes
-	} from '$lib/vehicleUtils.js';
 	// From the provider-neutral module, NOT from a provider: importing either
 	// provider here would pull its whole map stack into the bundle regardless of
 	// which one PUBLIC_OBA_MAP_PROVIDER selects.
@@ -34,6 +31,7 @@
 		mapProvider,
 		activeRoutes = [],
 		routeColors = new Map(),
+		vehicles = [],
 		promotedRouteId = null,
 		highlightedTripId = null,
 		highlightedVehicleId = null,
@@ -58,48 +56,28 @@
 	// or hammer an unhealthy upstream forever.
 	const SHAPE_FAILURE_CACHE_MS = 30_000;
 
-	let vehicleIntervalId = null;
-	// Kept separately from polylinesByRouteId because vehicle polling starts for
-	// every active route, including a route whose shape ultimately cannot draw.
-	// Teardown must still remove that route's vehicle markers.
+	// How often markers are redrawn between arrivals updates, so a vehicle that
+	// goes quiet fades even when the arrivals themselves stop loading.
+	const VEHICLE_REFRESH_MS = 30_000;
+
+	/**
+	 * What this layer has drawn, or is drawing, per route. `slot` is the route's
+	 * place in the stacking order, kept for as long as it stays on the map: the
+	 * live arrival order reshuffles, but a drawn line's width can't follow it.
+	 * @typedef {{ slot: number, color: string | undefined, polylines: Object[], stopIds: string[], failed: boolean }} DrawnRoute
+	 */
+	/** @type {Map<string, DrawnRoute>} */
 	// bookkeeping, not read reactively
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	let polledRouteIds = new Set();
-	// Forces an immediate vehicle refresh (see fetchAndUpdateVehiclesForRoutes)
-	// rather than waiting up to 30s for the next scheduled poll. Set once the
-	// poll started by the main redraw effect below resolves; read by the
-	// promotion effect so expanding a trip moves the amber glow right away.
-	let vehicleTick = null;
-	// Reapplies the last polled vehicles with the current highlight, without a
-	// network call, so a failed tick cannot leave the glow on the old bus.
-	let vehicleRefresh = null;
-	// Incremented per load so a superseded selection's in-flight fetches bail out
-	// instead of drawing over the newer one.
-	let loadToken = 0;
-	// The content signature (see the $effect below) that produced the routes
-	// currently on the map, so a redraw can be skipped when a new
-	// activeRoutes/routeColors identity carries identical content.
+	const drawnRoutes = new Map();
+	/** @type {Map<string, Object>} vehicle key -> its marker */
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const vehicleMarkers = new Map();
+	// The content signature (see the $effect below) of the routes currently on the
+	// map, so an update can be skipped when a new activeRoutes/routeColors identity
+	// carries identical content.
 	let lastSignature = null;
-	// routeId -> the polylines drawn for it, so the promotion effect below can
-	// re-pane a route without re-fetching or re-creating anything. A route-level
-	// fallback can contain multiple shape segments, hence the array value. Named
-	// distinctly from drawRoutes' local `drawnPolylines` paint-order array
-	// below, which tracks something else (resolution order, for
-	// bringToFront). Populated as each route's shape resolves in drawRoutes;
-	// cleared in teardown().
-	// bookkeeping, not read reactively
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	let polylinesByRouteId = new Map();
-	// routeId -> the index it drew at (see weightFor), so the promotion
-	// effect below can restore LINE-pane paint order after a demote without
-	// re-deriving it from the live activeRoutes prop — which can reorder
-	// (soonest-arrival-first) without a redraw, per the main effect's
-	// signature-dedup comment below, and so would no longer match the order
-	// the polylines were actually drawn/weighted in. Populated alongside
-	// polylinesByRouteId in drawRoutes; cleared in teardown().
-	// bookkeeping, not read reactively
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	let routeDrawIndex = new Map();
 	// bookkeeping, not read reactively
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const tripShapeCache = new Map();
@@ -107,12 +85,18 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const routeShapeCache = new Map();
 	// The route currently sitting in ROUTE_PANE.PROMOTED, so the promotion
-	// effect can demote it before promoting a new one. Reset in teardown()
-	// since a redraw discards every polyline, promoted or not.
+	// effect can demote it before promoting a new one.
 	let currentlyPromotedRouteId = null;
 
-	function weightFor(index) {
-		return Math.max(MIN_WEIGHT, BASE_WEIGHT - index);
+	function weightFor(slot) {
+		return Math.max(MIN_WEIGHT, BASE_WEIGHT - slot);
+	}
+
+	function lowestFreeSlot() {
+		const used = new Set(Array.from(drawnRoutes.values(), (drawn) => drawn.slot));
+		let slot = 0;
+		while (used.has(slot)) slot++;
+		return slot;
 	}
 
 	function cachedShapeRequest(cache, key, load) {
@@ -250,391 +234,293 @@
 	}
 
 	let notificationId = null;
-	let isMounted = true;
 
-	async function drawRoutes(routes, colors, token) {
-		if (token !== loadToken) return;
+	/**
+	 * Brings the map in line with `routes`, touching only the ones that changed.
+	 * Routes come and go as arrivals roll over, and opening an arrival can add one,
+	 * so redrawing them all would flash every line for one that moved.
+	 */
+	async function syncRoutes(routes, colors) {
+		notifications.dismiss(notificationId);
 
-		// Publish immediately rather than waiting for the first shape to
-		// resolve (or, if every fetch fails, never). Between teardown and the
-		// first resolution this briefly leaves dots un-ringed rather than
-		// still ringed for the *previous* stop's routes — a stale ring lies
-		// about which stop is selected, an absent one just looks momentary.
-		routeStopIds = new Map();
+		const wanted = new Map(routes.map((route) => [route.id, colors.get(route.id)?.line]));
+		for (const [routeId, drawn] of drawnRoutes) {
+			// A route that failed gets another try whenever the set changes.
+			if (drawn.failed || isWiped(drawn) || !wanted.has(routeId)) {
+				removeRoute(routeId);
+			} else if (wanted.get(routeId) !== drawn.color) {
+				drawn.color = wanted.get(routeId);
+				recolor(drawn);
+			}
+		}
+		// Straight away, not once new shapes arrive: a leftover ring lies about which
+		// routes are drawn, while a missing one just looks momentary.
+		publishStopIds();
 
-		// Accumulated outside the map closure so concurrent resolutions merge
-		// into one shared map instead of each mapper invocation racing to publish
-		// its own partial snapshot over the others.
-		// local to this function
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity
-		const nextStopIds = new Map();
-		// Which route index currently claims each stop, so a shared stop is
-		// decided by index priority (soonest-arrival-first) rather than by
-		// whichever shape happens to resolve first over the network.
-		// local to this function
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity
-		const stopClaimIndex = new Map();
-		// Polylines drawn so far this call, so paint order can be restored to
-		// index order after every resolution — Leaflet/Google paint in the
-		// order createPolyline resolved, which is shape-fetch race order, not
-		// activeRoutes order.
-		const drawnPolylines = [];
-		let attemptedRoutes = 0;
-		let drawnRoutes = 0;
+		const added = routes
+			.filter((route) => !drawnRoutes.has(route.id))
+			.map((route) => {
+				const drawn = {
+					slot: lowestFreeSlot(),
+					color: wanted.get(route.id),
+					polylines: [],
+					stopIds: [],
+					failed: false
+				};
+				drawnRoutes.set(route.id, drawn);
+				return { route, drawn };
+			});
+		await Promise.all(added.map(({ route, drawn }) => drawRoute(route, drawn)));
 
-		await Promise.all(
-			routes.map(async (route, index) => {
-				const color = colors.get(route.id)?.line;
-				let shapes;
-				try {
-					shapes = await fetchRouteShapes(route);
-				} catch (error) {
-					// Exhausting every trip plus the route-level fallback degrades only
-					// this route; neighboring routes still draw.
-					console.error('StopRoutesLayer: could not load shape', route.id, error);
-					attemptedRoutes++;
-					return;
-				}
-				if (token !== loadToken) return;
-
-				attemptedRoutes++;
-
-				// untrack: this read happens after an await, so Svelte would not treat
-				// it as an effect dependency anyway — but reading it explicitly through
-				// untrack makes that non-dependency intentional rather than incidental,
-				// so a future refactor that moves this above the await doesn't silently
-				// turn trip-expansion into a full redraw.
-				const promoted = untrack(() => promotedRouteId);
-				const isPromoted = promoted != null && route.id === promoted;
-				const routePolylines = [];
-
-				for (const shape of shapes) {
-					let polyline = null;
-					try {
-						polyline = await mapProvider.createPolyline(shape.points, {
-							color,
-							casing: true,
-							weight: weightFor(index),
-							pane: isPromoted ? ROUTE_PANE.PROMOTED : ROUTE_PANE.LINE,
-							casingPane: ROUTE_PANE.CASING
-						});
-					} catch (error) {
-						console.error('StopRoutesLayer: could not create polyline', route.id, error);
-						continue;
-					}
-
-					if (token !== loadToken) {
-						// Google creates polylines asynchronously. If a newer stop wins
-						// during a multi-segment fallback, remove every segment this stale
-						// route attached before returning.
-						if (polyline) mapProvider.removePolyline(polyline);
-						for (const created of routePolylines) mapProvider.removePolyline(created);
-						return;
-					}
-					if (!polyline) {
-						console.error('StopRoutesLayer: could not create polyline', route.id);
-						continue;
-					}
-
-					routePolylines.push(polyline);
-					drawnPolylines.push({ index, polyline });
-				}
-
-				if (routePolylines.length === 0) return;
-
-				drawnRoutes++;
-
-				// Retained so the promotion effect can re-pane this route later
-				// without redrawing it. isPromoted was already decided above (from
-				// the untracked promotedRouteId read at the top of this callback),
-				// so the promotion effect's own idea of "currently promoted" starts
-				// in sync with what was actually drawn.
-				polylinesByRouteId.set(route.id, routePolylines);
-				routeDrawIndex.set(route.id, index);
-				if (isPromoted) currentlyPromotedRouteId = route.id;
-
-				// Reveal only this route: its neighbors may already be drawn, and
-				// re-animating them on every resolution would look like a glitch.
-				mapProvider.revealPolylines({ only: routePolylines, duration: 0.8 });
-
-				// Paint order is shape-fetch resolution order, not index order, so
-				// re-assert index order after every resolution: the widest route
-				// (lowest index) must stay backmost and the narrower ones (higher
-				// index) frontmost, or the widest — if it happens to resolve last —
-				// paints over the narrower ones entirely and the fringe described
-				// above disappears. Calling bringToFront() ascending by index, last
-				// call wins, puts the highest index frontmost. bringToFront is a
-				// Leaflet Path method the OSM provider's polyline exposes directly;
-				// it's a no-op on Google's polyline object, whose paint order already
-				// comes from the pane's zIndex set at creation, so this line is
-				// harmless there.
-				drawnPolylines.sort((a, b) => a.index - b.index);
-				for (const drawn of drawnPolylines) {
-					drawn.polyline.bringToFront?.();
-				}
-
-				// A shared stop is claimed by index priority: only a lower index
-				// (sooner-arriving route) may overwrite a stop already claimed by a
-				// higher one, regardless of which of the two resolves first. Both
-				// the mutation and the publish happen synchronously within this
-				// resolved route's turn, so two routes resolving "at the same time"
-				// (already-resolved microtasks) still apply one at a time rather than
-				// clobbering each other's contribution.
-				for (const shape of shapes) {
-					for (const stopId of shape.stopIds) {
-						const claimedIndex = stopClaimIndex.get(stopId);
-						if (claimedIndex === undefined || index < claimedIndex) {
-							nextStopIds.set(stopId, color);
-							stopClaimIndex.set(stopId, index);
-						}
-					}
-				}
-				routeStopIds = new Map(nextStopIds);
-			})
-		);
-
-		if (token !== loadToken || !isMounted) return;
-
-		if (attemptedRoutes > 0 && drawnRoutes < attemptedRoutes) {
+		// Only for routes still wanted: a stop closed meanwhile has nothing to report.
+		if (added.some(({ route, drawn }) => drawn.failed && drawnRoutes.get(route.id) === drawn)) {
 			notificationId = notifyPartialRouteShape();
 		}
 	}
 
-	function stopVehiclePolling() {
-		if (vehicleIntervalId) {
-			clearInterval(vehicleIntervalId);
-			vehicleIntervalId = null;
+	async function drawRoute(route, drawn) {
+		// False once the route has been removed, or removed and drawn again.
+		const isCurrent = () => drawnRoutes.get(route.id) === drawn;
+
+		let shapes;
+		try {
+			shapes = await fetchRouteShapes(route);
+		} catch (error) {
+			// Exhausting every trip plus the route-level fallback degrades only
+			// this route; neighboring routes still draw.
+			console.error('StopRoutesLayer: could not load shape', route.id, error);
+			drawn.failed = true;
+			return;
 		}
-		vehicleTick = null;
-		vehicleRefresh = null;
+		if (!isCurrent()) return;
+
+		const isPromoted = promotedRouteId != null && route.id === promotedRouteId;
+		const color = drawn.color;
+		const polylines = [];
+		for (const shape of shapes) {
+			let polyline = null;
+			try {
+				polyline = await mapProvider.createPolyline(shape.points, {
+					color,
+					casing: true,
+					weight: weightFor(drawn.slot),
+					pane: isPromoted ? ROUTE_PANE.PROMOTED : ROUTE_PANE.LINE,
+					casingPane: ROUTE_PANE.CASING
+				});
+			} catch (error) {
+				console.error('StopRoutesLayer: could not create polyline', route.id, error);
+				continue;
+			}
+
+			if (!isCurrent()) {
+				// Google creates polylines asynchronously. If the route was dropped
+				// meanwhile, remove every segment this call attached before returning.
+				if (polyline) mapProvider.removePolyline(polyline);
+				for (const created of polylines) mapProvider.removePolyline(created);
+				return;
+			}
+			if (!polyline) {
+				console.error('StopRoutesLayer: could not create polyline', route.id);
+				continue;
+			}
+			polylines.push(polyline);
+		}
+
+		if (polylines.length === 0) {
+			drawn.failed = true;
+			return;
+		}
+
+		drawn.polylines = polylines;
+		drawn.stopIds = shapes.flatMap((shape) => shape.stopIds);
+		// The theme can change while Google is still creating the lines.
+		if (drawn.color !== color) recolor(drawn);
+		if (isPromoted) currentlyPromotedRouteId = route.id;
+
+		// Reveal only this route: its neighbors may already be drawn, and
+		// re-animating them on every resolution would look like a glitch.
+		mapProvider.revealPolylines({ only: polylines, duration: 0.8 });
+		// Lines are added in the order their shapes load, which is not their
+		// stacking order.
+		reassertLinePaintOrder();
+		publishStopIds();
 	}
 
+	// Loading a route from search clears every line on the map, this layer's
+	// included. If that load fails, the stop is still open and needs them back.
+	function isWiped({ polylines }) {
+		return polylines.some((polyline) => !mapProvider.hasPolyline(polyline));
+	}
+
+	function recolor({ polylines, color }) {
+		for (const polyline of polylines) mapProvider.setPolylineColor(polyline, color);
+	}
+
+	function removeRoute(routeId) {
+		for (const polyline of drawnRoutes.get(routeId)?.polylines ?? []) {
+			mapProvider.removePolyline(polyline);
+		}
+		drawnRoutes.delete(routeId);
+		if (currentlyPromotedRouteId === routeId) currentlyPromotedRouteId = null;
+	}
+
+	/** A stop on several routes takes the color of the one lowest in the stack. */
+	function publishStopIds() {
+		// local to this function
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const next = new Map();
+		for (const { stopIds, color } of inSlotOrder().reverse()) {
+			for (const stopId of stopIds) next.set(stopId, color);
+		}
+		routeStopIds = next;
+	}
+
+	function inSlotOrder() {
+		return Array.from(drawnRoutes.values()).sort((a, b) => a.slot - b.slot);
+	}
+
+	// Self-scoped: this must remove only what THIS layer drew, never the whole map.
+	// A map-wide clearAllPolylines()/clearVehicleMarkers() here would also wipe a
+	// route SearchPane just drew on top of an open stop sheet (see MapExperience's
+	// handleRouteSelected, which closes the sheet — and therefore unmounts this
+	// layer — *after* SearchPane has already drawn the newly selected route).
 	function teardown() {
 		notifications.dismiss(notificationId);
-		stopVehiclePolling();
 		// mapProvider can be null: a cold deep-link whose arrivals land before
-		// initMap() resolves mounts this layer with no provider yet, and
-		// onDestroy calls teardown() unconditionally.
-		//
-		// Self-scoped: this must remove only what THIS layer drew, never the
-		// whole map. A map-wide clearAllPolylines()/clearVehicleMarkers() here
-		// would also wipe a route SearchPane just drew on top of an open stop
-		// sheet (see MapExperience's handleRouteSelected, which closes the
-		// sheet — and therefore unmounts this layer — *after* SearchPane has
-		// already drawn the newly selected route). polylinesByRouteId's keys
-		// are exactly the route ids this layer drew as of the last completed
-		// drawRoutes() call: on a signature-change redraw this runs before the
-		// new drawRoutes() starts, so it still reflects the *previous* draw,
-		// which is what needs clearing.
-		if (mapProvider) {
-			for (const polylines of polylinesByRouteId.values()) {
-				for (const polyline of polylines) mapProvider.removePolyline(polyline);
-			}
-			// Snapshot the union: a failed route can have vehicle markers despite
-			// having no entry in polylinesByRouteId.
-			removeVehicleMarkersForRoutes(
-				Array.from(new Set([...polylinesByRouteId.keys(), ...polledRouteIds])),
-				mapProvider
-			);
-		}
-		// promotion effect's own bookkeeping must be reset here too, or it would
-		// try to re-pane a polyline that no longer exists.
-		polylinesByRouteId.clear();
-		polledRouteIds.clear();
-		routeDrawIndex.clear();
-		currentlyPromotedRouteId = null;
+		// initMap() resolves mounts this layer with no provider yet.
+		if (!mapProvider) return;
+		for (const routeId of [...drawnRoutes.keys()]) removeRoute(routeId);
+		for (const marker of vehicleMarkers.values()) mapProvider.removeVehicleMarker(marker);
+		vehicleMarkers.clear();
 	}
 
-	// Restores drawRoutes' widest-backmost / narrowest-frontmost LINE-pane
-	// order after a promote/demote pass. setPolylineLayer's OSM
-	// implementation detaches and re-adds the polyline's <path>, which
-	// appends it to the end of the pane's SVG container regardless of index
-	// — so a demoted route (e.g. the widest one in a shared corridor) would
-	// otherwise land frontmost and paint over its narrower neighbor,
-	// hiding the fringe drawRoutes' stacking order exists to keep visible.
-	// Same mechanism drawRoutes itself uses (see its bringToFront comment
-	// above): call bringToFront() ascending by index so the last call —
-	// the highest index, narrowest route — wins and ends up frontmost.
-	// Excludes whichever route currently sits in ROUTE_PANE.PROMOTED: it
-	// lives in a separate pane above LINE and isn't part of this ordering.
+	// Keeps the widest line backmost and the narrowest frontmost. Lines join their
+	// pane in the order they load, and setPolylineLayer's OSM implementation
+	// re-adds a demoted line in front of the rest; either way the widest one could
+	// end up covering its narrower neighbors, hiding the fringe the widths exist to
+	// keep visible. Ascending, so the last call — the narrowest line — wins.
+	// bringToFront is a Leaflet Path method; other providers don't have it.
+	// The promoted route has a pane of its own above these, so it's left out.
 	function reassertLinePaintOrder() {
-		const nonPromoted = [];
-		for (const [routeId, index] of routeDrawIndex) {
-			if (routeId === currentlyPromotedRouteId) continue;
-			const polylines = polylinesByRouteId.get(routeId) ?? [];
-			for (const polyline of polylines) nonPromoted.push({ index, polyline });
-		}
-		nonPromoted.sort((a, b) => a.index - b.index);
-		for (const { polyline } of nonPromoted) {
-			polyline.bringToFront?.();
+		const promoted = drawnRoutes.get(currentlyPromotedRouteId);
+		for (const drawn of inSlotOrder()) {
+			if (drawn === promoted) continue;
+			for (const polyline of drawn.polylines) polyline.bringToFront?.();
 		}
 	}
 
-	// Tracks only activeRoutes and routeColors: those two are what define which
-	// routes and colors need to be on the map, so only they should tear down and
-	// redraw everything. promotedRouteId and highlightedTripId are consumed here
-	// too (to pick the promoted pane and to seed the vehicle poll's highlight),
-	// but neither is allowed to become a dependency:
-	//  - promotedRouteId is read inside drawRoutes' per-route callback, after an
-	//    `await` — Svelte only tracks reads that happen synchronously within the
-	//    effect's own call stack, and an async function's continuation after its
-	//    first await runs in a later microtask, outside that stack. So this read
-	//    is naturally untracked; it's wrapped in untrack() anyway so that stays
-	//    true even if the code is later reordered above the await.
-	//  - highlightedTripId is passed down as a getter closure (see
-	//    fetchAndUpdateVehiclesForRoutes' `highlightedTripId` option), not read
-	//    directly here, so defining the closure doesn't itself read the prop —
-	//    only *calling* it later would. It's still wrapped in untrack() for the
-	//    same defensive reason as promotedRouteId above: so a future refactor
-	//    that calls the getter synchronously, inside this effect, doesn't
-	//    silently start tracking it.
-	// Net effect: expanding a trip (which only changes promotedRouteId /
-	// highlightedTripId) does not re-fire this effect, does not tear down and
-	// redraw every polyline, and does not restart the vehicle poll — exactly the
-	// "no flash on expand" requirement. Moving the promoted pane and the
-	// highlight glow in response to those two props is instead handled by the
-	// second, narrowly-scoped $effect below.
+	function syncVehicles() {
+		if (!mapProvider) return;
+
+		const listed = new Set(vehicles.map((vehicle) => vehicle.key));
+		for (const [key, marker] of vehicleMarkers) {
+			if (listed.has(key)) continue;
+			mapProvider.removeVehicleMarker(marker);
+			vehicleMarkers.delete(key);
+		}
+
+		for (const vehicle of vehicles) {
+			const args = [
+				vehicle.status,
+				vehicle.trip,
+				vehicle.routeType,
+				isHighlighted(vehicle),
+				routeColors.get(vehicle.routeId)?.line
+			];
+			// One bad vehicle must not cost the rider the rest.
+			try {
+				const marker = vehicleMarkers.get(vehicle.key);
+				// Not if something cleared the whole map (see isWiped): draw it again
+				// rather than move a detached marker.
+				if (marker && mapProvider.hasVehicleMarker(marker)) {
+					mapProvider.updateVehicleMarker(marker, ...args);
+				} else {
+					const added = mapProvider.addVehicleMarker(...args);
+					if (added) vehicleMarkers.set(vehicle.key, added);
+				}
+			} catch (error) {
+				console.error('StopRoutesLayer: could not draw vehicle', vehicle.key, error);
+			}
+		}
+	}
+
+	function isHighlighted(vehicle) {
+		return (
+			highlightedTripId != null &&
+			vehicle.tripIds.includes(highlightedTripId) &&
+			(!highlightedVehicleId || vehicle.key === highlightedVehicleId)
+		);
+	}
+
+	// Tracks only activeRoutes and routeColors, which define what needs to be on
+	// the map. promotedRouteId is read further in, but must not become a
+	// dependency: expanding a trip only moves a line between panes, which the
+	// promotion effect below handles.
 	$effect(() => {
 		const routes = activeRoutes;
 		const colors = routeColors;
 
-		// Redraw is keyed on a content signature, not on activeRoutes/routeColors
-		// identity. StopPane polls arrivals every ~30s, and MapExperience's
-		// $derived recomputes activeRoutesFromArrivals/assignRouteColors from
-		// scratch on every poll, handing this effect a brand-new array and a
-		// brand-new Map even when nothing actually changed. Keying on identity
-		// tore down and redrew everything — every polyline and casing, every
-		// vehicle marker (restarting animateMarker's position interpolation from
-		// scratch), 2x the shape/vehicle requests, and a replayed 0.8s draw
-		// animation — every 30 seconds. A signature built from route ids and
-		// their resolved line colors catches actual changes while ignoring
-		// re-allocation noise.
+		// Keyed on content, not on identity. StopPane polls arrivals every ~30s, and
+		// MapExperience's $derived recomputes activeRoutes and routeColors from
+		// scratch each time, handing this effect a brand-new array and Map even when
+		// nothing changed.
 		//
 		// Sorted deliberately: activeRoutes is ordered soonest-arrival-first and
-		// genuinely reshuffles as predictions update, so an order-sensitive
-		// signature would still redraw on every reshuffle even when the route
-		// set and colors are unchanged. The cost is that stroke weights (which
-		// come from index/order — see weightFor) reflect whichever order was
-		// current at the *first* draw of this route set, not the live
-		// soonest-first order; that's a far smaller price than refetching and
-		// re-animating every 30 seconds.
-		// Candidate trips deliberately do not participate in this signature.
-		// Arrival polling naturally adds/removes candidates every 30s; the drawn
-		// route remains valid, so rebuilding it would flash the line and restart
-		// vehicle polling for no user-visible benefit.
+		// genuinely reshuffles as predictions update, which changes nothing drawn.
+		//
+		// Candidate trips don't take part. Polling naturally adds and removes them
+		// every 30s, and the line already drawn for the route remains valid.
 		const signature = routes
 			.map((route) => `${route.id}:${colors.get(route.id)?.line ?? ''}`)
 			.sort()
 			.join('|');
 
 		if (!mapProvider) return;
-		if (signature === lastSignature) return;
+		const wiped = untrack(() => [...drawnRoutes.values()].some(isWiped));
+		if (signature === lastSignature && !wiped) return;
 		lastSignature = signature;
 
-		const token = ++loadToken;
-		teardown();
-
-		// An emptied route set must still tear down (polylines, vehicle
-		// markers, the poll interval) rather than leaving the previous
-		// selection on the map indefinitely — teardown() above already
-		// happened; there's just nothing to redraw.
-		if (routes.length === 0) return;
-
-		drawRoutes(routes, colors, token).catch((error) => {
-			console.error('StopRoutesLayer: drawRoutes failed', error);
-		});
-
-		// A getter, not a captured value: highlightedTripId can change (via trip
-		// expansion) without this effect re-running, so the poll must re-read it
-		// on every tick rather than freezing whatever it was when the poll
-		// started. Wrapped in untrack() so that if a future refactor ever calls
-		// this getter synchronously from inside an effect, it still won't
-		// register highlightedTripId as that effect's dependency.
-		polledRouteIds = new Set(routes.map((route) => route.id));
-		fetchAndUpdateVehiclesForRoutes(routes, mapProvider, {
-			highlightedTripId: () => untrack(() => highlightedTripId),
-			highlightedVehicleId: () => untrack(() => highlightedVehicleId),
-			colorsByRouteId: colors
-		})
-			.then(({ intervalId, tick, refresh }) => {
-				// A newer load took over while this poll was starting; don't leak it.
-				if (token !== loadToken) {
-					clearInterval(intervalId);
-					return;
-				}
-				vehicleIntervalId = intervalId;
-				vehicleTick = tick;
-				vehicleRefresh = refresh;
-			})
-			.catch((error) => {
-				console.error('StopRoutesLayer: vehicle poll failed', error);
+		untrack(() => {
+			syncRoutes(routes, colors).catch((error) => {
+				console.error('StopRoutesLayer: syncRoutes failed', error);
 			});
+		});
 	});
 
-	// Narrowly scoped: tracks only promotedRouteId and the two highlight props,
-	// which the main redraw effect above deliberately excludes. This is
-	// what actually makes trip expansion move the promoted pane and the
-	// highlight glow — every other read in here is wrapped in untrack() so
-	// this effect can never fire a redraw, a shape refetch, or a poll restart;
-	// see the main effect's comment for why that separation exists.
+	// Expanding a trip raises its route above the others. No redraw, no request.
 	$effect(() => {
 		const promoted = promotedRouteId;
-		// Read only to register as a dependency — the value itself is consumed
-		// live, inside vehicleUtils' tick(), via the getter closure passed to
-		// fetchAndUpdateVehiclesForRoutes above.
-		void highlightedTripId;
-		void highlightedVehicleId;
 
 		untrack(() => {
-			// No-op before the first draw has landed: mapProvider may still be
-			// null (a cold deep-link mounts this layer before initMap()
-			// resolves), and before any route has been drawn there is nothing to
-			// re-pane and no poll yet to nudge.
-			if (!mapProvider) return;
+			if (!mapProvider || promoted === currentlyPromotedRouteId) return;
 
-			if (promoted !== currentlyPromotedRouteId) {
-				// Demote the previously promoted route first — if the polyline it
-				// named ever resolved. Tolerated as a no-op otherwise (its shape
-				// fetch may have failed, or nothing was promoted yet).
-				const previousPolylines = currentlyPromotedRouteId
-					? polylinesByRouteId.get(currentlyPromotedRouteId)
-					: [];
-				for (const polyline of previousPolylines ?? []) {
-					mapProvider.setPolylineLayer(polyline, ROUTE_PANE.LINE);
-				}
-
-				// Promote the new one — same tolerance: promotedRouteId may name a
-				// route whose shape fetch failed, in which case there's no
-				// polyline to move and this is a no-op.
-				const nextPolylines = promoted ? polylinesByRouteId.get(promoted) : [];
-				for (const polyline of nextPolylines ?? []) {
-					mapProvider.setPolylineLayer(polyline, ROUTE_PANE.PROMOTED);
-				}
-
-				currentlyPromotedRouteId = promoted;
-
-				// The demote above (setPolylineLayer(..., ROUTE_PANE.LINE)) just
-				// re-added the outgoing route's polyline to the LINE pane, which on
-				// OSM appends it — making it frontmost regardless of its index.
-				// Re-assert index order over the pane now, the same way drawRoutes
-				// does, so the widest-backmost / narrowest-frontmost stacking that
-				// keeps a shared corridor legible survives the pane move.
-				reassertLinePaintOrder();
+			// Either route may have nothing drawn: its shape may still be loading, or
+			// have failed. drawRoute picks the right pane for one that lands later.
+			for (const polyline of drawnRoutes.get(currentlyPromotedRouteId)?.polylines ?? []) {
+				mapProvider.setPolylineLayer(polyline, ROUTE_PANE.LINE);
+			}
+			for (const polyline of drawnRoutes.get(promoted)?.polylines ?? []) {
+				mapProvider.setPolylineLayer(polyline, ROUTE_PANE.PROMOTED);
 			}
 
-			// Move the amber glow right away from the last polled data, then force
-			// an immediate poll rather than waiting up to 30s for the next one, so
-			// positions catch up too. Guarded because the poll's setup promise may
-			// not have resolved yet (e.g. this effect's first run, racing the main
-			// effect's initial draw).
-			vehicleRefresh?.();
-			vehicleTick?.();
+			currentlyPromotedRouteId = promoted;
+			reassertLinePaintOrder();
 		});
+	});
+
+	// Names what it follows: the providers keep reactive state of their own, which
+	// must not decide when this runs.
+	$effect(() => {
+		void [mapProvider, vehicles, routeColors, highlightedTripId, highlightedVehicleId];
+		untrack(syncVehicles);
+	});
+
+	$effect(() => {
+		const intervalId = setInterval(syncVehicles, VEHICLE_REFRESH_MS);
+		return () => clearInterval(intervalId);
 	});
 
 	onDestroy(() => {
-		loadToken++;
-		isMounted = false;
 		teardown();
 		tripShapeCache.clear();
 		routeShapeCache.clear();

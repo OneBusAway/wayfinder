@@ -160,7 +160,8 @@
 		"load_failed": "Hindi ma-load ang mga pagdating.",
 		"update_failed": "Hindi ma-update ang mga pagdating.",
 		"may_be_outdated": "Maaaring luma na ang mga oras na ito.",
-		"last_updated": "Huling na-update: {time}."
+		"last_updated": "Huling na-update: {time}.",
+		"map_route_limit": "Ipinapakita ng mapa ang {shown} sa {total} ruta. Magbukas ng pagdating para makita ang ruta nito."
 	},
 	"arrivals_and_departures": "Mga pagdating at pag-alis",
 	"show_more": "Ipakita pa",

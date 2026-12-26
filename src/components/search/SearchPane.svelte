@@ -10,7 +10,7 @@
 	import {
 		clearVehicleMarkersMap,
 		fetchAndUpdateVehicles,
-		removeVehicleMarkersForRoutes
+		removePolledVehicleMarkers
 	} from '$lib/vehicleUtils';
 	import { calculateMidpoint } from '$lib/mathUtils';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
@@ -118,7 +118,6 @@
 	// Aborts the route load in flight so a superseded request stops at the
 	// network rather than running on to touch the map after the user moved on.
 	let routeAbortController: AbortController | null = null;
-	const REGION_PICKED = 'region picked';
 	// Id of the toast the current route load raised, so we only ever clear our
 	// own and never one owned by another component.
 	let notificationId: number | null = null;
@@ -251,7 +250,11 @@
 			if (polylinesData != null) {
 				for (const polylineData of polylinesData) {
 					const polyline = await mapProvider.createPolyline(polylineData.points);
-					if (loadToken !== routeLoadToken) return;
+					if (loadToken !== routeLoadToken) {
+						// Whatever superseded this load has already cleared the rest.
+						if (polyline) mapProvider.removePolyline(polyline);
+						return;
+					}
 					// createPolyline returns null for an undecodable shape (on either
 					// provider); skip it so one bad segment degrades the route instead
 					// of leaving a null hole in the polylines array.
@@ -292,11 +295,6 @@
 				// Superseded while polling was starting; tear down this stale
 				// interval rather than overwriting the newer load's id.
 				clearInterval(intervalId);
-				// Polling draws the vehicles before it returns, after the region
-				// pick already cleared the map.
-				if (abortController.signal.reason === REGION_PICKED) {
-					removeVehicleMarkersForRoutes([route.id], mapProvider);
-				}
 				return;
 			}
 			currentIntervalId = intervalId;
@@ -344,23 +342,22 @@
 	 * location pick, entering or leaving a tab, Clear results, a region pick, and
 	 * unmount.
 	 */
-	function cancelRouteLoad(reason: string | null = null) {
+	function cancelRouteLoad() {
 		routeLoadToken += 1;
-		routeAbortController?.abort(reason ?? undefined);
+		routeAbortController?.abort();
 		routeAbortController = null;
 	}
 
+	// Only what this pane drew: a stop open beside it keeps its lines and vehicles.
 	function clearResults() {
-		if (polylines) {
-			mapProvider.clearAllPolylines();
-		}
+		for (const polyline of polylines) mapProvider.removePolyline(polyline);
+		polylines = [];
 		routes = null;
 		stops = null;
 		location = null;
 		query = null;
 
-		clearVehicleMarkersMap();
-		mapProvider.clearVehicleMarkers();
+		removePolledVehicleMarkers(mapProvider);
 		clearInterval(currentIntervalId ?? undefined);
 		currentIntervalId = null;
 	}
@@ -387,7 +384,7 @@
 			clearTripUrl();
 		}
 		if (!routeAbortController) return;
-		cancelRouteLoad(REGION_PICKED);
+		cancelRouteLoad();
 		clearResults();
 		mapProvider.removeStopMarkers();
 	}

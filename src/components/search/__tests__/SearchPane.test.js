@@ -34,6 +34,7 @@ vi.mock('$lib/routeNotifications', () => ({
 
 vi.mock('$lib/vehicleUtils', () => ({
 	clearVehicleMarkersMap: vi.fn(),
+	removePolledVehicleMarkers: vi.fn(),
 	fetchAndUpdateVehicles: vi.fn().mockResolvedValue('interval-id-123')
 }));
 
@@ -118,6 +119,7 @@ describe('SearchPane', () => {
 			addStopRouteMarker: vi.fn(),
 			clearVehicleMarkers: vi.fn(),
 			clearAllPolylines: vi.fn(),
+			removePolyline: vi.fn(),
 			removeStopMarkers: vi.fn(),
 			addMarker: vi.fn()
 		};
@@ -844,10 +846,15 @@ describe('SearchPane', () => {
 			await user.click(screen.getByRole('button', { name: /search/i }));
 			await screen.findByRole('button', { name: /clear results/i });
 			expect(routeSignal.aborted).toBe(false);
+			mockMapProvider.clearAllPolylines.mockClear();
+			mockMapProvider.clearVehicleMarkers.mockClear();
 
 			await user.click(screen.getByRole('button', { name: /clear results/i }));
 
 			expect(routeSignal.aborted).toBe(true);
+			// A stop open beside the pane has lines and vehicles of its own.
+			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
+			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
 		});
 
 		test('unmounting the pane aborts the route load in flight', async () => {
