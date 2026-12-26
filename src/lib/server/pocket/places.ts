@@ -17,10 +17,15 @@ const MAX_CANDIDATES = 50;
 
 /** The area of the region the rider is looking at, or null when that isn't known. */
 export async function contextBounds(): Promise<PocketBounds | null> {
+	return (await contextRegion())?.bounds ?? null;
+}
+
+/** The region the rider is looking at, or null when that isn't known. */
+export async function contextRegion() {
 	const regionId = contextRegionId();
 	if (!regionId) return null;
 	const pocket = await requirePocket();
-	return (await pocket.summary(regionId))?.bounds ?? null;
+	return pocket.summary(regionId);
 }
 
 const labelOf = (stop: StopSummary) => (stop.code ? `${stop.name} (#${stop.code})` : stop.name);

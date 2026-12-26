@@ -132,4 +132,4 @@ See `.env.example` for full list. Key variables:
 - `PUBLIC_ARCGIS_CUSTOM_BASEMAP_MODE` - "replace" (default) or "overlay" (custom basemap drawn over the Esri basemap)
 - `PUBLIC_OTP_SERVER_URL` - OpenTripPlanner server (optional, for trip planning)
 - `PUBLIC_OBA_TIMEZONE` - IANA timezone for the transit region (e.g. "America/Los_Angeles"), required
-- `PRIVATE_OBA_GEOCODER_PROVIDER` - Geocoding provider (currently "google" only)
+- `PRIVATE_OBA_GEOCODER_PROVIDER` - Geocoding provider: "google" (with `PRIVATE_OBA_GEOCODER_API_KEY`) or "onebusaway" (with `PRIVATE_OBA_GEOCODER_URL`)
