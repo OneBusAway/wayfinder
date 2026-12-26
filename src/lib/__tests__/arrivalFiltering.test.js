@@ -118,6 +118,47 @@ describe('filterDeparted', () => {
 		expect(result).toHaveLength(1);
 	});
 
+	it('keeps a vehicle that waits partway through its trip until it departs', () => {
+		// Route 202 at Everett Station Bay B3 arrives at 5:25 and departs at 5:30
+		const arrival = makeArrival({
+			stopSequence: 36,
+			totalStopsInTrip: 47,
+			scheduledArrivalTime: 60000 * 98,
+			scheduledDepartureTime: 60000 * 103
+		});
+		expect(filterDeparted([arrival], now)).toHaveLength(1);
+		expect(filterDeparted([arrival], 60000 * 103)).toHaveLength(1);
+		expect(filterDeparted([arrival], 60000 * 104)).toHaveLength(0);
+	});
+
+	it('uses predicted times to tell whether a vehicle is still waiting', () => {
+		const waiting = makeArrival({
+			predicted: true,
+			scheduledArrivalTime: 60000 * 90,
+			scheduledDepartureTime: 60000 * 95,
+			predictedArrivalTime: 60000 * 98,
+			predictedDepartureTime: 60000 * 103
+		});
+		expect(filterDeparted([waiting], now)).toHaveLength(1);
+	});
+
+	it('does not keep an early vehicle because its scheduled departure is ahead', () => {
+		const left = makeArrival({
+			predicted: true,
+			scheduledArrivalTime: 60000 * 103,
+			predictedArrivalTime: 60000 * 98,
+			predictedDepartureTime: 0
+		});
+		expect(filterDeparted([left], now)).toHaveLength(0);
+	});
+
+	it('drops an arrived row that riders cannot board', () => {
+		const times = { scheduledArrivalTime: 60000 * 98, scheduledDepartureTime: 60000 * 103 };
+		const lastStop = makeArrival({ ...times, stopSequence: 46, totalStopsInTrip: 47 });
+		const dropOffOnly = makeArrival({ ...times, departureEnabled: false });
+		expect(filterDeparted([lastStop, dropOffOnly], now)).toHaveLength(0);
+	});
+
 	it('drops a first-stop row when its departure time has also passed', () => {
 		const arrival = makeArrival({
 			stopSequence: 0,
