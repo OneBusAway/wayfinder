@@ -51,13 +51,15 @@ const messages = {
 		'header.home': 'Home',
 		'header.about': 'About',
 		'header.contact': 'Contact',
-		'header.fares_and_tolls': 'Fares & Tolls'
+		'header.fares_and_tolls': 'Fares & Tolls',
+		'navigation.main_navigation': 'Main navigation'
 	},
 	es: {
 		'header.home': 'Inicio',
 		'header.about': 'Acerca de',
 		'header.contact': 'Contacto',
-		'header.fares_and_tolls': 'Tarifas y peajes'
+		'header.fares_and_tolls': 'Tarifas y peajes',
+		'navigation.main_navigation': 'Navegación principal'
 	}
 };
 
@@ -139,12 +141,14 @@ describe('Header', () => {
 
 	test('updates navigation link labels when locale changes', async () => {
 		const { rerender } = render(Header);
+		expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
 
 		currentLocale = 'es';
 		notifyLocaleChange();
 		await rerender({});
 
+		expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeInTheDocument();
 		expect(screen.getByRole('link', { name: 'Inicio' })).toBeInTheDocument();
 	});
 
