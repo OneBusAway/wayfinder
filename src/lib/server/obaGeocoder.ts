@@ -24,30 +24,29 @@ const geocoderUrl = () => env.PRIVATE_OBA_GEOCODER_URL?.trim();
 /** A geocoder is optional in Pocket mode: without its address, riders search for stops. */
 export const findsOnlyStops = () => isPocketMode() && !geocoderUrl();
 
-/** What the OneBusAway server covers, or the region the rider is looking at. */
-async function searchArea(): Promise<Record<string, string>> {
-	let bounds: GeoBounds | null = getBoundsCache();
-	let lat = serverSetting('PUBLIC_OBA_REGION_CENTER_LAT');
-	let lng = serverSetting('PUBLIC_OBA_REGION_CENTER_LNG');
-	if (isPocketMode()) {
-		const { contextRegion } = await import('./pocket/places');
-		const region = await contextRegion();
-		bounds = region?.bounds ?? null;
-		lat = region?.center?.lat.toString();
-		lng = region?.center?.lng.toString();
-	}
-	return {
-		...(bounds && { bbox: [bounds.west, bounds.south, bounds.east, bounds.north].join(',') }),
-		...(lat && lng && { lat, lng })
-	};
+interface Area {
+	bounds?: GeoBounds | null;
+	center?: { lat: number | string; lng: number | string } | null;
+}
+
+/** The region the rider is looking at, or what the OneBusAway server covers. */
+async function searchArea(): Promise<Area | null> {
+	if (isPocketMode()) return (await import('./pocket/places')).contextRegion();
+	const lat = serverSetting('PUBLIC_OBA_REGION_CENTER_LAT');
+	const lng = serverSetting('PUBLIC_OBA_REGION_CENTER_LNG');
+	return { bounds: getBoundsCache(), center: lat && lng ? { lat, lng } : null };
 }
 
 async function ask<T>(path: string, query: string): Promise<T> {
 	const baseUrl = geocoderUrl();
 	if (!baseUrl) throw new Error('PRIVATE_OBA_GEOCODER_URL is not set');
-	const response = await fetch(buildURL(baseUrl, path, { q: query, ...(await searchArea()) }), {
-		signal: AbortSignal.timeout(TIMEOUT_MS)
+	const { bounds, center } = (await searchArea()) ?? {};
+	const url = buildURL(baseUrl, path, {
+		q: query,
+		...(bounds && { bbox: [bounds.west, bounds.south, bounds.east, bounds.north].join(',') }),
+		...(center && { lat: String(center.lat), lng: String(center.lng) })
 	});
+	const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
 	if (!response.ok) throw new Error(`The geocoder answered ${response.status}`);
 	return response.json();
 }
