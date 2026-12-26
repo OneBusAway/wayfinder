@@ -58,7 +58,11 @@ async function ask<T>(path: string, query: string): Promise<T> {
 		...(bounds && { bbox: [bounds.west, bounds.south, bounds.east, bounds.north].join(',') }),
 		...(center && { lat: String(center.lat), lng: String(center.lng) })
 	});
-	const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+	const response = await fetch(url, {
+		signal: AbortSignal.timeout(TIMEOUT_MS),
+		// The error for a redirect to a bad URL has the search in it, which must stay out of the log.
+		redirect: 'manual'
+	});
 	if (!response.ok) throw new Error(`The geocoder answered ${response.status}`);
 	return response.json();
 }

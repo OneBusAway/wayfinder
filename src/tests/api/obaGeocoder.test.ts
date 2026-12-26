@@ -108,6 +108,13 @@ describe("with OneBusAway's geocoder", () => {
 		await expect(ask(placeSuggestions)).rejects.toThrow('502');
 	});
 
+	it('does not follow redirects, whose errors can have the search in them', async () => {
+		vi.spyOn(console, 'error').mockReturnValue(undefined);
+		fetchSpy.mockResolvedValue(new Response(null, { status: 302 }));
+		expect(await ask(search)).toMatchObject({ location: null, stops: [{ id: '1_431' }] });
+		expect(fetchSpy.mock.calls[0][1]).toMatchObject({ redirect: 'manual' });
+	});
+
 	it.each(['geocoder.example', 'geocoder.example:8080', 'http://me:hunter2@geocoder.example'])(
 		'keeps the search and any password out of the log when the address is %s',
 		async (address) => {
