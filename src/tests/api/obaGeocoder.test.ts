@@ -51,6 +51,7 @@ const asked = () => Object.fromEntries(new URL(String(fetchSpy.mock.calls[0][0])
 beforeEach(() => {
 	mode.isPocket = false;
 	privateEnv.PRIVATE_OBA_GEOCODER_URL = 'http://geocoder.example/';
+	delete privateEnv.PRIVATE_OBA_GEOCODER_API_KEY;
 	vi.stubGlobal('fetch', fetchSpy);
 	fetchSpy.mockReset().mockImplementation(async (url) => {
 		const place = { name, location };
@@ -70,6 +71,28 @@ describe("with OneBusAway's geocoder", () => {
 		});
 		expect(await ask(geocodeLocation)).toEqual({ location: found });
 		expect(await ask(search)).toMatchObject({ location: found, stops: [{ id: '1_431' }] });
+		expect(fetchSpy.mock.calls.map(([, init]) => init?.headers)).toEqual([{}, {}, {}]);
+	});
+
+	it('sends its key when it has one', async () => {
+		privateEnv.PRIVATE_OBA_GEOCODER_API_KEY = ' secret-key\n';
+		for (const route of [placeSuggestions, geocodeLocation, search]) await ask(route);
+		const headers = { Authorization: 'Bearer secret-key' };
+		expect(fetchSpy.mock.calls.map(([, init]) => init?.headers)).toEqual([
+			headers,
+			headers,
+			headers
+		]);
+	});
+
+	it('keeps a key that is not valid out of the log', async () => {
+		privateEnv.PRIVATE_OBA_GEOCODER_API_KEY = 'secret\nkey';
+		const logged = vi.spyOn(console, 'error').mockReturnValue(undefined);
+		expect(await ask(search)).toMatchObject({ location: null, stops: [{ id: '1_431' }] });
+		const message = String(logged.mock.calls[0][1]);
+		expect(message).toContain('PRIVATE_OBA_GEOCODER_API_KEY has');
+		expect(message).not.toContain('secret');
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
 	it('looks in the area that the OneBusAway server covers', async () => {
