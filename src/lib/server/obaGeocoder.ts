@@ -19,6 +19,11 @@ const TIMEOUT_MS = 4000;
 export const usesObaGeocoder =
 	(staticEnv as Record<string, string | undefined>).PRIVATE_OBA_GEOCODER_PROVIDER === 'onebusaway';
 
+const geocoderUrl = () => env.PRIVATE_OBA_GEOCODER_URL?.trim();
+
+/** A geocoder is optional in Pocket mode: without its address, riders search for stops. */
+export const findsOnlyStops = () => isPocketMode() && !geocoderUrl();
+
 /** What the OneBusAway server covers, or the region the rider is looking at. */
 async function searchArea(): Promise<Record<string, string>> {
 	let bounds: GeoBounds | null = getBoundsCache();
@@ -38,7 +43,7 @@ async function searchArea(): Promise<Record<string, string>> {
 }
 
 async function ask<T>(path: string, query: string): Promise<T> {
-	const baseUrl = env.PRIVATE_OBA_GEOCODER_URL?.trim();
+	const baseUrl = geocoderUrl();
 	if (!baseUrl) throw new Error('PRIVATE_OBA_GEOCODER_URL is not set');
 	const response = await fetch(buildURL(baseUrl, path, { q: query, ...(await searchArea()) }), {
 		signal: AbortSignal.timeout(TIMEOUT_MS)

@@ -15,7 +15,13 @@ vi.mock('$lib/server/pocket/config', () => ({ isPocketMode: () => mode.isPocket 
 vi.mock('$lib/server/pocket/places', () => {
 	const bounds = { north: 28, south: 27, east: -82, west: -83 };
 	const contextRegion = async () => ({ bounds, center: { lat: 27.9, lng: -82.4 } });
-	return { contextRegion, contextBounds: async () => bounds };
+	const stop = { name: 'Pike St (#431)', displayText: 'Pike St (#431)' };
+	return {
+		contextRegion,
+		contextBounds: async () => bounds,
+		suggestStops: async () => [stop],
+		geocodeStop: async () => ({ name: stop.name })
+	};
 });
 vi.mock('$lib/serverCache.js', () => ({
 	getBoundsCache: () => ({ north: 48, south: 47, east: -121, west: -123 })
@@ -75,6 +81,19 @@ describe("with OneBusAway's geocoder", () => {
 		mode.isPocket = true;
 		await ask(geocodeLocation);
 		expect(asked()).toEqual({ q: 'needle', bbox: '-83,27,-82,28', lat: '27.9', lng: '-82.4' });
+	});
+
+	it('finds stops in Pocket mode when the geocoder has no address', async () => {
+		mode.isPocket = true;
+		privateEnv.PRIVATE_OBA_GEOCODER_URL = '';
+		const logged = vi.spyOn(console, 'error');
+		expect(await ask(placeSuggestions)).toMatchObject({
+			suggestions: [{ name: 'Pike St (#431)' }]
+		});
+		expect(await ask(geocodeLocation)).toEqual({ location: { name: 'Pike St (#431)' } });
+		expect(await ask(search)).toMatchObject({ location: null, stops: [{ id: '1_431' }] });
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(logged).not.toHaveBeenCalled();
 	});
 
 	it('finds no place when the geocoder has none', async () => {

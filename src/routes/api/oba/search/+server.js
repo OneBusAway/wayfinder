@@ -6,7 +6,7 @@ import { getAgencyFilter, filterRoutes, filterStops } from '$lib/agencyFilter.js
 
 import { isHttpError } from '@sveltejs/kit';
 import { serverSetting } from '$lib/pocket/mode';
-import { obaGeocode, usesObaGeocoder } from '$lib/server/obaGeocoder';
+import { findsOnlyStops, obaGeocode, usesObaGeocoder } from '$lib/server/obaGeocoder';
 import { isPocketMode } from '$lib/server/pocket/config';
 
 import * as privateEnv from '$env/static/private';
@@ -65,6 +65,7 @@ async function searchBounds() {
 
 async function locationSearch(query, bounds) {
 	if (usesObaGeocoder) {
+		if (findsOnlyStops()) return null;
 		try {
 			return await obaGeocode(query);
 		} catch (error) {
