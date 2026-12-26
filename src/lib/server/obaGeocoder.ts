@@ -1,4 +1,4 @@
-/** Client for OneBusAway's geocoder, a service that finds addresses without an API key. */
+/** Client for OneBusAway's geocoder, a service that finds addresses. */
 import { env } from '$env/dynamic/private';
 import * as staticEnv from '$env/static/private';
 import { createGeocodingResult } from '$lib/geocoder';
@@ -50,6 +50,17 @@ function checkedGeocoderUrl(): string {
 	return baseUrl;
 }
 
+/** One that needs no key ignores it, and one that does answers 401 without it. */
+function authorization(): Record<string, string> {
+	const key = env.PRIVATE_OBA_GEOCODER_API_KEY?.trim();
+	if (!key) return {};
+	// Checked before it is used: fetch's error for a bad header has the key in it.
+	if (!/^[\x21-\x7e]+$/.test(key)) {
+		throw new Error('PRIVATE_OBA_GEOCODER_API_KEY has characters that a key cannot have');
+	}
+	return { Authorization: `Bearer ${key}` };
+}
+
 async function ask<T>(path: string, query: string): Promise<T> {
 	const baseUrl = checkedGeocoderUrl();
 	const { bounds, center } = (await searchArea()) ?? {};
@@ -59,6 +70,7 @@ async function ask<T>(path: string, query: string): Promise<T> {
 		...(center && { lat: String(center.lat), lng: String(center.lng) })
 	});
 	const response = await fetch(url, {
+		headers: authorization(),
 		signal: AbortSignal.timeout(TIMEOUT_MS),
 		// The error for a redirect to a bad URL has the search in it, which must stay out of the log.
 		redirect: 'manual'

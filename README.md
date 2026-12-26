@@ -141,8 +141,8 @@ PUBLIC_ARCGIS_CUSTOM_BASEMAP_MODE="overlay"
 ### Geocoding
 
 - `PRIVATE_OBA_GEOCODER_PROVIDER` - string: (required) Your Geocoder service: "google" for the Google Places SDK, or "onebusaway" for OneBusAway's own geocoder. It is read when Wayfinder is built.
-- `PRIVATE_OBA_GEOCODER_API_KEY` - string: (optional) Your Google API key. Ensure that the Geocoder and Places API permissions are enabled.
-- `PRIVATE_OBA_GEOCODER_URL` - string: (optional) The address of OneBusAway's geocoder, e.g. `http://localhost:8080`. Redirects are not followed. Only Wayfinder's server talks to it.
+- `PRIVATE_OBA_GEOCODER_API_KEY` - string: (optional) The key for the geocoder. For Google, ensure that the Geocoder and Places API permissions are enabled. `https://geocoder.onebusaway.org` needs one too, but your own copy of OneBusAway's geocoder may not. When you change the provider, change the key: whatever is here is sent to the one you pick.
+- `PRIVATE_OBA_GEOCODER_URL` - string: (optional) The address of OneBusAway's geocoder, e.g. `https://geocoder.onebusaway.org` or `http://localhost:8080`. Redirects are not followed. Only Wayfinder's server talks to it.
 
 ### Trip Planner
 

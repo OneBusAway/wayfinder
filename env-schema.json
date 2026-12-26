@@ -9,7 +9,7 @@
 		"required": false,
 		"type": "string",
 		"allowEmpty": true,
-		"description": "API key for the geocoding provider"
+		"description": "API key for the geocoding provider: Google's, or the one for OneBusAway's geocoder if it needs one"
 	},
 	"PRIVATE_OBA_GEOCODER_PROVIDER": {
 		"required": false,
