@@ -103,7 +103,6 @@
 		"location_selection_failed": "We couldn’t confirm that location. Please choose a different search result.",
 		"no_matches": "No matches found. Try a different search.",
 		"invalid_shared_link": "This shared trip link looks broken. Try planning the trip again.",
-
 		"pinned_trips": "Pinned Trips",
 		"pin_trip": "Pin trip from {from} to {to}",
 		"remove_pinned_trip": "Remove pinned trip",
@@ -135,6 +134,8 @@
 		"for_a_list_of_available_routes": "for a list of available routes",
 		"search_for_routes": "Search for routes...",
 		"no_routes_found": "No routes found",
+		"no_results": "No stops, routes or places match \"{query}\".",
+		"no_results_hint": "Check the spelling, or try a stop number, route or street name.",
 		"routes_load_failed": "Couldn't load routes. Please try again.",
 		"retry": "Try again",
 		"all_routes": "All Routes",
@@ -180,8 +181,6 @@
 		"arrives_on_time": "arrives on time",
 		"scheduled_not_real_time": "Scheduled/not real-time",
 		"canceled": "Canceled",
-		"canceled_arrival": "Canceled arrival",
-		"canceled_departure": "Canceled departure",
 		"frequency_from": "Every {headway} min from {time}",
 		"frequency_until": "Every {headway} min until {time}",
 		"late_without_arrive_depart": "{delay} min late",
@@ -192,7 +191,7 @@
 		"depart_delayed": "Departed {delay} min late",
 		"depart_early": "Departed {delay} min early",
 		"departed_ontime": "Departed on time",
-		"scheduled_arrival": "Scheduled arriving at",
+		"scheduled_arrival": "Scheduled",
 		"scheduled_departure": "Scheduled departure",
 		"arrived_at_time": "Arrived at {time}",
 		"departed_at_time": "Departed at {time}"
@@ -200,6 +199,12 @@
 	"alert": {
 		"more_info": "More info",
 		"close": "Close"
+	},
+	"arrivals": {
+		"load_failed": "Couldn't load arrivals.",
+		"update_failed": "Couldn't update arrivals.",
+		"may_be_outdated": "These times may be out of date.",
+		"last_updated": "Last updated {time}."
 	},
 	"arrivals_and_departures": "Arrivals and departures",
 	"show_more": "Show more",
@@ -228,6 +233,7 @@
 		"route_shape_failed": "Couldn't draw this route on the map.",
 		"route_shape_partial": "Part of this route couldn't be drawn. The map may be missing a segment.",
 		"search_failed": "Couldn't complete your search.",
+		"stops_load_failed": "Couldn't load stops on the map.",
 		"favorite_saved": "Saved to favorites.",
 		"favorite_removed": "Removed from favorites.",
 		"tap_to_retry": "Tap to retry.",
@@ -366,7 +372,8 @@
 	"map": {
 		"find_my_location": "Find My Location",
 		"zoom_in": "Zoom In",
-		"zoom_out": "Zoom Out"
+		"zoom_out": "Zoom Out",
+		"zoom_in_for_all_stops": "Zoom in to see all stops"
 	},
 	"context-menu": {
 		"start_here": "Start Here",

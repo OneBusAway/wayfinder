@@ -1021,6 +1021,7 @@ export default class GoogleMapProvider {
 	// polylines never desync. `options.animate` is accepted to mirror the OSM
 	// provider's signature but has no effect here.
 	flyTo(lat, lng, zoom = 15, options = {}) {
+		if (!this.map) return;
 		this.map.setZoom(zoom);
 		this.map.setCenter({ lat, lng });
 		// `offsetY` (fraction of the map height) pans the map south of the target

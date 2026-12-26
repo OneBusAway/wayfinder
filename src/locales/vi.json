@@ -93,6 +93,9 @@
 		"for_a_list_of_available_routes": "cho danh sách các tuyến đường có sẵn",
 		"search_for_routes": "Tìm kiếm tuyến đường...",
 		"no_routes_found": "Không tìm thấy tuyến đường",
+		"no_results": "Không có trạm dừng, tuyến đường hoặc địa điểm nào khớp với \"{query}\".",
+		"no_results_hint": "Hãy kiểm tra chính tả hoặc thử số trạm dừng, tuyến đường hay tên đường.",
+		"retry": "Thử lại",
 		"all_routes": "Tất cả các tuyến đường",
 		"clear": "Xóa",
 		"collapse": "Thu gọn tìm kiếm"
@@ -136,8 +139,6 @@
 		"arrives_on_time": "đến đúng giờ",
 		"scheduled_not_real_time": "Lên lịch/không thời gian thực",
 		"canceled": "Đã hủy",
-		"canceled_arrival": "Đến đã hủy",
-		"canceled_departure": "Đi đã hủy",
 		"frequency_from": "Mỗi {headway} phút từ {time}",
 		"frequency_until": "Mỗi {headway} phút đến {time}",
 		"late_without_arrive_depart": "{delay} phút trễ",
@@ -154,6 +155,12 @@
 	"alert": {
 		"more_info": "Thêm thông tin",
 		"close": "Đóng"
+	},
+	"arrivals": {
+		"load_failed": "Không thể tải thông tin chuyến đến.",
+		"update_failed": "Không thể cập nhật thông tin chuyến đến.",
+		"may_be_outdated": "Những giờ này có thể chưa được cập nhật.",
+		"last_updated": "Cập nhật lần cuối: {time}."
 	},
 	"arrivals_and_departures": "Đến và đi",
 	"show_more": "Xem thêm",
@@ -174,6 +181,7 @@
 		"route_shape_failed": "Không thể vẽ tuyến đường này trên bản đồ.",
 		"route_shape_partial": "Không thể vẽ một phần của tuyến đường này. Bản đồ có thể bị thiếu một đoạn.",
 		"search_failed": "Không thể hoàn tất tìm kiếm.",
+		"stops_load_failed": "Không thể tải các trạm dừng trên bản đồ.",
 		"favorite_saved": "Đã lưu vào yêu thích.",
 		"favorite_removed": "Đã xóa khỏi yêu thích.",
 		"tap_to_retry": "Nhấn để thử lại.",
@@ -291,7 +299,8 @@
 	"map": {
 		"find_my_location": "Tìm vị trí của tôi",
 		"zoom_in": "Phóng to",
-		"zoom_out": "Thu nhỏ"
+		"zoom_out": "Thu nhỏ",
+		"zoom_in_for_all_stops": "Phóng to để xem tất cả trạm dừng"
 	},
 	"context-menu": {
 		"start_here": "Bắt đầu từ đây",

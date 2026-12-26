@@ -108,6 +108,7 @@
 	let stops = $state<Stop[] | null>(null);
 	let location = $state<GeocodingResult | null>(null);
 	let query = $state<string | null>(null);
+	let hasNoResults = $derived(!!query && !location && !routes?.length && !stops?.length);
 	let polylines: Polyline[] = [];
 	let currentIntervalId: number | null = null;
 	// Bumped on every route click so a slower, superseded load can detect a newer
@@ -594,7 +595,21 @@
 				</div>
 			{/if}
 
-			{#if query}
+			<!-- Always mounted, so a screen reader announces the message when it appears. -->
+			<div aria-live="polite">
+				{#if hasNoResults}
+					<p class="pt-3 text-sm font-medium text-foreground">
+						{$t('search.no_results', { values: { query } })}
+					</p>
+					<p class="pt-1 text-sm text-muted-foreground">{$t('search.no_results_hint')}</p>
+				{/if}
+			</div>
+
+			{#if hasNoResults}
+				<Button class="h-auto p-0 pt-2" onclick={handleClearResults} variant="link">
+					{$t('search.clear_results')}
+				</Button>
+			{:else if query}
 				<p class="py-2 text-sm text-gray-700 dark:text-gray-400">
 					{$t('search.results_for')} "{query}".
 					<Button class="h-auto p-0" onclick={handleClearResults} variant="link">

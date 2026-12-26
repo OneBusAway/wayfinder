@@ -93,6 +93,9 @@
 		"for_a_list_of_available_routes": "pour la liste des lignes disponibles",
 		"search_for_routes": "Rechercher des lignes...",
 		"no_routes_found": "Aucune ligne trouvée",
+		"no_results": "Aucun arrêt, ligne ou lieu ne correspond à « {query} ».",
+		"no_results_hint": "Vérifiez l'orthographe ou essayez un numéro d'arrêt, une ligne ou un nom de rue.",
+		"retry": "Réessayer",
 		"all_routes": "Toutes les lignes",
 		"clear": "Effacer",
 		"collapse": "Réduire la recherche"
@@ -136,8 +139,6 @@
 		"arrives_on_time": "arrive à l'heure",
 		"scheduled_not_real_time": "Horaire prévu (non temps réel)",
 		"canceled": "Annulé",
-		"canceled_arrival": "Arrivée annulée",
-		"canceled_departure": "Départ annulé",
 		"frequency_from": "Toutes les {headway} min à partir de {time}",
 		"frequency_until": "Toutes les {headway} min jusqu'à {time}",
 		"late_without_arrive_depart": "{delay} min de retard",
@@ -148,12 +149,18 @@
 		"depart_delayed": "Parti avec {delay} min de retard",
 		"depart_early": "Parti avec {delay} min d'avance",
 		"departed_ontime": "Parti à l'heure",
-		"scheduled_arrival": "Arrivée prévue à",
+		"scheduled_arrival": "Arrivée prévue",
 		"scheduled_departure": "Départ prévu"
 	},
 	"alert": {
 		"more_info": "Plus d'infos",
 		"close": "Fermer"
+	},
+	"arrivals": {
+		"load_failed": "Impossible de charger les arrivées.",
+		"update_failed": "Impossible d'actualiser les arrivées.",
+		"may_be_outdated": "Ces horaires ne sont peut-être plus à jour.",
+		"last_updated": "Dernière mise à jour : {time}."
 	},
 	"arrivals_and_departures": "Arrivées et départs",
 	"show_more": "Afficher plus",
@@ -174,6 +181,7 @@
 		"route_shape_failed": "Impossible de tracer cette ligne sur la carte.",
 		"route_shape_partial": "Une partie de cette ligne n'a pas pu être tracée. Il manque peut-être un segment sur la carte.",
 		"search_failed": "Impossible d'effectuer la recherche.",
+		"stops_load_failed": "Impossible de charger les arrêts sur la carte.",
 		"favorite_saved": "Ajouté aux favoris.",
 		"favorite_removed": "Retiré des favoris.",
 		"tap_to_retry": "Appuyez pour réessayer.",
@@ -291,7 +299,8 @@
 	"map": {
 		"find_my_location": "Trouver ma position",
 		"zoom_in": "Zoom avant",
-		"zoom_out": "Zoom arrière"
+		"zoom_out": "Zoom arrière",
+		"zoom_in_for_all_stops": "Zoomer pour voir tous les arrêts"
 	},
 	"context-menu": {
 		"start_here": "Partir d'ici",

@@ -93,6 +93,9 @@
 		"for_a_list_of_available_routes": "ለመገኘት የሚገባቸው መንገዶች",
 		"search_for_routes": "መንገዶችን ይፈልጉ...",
 		"no_routes_found": "ምንም መንገዶች አልተገኙም",
+		"no_results": "ከ\"{query}\" ጋር የሚዛመድ ማቆሚያ፣ መንገድ ወይም ቦታ አልተገኘም።",
+		"no_results_hint": "የፊደል አጻጻፉን ያረጋግጡ፣ ወይም የማቆሚያ ቁጥር፣ የመስመር ወይም የጎዳና ስም ይሞክሩ።",
+		"retry": "እንደገና ይሞክሩ",
 		"all_routes": "ሁሉም መንገዶች",
 		"clear": "አጥፋ",
 		"collapse": "ፍለጋን ሰብስብ"
@@ -136,8 +139,6 @@
 		"arrives_on_time": "በጊዜው ይደርሳል",
 		"scheduled_not_real_time": "ታቅዷል/እንደሚሆነ ሁኔታ",
 		"canceled": "ተሰርዟል",
-		"canceled_arrival": "ተሰርዟል መድረሻ",
-		"canceled_departure": "ተሰርዟል መውጣት",
 		"frequency_from": "በየ {headway} ደቂቃ ከ {time}",
 		"frequency_until": "በየ {headway} ደቂቃ እስከ {time}",
 		"late_without_arrive_depart": "{delay} ደቂቃ መዘግየት",
@@ -154,6 +155,12 @@
 	"alert": {
 		"more_info": "ተጨማሪ መረጃ",
 		"close": "ዝጋ"
+	},
+	"arrivals": {
+		"load_failed": "መድረሻዎችን መጫን አልተቻለም።",
+		"update_failed": "መድረሻዎችን ማዘመን አልተቻለም።",
+		"may_be_outdated": "እነዚህ ሰዓቶች ወቅታዊ ላይሆኑ ይችላሉ።",
+		"last_updated": "ለመጨረሻ ጊዜ የዘመነው፦ {time}።"
 	},
 	"arrivals_and_departures": "መግቢያዎችና መውጫዎች",
 	"show_more": "ተጨማሪ አሳይ",
@@ -174,6 +181,7 @@
 		"route_shape_failed": "ይህን መንገድ በካርታው ላይ መሳል አልተቻለም።",
 		"route_shape_partial": "የዚህ መንገድ ከፊሉ ሊሳል አልቻለም። ካርታው አንድ ክፍል ሊጎድለው ይችላል።",
 		"search_failed": "ፍለጋውን ማጠናቀቅ አልተቻለም።",
+		"stops_load_failed": "ማቆሚያዎችን በካርታው ላይ መጫን አልተቻለም።",
 		"favorite_saved": "ወደ ተወዳጆች ተቀምጧል።",
 		"favorite_removed": "ከተወዳጆች ተወግዷል።",
 		"tap_to_retry": "እንደገና ለመሞከር መታ ያድርጉ።",
@@ -291,7 +299,8 @@
 	"map": {
 		"find_my_location": "ቦታዬን ፈልግ",
 		"zoom_in": "አጉላ",
-		"zoom_out": "አሳንስ"
+		"zoom_out": "አሳንስ",
+		"zoom_in_for_all_stops": "ሁሉንም ማቆሚያዎች ለማየት ያጉሉ"
 	},
 	"context-menu": {
 		"start_here": "ከዚህ ጀምር",

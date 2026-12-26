@@ -83,6 +83,10 @@
 	let selectedRoute = $state(null);
 	let showRouteMap = $state(false);
 	let mapProvider = $state(null);
+	// The provider exists before its map does, and ignores flyTo until then. Kept per
+	// provider: loading a language remounts the map with a new one.
+	let readyProvider = $state.raw(null);
+	let mapReady = $derived(mapProvider !== null && readyProvider === mapProvider);
 	let currentIntervalId = null;
 	let alert = $state(null);
 	let showAlertModal = $state(false);
@@ -100,6 +104,8 @@
 	// on a prior run — used to decide animate (cold load snaps; in-app taps animate).
 	let appliedStopId = null;
 	let mapWasReady = false;
+	// Whether the open stop was selected before the map could move to it.
+	let needsFraming = false;
 
 	const Modal = {
 		ROUTE: 'route',
@@ -210,14 +216,7 @@
 	 */
 	async function handleFavoriteStopClick(favorite) {
 		if (!mapProvider) return;
-		// Seed the marker so the selection effect has something to highlight, then
-		// hand off. Framing is the effect's job — flying here too would fight it.
-		mapProvider.addMarker({
-			stop: favorite,
-			position: { lat: favorite.lat, lng: favorite.lon },
-			onClick: () => handleMapStopMarkerSelect(favorite),
-			isInteractive: () => !selectedStopId || favorite.id === selectedStopId
-		});
+		// MapView pins the open stop, and the selection effect frames it.
 		handleStopMarkerSelect(favorite);
 
 		// A saved favorite only carries what was kept at star time: older ones have no
@@ -268,9 +267,17 @@
 		const id = selectedStopId; // track
 		const provider = mapProvider; // track — null until MapContainer mounts
 
-		if (!provider) return; // wait for the map (re-runs when mapProvider is set)
+		const canFrame = mapReady; // track — a stop opened earlier is framed then
+
+		// Everything but framing runs without waiting for the map: a stop closed
+		// before it is ready still needs its selection torn down below.
+		if (!provider) return;
 
 		if (id === appliedStopId) {
+			if (needsFraming && canFrame && selectedStopData) {
+				needsFraming = false;
+				frameStop(provider, selectedStopData, false);
+			}
 			// On a cold /map/stops/{id} load this branch runs first with both ids null
 			// (page.state isn't seeded until afterNavigate). Don't flip mapWasReady then,
 			// or the deferred stop selection would animate instead of snapping. A normal
@@ -295,11 +302,10 @@
 			// opens once its page has loaded, so a region picked meanwhile is newer.
 			switchToRegionOf(id, { keepPick: get(page).data?.stopData?.id === id });
 
-			const offsetY =
-				browser && window.innerWidth < DESKTOP_MIN_WIDTH_PX ? MOBILE_STOP_MAP_OFFSET_Y : 0;
 			// mapWasReady is false only on the very first framing (cold load) → snap
 			// instantly; later in-app selections animate.
-			provider.flyTo(data.lat, data.lon, 16, { offsetY, animate: mapWasReady });
+			needsFraming = !canFrame;
+			if (canFrame) frameStop(provider, data, mapWasReady);
 
 			if (currentHighlightedStopId !== null) provider.unHighlightMarker(currentHighlightedStopId);
 			provider.highlightMarker(id);
@@ -312,6 +318,7 @@
 			);
 		} else {
 			// Closed (back button or close): tear down the stop overlay.
+			needsFraming = false;
 			if (currentHighlightedStopId !== null) {
 				provider.unHighlightMarker(currentHighlightedStopId);
 				currentHighlightedStopId = null;
@@ -347,6 +354,12 @@
 		appliedStopId = id;
 		mapWasReady = true;
 	});
+
+	function frameStop(provider, stopData, animate) {
+		const offsetY =
+			browser && window.innerWidth < DESKTOP_MIN_WIDTH_PX ? MOBILE_STOP_MAP_OFFSET_Y : 0;
+		provider.flyTo(stopData.lat, stopData.lon, 16, { offsetY, animate });
+	}
 
 	/**
 	 * Detach vehicle markers from the map and reset the module-level tracking map
@@ -902,6 +915,7 @@
 		{activeRoutes}
 		{routeColors}
 		{stopSheetOpen}
+		onMapReady={() => (readyProvider = mapProvider)}
 		bind:mapProvider
 	/>
 {/if}

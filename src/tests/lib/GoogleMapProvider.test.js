@@ -300,6 +300,10 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 		expect(provider.map.panBy).not.toHaveBeenCalled();
 	});
 
+	test('does nothing when the map failed to start', () => {
+		expect(() => provider.flyTo(47.6, -122.3, 16)).not.toThrow();
+	});
+
 	test('offsetY pans the map down by a fraction of the map height', () => {
 		provider.map = makeMap();
 

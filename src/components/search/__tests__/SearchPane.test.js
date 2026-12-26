@@ -250,6 +250,25 @@ describe('SearchPane', () => {
 			);
 		});
 
+		test('a search that finds nothing says so, until the results are cleared', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ query: 'zzqqxx', routes: [], stops: [], location: null })
+			});
+			render(SearchPane, { props: mockProps });
+			expect(screen.queryByText('search.no_results')).not.toBeInTheDocument();
+
+			await user.type(screen.getByPlaceholderText('Enter search term...'), 'zzqqxx{Enter}');
+
+			const message = await screen.findByText('search.no_results');
+			expect(message.closest('[aria-live="polite"]')).toBeInTheDocument();
+			expect(screen.getByText('search.no_results_hint')).toBeInTheDocument();
+
+			await user.click(screen.getByRole('button', { name: 'Clear Results' }));
+			expect(screen.queryByText('search.no_results')).not.toBeInTheDocument();
+		});
+
 		test('openStopsTab event switches to Stops tab and clears trip params', async () => {
 			const user = userEvent.setup();
 			const tripUrl =

@@ -1062,8 +1062,26 @@ export default class ArcGISMapProvider {
 
 	flyTo(lat, lng, zoom = 15, options = {}) {
 		if (!this.view) return;
+		// `offsetY` (fraction of the map height) moves the center south of the target,
+		// so the marker rises that far above center, clearing the mobile bottom sheet.
+		let centerLat = lat;
+		if (options.offsetY) {
+			// Scaled from the current view: what a zoom level means depends on the basemap.
+			// Resolution is in the basemap's own units. Web Mercator's meters, which the
+			// offset is applied in, cover less ground than real ones away from the equator.
+			const { spatialReference } = this.view;
+			const mercatorMetersPerUnit =
+				!spatialReference || spatialReference.isWebMercator
+					? 1
+					: spatialReference.metersPerUnit / Math.cos((lat * Math.PI) / 180);
+			const metersPerPixel =
+				this.view.resolution * mercatorMetersPerUnit * 2 ** (this.view.zoom - zoom);
+			const offsetMeters = this.view.height * options.offsetY * metersPerPixel;
+			const [x, y] = this.webMercatorUtils.lngLatToXY(lng, lat);
+			[, centerLat] = this.webMercatorUtils.xyToLngLat(x, y - offsetMeters);
+		}
 		this.view
-			.goTo({ center: [lng, lat], zoom }, { animate: options.animate ?? true })
+			.goTo({ center: [lng, centerLat], zoom }, { animate: options.animate ?? true })
 			.catch(() => {});
 	}
 

@@ -6,6 +6,7 @@ import { render } from '@testing-library/svelte';
 // mock captures the props MapExperience passes it (incl. handleStopMarkerSelect)
 // so the DataCloneError regression test below can invoke the handler directly.
 let capturedMapContainerProps = null;
+let mapStartsReady = true;
 vi.mock('$components/MapContainer.svelte', () => ({
 	default: function MapContainer(anchor, props) {
 		capturedMapContainerProps = props;
@@ -25,6 +26,7 @@ vi.mock('$components/MapContainer.svelte', () => ({
 			clearAllPolylines: vi.fn(),
 			removeStopMarkers: vi.fn()
 		};
+		if (mapStartsReady) props.onMapReady();
 		return {};
 	}
 }));
@@ -1029,4 +1031,67 @@ test('a slow stop load does not replace a stop the rider has since switched to',
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
 
 	expect(replaceState).not.toHaveBeenCalledWith('/map/stops/1_75403', expect.anything());
+});
+
+test('a shared stop link is framed only once the map can move', async () => {
+	mapStartsReady = false;
+	try {
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		const provider = capturedMapContainerProps.mapProvider;
+		expect(provider.flyTo).not.toHaveBeenCalled();
+
+		capturedMapContainerProps.onMapReady();
+
+		await vi.waitFor(() => expect(provider.flyTo).toHaveBeenCalledOnce());
+		expect(provider.flyTo.mock.calls[0][3]).toMatchObject({ animate: false });
+	} finally {
+		mapStartsReady = true;
+	}
+});
+
+test('closing a shared stop before the map is ready clears its expanded arrival', async () => {
+	mapStartsReady = false;
+	try {
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		capturedSheetProps.tripSelected({
+			detail: { tripId: '1_trip', routeId: '1_100', routeShortName: '10' }
+		});
+		capturedSheetProps.handleUpdateRouteMap({ detail: { show: true } });
+		await tick();
+		expect(capturedMapContainerProps.showRouteMap).toBe(true);
+
+		setPage(emptyMapPage());
+		await tick();
+		capturedMapContainerProps.onMapReady();
+		await tick();
+
+		expect(capturedMapContainerProps.selectedTrip).toBeNull();
+		expect(capturedMapContainerProps.selectedRoute).toBeNull();
+		expect(capturedMapContainerProps.isRouteSelected).toBe(false);
+		expect(capturedMapContainerProps.showRouteMap).toBe(false);
+		expect(capturedMapContainerProps.mapProvider.flyTo).not.toHaveBeenCalled();
+	} finally {
+		mapStartsReady = true;
+	}
+});
+
+test('a stop opened after the map is remounted waits for the new map', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	await tick();
+
+	const newProvider = { ...capturedMapContainerProps.mapProvider, flyTo: vi.fn() };
+	capturedMapContainerProps.mapProvider = newProvider;
+	await tick();
+	setPage(pageWithStop());
+	await tick();
+	expect(newProvider.flyTo).not.toHaveBeenCalled();
+
+	capturedMapContainerProps.onMapReady();
+
+	await vi.waitFor(() => expect(newProvider.flyTo).toHaveBeenCalledOnce());
 });

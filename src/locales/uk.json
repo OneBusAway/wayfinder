@@ -93,6 +93,9 @@
 		"for_a_list_of_available_routes": "для перегляду доступних маршрутів",
 		"search_for_routes": "Пошук маршрутів...",
 		"no_routes_found": "Маршрутів не знайдено",
+		"no_results": "Немає зупинок, маршрутів або місць за запитом «{query}».",
+		"no_results_hint": "Перевірте написання або введіть номер зупинки, маршрут чи назву вулиці.",
+		"retry": "Спробувати ще раз",
 		"all_routes": "Усі маршрути",
 		"clear": "Очистити",
 		"collapse": "Згорнути пошук"
@@ -136,8 +139,6 @@
 		"arrives_on_time": "прибуває вчасно",
 		"scheduled_not_real_time": "За розкладом (без даних у реальному часі)",
 		"canceled": "Скасовано",
-		"canceled_arrival": "Прибуття скасовано",
-		"canceled_departure": "Відправлення скасовано",
 		"frequency_from": "Кожні {headway} хв з {time}",
 		"frequency_until": "Кожні {headway} хв до {time}",
 		"late_without_arrive_depart": "Запізнення {delay} хв",
@@ -148,12 +149,18 @@
 		"depart_delayed": "Відправився із запізненням {delay} хв",
 		"depart_early": "Відправився раніше на {delay} хв",
 		"departed_ontime": "Відправився вчасно",
-		"scheduled_arrival": "Прибуття за розкладом о",
+		"scheduled_arrival": "Прибуття за розкладом",
 		"scheduled_departure": "Відправлення за розкладом"
 	},
 	"alert": {
 		"more_info": "Детальніше",
 		"close": "Закрити"
+	},
+	"arrivals": {
+		"load_failed": "Не вдалося завантажити прибуття.",
+		"update_failed": "Не вдалося оновити прибуття.",
+		"may_be_outdated": "Цей час може бути неактуальним.",
+		"last_updated": "Останнє оновлення: {time}."
 	},
 	"arrivals_and_departures": "Прибуття та відправлення",
 	"show_more": "Показати більше",
@@ -174,6 +181,7 @@
 		"route_shape_failed": "Не вдалося показати цей маршрут на карті.",
 		"route_shape_partial": "Частину цього маршруту не вдалося показати. На карті може бракувати ділянки.",
 		"search_failed": "Не вдалося виконати пошук.",
+		"stops_load_failed": "Не вдалося завантажити зупинки на карті.",
 		"favorite_saved": "Збережено в обраному.",
 		"favorite_removed": "Видалено з обраного.",
 		"tap_to_retry": "Натисніть, щоб повторити.",
@@ -291,7 +299,8 @@
 	"map": {
 		"find_my_location": "Знайти моє місцезнаходження",
 		"zoom_in": "Збільшити",
-		"zoom_out": "Зменшити"
+		"zoom_out": "Зменшити",
+		"zoom_in_for_all_stops": "Збільште, щоб побачити всі зупинки"
 	},
 	"context-menu": {
 		"start_here": "Почати звідси",

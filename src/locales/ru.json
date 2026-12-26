@@ -93,6 +93,9 @@
 		"for_a_list_of_available_routes": "для списка доступных маршрутов",
 		"search_for_routes": "Поиск маршрутов...",
 		"no_routes_found": "Маршруты не найдены",
+		"no_results": "Нет остановок, маршрутов или мест по запросу «{query}».",
+		"no_results_hint": "Проверьте написание или введите номер остановки, маршрут или название улицы.",
+		"retry": "Повторить",
 		"all_routes": "Все маршруты",
 		"clear": "Очистить",
 		"collapse": "Свернуть поиск"
@@ -136,8 +139,6 @@
 		"arrives_on_time": "прибывает вовремя",
 		"scheduled_not_real_time": "По расписанию (без данных в реальном времени)",
 		"canceled": "Отменён",
-		"canceled_arrival": "Прибытие отменено",
-		"canceled_departure": "Отправление отменено",
 		"frequency_from": "Каждые {headway} мин с {time}",
 		"frequency_until": "Каждые {headway} мин до {time}",
 		"late_without_arrive_depart": "Опоздание {delay} мин",
@@ -148,12 +149,18 @@
 		"depart_delayed": "Отправился с опозданием на {delay} мин",
 		"depart_early": "Отправился раньше на {delay} мин",
 		"departed_ontime": "Отправился вовремя",
-		"scheduled_arrival": "Прибытие по расписанию в",
+		"scheduled_arrival": "Прибытие по расписанию",
 		"scheduled_departure": "Отправление по расписанию"
 	},
 	"alert": {
 		"more_info": "Подробнее",
 		"close": "Закрыть"
+	},
+	"arrivals": {
+		"load_failed": "Не удалось загрузить прибытия.",
+		"update_failed": "Не удалось обновить прибытия.",
+		"may_be_outdated": "Это время может быть неактуальным.",
+		"last_updated": "Последнее обновление: {time}."
 	},
 	"arrivals_and_departures": "Прибытие и отправление",
 	"show_more": "Показать больше",
@@ -174,6 +181,7 @@
 		"route_shape_failed": "Не удалось отобразить маршрут на карте.",
 		"route_shape_partial": "Часть маршрута не удалось отобразить. На карте может не хватать участка.",
 		"search_failed": "Не удалось выполнить поиск.",
+		"stops_load_failed": "Не удалось загрузить остановки на карте.",
 		"favorite_saved": "Добавлено в избранное.",
 		"favorite_removed": "Удалено из избранного.",
 		"tap_to_retry": "Нажмите, чтобы повторить.",
@@ -291,7 +299,8 @@
 	"map": {
 		"find_my_location": "Найти моё местоположение",
 		"zoom_in": "Увеличить",
-		"zoom_out": "Уменьшить"
+		"zoom_out": "Уменьшить",
+		"zoom_in_for_all_stops": "Приблизьте, чтобы увидеть все остановки"
 	},
 	"context-menu": {
 		"start_here": "Начать отсюда",

@@ -93,6 +93,9 @@
 		"for_a_list_of_available_routes": "ເພື່ອເບິ່ງລາຍການເສັ້ນທາງທີ່ມີ",
 		"search_for_routes": "ຄົ້ນຫາເສັ້ນທາງ...",
 		"no_routes_found": "ບໍ່ພົບເສັ້ນທາງ",
+		"no_results": "ບໍ່ພົບປ້າຍ, ເສັ້ນທາງ ຫຼື ສະຖານທີ່ທີ່ກົງກັບ \"{query}\".",
+		"no_results_hint": "ກວດສອບການສະກົດຄຳ ຫຼື ລອງໃຊ້ເລກປ້າຍ, ເສັ້ນທາງ ຫຼື ຊື່ຖະໜົນ.",
+		"retry": "ລອງໃໝ່",
 		"all_routes": "ທຸກເສັ້ນທາງ",
 		"clear": "ລຶບ",
 		"collapse": "ຫຍໍ້ການຄົ້ນຫາ"
@@ -136,8 +139,6 @@
 		"arrives_on_time": "ມາຮອດຕົງເວລາ",
 		"scheduled_not_real_time": "ຕາມກຳນົດ/ບໍ່ແມ່ນເວລາຈິງ",
 		"canceled": "ຍົກເລີກແລ້ວ",
-		"canceled_arrival": "ການມາຮອດຖືກຍົກເລີກ",
-		"canceled_departure": "ການອອກເດີນທາງຖືກຍົກເລີກ",
 		"frequency_from": "ທຸກໆ {headway} ນາທີ ຈາກ {time}",
 		"frequency_until": "ທຸກໆ {headway} ນາທີ ຈົນຮອດ {time}",
 		"late_without_arrive_depart": "ຊ້າ {delay} ນາທີ",
@@ -154,6 +155,12 @@
 	"alert": {
 		"more_info": "ຂໍ້ມູນເພີ່ມເຕີມ",
 		"close": "ປິດ"
+	},
+	"arrivals": {
+		"load_failed": "ບໍ່ສາມາດໂຫຼດການມາຮອດໄດ້.",
+		"update_failed": "ບໍ່ສາມາດອັບເດດການມາຮອດໄດ້.",
+		"may_be_outdated": "ເວລາເຫຼົ່ານີ້ອາດຈະບໍ່ເປັນປັດຈຸບັນ.",
+		"last_updated": "ອັບເດດຫຼ້າສຸດ: {time}."
 	},
 	"arrivals_and_departures": "ການມາຮອດ ແລະ ການອອກເດີນທາງ",
 	"show_more": "ສະແດງເພີ່ມເຕີມ",
@@ -174,6 +181,7 @@
 		"route_shape_failed": "ບໍ່ສາມາດແຕ້ມເສັ້ນທາງນີ້ໃສ່ແຜນທີ່ໄດ້.",
 		"route_shape_partial": "ບາງສ່ວນຂອງເສັ້ນທາງນີ້ແຕ້ມບໍ່ໄດ້. ແຜນທີ່ອາດຈະຂາດບາງຊ່ວງ.",
 		"search_failed": "ບໍ່ສາມາດສຳເລັດການຄົ້ນຫາໄດ້.",
+		"stops_load_failed": "ບໍ່ສາມາດໂຫຼດປ້າຍໃສ່ແຜນທີ່ໄດ້.",
 		"favorite_saved": "ບັນທຶກໃສ່ລາຍການໂປດແລ້ວ.",
 		"favorite_removed": "ລຶບອອກຈາກລາຍການໂປດແລ້ວ.",
 		"tap_to_retry": "ກົດເພື່ອລອງໃໝ່.",
@@ -291,7 +299,8 @@
 	"map": {
 		"find_my_location": "ຊອກຫາທີ່ຕັ້ງຂອງຂ້ອຍ",
 		"zoom_in": "ຊູມເຂົ້າ",
-		"zoom_out": "ຊູມອອກ"
+		"zoom_out": "ຊູມອອກ",
+		"zoom_in_for_all_stops": "ຊູມເຂົ້າເພື່ອເບິ່ງປ້າຍທັງໝົດ"
 	},
 	"context-menu": {
 		"start_here": "ເລີ່ມຈາກບ່ອນນີ້",
