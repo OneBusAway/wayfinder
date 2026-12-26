@@ -122,7 +122,7 @@
 		<ul
 			id={listboxId}
 			role="listbox"
-			class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-300 bg-white shadow-lg"
+			class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-300 bg-white scheme-light shadow-lg"
 		>
 			{#each uniqueResults as result, index (resultKey(result))}
 				<li role="presentation">
