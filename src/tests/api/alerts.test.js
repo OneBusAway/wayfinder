@@ -257,6 +257,36 @@ describe('isAgencyWideAlert & isValidAlert', () => {
 			})
 		).toBe(true);
 	});
+
+	it.each([
+		['stop', { stopId: '1_75403' }],
+		['route', { routeId: '1_100224' }],
+		['trip', { trip: { tripId: '1_604670535' } }]
+	])('returns false for an alert about a single %s', (_, selector) => {
+		const nowSeconds = Math.floor(Date.now() / 1000);
+		const alertFor = (entity) => ({
+			informedEntity: [entity],
+			activePeriod: [{ start: nowSeconds - 60 }],
+			severityLevel: 3
+		});
+
+		expect(isAgencyWideAlert(alertFor(selector))).toBe(false);
+		expect(isAgencyWideAlert(alertFor({ agencyId: '1', ...selector }))).toBe(false);
+		expect(isValidAlert(alertFor(selector))).toBe(false);
+	});
+
+	it('returns true when one of several entities covers the whole agency', () => {
+		expect(isAgencyWideAlert({ informedEntity: [{ stopId: '1_75403' }, { agencyId: '1' }] })).toBe(
+			true
+		);
+	});
+
+	it('treats the empty values of a decoded feed as not set', () => {
+		// protobufjs decodes missing strings as '' and missing messages as null
+		const decoded = { agencyId: '', routeId: '', stopId: '', trip: null };
+		expect(isAgencyWideAlert({ informedEntity: [{ ...decoded, agencyId: '1' }] })).toBe(true);
+		expect(isAgencyWideAlert({ informedEntity: [{ ...decoded, stopId: '1_75403' }] })).toBe(false);
+	});
 });
 
 describe('isHighSeverity', () => {
