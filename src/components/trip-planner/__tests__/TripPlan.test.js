@@ -1325,6 +1325,29 @@ describe('TripPlan pending location selection', () => {
 		unmount();
 	});
 
+	it('says that a lookup failed instead of offering suggestions for the earlier text', async () => {
+		vi.useFakeTimers();
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const suggestions = [{ displayText: 'Pike St', name: 'Pike St' }];
+		global.fetch = vi
+			.fn()
+			.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ suggestions }) })
+			.mockResolvedValue({ ok: false, status: 500 });
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Pike' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(await screen.findByRole('option', { name: 'Pike St' })).toBeInTheDocument();
+		await fireEvent.input(fromInput, { target: { value: 'Union' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await tick();
+
+		expect(screen.queryByRole('option')).not.toBeInTheDocument();
+		expect(screen.getByRole('alert')).toHaveTextContent('notifications.search_failed');
+		unmount();
+	});
+
 	it('clears the location when a field is erased, like the clear button', async () => {
 		const { unmount } = render(TripPlan, { props });
 		const { fromMarker } = await selectFromAndTo(mapProvider);

@@ -5,7 +5,7 @@ import { createGeocodingResult } from '$lib/geocoder';
 import { serverSetting } from '$lib/pocket/mode';
 import { getBoundsCache } from '$lib/serverCache.js';
 import type { GeoBounds, PlaceSuggestion } from '$lib/types';
-import { buildURL } from '$lib/urls';
+import { buildURL, httpUrlOrNull } from '$lib/urls';
 import { isPocketMode } from './pocket/config';
 
 interface Place {
@@ -37,9 +37,21 @@ async function searchArea(): Promise<Area | null> {
 	return { bounds: getBoundsCache(), center: lat && lng ? { lat, lng } : null };
 }
 
-async function ask<T>(path: string, query: string): Promise<T> {
+/** Checked before it is used: fetch's error for a bad URL has the search in it, and any password. */
+function checkedGeocoderUrl(): string {
 	const baseUrl = geocoderUrl();
 	if (!baseUrl) throw new Error('PRIVATE_OBA_GEOCODER_URL is not set');
+	const url = httpUrlOrNull(baseUrl) && new URL(baseUrl);
+	if (!url || url.username || url.password) {
+		throw new Error(
+			'PRIVATE_OBA_GEOCODER_URL must be like http://localhost:8080, without a user or password'
+		);
+	}
+	return baseUrl;
+}
+
+async function ask<T>(path: string, query: string): Promise<T> {
+	const baseUrl = checkedGeocoderUrl();
 	const { bounds, center } = (await searchArea()) ?? {};
 	const url = buildURL(baseUrl, path, {
 		q: query,

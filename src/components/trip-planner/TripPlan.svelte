@@ -136,6 +136,14 @@
 		} catch (error) {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
 				console.error('Error fetching location results:', error);
+				// The suggestions still held are for the earlier text.
+				if (isFrom) {
+					fromResults = [];
+					fromLocationError = $t('notifications.search_failed');
+				} else {
+					toResults = [];
+					toLocationError = $t('notifications.search_failed');
+				}
 			}
 		} finally {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {

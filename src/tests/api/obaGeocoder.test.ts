@@ -107,4 +107,17 @@ describe("with OneBusAway's geocoder", () => {
 		expect(await ask(search)).toMatchObject({ location: null, stops: [{ id: '1_431' }] });
 		await expect(ask(placeSuggestions)).rejects.toThrow('502');
 	});
+
+	it.each(['geocoder.example', 'geocoder.example:8080', 'http://me:hunter2@geocoder.example'])(
+		'keeps the search and any password out of the log when the address is %s',
+		async (address) => {
+			privateEnv.PRIVATE_OBA_GEOCODER_URL = address;
+			const logged = vi.spyOn(console, 'error').mockReturnValue(undefined);
+			expect(await ask(search)).toMatchObject({ location: null, stops: [{ id: '1_431' }] });
+			const message = String(logged.mock.calls[0][1]);
+			expect(message).toContain('PRIVATE_OBA_GEOCODER_URL must be');
+			expect(message).not.toMatch(/needle|hunter2/);
+			expect(fetchSpy).not.toHaveBeenCalled();
+		}
+	);
 });
