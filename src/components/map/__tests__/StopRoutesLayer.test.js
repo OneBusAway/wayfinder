@@ -2,7 +2,9 @@
 import { render } from '@testing-library/svelte';
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import StopRoutesLayer from '../StopRoutesLayer.svelte';
+import PolylineUtil from 'polyline-encoded';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
+import { FADED_OPACITY, OPENED_EXTRA_WEIGHT, laneStyle } from '$lib/routeLanes';
 
 vi.mock('$lib/routeNotifications', () => ({
 	notifyPartialRouteShape: vi.fn(() => 'toast-id')
@@ -11,8 +13,19 @@ vi.mock('$lib/routeNotifications', () => ({
 import { createLayerBindings } from './support/layerBindings.svelte.js';
 import { notifyPartialRouteShape } from '$lib/routeNotifications';
 
-function makeProvider() {
+// One downtown street, which every mocked route runs along.
+const STREET = [
+	[47.6, -122.33],
+	[47.61, -122.33]
+];
+const encoded = PolylineUtil.encode(STREET);
+
+function makeProvider(overrides = {}) {
 	return {
+		getScaleZoom: vi.fn(() => 16),
+		onZoomChange: vi.fn(() => () => {}),
+		setLane: vi.fn(),
+		stackPolylines: vi.fn(),
 		createPolyline: vi.fn(async () => ({ id: 'polyline' })),
 		revealPolylines: vi.fn(),
 		clearAllPolylines: vi.fn(),
@@ -24,7 +37,8 @@ function makeProvider() {
 		updateVehicleMarker: vi.fn(),
 		hasPolyline: vi.fn(() => true),
 		hasVehicleMarker: vi.fn(() => true),
-		removeVehicleMarker: vi.fn()
+		removeVehicleMarker: vi.fn(),
+		...overrides
 	};
 }
 
@@ -73,7 +87,7 @@ function mockShapeFetches({ failRouteId = null } = {}) {
 				})
 			};
 		}
-		return { ok: true, json: async () => ({ data: { entry: { points: 'encoded' } } }) };
+		return { ok: true, json: async () => ({ data: { entry: { points: encoded } } }) };
 	});
 }
 
@@ -97,7 +111,7 @@ describe('StopRoutesLayer', () => {
 		render(StopRoutesLayer, { props: { mapProvider, activeRoutes: routes, routeColors: colors } });
 
 		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalled());
-		expect(mapProvider.createPolyline.mock.calls[0][1].casing).toBe(true);
+		expect(mapProvider.createPolyline.mock.calls[0][1].lane).toBe(true);
 		const tripDetailsUrl = global.fetch.mock.calls
 			.map(([url]) => url)
 			.find((u) => u.includes('/trip-details/'));
@@ -219,14 +233,12 @@ describe('StopRoutesLayer', () => {
 	// macro that only compiles in a .svelte/.svelte.js module — so a plain
 	// .test.js can't create the proxy to read back. Use a support harness, the
 	// same pattern as the existing support/reactiveStop.svelte.js.
-	test('reports the ring-dot stops from the drawn trips, with a shared stop won by the lower-index (sooner-arriving) route', async () => {
+	test('reports the ring-dot stops from the drawn trips, with a shared stop won by the first route in lane order', async () => {
 		const bindings = createLayerBindings();
 		const mapProvider = makeProvider();
 
-		// r_c is index 0 (soonest arrival, top priority) but its trip-details
-		// response is delayed so it resolves *after* r_22 (index 1) — proving a
-		// shared stop is claimed by index priority, not by whichever shape
-		// happens to resolve first over the network.
+		// r_c arrives sooner, but arrival order changes as buses leave. Its response
+		// is delayed too: which one loads first must not matter either.
 		global.fetch = vi.fn(async (url) => {
 			if (url.includes('/trip-details/t_c')) {
 				await flush(20);
@@ -255,7 +267,7 @@ describe('StopRoutesLayer', () => {
 					})
 				};
 			}
-			return { ok: true, json: async () => ({ data: { entry: { points: 'encoded' } } }) };
+			return { ok: true, json: async () => ({ data: { entry: { points: encoded } } }) };
 		});
 
 		render(StopRoutesLayer, {
@@ -273,62 +285,99 @@ describe('StopRoutesLayer', () => {
 		});
 
 		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2));
-		expect(bindings.routeStopIds.get('shared_stop')).toBe('#b02a37');
+		expect(bindings.routeStopIds.get('shared_stop')).toBe('#e0a021');
 		expect(bindings.routeStopIds.get('stop_c_only')).toBe('#b02a37');
 		expect(bindings.routeStopIds.get('stop_22_only')).toBe('#e0a021');
 	});
 
-	test('restores paint order to index priority after every resolution, regardless of arrival order', async () => {
-		const callOrder = [];
-		const polyC = { id: 'poly_c', bringToFront: vi.fn(() => callOrder.push('poly_c')) };
-		const poly22 = { id: 'poly_22', bringToFront: vi.fn(() => callOrder.push('poly_22')) };
+	const lastLanes = (mapProvider) =>
+		new Map(mapProvider.setLane.mock.calls.map(([polyline, lane]) => [polyline.id, lane]));
+	const coloredPolylines = () =>
+		vi.fn((points, { color }) => ({ id: color === '#b02a37' ? 'c' : '22' }));
 
-		// r_22 (index 1, narrower) resolves first; r_c (index 0, wider) resolves
-		// later. If paint order just followed resolution order, the wider route
-		// would end up on top last and cover the narrower one entirely.
-		global.fetch = vi.fn(async (url) => {
-			if (url.includes('/trip-details/t_c')) {
-				await flush(20);
-				return {
-					ok: true,
-					json: async () => ({
-						data: {
-							entry: { schedule: { stopTimes: [] } },
-							references: { trips: [{ id: 't_c', shapeId: 'shape_t_c' }] }
-						}
-					})
-				};
-			}
-			if (url.includes('/trip-details/t_22')) {
-				return {
-					ok: true,
-					json: async () => ({
-						data: {
-							entry: { schedule: { stopTimes: [] } },
-							references: { trips: [{ id: 't_22', shapeId: 'shape_t_22' }] }
-						}
-					})
-				};
-			}
-			return { ok: true, json: async () => ({ data: { entry: { points: 'encoded' } } }) };
+	test('draws routes that share a street beside each other, whichever loads or arrives first', async () => {
+		const longitudes = [];
+		for (const activeRoutes of [routes, [...routes].reverse()]) {
+			const mapProvider = makeProvider({ createPolyline: coloredPolylines() });
+			const { unmount } = render(StopRoutesLayer, {
+				props: { mapProvider, activeRoutes, routeColors: colors }
+			});
+			await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
+
+			const lanes = lastLanes(mapProvider);
+			longitudes.push(['c', '22'].map((id) => lanes.get(id).path[5].lng));
+			expect(mapProvider.stackPolylines).toHaveBeenLastCalledWith([{ id: '22' }, { id: 'c' }]);
+			unmount();
+		}
+
+		const [[c, twentyTwo], reversed] = longitudes;
+		expect(twentyTwo).toBeLessThan(STREET[0][1]);
+		expect(c).toBeGreaterThan(STREET[0][1]);
+		expect(reversed).toEqual([c, twentyTwo]);
+	});
+
+	test('moves a route back to the middle of its street when it has it to itself again', async () => {
+		const mapProvider = makeProvider({ createPolyline: coloredPolylines() });
+		const { rerender } = render(StopRoutesLayer, {
+			props: { mapProvider, activeRoutes: routes, routeColors: colors }
 		});
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
 
-		const mapProvider = {
-			createPolyline: vi.fn(async (points, options) =>
-				options.color === '#b02a37' ? polyC : poly22
-			),
-			revealPolylines: vi.fn(),
-			clearAllPolylines: vi.fn(),
-			clearVehicleMarkers: vi.fn(),
-			removePolyline: vi.fn()
+		await rerender({ activeRoutes: [routes[0]] });
+
+		const { path } = lastLanes(mapProvider).get('c');
+		expect(path.map(({ lat, lng }) => [lat, lng])).toEqual(STREET);
+	});
+
+	test('redraws the lanes for a new zoom, but not for a nudge', async () => {
+		let zoomed;
+		const stop = vi.fn();
+		const mapProvider = makeProvider({
+			onZoomChange: vi.fn((callback) => {
+				zoomed = callback;
+				return stop;
+			})
+		});
+		const { unmount } = render(StopRoutesLayer, {
+			props: { mapProvider, activeRoutes: routes, routeColors: colors }
+		});
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
+		const zoomTo = (zoom) => {
+			mapProvider.setLane.mockClear();
+			mapProvider.getScaleZoom.mockReturnValue(zoom);
+			zoomed();
 		};
 
-		render(StopRoutesLayer, { props: { mapProvider, activeRoutes: routes, routeColors: colors } });
+		zoomTo(16.1);
+		expect(mapProvider.setLane).not.toHaveBeenCalled();
+		zoomTo(12);
+		expect(mapProvider.setLane).toHaveBeenCalledTimes(2);
+		expect(mapProvider.setLane.mock.lastCall[1].weight).toBe(laneStyle(12).weight);
 
-		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2));
-		// The narrower route (higher index) must be the last one brought to
-		// front, so it ends up frontmost regardless of arrival order.
-		expect(callOrder[callOrder.length - 1]).toBe('poly_22');
+		unmount();
+		expect(stop).toHaveBeenCalled();
+	});
+
+	test('widens the opened route and fades the others, until it is closed', async () => {
+		const mapProvider = makeProvider({ createPolyline: coloredPolylines() });
+		const { rerender } = render(StopRoutesLayer, {
+			props: { mapProvider, activeRoutes: routes, routeColors: colors }
+		});
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
+		const { weight } = laneStyle(16);
+
+		await rerender({ promotedRouteId: 'r_c' });
+		expect(lastLanes(mapProvider).get('c')).toMatchObject({
+			weight: weight + OPENED_EXTRA_WEIGHT,
+			opacity: 1
+		});
+		expect(lastLanes(mapProvider).get('22')).toMatchObject({ weight, opacity: FADED_OPACITY });
+
+		// Nothing is drawn for this one, so nothing should fade for it.
+		await rerender({ promotedRouteId: 'r_never_drawn' });
+		for (const lane of lastLanes(mapProvider).values()) {
+			expect(lane).toMatchObject({ weight, opacity: 1 });
+		}
 	});
 
 	test('drops a route whose shape fetch fails without losing the others', async () => {
@@ -393,7 +442,7 @@ describe('StopRoutesLayer', () => {
 	test('removes only its own polylines on teardown, leaving a foreign one (e.g. one SearchPane just drew) untouched', async () => {
 		const onMap = new Set();
 		let nextId = 0;
-		const mapProvider = {
+		const mapProvider = makeProvider({
 			createPolyline: vi.fn(async () => {
 				const polyline = { id: `own-${nextId++}` };
 				onMap.add(polyline);
@@ -404,7 +453,7 @@ describe('StopRoutesLayer', () => {
 			clearVehicleMarkers: vi.fn(),
 			removePolyline: vi.fn((polyline) => onMap.delete(polyline)),
 			setPolylineLayer: vi.fn()
-		};
+		});
 
 		const { unmount } = render(StopRoutesLayer, {
 			props: { mapProvider, activeRoutes: routes, routeColors: colors }
@@ -594,7 +643,7 @@ describe('StopRoutesLayer', () => {
 		const freshPolyline = { id: 'fresh' };
 		let createCalls = 0;
 
-		const mapProvider = {
+		const mapProvider = makeProvider({
 			createPolyline: vi.fn(async () => {
 				createCalls++;
 				if (createCalls === 1) {
@@ -606,7 +655,7 @@ describe('StopRoutesLayer', () => {
 			clearAllPolylines: vi.fn(),
 			clearVehicleMarkers: vi.fn(),
 			removePolyline: vi.fn()
-		};
+		});
 
 		const { rerender } = render(StopRoutesLayer, {
 			props: { mapProvider, activeRoutes: [routes[0]], routeColors: colors }
@@ -631,7 +680,7 @@ describe('StopRoutesLayer', () => {
 		process.on('unhandledRejection', onUnhandledRejection);
 		const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-		const mapProvider = {
+		const mapProvider = makeProvider({
 			createPolyline: vi.fn(async () => {
 				throw new Error('boom');
 			}),
@@ -639,7 +688,7 @@ describe('StopRoutesLayer', () => {
 			clearAllPolylines: vi.fn(),
 			clearVehicleMarkers: vi.fn(),
 			removePolyline: vi.fn()
-		};
+		});
 
 		render(StopRoutesLayer, { props: { mapProvider, activeRoutes: routes, routeColors: colors } });
 
@@ -738,7 +787,7 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 	function makePromotableProvider() {
 		const polyC = { id: 'poly_c' };
 		const poly22 = { id: 'poly_22' };
-		const mapProvider = {
+		const mapProvider = makeProvider({
 			createPolyline: vi.fn(async (points, options) =>
 				options.color === '#b02a37' ? polyC : poly22
 			),
@@ -747,7 +796,7 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 			clearVehicleMarkers: vi.fn(),
 			removePolyline: vi.fn(),
 			setPolylineLayer: vi.fn()
-		};
+		});
 		return { mapProvider, polyC, poly22 };
 	}
 
@@ -813,84 +862,30 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 		expect(mapProvider.setPolylineLayer).not.toHaveBeenCalled();
 	});
 
-	// IMPORTANT finding: OSM's setPolylineLayer(poly, ROUTE_PANE.LINE) does
-	// remove()+addTo(), which appends the demoted route's <path> to the LINE
-	// pane's SVG container — making it frontmost regardless of its
-	// drawRoutes index. In a 3-route corridor this leaves the widest route
-	// (index 0, drawn backmost on purpose so its casing shows as a fringe
-	// beside its neighbors) painting over a narrower one once it is demoted
-	// back out of the promoted pane. The fix must re-issue drawRoutes'
-	// ascending-index bringToFront pass over the non-promoted routes after
-	// every promote/demote.
-	test('restores LINE-pane paint order (widest backmost) after demoting a route back from promoted', async () => {
-		const threeRoutes = [
-			...routes,
-			{ id: 'r_x', shortName: 'X', type: 3, tripId: 't_x', gtfsColor: '000000' }
-		];
-		const threeColors = new Map(colors);
-		threeColors.set('r_x', { line: '#000000', badgeBg: '000000', badgeFg: 'ffffff' });
-
-		const callOrder = [];
-		const polyC = { id: 'poly_c', bringToFront: vi.fn(() => callOrder.push('poly_c')) };
-		const poly22 = { id: 'poly_22', bringToFront: vi.fn(() => callOrder.push('poly_22')) };
-		const polyX = { id: 'poly_x', bringToFront: vi.fn(() => callOrder.push('poly_x')) };
-		const mapProvider = {
-			createPolyline: vi.fn(async (points, options) => {
-				if (options.color === '#b02a37') return polyC;
-				if (options.color === '#e0a021') return poly22;
-				return polyX;
-			}),
-			revealPolylines: vi.fn(),
-			clearAllPolylines: vi.fn(),
-			clearVehicleMarkers: vi.fn(),
-			removePolyline: vi.fn(),
-			setPolylineLayer: vi.fn()
-		};
-
+	// Leaflet re-adds a demoted line in front of the rest.
+	test('puts the lines back in order after demoting a route, leaving out the opened one', async () => {
+		const { mapProvider, polyC } = makePromotableProvider();
 		const { rerender } = render(StopRoutesLayer, {
 			props: {
 				mapProvider,
-				activeRoutes: threeRoutes,
-				routeColors: threeColors,
+				activeRoutes: routes,
+				routeColors: colors,
 				promotedRouteId: null,
 				highlightedTripId: null
 			}
 		});
-		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(3));
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
 
-		// Promote r_c (index 0, the widest — the shared-corridor route), then
-		// isolate what happens next: reset the bringToFront spies so only the
-		// promotion effect's own calls remain.
 		await rerender({ promotedRouteId: 'r_c', highlightedTripId: 't_c' });
-		await flush();
-		callOrder.length = 0;
-		polyC.bringToFront.mockClear();
-		poly22.bringToFront.mockClear();
-		polyX.bringToFront.mockClear();
-
-		// Now promote r_22 instead: r_c is demoted back to ROUTE_PANE.LINE,
-		// landing frontmost under the unfixed OSM behavior. r_x (index 2) was
-		// never disturbed and stays in LINE throughout.
+		mapProvider.setPolylineLayer.mockClear();
+		mapProvider.stackPolylines.mockClear();
 		await rerender({ promotedRouteId: 'r_22', highlightedTripId: 't_22' });
-		await flush();
 
 		expect(mapProvider.setPolylineLayer).toHaveBeenCalledWith(polyC, ROUTE_PANE.LINE);
-		expect(mapProvider.setPolylineLayer).toHaveBeenCalledWith(poly22, ROUTE_PANE.PROMOTED);
-
-		// Paint order must be re-asserted in index order over the two routes
-		// now sharing the LINE pane (r_c index 0, r_x index 2), the same way
-		// drawRoutes does: ascending by index, last call wins, so the higher
-		// index ends up frontmost and the demoted widest route (r_c) goes
-		// back to the bottom of the stack rather than staying on top of it.
-		expect(polyC.bringToFront).toHaveBeenCalled();
-		expect(polyX.bringToFront).toHaveBeenCalled();
-		expect(callOrder.indexOf('poly_c')).toBeLessThan(callOrder.lastIndexOf('poly_x'));
-		expect(callOrder[callOrder.length - 1]).toBe('poly_x');
-		// The freshly promoted route lives in its own pane above LINE and is
-		// excluded from this reassert.
-		expect(poly22.bringToFront).not.toHaveBeenCalled();
-
-		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(3);
+		expect(mapProvider.stackPolylines).toHaveBeenLastCalledWith([polyC]);
+		expect(mapProvider.stackPolylines.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+			mapProvider.setPolylineLayer.mock.invocationCallOrder.at(-1)
+		);
 	});
 });
 

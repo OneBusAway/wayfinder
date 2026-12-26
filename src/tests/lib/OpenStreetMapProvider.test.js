@@ -800,28 +800,25 @@ describe('createPolyline casing', () => {
 	function makeProvider() {
 		const provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
-		provider.map = { hasLayer: () => true, removeLayer: vi.fn() };
+		provider.map = {
+			hasLayer: () => true,
+			removeLayer: vi.fn(),
+			project: ([lat, lng]) => ({ x: lng * 100_000, y: lat * -100_000 })
+		};
 		return provider;
 	}
 
-	test('draws a wider white casing under the colored stroke', () => {
-		const provider = makeProvider();
-		const line = provider.createPolyline('encoded', { color: '#b02a37', casing: true, weight: 5 });
-
-		expect(line._casing).toBeTruthy();
-		expect(line._casing.options.color).toBe('#ffffff');
-		expect(line._casing.options.weight).toBeGreaterThan(line.options.weight);
-	});
-
-	test('gives the polyline and its casing the panes it was asked for', () => {
+	test('draws a wider, darker casing in the pane under the colored stroke', () => {
 		const provider = makeProvider();
 		const line = provider.createPolyline('encoded', {
 			color: '#b02a37',
-			casing: true,
-			pane: 'obaRoute',
-			casingPane: 'obaRouteCasing'
+			lane: true,
+			weight: 6,
+			pane: 'obaRoute'
 		});
 
+		expect(line._casing.options.color).not.toBe(line.options.color);
+		expect(line._casing.options.weight).toBeGreaterThan(line.options.weight);
 		expect(line.options.pane).toBe('obaRoute');
 		expect(line._casing.options.pane).toBe('obaRouteCasing');
 	});
@@ -837,17 +834,123 @@ describe('createPolyline casing', () => {
 		expect(provider.L.Symbol.arrowHead.mock.calls[0][0].pathOptions.pane).toBe('obaRouteArrows');
 	});
 
+	describe('in a lane', () => {
+		const path = [
+			{ lat: 47.6, lng: -122.3 },
+			{ lat: 47.61, lng: -122.3 }
+		];
+		function makeLane() {
+			const provider = makeProvider();
+			const line = provider.createPolyline('_p~iF~ps|U_ulLnnqC', {
+				color: '#b02a37',
+				lane: true,
+				weight: 6,
+				pane: 'obaRoute'
+			});
+			for (const part of [line, line._casing]) {
+				part.setLatLngs = vi.fn();
+				part.setStyle = vi.fn((style) => Object.assign(part.options, style));
+			}
+			return { provider, line };
+		}
+
+		test('moves the line and its casing over, but vehicles keep to the true path', () => {
+			const { provider, line } = makeLane();
+			const [truePath] = provider._getRoutePaths();
+
+			provider.setLane(line, { path: [...path].reverse(), weight: 9, opacity: 0.32 });
+
+			expect(line.setLatLngs).toHaveBeenCalledWith([...path].reverse());
+			expect(line._casing.setLatLngs).toHaveBeenCalledWith([...path].reverse());
+			expect(line.options).toMatchObject({ weight: 9, opacity: 0.32 });
+			expect(line._casing.options).toMatchObject({ weight: 11, opacity: 0.32 });
+			expect(provider._getRoutePaths()).toEqual([truePath]);
+		});
+
+		test('drops the chevrons when the line is too thin for them, and brings them back', () => {
+			const { provider, line } = makeLane();
+			expect(line.arrowDecorator).toBeTruthy();
+			const first = line.arrowDecorator;
+
+			provider.setLane(line, { path, weight: 3, opacity: 1 });
+			expect(first.remove).toHaveBeenCalled();
+			expect(line.arrowDecorator).toBeNull();
+
+			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			expect(line.arrowDecorator).toBeTruthy();
+		});
+
+		test('never puts a cleared line, or its arrows, back', () => {
+			const { provider, line } = makeLane();
+			provider.clearAllPolylines();
+			line.addTo.mockClear();
+			provider.L.polylineDecorator.mockClear();
+
+			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			provider.setPolylineLayer(line, 'obaRoutePromoted');
+			expect(line.addTo).not.toHaveBeenCalled();
+			expect(provider.L.polylineDecorator).not.toHaveBeenCalled();
+		});
+
+		// The decorator draws the first one at its offset even past the end of the line.
+		test('keeps the first chevron on a line shorter than the usual offset', () => {
+			const { provider, line } = makeLane();
+			const offset = () => provider.L.polylineDecorator.mock.lastCall[1].patterns[0].offset;
+			expect(offset()).toBe(50);
+
+			provider.map.project = ({ lat }) => ({ x: 0, y: lat * -2000 });
+			line.getLatLngs.mockReturnValue(path);
+			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			expect(offset()).toBeCloseTo(10);
+		});
+
+		test('draws an upright chevron, centered, for a line heading north', () => {
+			const { provider } = makeLane();
+			const { patterns } = provider.L.polylineDecorator.mock.lastCall[1];
+			const map = {
+				project: () => ({ x: 100, y: 100 }),
+				unproject: ([x, y]) => ({ x, y })
+			};
+			patterns[0].symbol.buildSymbol({ latLng: path[0], heading: 0 }, path, map);
+
+			const [points, style] = provider.L.Polyline.mock.lastCall;
+			const [left, tip, right] = points;
+			expect(tip.x).toBeCloseTo(100);
+			expect(tip.y).toBeLessThan(100);
+			expect(left.x + right.x).toBeCloseTo(200);
+			expect(left.y).toBeGreaterThan(100);
+			expect(style).toMatchObject({ color: '#ffffff', pane: 'obaRouteArrows' });
+		});
+
+		test('recolors the casing with the line', () => {
+			const { provider, line } = makeLane();
+			line.arrowDecorator.setPatterns = vi.fn();
+			const before = line._casing.options.color;
+			provider.setPolylineColor(line, '#1565c0');
+			expect(line._casing.options.color).not.toBe(before);
+			expect(line._casing.options.color).not.toBe('#ffffff');
+		});
+
+		test('stacks lines in the order given', () => {
+			const { provider } = makeLane();
+			const raised = [];
+			const lines = ['a', 'b'].map((id) => ({ bringToFront: () => raised.push(id) }));
+			provider.stackPolylines(lines);
+			expect(raised).toEqual(['a', 'b']);
+		});
+	});
+
 	// The casing must stay out of this.polylines or fitToPolylines,
 	// getPolylinesCount, and _getRoutePaths all double-count it.
 	test('does not track the casing in this.polylines', () => {
 		const provider = makeProvider();
-		provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		expect(provider.getPolylinesCount()).toBe(1);
 	});
 
 	test('removes the casing with its polyline', () => {
 		const provider = makeProvider();
-		const line = provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		const line = provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		const casing = line._casing;
 		provider.removePolyline(line);
 		expect(casing.remove).toHaveBeenCalled();
@@ -855,7 +958,7 @@ describe('createPolyline casing', () => {
 
 	test('clearAllPolylines removes casings too', () => {
 		const provider = makeProvider();
-		const line = provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		const line = provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		const casing = line._casing;
 		provider.clearAllPolylines();
 		expect(casing.remove).toHaveBeenCalled();
@@ -866,7 +969,11 @@ describe('setPolylineLayer', () => {
 	function makeProvider() {
 		const provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
-		provider.map = { hasLayer: () => true, removeLayer: vi.fn() };
+		provider.map = {
+			hasLayer: () => true,
+			removeLayer: vi.fn(),
+			project: ([lat, lng]) => ({ x: lng * 100_000, y: lat * -100_000 })
+		};
 		return provider;
 	}
 
@@ -934,9 +1041,8 @@ describe('setPolylineLayer', () => {
 		const provider = makeProvider();
 		const line = provider.createPolyline('encoded', {
 			color: '#b02a37',
-			casing: true,
-			pane: 'obaRoute',
-			casingPane: 'obaRouteCasing'
+			lane: true,
+			pane: 'obaRoute'
 		});
 
 		provider.setPolylineLayer(line, 'obaRoutePromoted');

@@ -700,6 +700,8 @@
 	});
 
 	onDestroy(() => {
+		fetchFromLocationResults.cancel();
+		fetchToLocationResults.cancel();
 		// Safety when the plan tab unmounts before tabSwitched runs.
 		if (mapProvider && (fromMarker || toMarker)) {
 			const result = clearTripPlanPins({ fromMarker, toMarker, mapProvider });
