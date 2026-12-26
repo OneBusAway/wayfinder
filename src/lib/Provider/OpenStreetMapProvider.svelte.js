@@ -15,7 +15,12 @@ import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
-import { createVehicleIconSvg, iconHeight, iconWidth } from '$lib/MapHelpers/generateVehicleIcon';
+import {
+	iconHeight,
+	iconWidth,
+	vehicleIconOptions,
+	vehicleIconUrl
+} from '$lib/MapHelpers/generateVehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
@@ -25,7 +30,14 @@ import { env } from '$env/dynamic/public';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
-import { ROUTE_PANE_Z_INDEX, ZONE_PANE, ZONE_PANE_Z_INDEX } from '$lib/mapPanes.js';
+import {
+	MARKER_Z_INDEX,
+	ROUTE_ARROW_PANE,
+	ROUTE_PANE_Z_INDEX,
+	ZONE_PANE,
+	ZONE_PANE_Z_INDEX,
+	vehicleZIndex
+} from '$lib/mapPanes.js';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
@@ -237,7 +249,8 @@ export default class OpenStreetMapProvider {
 		const marker = this.L.marker([options.position.lat, options.position.lng], {
 			icon: customIcon,
 			interactive: false,
-			keyboard: false
+			keyboard: false,
+			zIndexOffset: options.isHighlighted ? MARKER_Z_INDEX.SELECTED_STOP : MARKER_Z_INDEX.STOP
 		}).addTo(this.map);
 
 		marker.props = props;
@@ -306,6 +319,7 @@ export default class OpenStreetMapProvider {
 
 		// Update the reactive props (linked via $state)
 		marker.props.isHighlighted = true;
+		marker.setZIndexOffset(MARKER_Z_INDEX.SELECTED_STOP);
 	}
 
 	unHighlightMarker(stopId) {
@@ -313,6 +327,7 @@ export default class OpenStreetMapProvider {
 		if (!marker) return;
 
 		marker.props.isHighlighted = false;
+		marker.setZIndexOffset(MARKER_Z_INDEX.STOP);
 	}
 
 	/**
@@ -501,31 +516,12 @@ export default class OpenStreetMapProvider {
 	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
 		if (!this.map || !this.L) return null;
 
-		let color = routeColor || undefined; // null/'' → createVehicleIconSvg blue default
-		if (!vehicle.predicted) {
-			color = COLORS.VEHICLE_REAL_TIME_OFF;
-		}
-
-		const vehicleIconSvg = createVehicleIconSvg(
-			vehicle?.orientation,
-			color,
-			routeType,
-			isHighlighted,
-			this._darkTheme
-		);
-		const zIndexOffset = isHighlighted ? 2000 : 1000;
-		const customIcon = this.L.divIcon({
-			html: `<img alt="" src="data:image/svg+xml;charset=UTF-8,${encodeURIComponent(vehicleIconSvg)}" />`,
-			iconSize: [iconWidth, iconHeight],
-			iconAnchor: [iconWidth / 2, iconHeight / 2],
-			className: ''
-		});
-
+		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
 		const label = getVehicleLabel(activeTrip);
 
 		const marker = this.L.marker([vehicle.position.lat, vehicle.position.lon], {
-			icon: customIcon,
-			zIndexOffset,
+			icon: this._vehicleIcon(iconOptions),
+			zIndexOffset: vehicleZIndex(isHighlighted),
 			title: label
 		}).addTo(this.map);
 
@@ -537,12 +533,7 @@ export default class OpenStreetMapProvider {
 		});
 
 		this.vehicleMarkers.push(marker);
-		marker.vehicleIconOptions = {
-			orientation: vehicle?.orientation,
-			color,
-			routeType,
-			isHighlighted
-		};
+		marker.vehicleIconOptions = iconOptions;
 
 		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
 
@@ -581,17 +572,12 @@ export default class OpenStreetMapProvider {
 	) {
 		if (!this.map || !this.L || !marker) return;
 
-		let color = routeColor || undefined; // null/'' → createVehicleIconSvg blue default
-		if (!vehicleStatus.predicted) {
-			color = COLORS.VEHICLE_REAL_TIME_OFF;
-		}
-
-		marker.vehicleIconOptions = {
-			orientation: vehicleStatus.orientation,
-			color,
+		marker.vehicleIconOptions = vehicleIconOptions(
+			vehicleStatus,
 			routeType,
-			isHighlighted
-		};
+			isHighlighted,
+			routeColor
+		);
 
 		const current = marker.getLatLng();
 		animateMarkerTo(
@@ -601,10 +587,10 @@ export default class OpenStreetMapProvider {
 			(lat, lng) => marker.setLatLng([lat, lng]),
 			{ routePaths: this._getRoutePaths() }
 		);
-		this._setVehicleMarkerIcon(marker);
+		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
 		// setIcon doesn't touch stacking order, so update the offset directly to
 		// reflect the current highlight state (divIcon ignores zIndexOffset).
-		marker.setZIndexOffset(isHighlighted ? 2000 : 1000);
+		marker.setZIndexOffset(vehicleZIndex(isHighlighted));
 
 		// Leaflet reuses the existing <div> on setIcon and skips re-applying options.title, so refresh both the tooltip and the accessible name when the headsign changes mid-trip; otherwise the hover tooltip goes stale.
 		const updatedLabel = getVehicleLabel(activeTrip);
@@ -621,28 +607,19 @@ export default class OpenStreetMapProvider {
 		);
 	}
 
-	_setVehicleMarkerIcon(marker) {
-		const { orientation, color, routeType, isHighlighted } = marker.vehicleIconOptions;
-		const vehicleIconSvg = createVehicleIconSvg(
-			orientation,
-			color,
-			routeType,
-			isHighlighted,
-			this._darkTheme
-		);
-		const icon = this.L.divIcon({
-			html: `<img alt="" src="data:image/svg+xml;charset=UTF-8,${encodeURIComponent(vehicleIconSvg)}" />`,
+	_vehicleIcon(iconOptions) {
+		return this.L.divIcon({
+			html: `<img alt="" src="${vehicleIconUrl(iconOptions, this._darkTheme)}" />`,
 			iconSize: [iconWidth, iconHeight],
 			iconAnchor: [iconWidth / 2, iconHeight / 2],
 			className: ''
 		});
-		marker.setIcon(icon);
 	}
 
 	_refreshVehicleMarkerIcons() {
 		for (const marker of this.vehicleMarkers) {
 			if (marker.vehicleIconOptions) {
-				this._setVehicleMarkerIcon(marker);
+				marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
 			}
 		}
 	}
@@ -655,6 +632,16 @@ export default class OpenStreetMapProvider {
 				this.vehicleMarkers.splice(index, 1);
 			}
 		}
+	}
+
+	/** Whether a line is still on the map; clearAllPolylines drops everyone's. */
+	hasPolyline(polyline) {
+		return this.polylines.includes(polyline);
+	}
+
+	/** Whether a vehicle marker is still on the map; clearVehicleMarkers drops everyone's. */
+	hasVehicleMarker(marker) {
+		return this.vehicleMarkers.includes(marker);
 	}
 
 	clearVehicleMarkers() {
@@ -867,29 +854,33 @@ export default class OpenStreetMapProvider {
 
 		if (!withArrow) return polyline;
 
-		const arrowColor = polylineArrowColor(options.color);
-		const arrowDecorator = this.L.polylineDecorator(polyline, {
-			patterns: [
-				{
-					offset: 0,
-					repeat: 125,
-					symbol: this.L.Symbol.arrowHead({
-						pixelSize: 12,
-						pathOptions: {
-							color: arrowColor,
-							fill: true,
-							fillColor: arrowColor,
-							fillOpacity: 0.85,
-							...(pane ? { pane } : {})
-						}
-					})
-				}
-			]
+		polyline.arrowDecorator = this.L.polylineDecorator(polyline, {
+			patterns: this._arrowPatterns(options.color, pane)
 		}).addTo(this.map);
 
-		polyline.arrowDecorator = arrowDecorator;
-
 		return polyline;
+	}
+
+	/** Direction arrows for a line, stacked just above the pane the line is in. */
+	_arrowPatterns(lineColor, linePane) {
+		const color = polylineArrowColor(lineColor);
+		const pane = ROUTE_ARROW_PANE[linePane] ?? linePane;
+		return [
+			{
+				offset: 0,
+				repeat: 125,
+				symbol: this.L.Symbol.arrowHead({
+					pixelSize: 12,
+					pathOptions: {
+						color,
+						fill: true,
+						fillColor: color,
+						fillOpacity: 0.85,
+						...(pane ? { pane } : {})
+					}
+				})
+			}
+		];
 	}
 
 	// Recolor in place so a theme switch preserves the camera, casing and reveal.
@@ -897,23 +888,7 @@ export default class OpenStreetMapProvider {
 		if (!polyline) return;
 		polyline.setStyle({ color: color || COLORS.POLYLINE });
 		if (polyline.arrowDecorator) {
-			const arrowColor = polylineArrowColor(color);
-			polyline.arrowDecorator.setPatterns([
-				{
-					offset: 0,
-					repeat: 125,
-					symbol: this.L.Symbol.arrowHead({
-						pixelSize: 12,
-						pathOptions: {
-							color: arrowColor,
-							fill: true,
-							fillColor: arrowColor,
-							fillOpacity: 0.85,
-							...(polyline.options.pane ? { pane: polyline.options.pane } : {})
-						}
-					})
-				}
-			]);
+			polyline.arrowDecorator.setPatterns(this._arrowPatterns(color, polyline.options.pane));
 		}
 	}
 
@@ -957,25 +932,8 @@ export default class OpenStreetMapProvider {
 
 		if (polyline.arrowDecorator) {
 			polyline.arrowDecorator.remove();
-
-			const arrowColor = polylineArrowColor(polyline.options.color);
 			polyline.arrowDecorator = this.L.polylineDecorator(polyline, {
-				patterns: [
-					{
-						offset: 0,
-						repeat: 125,
-						symbol: this.L.Symbol.arrowHead({
-							pixelSize: 12,
-							pathOptions: {
-								color: arrowColor,
-								fill: true,
-								fillColor: arrowColor,
-								fillOpacity: 0.85,
-								pane
-							}
-						})
-					}
-				]
+				patterns: this._arrowPatterns(polyline.options.color, pane)
 			}).addTo(this.map);
 		}
 	}

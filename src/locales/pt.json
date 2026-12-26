@@ -160,7 +160,8 @@
 		"load_failed": "Não foi possível carregar as chegadas.",
 		"update_failed": "Não foi possível atualizar as chegadas.",
 		"may_be_outdated": "Estes horários podem estar desatualizados.",
-		"last_updated": "Última atualização: {time}."
+		"last_updated": "Última atualização: {time}.",
+		"map_route_limit": "O mapa mostra {shown} de {total} linhas. Abra uma chegada para ver a linha dela."
 	},
 	"arrivals_and_departures": "Chegadas e partidas",
 	"show_more": "Mostrar mais",

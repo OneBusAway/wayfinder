@@ -3,6 +3,7 @@
 	import { CalendarClock, Clock, MapPin } from '@lucide/svelte';
 	import RoutePill from '$components/map/RoutePill.svelte';
 	import { formatLastUpdated } from '$lib/dateTimeFormat';
+	import { isStaleVehicle } from '$lib/vehicleFreshness';
 	import '$lib/i18n';
 	import { t } from 'svelte-i18n';
 
@@ -20,7 +21,6 @@
 		nextStopTimeOffset
 	} = $props();
 
-	const STALE_AFTER_MS = 2 * 60 * 1000;
 	const CLOCK_TICK_MS = 10000;
 
 	let currentTime = $state(Date.now());
@@ -46,9 +46,7 @@
 
 	const displayVehicleId = $derived(vehicleId ? String(vehicleId).replace(/^[^_]+_/, '') : null);
 
-	const isStale = $derived(
-		predicted && Number.isFinite(lastUpdateTime) && currentTime - lastUpdateTime > STALE_AFTER_MS
-	);
+	const isStale = $derived(isStaleVehicle({ predicted, lastUpdateTime }, currentTime));
 
 	const deviation = $derived.by(() => {
 		if (isStale || !Number.isFinite(scheduleDeviation)) return null;

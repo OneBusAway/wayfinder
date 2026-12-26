@@ -1,7 +1,9 @@
 /* eslint-disable no-restricted-syntax */
 import { env } from '$env/dynamic/public';
 import { contrastRatio } from '$lib/colorUtils.js';
+import { COLORS } from '$lib/colors';
 import { toDirection } from '$lib/mathUtils';
+import { isStaleVehicle } from '$lib/vehicleFreshness';
 import { generateRouteTypeSvgForDisplay, RouteType } from '$config/routeConfig';
 
 const iconWidth = 56;
@@ -30,6 +32,9 @@ function getDirectionFromOrientation(orientation) {
 // match it to their theme instead of the hardcoded amber.
 const HIGHLIGHT_GLOW_COLOR = env.PUBLIC_COLOR_VEHICLE_HIGHLIGHT || '#FACC15';
 
+// Clearly quieter than a live vehicle while its route colour still reads.
+const STALE_OPACITY = 0.5;
+
 /**
  * Returns the neutral backing with the strongest contrast against the glyph
  * and arrow. The outer halo handles basemap contrast separately.
@@ -42,6 +47,27 @@ function getVehicleMarkerContrastColor(color) {
 }
 
 /**
+ * How a vehicle should look, whichever map draws it. Everything but the theme,
+ * so a marker can keep this and be redrawn when the theme changes.
+ */
+function vehicleIconOptions(status, routeType, isHighlighted, routeColor) {
+	return {
+		orientation: status.orientation,
+		// null/'' → createVehicleIconSvg's blue default
+		color: status.predicted ? routeColor || undefined : COLORS.VEHICLE_REAL_TIME_OFF,
+		routeType,
+		isHighlighted,
+		isStale: isStaleVehicle(status)
+	};
+}
+
+/** The icon for `vehicleIconOptions`, as an image URL. */
+function vehicleIconUrl({ orientation, color, routeType, isHighlighted, isStale }, dark) {
+	const svg = createVehicleIconSvg(orientation, color, routeType, isHighlighted, dark, isStale);
+	return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+/**
  * Creates the SVG used for a live vehicle marker.
  *
  * @param {number} orientation
@@ -49,6 +75,8 @@ function getVehicleMarkerContrastColor(color) {
  * @param {number} [routeType=RouteType.BUS]
  * @param {boolean} [highlighted=false]
  * @param {boolean} [dark=false]
+ * @param {boolean} [stale=false] - the vehicle has stopped reporting, so its
+ *   heading is dropped and it fades: this is only where it was last seen
  * @returns {string}
  */
 function createVehicleIconSvg(
@@ -56,13 +84,14 @@ function createVehicleIconSvg(
 	color = '#007BFF',
 	routeType = RouteType.BUS,
 	highlighted = false,
-	dark = false
+	dark = false,
+	stale = false
 ) {
 	const contrastColor = getVehicleMarkerContrastColor(color);
 	// Keep a light silhouette on dark tiles without forcing pale glyphs onto
 	// white. In light mode the route-coloured ring supplies the silhouette.
 	const haloColor = dark ? '#ffffff' : contrastColor;
-	const compassAngle = toDirection(orientation);
+	const compassAngle = stale ? null : toDirection(orientation);
 	let arrowPath = '';
 	if (compassAngle !== null) {
 		const direction = getDirectionFromOrientation(compassAngle);
@@ -107,7 +136,8 @@ function createVehicleIconSvg(
             <!-- Mask the route under the vehicle with a contrasting backing. -->
             <circle cx="0" cy="0" r="16" fill="${haloColor}"/>
 
-            <g stroke="${color}" fill="${color}">
+            <!-- Only the coloured part fades, so the route line can't show through. -->
+            <g stroke="${color}" fill="${color}"${stale ? ` opacity="${STALE_OPACITY}"` : ''}>
                 <!-- Directional arrow -->
                 ${arrowPath}
 
@@ -120,4 +150,11 @@ function createVehicleIconSvg(
         </svg>`;
 }
 
-export { createVehicleIconSvg, getVehicleMarkerContrastColor, iconWidth, iconHeight };
+export {
+	createVehicleIconSvg,
+	vehicleIconOptions,
+	vehicleIconUrl,
+	getVehicleMarkerContrastColor,
+	iconWidth,
+	iconHeight
+};

@@ -2,7 +2,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import GoogleMapProvider from '$lib/Provider/GoogleMapProvider.svelte.js';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconUrl } from '$lib/MapHelpers/generateVehicleIcon';
 import { createMap, nightModeStyles } from '$lib/googleMaps';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { isClockwise } from '$lib/MapHelpers/zoneGeometry.js';
@@ -15,11 +15,10 @@ vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
-vi.mock('$lib/MapHelpers/generateVehicleIcon', () => ({
-	createVehicleIconSvg: vi.fn(() => '<svg></svg>'),
-	iconHeight: 40,
-	iconWidth: 40
-}));
+vi.mock('$lib/MapHelpers/generateVehicleIcon', async (importOriginal) => {
+	const actual = await importOriginal();
+	return { ...actual, vehicleIconUrl: vi.fn(actual.vehicleIconUrl) };
+});
 vi.mock('$lib/MapHelpers/animateMarker', () => ({
 	animateMarkerTo: vi.fn(),
 	cancelMarkerAnimation: vi.fn()
@@ -203,8 +202,10 @@ describe('removeVehicleMarker — marker tracking', () => {
 		const mounted = marker.popupComponent;
 		expect(mounted).not.toBeNull();
 
+		expect(provider.hasVehicleMarker(marker)).toBe(true);
 		remove(provider, marker);
 
+		expect(provider.hasVehicleMarker(marker)).toBe(false);
 		expect(unmount).toHaveBeenCalledWith(mounted);
 		expect(marker.popupComponent).toBeNull();
 		expect(marker.infoWindow.close).toHaveBeenCalled();
@@ -228,7 +229,7 @@ describe('addVehicleMarker — route color', () => {
 		setupGoogleMaps(makeGoogleMarkerMock());
 		provider = new GoogleMapProvider('test-key', vi.fn());
 		provider.map = {};
-		createVehicleIconSvg.mockClear();
+		vehicleIconUrl.mockClear();
 	});
 
 	test('passes the route color to the icon for a predicted vehicle', () => {
@@ -239,7 +240,10 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#0a4ea2', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('gray override still wins for a non-predicted vehicle', () => {
@@ -250,7 +254,10 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#808080', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('null route color falls back to the icon default (no null paint)', () => {
@@ -261,7 +268,10 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			null
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('passes the current dark-map state to the icon', () => {
@@ -271,7 +281,10 @@ describe('addVehicleMarker — route color', () => {
 			{ tripHeadsign: 'Northgate' },
 			3
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, true);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			true
+		);
 	});
 });
 
@@ -554,6 +567,19 @@ describe('setBasemapDimmed / setTheme composition', () => {
 		expect(lastStyles.at(-1).stylers.some((v) => 'saturation' in v)).toBe(true);
 	});
 
+	test('dims toward the theme: lighter on a light map, darker on a dark one', () => {
+		const provider = makeProvider();
+		const setOptions = vi.fn();
+		provider.map = { setOptions };
+		const dimLightness = () =>
+			setOptions.mock.lastCall[0].styles.at(-1).stylers.find((v) => 'lightness' in v).lightness;
+
+		provider.setBasemapDimmed(true);
+		expect(dimLightness()).toBeGreaterThan(0);
+		provider.setTheme('dark');
+		expect(dimLightness()).toBeLessThan(0);
+	});
+
 	test('refreshes the rendered vehicle SVG in both theme directions', async () => {
 		const provider = makeProvider();
 		provider.map = { setOptions: vi.fn() };
@@ -569,24 +595,18 @@ describe('setBasemapDimmed / setTheme composition', () => {
 		};
 		provider.vehicleMarkers = [marker];
 
-		const actual = await vi.importActual('$lib/MapHelpers/generateVehicleIcon');
-		createVehicleIconSvg.mockImplementation(actual.createVehicleIconSvg);
-		try {
-			for (const theme of ['dark', 'light']) {
-				provider.setTheme(theme);
-				const url = marker.setIcon.mock.calls.at(-1)[0].url;
-				const svg = new DOMParser().parseFromString(
-					decodeURIComponent(url.split(',')[1]),
-					'image/svg+xml'
-				);
-				expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
-				expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
-					theme === 'dark' ? '#ffffff' : '#000000'
-				);
-				expect(svg.querySelector('filter')).not.toBeNull();
-			}
-		} finally {
-			createVehicleIconSvg.mockImplementation(() => '<svg></svg>');
+		for (const theme of ['dark', 'light']) {
+			provider.setTheme(theme);
+			const url = marker.setIcon.mock.calls.at(-1)[0].url;
+			const svg = new DOMParser().parseFromString(
+				decodeURIComponent(url.split(',')[1]),
+				'image/svg+xml'
+			);
+			expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
+			expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
+				theme === 'dark' ? '#ffffff' : '#000000'
+			);
+			expect(svg.querySelector('filter')).not.toBeNull();
 		}
 	});
 });

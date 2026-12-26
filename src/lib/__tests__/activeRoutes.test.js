@@ -1,6 +1,10 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, test, expect } from 'vitest';
-import { activeRoutesFromArrivals } from '$lib/activeRoutes.js';
+import {
+	activeRoutesFromArrivals,
+	MAX_DRAWN_ROUTES,
+	MIN_COLOR_DISTANCE
+} from '$lib/activeRoutes.js';
 
 function makeResponse(arrivals, routes = []) {
 	return {
@@ -457,7 +461,7 @@ describe('activeRoutesFromArrivals', () => {
 
 import { assignRouteColors } from '$lib/activeRoutes.js';
 import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
-import { contrastRatio, rgbToHex } from '$lib/colorUtils.js';
+import { colorDistance, contrastRatio, rgbToHex } from '$lib/colorUtils.js';
 
 const route = (id, gtfsColor) => ({ id, shortName: id, type: 3, tripId: `t_${id}`, gtfsColor });
 
@@ -487,6 +491,58 @@ describe('assignRouteColors', () => {
 		});
 		expect(colors.get('r_22').line).not.toBe(colors.get('r_128').line);
 	});
+
+	const closestPair = (colors) => {
+		const lines = [...colors.values()].map(({ line }) => line);
+		return Math.min(...lines.flatMap((a, i) => lines.slice(i + 1).map((b) => colorDistance(a, b))));
+	};
+
+	// Seen at 3rd & Virginia in Seattle: Metro's yellow and the palette's amber.
+	test('keeps a palette color from looking like an agency color', () => {
+		const amber = ROUTE_FALLBACK_PALETTE.find(({ dark }) => dark === '#FFB74D');
+		for (let i = 0; i < 50; i++) {
+			const routes = [route('metro', 'fdb71a'), route(`r_${i}`, null)];
+			const colors = assignRouteColors(routes, { dark: true });
+			expect(colors.get('metro').line).toBe('#fdb71a');
+			expect(colors.get(`r_${i}`).line).not.toBe(amber.dark);
+		}
+	});
+
+	test('two agency colors that look alike do not both stay', () => {
+		const routes = [route('r_a', 'b02a37'), route('r_b', 'b42e3a')];
+		for (const order of [routes, [...routes].reverse()]) {
+			const colors = assignRouteColors(order);
+			expect(colors.get('r_a').line).toBe('#b02a37');
+			expect(closestPair(colors)).toBeGreaterThan(MIN_COLOR_DISTANCE);
+		}
+	});
+
+	test.each([false, true])(
+		'a full map of routes never has two that look alike (dark=%s)',
+		(dark) => {
+			const agencyColors = [
+				'fdb71a',
+				'b02a37',
+				'0a4ea2',
+				'2e7d32',
+				'4a4a4a',
+				null,
+				'ff6600',
+				'7b1fa2'
+			];
+			for (let seed = 0; seed < 200; seed++) {
+				const routes = Array.from({ length: MAX_DRAWN_ROUTES }, (_, i) =>
+					route(
+						`r_${seed}_${i}`,
+						agencyColors[(seed * 7 + i * (1 + (seed % 5))) % agencyColors.length]
+					)
+				);
+				expect(closestPair(assignRouteColors(routes, { dark }))).toBeGreaterThan(
+					MIN_COLOR_DISTANCE
+				);
+			}
+		}
+	);
 
 	test('assigns a palette color when the GTFS color is missing or invalid', () => {
 		const palette = ROUTE_FALLBACK_PALETTE.map((entry) => entry.light);
@@ -612,10 +668,105 @@ describe('assignRouteColors', () => {
 		}
 	});
 
+	// The map draws only the soonest routes. The rest still have badges in the list,
+	// and opening one adds its line to the map.
+	describe('with routes the map is not drawing', () => {
+		const drawn = Array.from({ length: MAX_DRAWN_ROUTES }, (_, i) => route(`r_${i}`, 'b02a37'));
+		const others = Array.from({ length: 12 }, (_, i) => route(`x_${i}`, 'b02a37'));
+
+		test.each([false, true])('any of them is distinct from every drawn line (dark=%s)', (dark) => {
+			const colors = assignRouteColors(drawn, { dark, others });
+			const lines = new Set(drawn.map(({ id }) => colors.get(id).line));
+			expect(lines.size).toBe(MAX_DRAWN_ROUTES);
+			for (const { id } of others) {
+				for (const line of lines) {
+					expect(colorDistance(colors.get(id).line, line)).toBeGreaterThan(MIN_COLOR_DISTANCE);
+				}
+			}
+		});
+
+		test('they never change the color of a drawn route', () => {
+			const alone = assignRouteColors(drawn);
+			const together = assignRouteColors(drawn, { others });
+			for (const { id } of drawn) expect(together.get(id)).toEqual(alone.get(id));
+		});
+
+		test('one keeps its own agency color when no drawn line is like it', () => {
+			const colors = assignRouteColors([drawn[0]], { others: [route('x', '0a4ea2')] });
+			expect(colors.get('x').line.toLowerCase()).toBe('#0a4ea2');
+		});
+	});
+
+	// One agency color for all, as at a downtown Seattle stop. The routes off the map
+	// have the lower ids, so each would claim that color on its way in.
+	test('a route that stays on the map keeps its color as others come and go', () => {
+		const all = Array.from({ length: 12 }, (_, i) =>
+			route(`1_${i < MAX_DRAWN_ROUTES ? 200 + i : 100 + i}`, 'fdb71a')
+		);
+		const split = (list) => [list.slice(0, MAX_DRAWN_ROUTES), list.slice(MAX_DRAWN_ROUTES)];
+		let order = all;
+		let previous;
+		let wouldHaveChanged = 0;
+		for (let i = 0; i < 40; i++) {
+			const [drawn, others] = split(order);
+			const colors = assignRouteColors(drawn, { others, previous });
+			expect(closestPair(new Map(drawn.map(({ id }) => [id, colors.get(id)])))).toBeGreaterThan(
+				MIN_COLOR_DISTANCE
+			);
+			// The sixth and a later route trade places.
+			const next = [...order];
+			const later = MAX_DRAWN_ROUTES + (i % (all.length - MAX_DRAWN_ROUTES));
+			[next[MAX_DRAWN_ROUTES - 1], next[later]] = [next[later], next[MAX_DRAWN_ROUTES - 1]];
+			const after = assignRouteColors(split(next)[0], { others: split(next)[1], previous: colors });
+			const fromScratch = assignRouteColors(split(next)[0]);
+			for (const { id } of drawn.slice(0, MAX_DRAWN_ROUTES - 1)) {
+				expect(after.get(id)).toEqual(colors.get(id));
+				if (fromScratch.get(id).line !== colors.get(id).line) wouldHaveChanged++;
+			}
+			order = next;
+			previous = after;
+		}
+		// The ids do contend, so the test means something.
+		expect(wouldHaveChanged).toBeGreaterThan(0);
+	});
+
+	test('the opened route keeps its color when another joins the map', () => {
+		let wouldHaveChanged = 0;
+		for (let first = 100; first < 200; first++) {
+			// One agency color for all, so the routes off the map often share one.
+			const all = Array.from({ length: 9 }, (_, i) => route(`1_${first + i}`, 'fdb71a'));
+			const opened = all[8].id;
+			const previous = assignRouteColors(all.slice(0, 6), { others: all.slice(6) });
+			// The soonest departs, and the next one takes its place.
+			const next = [all.slice(1, 7), { others: all.slice(7), previous }];
+
+			const after = assignRouteColors(next[0], { ...next[1], openedId: opened });
+			expect(after.get(opened)).toEqual(previous.get(opened));
+			for (const { id } of next[0]) {
+				expect(colorDistance(after.get(id).line, after.get(opened).line)).toBeGreaterThan(
+					MIN_COLOR_DISTANCE
+				);
+			}
+			// Opening it changes nothing by itself.
+			expect(
+				assignRouteColors(all.slice(0, 6), { others: all.slice(6), previous, openedId: opened })
+			).toEqual(previous);
+
+			const unheld = assignRouteColors(...next);
+			if (unheld.get(opened).line !== previous.get(opened).line) wouldHaveChanged++;
+		}
+		// The colors do collide, so the test means something.
+		expect(wouldHaveChanged).toBeGreaterThan(0);
+	});
+
 	test('returns an empty map for an empty route list', () => {
 		expect(assignRouteColors([], { dark: false }).size).toBe(0);
 	});
 });
+
+// The commonest colors on the dimmed dark OpenStreetMap basemap, sampled from a
+// screenshot, darkest to lightest. See .oba-dim-basemap in leaflet-map.css.
+const DIMMED_DARK_TILES = ['#242830', '#2d303a', '#383c48'];
 
 describe('ROUTE_FALLBACK_PALETTE', () => {
 	// These guarantees are asserted in the design spec; enforce them here so a
@@ -623,7 +774,9 @@ describe('ROUTE_FALLBACK_PALETTE', () => {
 	test('every entry clears 3:1 against its basemap and 4.5:1 against its text', () => {
 		for (const { light, dark } of ROUTE_FALLBACK_PALETTE) {
 			expect(contrast(light, '#F2F2F0')).toBeGreaterThanOrEqual(3);
-			expect(contrast(dark, '#1B1B1B')).toBeGreaterThanOrEqual(3);
+			for (const tile of DIMMED_DARK_TILES) {
+				expect(contrast(dark, tile), `${dark} on ${tile}`).toBeGreaterThanOrEqual(3);
+			}
 			expect(
 				Math.max(contrast(light, '#FFFFFF'), contrast(light, '#000000'))
 			).toBeGreaterThanOrEqual(4.5);
@@ -634,16 +787,11 @@ describe('ROUTE_FALLBACK_PALETTE', () => {
 	});
 
 	test('entries stay visually distinct within each mode', () => {
-		const distance = (a, b) => {
-			const parse = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-			const [x, y] = [parse(a), parse(b)];
-			return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
-		};
 		for (const key of ['light', 'dark']) {
 			const values = ROUTE_FALLBACK_PALETTE.map((entry) => entry[key]);
 			for (let i = 0; i < values.length; i++) {
 				for (let j = i + 1; j < values.length; j++) {
-					expect(distance(values[i], values[j])).toBeGreaterThan(60);
+					expect(colorDistance(values[i], values[j])).toBeGreaterThan(MIN_COLOR_DISTANCE);
 				}
 			}
 		}

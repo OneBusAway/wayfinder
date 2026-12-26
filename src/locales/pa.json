@@ -160,7 +160,8 @@
 		"load_failed": "ਆਗਮਨ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ।",
 		"update_failed": "ਆਗਮਨ ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕੇ।",
 		"may_be_outdated": "ਹੋ ਸਕਦਾ ਹੈ ਕਿ ਇਹ ਸਮੇਂ ਪੁਰਾਣੇ ਹੋਣ।",
-		"last_updated": "ਆਖਰੀ ਅੱਪਡੇਟ: {time}।"
+		"last_updated": "ਆਖਰੀ ਅੱਪਡੇਟ: {time}।",
+		"map_route_limit": "ਨਕਸ਼ਾ {total} ਵਿੱਚੋਂ {shown} ਰੂਟ ਦਿਖਾਉਂਦਾ ਹੈ। ਕਿਸੇ ਆਗਮਨ ਦਾ ਰੂਟ ਦੇਖਣ ਲਈ ਉਸਨੂੰ ਖੋਲ੍ਹੋ।"
 	},
 	"arrivals_and_departures": "ਆਗਮਨ ਅਤੇ ਰਵਾਨਗੀਆਂ",
 	"show_more": "ਹੋਰ ਦਿਖਾਓ",

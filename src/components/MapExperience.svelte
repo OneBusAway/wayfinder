@@ -42,7 +42,12 @@
 	import { mapStopPath } from '$lib/mapStopUrl.js';
 	import { removeAgencyPrefix } from '$lib/utils';
 	import { clearVehicleMarkersMap } from '$lib/vehicleUtils';
-	import { activeRoutesFromArrivals, assignRouteColors } from '$lib/activeRoutes.js';
+	import {
+		activeRoutesFromArrivals,
+		assignRouteColors,
+		MAX_DRAWN_ROUTES
+	} from '$lib/activeRoutes.js';
+	import { stopVehiclesFromArrivals } from '$lib/stopVehicles';
 	import { msToPlainTime } from '$lib/dateTimeFormat';
 
 	const region = useCurrentRegion();
@@ -77,7 +82,8 @@
 	let selectedTrip = $state(null);
 	// Bound up from StopBottomSheet -> StopPane, so the map draws the routes behind
 	// the arrivals the rider is actually looking at, with no second fetch.
-	let stopArrivals = $state(null);
+	// Raw: only ever replaced whole, and large enough that proxying it costs.
+	let stopArrivals = $state.raw(null);
 	let isDarkMode = $state(false);
 	let isRouteSelected = $state(false);
 	let selectedRoute = $state(null);
@@ -137,7 +143,32 @@
 	// response as the bound value is still useful to StopPane; the map derives a
 	// boardable subset whenever that response refreshes.
 	let boardableRoutes = $derived(activeRoutesFromArrivals(stopArrivals, { now: Date.now() }));
-	let activeRoutes = $derived(arrivalsMatchSelection ? boardableRoutes : []);
+	// Set only when the rider opens an arrival on a route past the limit, so opening
+	// any other leaves everything derived below as it was.
+	let openedHiddenRouteId = $derived(
+		boardableRoutes.slice(MAX_DRAWN_ROUTES).find((route) => route.id === selectedRoute?.id)?.id
+	);
+	// The soonest few, plus that one.
+	let drawnRoutes = $derived(
+		boardableRoutes.filter(
+			(route, index) => index < MAX_DRAWN_ROUTES || route.id === openedHiddenRouteId
+		)
+	);
+	let activeRoutes = $derived(arrivalsMatchSelection ? drawnRoutes : []);
+	let stopVehicles = $derived(
+		stopVehiclesFromArrivals(arrivalsMatchSelection ? stopArrivals : null, {
+			routeIds: new Set(activeRoutes.map((route) => route.id)),
+			now: Date.now()
+		})
+	);
+	// For the sheet to say so when the map leaves routes out.
+	let mapRouteCount = $derived(
+		drawnRoutes.length < boardableRoutes.length
+			? { shown: drawnRoutes.length, total: boardableRoutes.length }
+			: null
+	);
+	// The colors on screen, for the next refresh to keep. Not reactive.
+	let lastRouteColors = { shownFor: '', colors: new Map() };
 	// Deliberately NOT gated on arrivalsMatchSelection (derived from stopArrivals
 	// directly, not from the gated activeRoutes above). StopPane's rendered rows are
 	// a one-time $state seed that doesn't react to stopArrivals going stale, so
@@ -145,7 +176,20 @@
 	// are the correct colors for them. The map is separately held back from drawing
 	// anything stale by activeRoutes being empty until B's arrivals land. Two
 	// consumers of routeColors, two different staleness semantics, one source.
-	let routeColors = $derived(assignRouteColors(boardableRoutes, { dark: isDarkMode }));
+	//
+	// Split at the limit rather than at drawnRoutes, so opening a hidden route
+	// leaves every color as it was.
+	let routeColors = $derived.by(() => {
+		const shownFor = `${stopArrivals?.data?.entry?.stopId}|${isDarkMode}`;
+		const colors = assignRouteColors(boardableRoutes.slice(0, MAX_DRAWN_ROUTES), {
+			dark: isDarkMode,
+			others: boardableRoutes.slice(MAX_DRAWN_ROUTES),
+			previous: lastRouteColors.shownFor === shownFor ? lastRouteColors.colors : undefined,
+			openedId: openedHiddenRouteId
+		});
+		lastRouteColors = { shownFor, colors };
+		return colors;
+	});
 
 	// While a stop's bottom sheet is open, the search pane collapses to a single
 	// floating field below the md breakpoint; on wider viewports the pane stays
@@ -326,7 +370,11 @@
 			provider.resetStopEmphasis();
 			provider.setBasemapDimmed(false);
 			provider.cleanupInfoWindow();
-			// Don't wipe vehicle markers or the route-selection flags a route is drawing:
+			// No vehicle cleanup here: StopRoutesLayer removes its own. Any others belong
+			// to a route still loading from search, and clearing them would discard its
+			// first poll and leave it without buses until the next one.
+			//
+			// Don't wipe the route-selection flags a route is drawing:
 			// when a route is selected from an open stop sheet, handleRouteSelected has
 			// already set currentModal = Modal.ROUTE, isRouteSelected = true, and
 			// selectedRoute before this teardown flushes (both run in the same effect
@@ -334,7 +382,6 @@
 			// null/false while currentModal stays ROUTE, leaving RouteModal rendering with
 			// a null route. A normal stop close leaves currentModal null.
 			if (currentModal !== Modal.ROUTE) {
-				clearVehicleOverlays(provider);
 				// closePane() short-circuits for the stop case (pushState + return), and the
 				// accordion never fires its collapse callback because StopPane is destroyed
 				// rather than collapsed. So if the rider had a row expanded, these three are
@@ -855,6 +902,7 @@
 						{tripSelected}
 						{handleUpdateRouteMap}
 						{routeColors}
+						{mapRouteCount}
 						onOnDemandServiceSelect={openOnDemandService}
 						bind:arrivalsAndDeparturesResponse={stopArrivals}
 						bind:snap={sheetSnap}
@@ -914,6 +962,7 @@
 		{followRegion}
 		{activeRoutes}
 		{routeColors}
+		{stopVehicles}
 		{stopSheetOpen}
 		onMapReady={() => (readyProvider = mapProvider)}
 		bind:mapProvider

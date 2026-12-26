@@ -160,7 +160,8 @@
 		"load_failed": "Không thể tải thông tin chuyến đến.",
 		"update_failed": "Không thể cập nhật thông tin chuyến đến.",
 		"may_be_outdated": "Những giờ này có thể chưa được cập nhật.",
-		"last_updated": "Cập nhật lần cuối: {time}."
+		"last_updated": "Cập nhật lần cuối: {time}.",
+		"map_route_limit": "Bản đồ hiển thị {shown} trong số {total} tuyến đường. Mở một chuyến đến để xem tuyến đường của chuyến đó."
 	},
 	"arrivals_and_departures": "Đến và đi",
 	"show_more": "Xem thêm",

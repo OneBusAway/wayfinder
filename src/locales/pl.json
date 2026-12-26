@@ -160,7 +160,8 @@
 		"load_failed": "Nie udało się wczytać przyjazdów.",
 		"update_failed": "Nie udało się zaktualizować przyjazdów.",
 		"may_be_outdated": "Te godziny mogą być nieaktualne.",
-		"last_updated": "Ostatnia aktualizacja: {time}."
+		"last_updated": "Ostatnia aktualizacja: {time}.",
+		"map_route_limit": "Mapa pokazuje {shown} z {total} tras. Otwórz przyjazd, aby zobaczyć jego trasę."
 	},
 	"arrivals_and_departures": "Przyjazdy i odjazdy",
 	"show_more": "Pokaż więcej",

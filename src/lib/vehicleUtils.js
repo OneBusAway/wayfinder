@@ -31,6 +31,9 @@ const stopRefMap = new Map();
  */
 const vehicleMarkersMap = new Map();
 
+/** How many times the vehicles have been cleared, so a poll can tell it was overtaken. */
+let timesCleared = 0;
+
 /**
  * @returns {Promise<Object|null>} the trips-for-route payload, or `null` when
  * the request failed or came back malformed.
@@ -58,15 +61,7 @@ export async function fetchVehicles(routeId) {
  * Draws/updates the vehicles for one route from an already-fetched payload, and
  * returns the marker keys this route currently owns.
  */
-function applyRouteVehicles(
-	data,
-	routeId,
-	mapProvider,
-	routeType,
-	highlightedTripId,
-	highlightedVehicleId,
-	routeColor
-) {
+function applyRouteVehicles(data, routeId, mapProvider, routeType, highlightedTripId, routeColor) {
 	const activeKeys = new Set();
 
 	for (const trip of data.references.trips) {
@@ -92,10 +87,7 @@ function applyRouteVehicles(
 			const vehicleStatus = tripStatus.status;
 
 			// Highlight the vehicle serving the trip the user clicked on.
-			const isHighlighted =
-				highlightedTripId != null &&
-				activeTripId === highlightedTripId &&
-				(!highlightedVehicleId || vehicleStatus.vehicleId === highlightedVehicleId);
+			const isHighlighted = highlightedTripId != null && activeTripId === highlightedTripId;
 
 			// Key by the physical vehicle so two vehicles sharing an activeTripId
 			// don't collide into one marker that jumps between their positions.
@@ -158,30 +150,17 @@ const VEHICLE_POLL_INTERVAL_MS = 30000;
  *
  * @param {Array<{id: string, type?: number}>} routes
  * @param {Object} mapProvider
- * @param {{highlightedTripId?: string|null|(() => string|null), highlightedVehicleId?: string|null|(() => string|null), colorsByRouteId?: Map<string,{line:string}>}} [options]
- * `highlightedTripId` may be a plain value (captured once, for callers that
- * genuinely never change it) or a getter function, resolved fresh on every
- * tick — the trip-expansion glow needs the latter: the poll is started once
- * per route-set redraw, but the highlighted trip changes independently of
- * that redraw (see StopRoutesLayer's second effect), so a value captured at
- * start time would go stale until the next redraw. `highlightedVehicleId` works
- * the same way, and narrows the glow to one vehicle when several share the trip.
+ * @param {{highlightedTripId?: string|null, colorsByRouteId?: Map<string,{line:string}>}} [options]
  * @returns {Promise<{intervalId: number, tick: () => Promise<void>, refresh: () => void}>} the
- * poll's interval id, plus `tick` so a caller can force an immediate refresh
- * (e.g. to move the highlight glow right away) instead of waiting up to
- * VEHICLE_POLL_INTERVAL_MS for the next scheduled one. `refresh` reapplies the
- * last successful data with the current colors/highlight without a network
- * request, so theme changes remain immediate even when offline.
+ * poll's interval id, plus `tick` to fetch right away instead of at the next
+ * interval. `refresh` reapplies the last successful data with the current colors
+ * without a network request, so theme changes remain immediate even when offline.
  */
 export async function fetchAndUpdateVehiclesForRoutes(
 	routes,
 	mapProvider,
-	{ highlightedTripId = null, highlightedVehicleId = null, colorsByRouteId = new Map() } = {}
+	{ highlightedTripId = null, colorsByRouteId = new Map() } = {}
 ) {
-	const resolveHighlightedTripId = () =>
-		typeof highlightedTripId === 'function' ? highlightedTripId() : highlightedTripId;
-	const resolveHighlightedVehicleId = () =>
-		typeof highlightedVehicleId === 'function' ? highlightedVehicleId() : highlightedVehicleId;
 	const lastData = new Map();
 	let tickGeneration = 0;
 	const refresh = () => {
@@ -199,8 +178,7 @@ export async function fetchAndUpdateVehiclesForRoutes(
 					route.id,
 					mapProvider,
 					route.type,
-					resolveHighlightedTripId(),
-					resolveHighlightedVehicleId(),
+					highlightedTripId,
 					colorsByRouteId.get(route.id)?.line
 				);
 			}
@@ -209,6 +187,7 @@ export async function fetchAndUpdateVehiclesForRoutes(
 
 	const tick = async () => {
 		const generation = ++tickGeneration;
+		const clearedBefore = timesCleared;
 		const results = await Promise.all(
 			routes.map((route) =>
 				fetchVehicles(route.id).catch((error) => {
@@ -220,6 +199,10 @@ export async function fetchAndUpdateVehiclesForRoutes(
 		// Interval and manual ticks can overlap. A superseded response must not
 		// move markers backwards, replace the refresh cache, or sweep newer data.
 		if (generation !== tickGeneration) return;
+		// Clearing an interval doesn't stop a fetch already under way. Whatever
+		// cleared the vehicles meanwhile owns the map now, and nothing would take
+		// these off it again.
+		if (clearedBefore !== timesCleared) return;
 
 		const activeKeys = new Set();
 		const polledRouteIds = new Set();
@@ -239,8 +222,7 @@ export async function fetchAndUpdateVehiclesForRoutes(
 					route.id,
 					mapProvider,
 					route.type,
-					resolveHighlightedTripId(),
-					resolveHighlightedVehicleId(),
+					highlightedTripId,
 					colorsByRouteId.get(route.id)?.line
 				);
 				lastData.set(route.id, data);
@@ -300,42 +282,31 @@ export async function fetchAndUpdateVehicles(
 	return intervalId;
 }
 
+/** Takes every polled vehicle off the map, leaving any other layer's alone. */
+export function removePolledVehicleMarkers(mapProvider) {
+	removeInactiveMarkers(new Set(), mapProvider);
+	clearVehicleMarkersMap();
+}
+
 export function clearVehicleMarkersMap() {
+	timesCleared++;
 	vehicleMarkersMap.clear();
 	activeTripMap.clear();
 	routeMap.clear();
 	stopRefMap.clear();
 }
 
-/**
- * Removes only the vehicle markers owned by the given routes, leaving markers
- * for any other route (e.g. one a sibling component is polling) untouched.
- *
- * Self-scoped counterpart to `removeInactiveMarkers`: that sweep decides which
- * markers within a set of *polled* routes are stale; this one removes every
- * marker for a set of routes outright, for a caller (StopRoutesLayer's
- * teardown) tearing down its own selection rather than reconciling a poll.
- *
- * @param {Iterable<string>} routeIds
- * @param {Object} mapProvider
- */
-export function removeVehicleMarkersForRoutes(routeIds, mapProvider) {
-	const idsToRemove = routeIds instanceof Set ? routeIds : new Set(routeIds);
-	for (const [markerKey, entry] of vehicleMarkersMap) {
-		if (idsToRemove.has(entry.routeId)) {
-			mapProvider.removeVehicleMarker(entry.marker);
-			vehicleMarkersMap.delete(markerKey);
-		}
-	}
-}
-
 export function buildVehiclePopupData(vehicle, activeTrip, stopsMap) {
-	const route = routeMap.get(activeTrip?.routeId);
+	// A stop's vehicles carry their own references (see stopVehicles.ts); the
+	// route views rely on the ones collected from the last vehicle poll.
+	const route = activeTrip?.route ?? routeMap.get(activeTrip?.routeId);
 	return {
 		nextDestination: activeTrip?.tripHeadsign,
 		vehicleId: vehicle.vehicleId,
 		lastUpdateTime: vehicle.lastUpdateTime,
-		nextStopName: (stopsMap.get(vehicle.nextStop) ?? stopRefMap.get(vehicle.nextStop))?.name,
+		nextStopName:
+			activeTrip?.nextStopName ??
+			(stopsMap.get(vehicle.nextStop) ?? stopRefMap.get(vehicle.nextStop))?.name,
 		predicted: vehicle.predicted,
 		routeShortName: activeTrip?.routeShortName || route?.shortName || route?.longName,
 		routeColor: route?.color,

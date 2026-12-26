@@ -17,12 +17,17 @@ import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { createVehicleIconSvg, iconHeight, iconWidth } from '$lib/MapHelpers/generateVehicleIcon';
+import {
+	iconHeight,
+	iconWidth,
+	vehicleIconOptions,
+	vehicleIconUrl
+} from '$lib/MapHelpers/generateVehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
-import { ROUTE_PANE } from '$lib/mapPanes.js';
+import { ROUTE_PANE, vehicleZIndex } from '$lib/mapPanes.js';
 import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {google.maps.Polygon & { _halo?: google.maps.Polygon | null }} GooglePolygonHandle */
@@ -448,38 +453,16 @@ export default class GoogleMapProvider {
 	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
 		if (!this.map) return null;
 
-		let color = routeColor || undefined; // null/'' → createVehicleIconSvg blue default
-		if (!vehicle.predicted) {
-			color = COLORS.VEHICLE_REAL_TIME_OFF;
-		}
-
-		const vehicleIconSvg = createVehicleIconSvg(
-			vehicle?.orientation,
-			color,
-			routeType,
-			isHighlighted,
-			this._darkTheme
-		);
-		const icon = {
-			url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(vehicleIconSvg)}`,
-			scaledSize: new google.maps.Size(iconWidth, iconHeight),
-			anchor: new google.maps.Point(iconWidth / 2, iconHeight / 2)
-		};
-
+		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
 		const marker = new google.maps.Marker({
 			position: { lat: vehicle.position.lat, lng: vehicle.position.lon },
 			map: this.map,
-			icon: icon,
-			zIndex: isHighlighted ? 2000 : 1000
+			icon: this._vehicleIcon(iconOptions),
+			zIndex: vehicleZIndex(isHighlighted)
 		});
 
 		this.vehicleMarkers.push(marker);
-		marker.vehicleIconOptions = {
-			orientation: vehicle?.orientation,
-			color,
-			routeType,
-			isHighlighted
-		};
+		marker.vehicleIconOptions = iconOptions;
 
 		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
 
@@ -538,19 +521,14 @@ export default class GoogleMapProvider {
 			{ routePaths: this._getRoutePaths() }
 		);
 
-		let color = routeColor || undefined; // null/'' → createVehicleIconSvg blue default
-		if (!vehicleStatus.predicted) {
-			color = COLORS.VEHICLE_REAL_TIME_OFF;
-		}
-
-		marker.vehicleIconOptions = {
-			orientation: vehicleStatus.orientation,
-			color,
+		marker.vehicleIconOptions = vehicleIconOptions(
+			vehicleStatus,
 			routeType,
-			isHighlighted
-		};
-		this._setVehicleMarkerIcon(marker);
-		marker.setZIndex(isHighlighted ? 2000 : 1000);
+			isHighlighted,
+			routeColor
+		);
+		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
+		marker.setZIndex(vehicleZIndex(isHighlighted));
 
 		Object.assign(
 			marker.vehicleData,
@@ -558,26 +536,18 @@ export default class GoogleMapProvider {
 		);
 	}
 
-	_setVehicleMarkerIcon(marker) {
-		const { orientation, color, routeType, isHighlighted } = marker.vehicleIconOptions;
-		const vehicleIconSvg = createVehicleIconSvg(
-			orientation,
-			color,
-			routeType,
-			isHighlighted,
-			this._darkTheme
-		);
-		marker.setIcon({
-			url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(vehicleIconSvg)}`,
+	_vehicleIcon(iconOptions) {
+		return {
+			url: vehicleIconUrl(iconOptions, this._darkTheme),
 			scaledSize: new google.maps.Size(iconWidth, iconHeight),
 			anchor: new google.maps.Point(iconWidth / 2, iconHeight / 2)
-		});
+		};
 	}
 
 	_refreshVehicleMarkerIcons() {
 		for (const marker of this.vehicleMarkers) {
 			if (marker.vehicleIconOptions) {
-				this._setVehicleMarkerIcon(marker);
+				marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
 			}
 		}
 	}
@@ -594,6 +564,16 @@ export default class GoogleMapProvider {
 		if (index > -1) {
 			this.vehicleMarkers.splice(index, 1);
 		}
+	}
+
+	/** Whether a line is still on the map; clearAllPolylines drops everyone's. */
+	hasPolyline(polyline) {
+		return this.polylines.includes(polyline);
+	}
+
+	/** Whether a vehicle marker is still on the map; clearVehicleMarkers drops everyone's. */
+	hasVehicleMarker(marker) {
+		return this.vehicleMarkers.includes(marker);
 	}
 
 	clearVehicleMarkers() {
@@ -693,7 +673,9 @@ export default class GoogleMapProvider {
 					{
 						featureType: 'all',
 						elementType: 'all',
-						stylers: [{ saturation: -45 }, { lightness: 25 }]
+						// Toward the theme's own background: lightening a dark map would
+						// wash out the route lines the dim is there to bring forward.
+						stylers: [{ saturation: -45 }, { lightness: this._darkTheme ? -40 : 25 }]
 					}
 				]
 			: [];

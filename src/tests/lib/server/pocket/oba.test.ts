@@ -209,8 +209,10 @@ describe('arrivals', () => {
 
 	it('are predicted, with their bus, from the feeds', async () => {
 		use(testBucket(undefined, lateBus()));
-		const { byTrip } = await arrivalsOf('test-region_p1');
+		const { byTrip, references } = await arrivalsOf('test-region_p1');
 
+		// The map's popup names the bus's next stop from these.
+		expect(references.stops.map((stop) => stop.id)).toEqual(['test-region_p1', 'test-region_p5']);
 		expect(byTrip['test-region_kcm_7-1']).toMatchObject({
 			predicted: true,
 			predictedArrivalTime: at(14, 24),
@@ -228,6 +230,72 @@ describe('arrivals', () => {
 			}
 		});
 		expect(byTrip['test-region_kcm_F-1'].predicted).toBe(false);
+	});
+
+	// The map draws a stop's buses from its arrivals.
+	describe('place their bus', () => {
+		const position = { latitude: 47.6, longitude: -122.34 };
+		const placed = { lat: expect.closeTo(47.6), lon: expect.closeTo(-122.34) };
+
+		it('as live when the feed has no prediction', async () => {
+			const vehicle = { trip: { tripId: '7-1' }, vehicle: { id: '4326' }, position };
+			use(testBucket(undefined, { 'vehicle-positions': feed({ vehicle }) }));
+			const { byTrip } = await arrivalsOf('test-region_p1');
+			expect(byTrip['test-region_kcm_7-1']).toMatchObject({
+				predicted: false,
+				tripStatus: { position: placed, predicted: true }
+			});
+		});
+
+		it('when the feed gives it no ID', async () => {
+			const vehicle = { trip: { tripId: '7-1' }, position };
+			use(testBucket(undefined, { 'vehicle-positions': feed({ vehicle }) }));
+			const { byTrip } = await arrivalsOf('test-region_p1');
+			expect(byTrip['test-region_kcm_7-1'].tripStatus).toMatchObject({ position: placed });
+		});
+
+		// The same trip runs all day, and nothing says which run this bus is making.
+		it('but not a headway run, when the feed gives it no ID', async () => {
+			const vehicle = { trip: { tripId: '7-1' }, position };
+			use(testBucket(undefined, { 'vehicle-positions': feed({ vehicle }) }));
+			const pocket = holder.pocket as Pocket;
+			const callLive = pocket.callLive.bind(pocket);
+			vi.spyOn(pocket, 'callLive').mockImplementation(async (region, method, args) => {
+				const result = (await callLive(region, method, args)) as {
+					arrivals: { trip_id: string; run_start_time: number | null }[];
+				};
+				if (method !== 'arrivals') return result as never;
+				const arrivals = result.arrivals.map((item) => ({ ...item, run_start_time: 50400 }));
+				return { ...result, arrivals } as never;
+			});
+			const { arrivalsAndDepartures } = (await arrivalsOf('test-region_p1')).entry;
+			expect(arrivalsAndDepartures.length).toBeGreaterThan(0);
+			for (const { tripStatus } of arrivalsAndDepartures) {
+				expect(tripStatus?.position ?? null).toBeNull();
+			}
+		});
+
+		it('while it is still on an earlier trip', async () => {
+			const vehicle = { trip: { tripId: '7-1' }, vehicle: { id: '4326' }, position };
+			use(
+				testBucket(undefined, {
+					'vehicle-positions': feed({ vehicle }),
+					'trip-updates': feed({
+						tripUpdate: {
+							trip: { tripId: 'F-1' },
+							vehicle: { id: '4326' },
+							stopTimeUpdate: [{ stopSequence: 1, arrival: { delay: 120 } }]
+						}
+					})
+				})
+			);
+			const { byTrip } = await arrivalsOf('test-region_p1');
+			expect(byTrip['test-region_kcm_F-1'].tripStatus).toMatchObject({
+				activeTripId: 'test-region_kcm_7-1',
+				vehicleId: 'kcm_4326',
+				position: placed
+			});
+		});
 	});
 
 	it('are predicted for a rider who asks while the feeds are on their way to another', async () => {

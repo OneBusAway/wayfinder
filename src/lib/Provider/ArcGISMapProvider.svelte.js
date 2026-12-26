@@ -15,7 +15,12 @@ import {
 } from '$config/routeConfig';
 import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
-import { createVehicleIconSvg, iconHeight, iconWidth } from '$lib/MapHelpers/generateVehicleIcon';
+import {
+	iconHeight,
+	iconWidth,
+	vehicleIconOptions,
+	vehicleIconUrl
+} from '$lib/MapHelpers/generateVehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
@@ -197,6 +202,7 @@ export default class ArcGISMapProvider {
 			this.view = new this.MapView({
 				container: element,
 				map: this.map,
+				background: this._viewBackground(),
 				center: [options.lng, options.lat],
 				zoom: 14,
 				ui: { components: ['attribution'] },
@@ -584,19 +590,14 @@ export default class ArcGISMapProvider {
 
 	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
 		if (!this.vehicleLayer) return null;
-		const color = vehicle.predicted ? routeColor : COLORS.VEHICLE_REAL_TIME_OFF;
-		const icon = createVehicleIconSvg(vehicle.orientation, color, routeType, isHighlighted);
+		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
 		const graphic = new this.Graphic({
 			geometry: new this.Point({ longitude: vehicle.position.lon, latitude: vehicle.position.lat }),
-			symbol: new this.PictureMarkerSymbol({
-				url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(icon)}`,
-				width: `${iconWidth}px`,
-				height: `${iconHeight}px`
-			}),
+			symbol: this._vehicleSymbol(iconOptions),
 			attributes: { kind: 'vehicle', vehicleId: vehicle.vehicleId }
 		});
 		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
-		const marker = { graphic, vehicleData };
+		const marker = { graphic, vehicleData, vehicleIconOptions: iconOptions };
 		this.vehicleLayer.add(graphic);
 		this.vehicleMarkers.push(marker);
 		return marker;
@@ -633,16 +634,31 @@ export default class ArcGISMapProvider {
 			},
 			{ routePaths: this._getRoutePaths() }
 		);
-		const color = vehicleStatus.predicted ? routeColor : COLORS.VEHICLE_REAL_TIME_OFF;
-		marker.graphic.symbol = new this.PictureMarkerSymbol({
-			url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(createVehicleIconSvg(vehicleStatus.orientation, color, routeType, isHighlighted))}`,
-			width: `${iconWidth}px`,
-			height: `${iconHeight}px`
-		});
+		marker.vehicleIconOptions = vehicleIconOptions(
+			vehicleStatus,
+			routeType,
+			isHighlighted,
+			routeColor
+		);
+		marker.graphic.symbol = this._vehicleSymbol(marker.vehicleIconOptions);
 		Object.assign(
 			marker.vehicleData,
 			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
 		);
+	}
+
+	_vehicleSymbol(iconOptions) {
+		return new this.PictureMarkerSymbol({
+			url: vehicleIconUrl(iconOptions, this._darkTheme),
+			width: `${iconWidth}px`,
+			height: `${iconHeight}px`
+		});
+	}
+
+	_refreshVehicleMarkerIcons() {
+		for (const marker of this.vehicleMarkers) {
+			marker.graphic.symbol = this._vehicleSymbol(marker.vehicleIconOptions);
+		}
 	}
 
 	removeVehicleMarker(marker) {
@@ -650,6 +666,16 @@ export default class ArcGISMapProvider {
 		cancelMarkerAnimation(marker);
 		this.vehicleLayer?.remove(marker.graphic);
 		this.vehicleMarkers = this.vehicleMarkers.filter((item) => item !== marker);
+	}
+
+	/** Whether a line is still on the map; clearAllPolylines drops everyone's. */
+	hasPolyline(polyline) {
+		return this.polylines.includes(polyline);
+	}
+
+	/** Whether a vehicle marker is still on the map; clearVehicleMarkers drops everyone's. */
+	hasVehicleMarker(marker) {
+		return this.vehicleMarkers.includes(marker);
 	}
 
 	clearVehicleMarkers() {
@@ -746,6 +772,8 @@ export default class ArcGISMapProvider {
 		if (dark === this._darkTheme) return;
 		this._darkTheme = dark;
 		if (!this.map) return;
+		if (this.view) this.view.background = this._viewBackground();
+		this._refreshVehicleMarkerIcons();
 
 		const custom = this.customBasemap;
 		if (custom && !custom.dark) {
@@ -783,6 +811,14 @@ export default class ArcGISMapProvider {
 			return new this.Basemap({ baseLayers: [this._createCustomLayer()] });
 		}
 		return this._darkTheme ? DARK_BASEMAP : DEFAULT_BASEMAP;
+	}
+
+	/**
+	 * What a dimmed basemap fades into. The view's default is white, which would
+	 * lighten a dark map and wash out the route lines drawn over it.
+	 */
+	_viewBackground() {
+		return { color: this._darkTheme ? '#000000' : '#ffffff' };
 	}
 
 	setBasemapDimmed(dimmed) {

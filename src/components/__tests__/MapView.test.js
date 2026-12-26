@@ -607,7 +607,9 @@ describe('StopRoutesLayer integration', () => {
 
 	test.each([
 		['the selected vehicle', { vehicleId: 'v1', frequency: { headway: 600 } }, 't1', 'v1'],
-		['by trip alone before a vehicle is assigned', { vehicleId: '' }, 't1', ''],
+		// Its vehicle can change while the arrival is open.
+		['by trip alone when only one vehicle makes it', { vehicleId: 'v1' }, 't1', null],
+		['by trip alone before a vehicle is assigned', { vehicleId: '' }, 't1', null],
 		[
 			'nothing for a headway row with no vehicle',
 			{ vehicleId: '', frequency: { headway: 600 } },

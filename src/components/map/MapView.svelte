@@ -37,6 +37,7 @@
 	 * @property {{ lat: number, lng: number } | null} [initialCoords] - Optional initial coordinates from URL params
 	 * @property {ActiveRoute[]} [activeRoutes]
 	 * @property {Map<string, RouteColors>} [routeColors]
+	 * @property {import('$lib/stopVehicles').StopVehicle[]} [stopVehicles]
 	 * @property {boolean} [startInTripPlanMode] - Seeds the map's starting mode as trip-plan (not just the initial
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
@@ -57,6 +58,7 @@
 		initialCoords = null,
 		activeRoutes = [],
 		routeColors = new Map(),
+		stopVehicles = [],
 		startInTripPlanMode = false,
 		followRegion = true,
 		onMapReady = () => {}
@@ -64,15 +66,17 @@
 
 	const region = useCurrentRegion();
 
-	// Highlight the vehicle by the trip it is actually running, not the trip of
-	// the expanded row. For a laid-over bus the list shows only the next trip's
-	// row (see collapseLayovers), while the vehicle feed keeps reporting the
-	// finishing trip as active until the bus pulls out. A headway row with no
-	// vehicle highlights nothing: the buses on its trip are other runs.
+	// A headway row with no vehicle highlights nothing: the buses on its trip are
+	// other runs.
 	let highlightedTripId = $derived(
-		selectedTrip?.frequency && !selectedTrip.vehicleId
-			? null
-			: (selectedTrip?.tripStatus?.activeTripId ?? selectedTrip?.tripId ?? null)
+		selectedTrip?.frequency && !selectedTrip.vehicleId ? null : (selectedTrip?.tripId ?? null)
+	);
+
+	// Only headway runs share a trip, so only they need the vehicle to tell them
+	// apart. Any other trip's vehicle can change while its arrival is open, and the
+	// one making the trip now is the one to highlight.
+	let highlightedVehicleId = $derived(
+		selectedTrip?.frequency ? (selectedTrip.vehicleId ?? null) : null
 	);
 
 	let routeStopIds = $state(new Map());
@@ -659,9 +663,10 @@
 			mapProvider={mapInstance}
 			{activeRoutes}
 			{routeColors}
+			vehicles={stopVehicles}
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
-			highlightedVehicleId={selectedTrip?.vehicleId ?? null}
+			{highlightedVehicleId}
 			bind:routeStopIds
 		/>
 	{/if}

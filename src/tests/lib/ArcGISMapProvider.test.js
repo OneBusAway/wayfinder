@@ -353,6 +353,36 @@ describe('ArcGISMapProvider', () => {
 		expect(basemap.baseLayers[0].opacity).toBe(1);
 	});
 
+	test('fades a dimmed basemap toward the theme, not always toward white', async () => {
+		const provider = await initializedProvider();
+		expect(provider.view.background).toEqual({ color: '#ffffff' });
+		provider.setTheme('dark');
+		expect(provider.view.background).toEqual({ color: '#000000' });
+	});
+
+	test('redraws vehicle icons for the new theme, keeping each one stale or live', async () => {
+		const provider = await initializedProvider();
+		const vehicle = (vehicleId, lastUpdateTime) =>
+			provider.addVehicleMarker(
+				{ vehicleId, lastUpdateTime, position: { lat: 47.6, lon: -122.3 }, predicted: true },
+				{ tripHeadsign: 'Downtown' },
+				3,
+				false,
+				'#ffb74d'
+			);
+		const icon = (marker) => decodeURIComponent(marker.graphic.symbol.url);
+		const live = vehicle('live', Date.now());
+		const stale = vehicle('stale', 1);
+		const backing = (fill) => `r="16" fill="${fill}"`;
+		expect(icon(live)).toContain(backing('#000000'));
+
+		provider.setTheme('dark');
+
+		for (const marker of [live, stale]) expect(icon(marker)).toContain(backing('#ffffff'));
+		expect(icon(live)).not.toContain('opacity=');
+		expect(icon(stale)).toContain('opacity=');
+	});
+
 	test('loads a portal item link as a portal item so its style is applied', async () => {
 		const provider = await initializedProvider({
 			customBasemap: { url: `${PORTAL}/home/item.html?id=${LIGHT_ITEM}` }

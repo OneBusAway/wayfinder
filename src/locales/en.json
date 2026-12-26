@@ -204,7 +204,8 @@
 		"load_failed": "Couldn't load arrivals.",
 		"update_failed": "Couldn't update arrivals.",
 		"may_be_outdated": "These times may be out of date.",
-		"last_updated": "Last updated {time}."
+		"last_updated": "Last updated {time}.",
+		"map_route_limit": "The map shows {shown} of {total} routes. Open an arrival to see its route."
 	},
 	"arrivals_and_departures": "Arrivals and departures",
 	"show_more": "Show more",

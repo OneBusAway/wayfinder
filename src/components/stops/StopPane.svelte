@@ -47,6 +47,7 @@
 	 * @property {boolean} [showHeroCard] - Render the brand-accent hero card above the arrivals list
 	 * @property {ArrivalAndDepartureListResponse | null} [arrivalsAndDeparturesResponse]
 	 * @property {boolean} [loading]
+	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Set when the map beside this pane leaves routes out
 	 * @property {Map<string, RouteColors> | null} [routeColors]
 	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Open an on-demand service in place
 	 */
@@ -62,6 +63,7 @@
 		// reflect whether a fetch — initial, manual, or the 30s poll — is in flight.
 		loading = $bindable(false),
 		routeColors = null,
+		mapRouteCount = null,
 		onOnDemandServiceSelect = null
 	} = $props();
 
@@ -710,6 +712,11 @@
 						{@render loadMoreButton(true)}
 					</div>
 				{:else}
+					{#if mapRouteCount}
+						<p class="mb-2 text-sm text-muted-foreground">
+							{$t('arrivals.map_route_limit', { values: mapRouteCount })}
+						</p>
+					{/if}
 					{#key arrivalsAndDepartures.stopId}
 						<Accordion {handleAccordionSelectionChanged}>
 							{#each arrivalsAndDepartures.arrivalsAndDepartures as arrival (makeKey(arrival))}

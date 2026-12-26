@@ -1,23 +1,13 @@
 /* eslint-disable no-restricted-syntax */
 import { render } from '@testing-library/svelte';
-import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import StopRoutesLayer from '../StopRoutesLayer.svelte';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
 
-vi.mock('$lib/vehicleUtils.js', () => ({
-	fetchAndUpdateVehiclesForRoutes: vi
-		.fn()
-		.mockResolvedValue({ intervalId: 42, tick: vi.fn(), refresh: vi.fn() }),
-	removeVehicleMarkersForRoutes: vi.fn()
-}));
 vi.mock('$lib/routeNotifications', () => ({
 	notifyPartialRouteShape: vi.fn(() => 'toast-id')
 }));
 
-import {
-	fetchAndUpdateVehiclesForRoutes,
-	removeVehicleMarkersForRoutes
-} from '$lib/vehicleUtils.js';
 import { createLayerBindings } from './support/layerBindings.svelte.js';
 import { notifyPartialRouteShape } from '$lib/routeNotifications';
 
@@ -28,7 +18,24 @@ function makeProvider() {
 		clearAllPolylines: vi.fn(),
 		clearVehicleMarkers: vi.fn(),
 		removePolyline: vi.fn(),
-		setPolylineLayer: vi.fn()
+		setPolylineLayer: vi.fn(),
+		setPolylineColor: vi.fn(),
+		addVehicleMarker: vi.fn((status) => ({ vehicleId: status.vehicleId })),
+		updateVehicleMarker: vi.fn(),
+		hasPolyline: vi.fn(() => true),
+		hasVehicleMarker: vi.fn(() => true),
+		removeVehicleMarker: vi.fn()
+	};
+}
+
+function vehicle(key, routeId, tripIds) {
+	return {
+		key,
+		routeId,
+		routeType: 3,
+		status: { vehicleId: key, position: { lat: 47.6, lon: -122.3 }, predicted: true },
+		trip: { id: tripIds[0], routeId },
+		tripIds
 	};
 }
 
@@ -349,47 +356,29 @@ describe('StopRoutesLayer', () => {
 		expect(notifyPartialRouteShape).toHaveBeenCalledTimes(1);
 
 		unmount();
-		expect(removeVehicleMarkersForRoutes).toHaveBeenCalledWith(
-			expect.arrayContaining(['r_c', 'r_22']),
-			mapProvider
-		);
-
 		consoleErrorSpy.mockRestore();
 	});
 
-	test('starts one vehicle poll for all routes', async () => {
-		const mapProvider = makeProvider();
-		render(StopRoutesLayer, { props: { mapProvider, activeRoutes: routes, routeColors: colors } });
-
-		await vi.waitFor(() => expect(fetchAndUpdateVehiclesForRoutes).toHaveBeenCalledTimes(1));
-		expect(fetchAndUpdateVehiclesForRoutes.mock.calls[0][0]).toHaveLength(2);
-	});
-
-	test('tears down polylines, vehicles, and the interval on destroy', async () => {
+	test('tears down its own polylines and vehicles on destroy', async () => {
 		const mapProvider = makeProvider();
 		const { unmount } = render(StopRoutesLayer, {
-			props: { mapProvider, activeRoutes: routes, routeColors: colors }
+			props: {
+				mapProvider,
+				activeRoutes: routes,
+				routeColors: colors,
+				vehicles: [vehicle('v1', 'r_c', ['t_c'])]
+			}
 		});
-		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2));
-		await vi.waitFor(() => expect(fetchAndUpdateVehiclesForRoutes).toHaveBeenCalled());
-		// Flush the resolved fetchAndUpdateVehiclesForRoutes promise so
-		// vehicleIntervalId is actually assigned before we unmount and assert
-		// clearInterval ran on it — not just that the interval was requested.
-		await flush();
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
 
-		const clearIntervalSpy = vi.spyOn(global, 'clearInterval');
 		unmount();
 
-		// Self-scoped teardown: exactly the two polylines this layer drew, not a
-		// map-wide clear (which would also strip anything a sibling component
-		// drew, e.g. a route SearchPane just drew over an open stop sheet).
+		// Self-scoped: not a map-wide clear, which would also strip a route
+		// SearchPane just drew over an open stop sheet.
 		expect(mapProvider.removePolyline).toHaveBeenCalledTimes(2);
-		expect(removeVehicleMarkersForRoutes).toHaveBeenCalledWith(
-			expect.arrayContaining(['r_c', 'r_22']),
-			mapProvider
-		);
-		expect(clearIntervalSpy).toHaveBeenCalledWith(42);
-		clearIntervalSpy.mockRestore();
+		expect(mapProvider.removeVehicleMarker).toHaveBeenCalledTimes(1);
+		expect(mapProvider.removeVehicleMarker).toHaveBeenCalledWith({ vehicleId: 'v1' });
+		expect(mapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
 	});
 
 	// The headline regression this diff guards against (strand-route-on-search-
@@ -483,29 +472,82 @@ describe('StopRoutesLayer', () => {
 		expect(mapProvider.removePolyline).not.toHaveBeenCalled();
 	});
 
-	test('does redraw when the route set actually changes', async () => {
+	test('recolors only the line whose color changed, without redrawing it', async () => {
 		const mapProvider = makeProvider();
 		const { rerender } = render(StopRoutesLayer, {
 			props: { mapProvider, activeRoutes: routes, routeColors: colors }
 		});
-		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2));
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
 
 		const changedColors = new Map(colors);
 		changedColors.set('r_c', { ...colors.get('r_c'), line: '#000000' });
-		const fetchCallsBeforeRedraw = global.fetch.mock.calls.length;
+		const fetchCallsBefore = global.fetch.mock.calls.length;
 		await rerender({ mapProvider, activeRoutes: routes, routeColors: changedColors });
+		await flush();
 
+		expect(mapProvider.setPolylineColor).toHaveBeenCalledTimes(1);
+		expect(mapProvider.setPolylineColor).toHaveBeenCalledWith({ id: 'polyline' }, '#000000');
+		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
+		expect(mapProvider.removePolyline).not.toHaveBeenCalled();
+		expect(global.fetch).toHaveBeenCalledTimes(fetchCallsBefore);
+	});
+
+	test('draws its lines again, from cached shapes, after something else clears the map', async () => {
+		const mapProvider = makeProvider();
+		const { rerender } = render(StopRoutesLayer, {
+			props: { mapProvider, activeRoutes: routes, routeColors: colors }
+		});
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
+		const fetchCallsBefore = global.fetch.mock.calls.length;
+
+		mapProvider.hasPolyline.mockReturnValue(false);
+		await rerender({ activeRoutes: [...routes] });
 		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(4));
-		// Geometry is immutable; a color-only redraw should reuse cached shapes.
-		expect(global.fetch).toHaveBeenCalledTimes(fetchCallsBeforeRedraw);
-		// The redraw's own teardown removes exactly the two polylines the
-		// previous draw produced (the first mount's teardown had nothing to
-		// remove yet).
-		expect(mapProvider.removePolyline).toHaveBeenCalledTimes(2);
-		expect(removeVehicleMarkersForRoutes).toHaveBeenCalledWith(
-			expect.arrayContaining(['r_c', 'r_22']),
-			mapProvider
+		expect(global.fetch).toHaveBeenCalledTimes(fetchCallsBefore);
+	});
+
+	// Google creates lines asynchronously, so a theme change can land in between.
+	test('a line whose color changes while it is being created ends up in the new color', async () => {
+		const mapProvider = makeProvider();
+		let finishCreating;
+		mapProvider.createPolyline.mockImplementation(
+			() => new Promise((resolve) => (finishCreating = () => resolve({ id: 'late' })))
 		);
+		const { rerender } = render(StopRoutesLayer, {
+			props: { mapProvider, activeRoutes: [routes[0]], routeColors: colors }
+		});
+		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(1));
+
+		await rerender({ routeColors: new Map([['r_c', { line: '#000000' }]]) });
+		finishCreating();
+
+		await vi.waitFor(() =>
+			expect(mapProvider.setPolylineColor).toHaveBeenCalledWith({ id: 'late' }, '#000000')
+		);
+		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(1);
+	});
+
+	// Opening an arrival on a route the map left out adds that route. The lines
+	// already there must not flash.
+	test('adds a newly opened route, already promoted, without touching the others', async () => {
+		const mapProvider = makeProvider();
+		const { rerender } = render(StopRoutesLayer, {
+			props: { mapProvider, activeRoutes: [routes[0]], routeColors: colors }
+		});
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(1));
+
+		await rerender({ activeRoutes: routes, promotedRouteId: 'r_22' });
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
+
+		expect(mapProvider.createPolyline.mock.lastCall[1]).toMatchObject({
+			color: '#e0a021',
+			pane: ROUTE_PANE.PROMOTED
+		});
+		expect(mapProvider.removePolyline).not.toHaveBeenCalled();
+
+		await rerender({ activeRoutes: [routes[0]], promotedRouteId: null });
+		expect(mapProvider.removePolyline).toHaveBeenCalledTimes(1);
+		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
 	});
 
 	// Finding 2 (CRITICAL): a cold deep-link whose arrivals land before
@@ -521,28 +563,22 @@ describe('StopRoutesLayer', () => {
 		expect(() => unmount()).not.toThrow();
 	});
 
-	// Finding 3 (IMPORTANT): the route set going empty must tear everything
-	// down (polylines, vehicle markers, the poll interval), not leave the
-	// previous selection live on the map indefinitely.
-	test('tears down and stops polling when the route set goes empty', async () => {
+	test('clears the map when the route set goes empty', async () => {
 		const mapProvider = makeProvider();
 		const { rerender } = render(StopRoutesLayer, {
-			props: { mapProvider, activeRoutes: routes, routeColors: colors }
+			props: {
+				mapProvider,
+				activeRoutes: routes,
+				routeColors: colors,
+				vehicles: [vehicle('v1', 'r_c', ['t_c'])]
+			}
 		});
-		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2));
-		await vi.waitFor(() => expect(fetchAndUpdateVehiclesForRoutes).toHaveBeenCalled());
-		await flush();
+		await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
 
-		const clearIntervalSpy = vi.spyOn(global, 'clearInterval');
-		await rerender({ mapProvider, activeRoutes: [], routeColors: new Map() });
+		await rerender({ activeRoutes: [], routeColors: new Map(), vehicles: [] });
 
 		expect(mapProvider.removePolyline).toHaveBeenCalledTimes(2);
-		expect(removeVehicleMarkersForRoutes).toHaveBeenCalledWith(
-			expect.arrayContaining(['r_c', 'r_22']),
-			mapProvider
-		);
-		expect(clearIntervalSpy).toHaveBeenCalledWith(42);
-		clearIntervalSpy.mockRestore();
+		expect(mapProvider.removeVehicleMarker).toHaveBeenCalledTimes(1);
 	});
 
 	// Finding 5 (IMPORTANT): Google's createPolyline is async (it awaits
@@ -755,58 +791,6 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 		expect(mapProvider.removePolyline.mock.calls.length).toBe(removeCallsBefore);
 	});
 
-	test('changing highlightedTripId forces an immediate vehicle refresh without redrawing', async () => {
-		const mapProvider = makeProvider();
-		const { rerender } = render(StopRoutesLayer, {
-			props: {
-				mapProvider,
-				activeRoutes: routes,
-				routeColors: colors,
-				promotedRouteId: null,
-				highlightedTripId: null
-			}
-		});
-		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2));
-		await vi.waitFor(() => expect(fetchAndUpdateVehiclesForRoutes).toHaveBeenCalled());
-		const { tick } = await fetchAndUpdateVehiclesForRoutes.mock.results[0].value;
-		const fetchCallsBefore = global.fetch.mock.calls.length;
-
-		await rerender({ highlightedTripId: 't_22' });
-		await flush();
-
-		expect(tick).toHaveBeenCalled();
-		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
-		expect(global.fetch.mock.calls.length).toBe(fetchCallsBefore);
-	});
-
-	test('changing highlightedVehicleId on the same trip moves the glow from cached data before polling', async () => {
-		const mapProvider = makeProvider();
-		const { rerender } = render(StopRoutesLayer, {
-			props: {
-				mapProvider,
-				activeRoutes: routes,
-				routeColors: colors,
-				highlightedTripId: 't_22',
-				highlightedVehicleId: 'v_1'
-			}
-		});
-		await vi.waitFor(() => expect(fetchAndUpdateVehiclesForRoutes).toHaveBeenCalled());
-		const { tick, refresh } = await fetchAndUpdateVehiclesForRoutes.mock.results[0].value;
-		await flush();
-		tick.mockClear();
-		refresh.mockClear();
-
-		await rerender({ highlightedVehicleId: 'v_2' });
-		await flush();
-
-		// refresh needs no network, so the glow moves even if this tick's fetch fails.
-		expect(refresh).toHaveBeenCalledTimes(1);
-		expect(tick).toHaveBeenCalledTimes(1);
-		expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(tick.mock.invocationCallOrder[0]);
-		const { highlightedVehicleId } = fetchAndUpdateVehiclesForRoutes.mock.calls[0][2];
-		expect(highlightedVehicleId()).toBe('v_2');
-	});
-
 	// promotedRouteId can legitimately name a route whose shape fetch failed —
 	// there is nothing drawn for it to re-pane, and that must not throw or call
 	// setPolylineLayer with an undefined polyline.
@@ -907,5 +891,115 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 		expect(poly22.bringToFront).not.toHaveBeenCalled();
 
 		expect(mapProvider.createPolyline).toHaveBeenCalledTimes(3);
+	});
+});
+
+describe('StopRoutesLayer — vehicles', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockShapeFetches();
+	});
+	afterEach(() => vi.useRealTimers());
+
+	// provider.*VehicleMarker(…, status, trip, routeType, isHighlighted, color)
+	const highlightsById = (mock) =>
+		Object.fromEntries(
+			mock.mock.calls.map((call) => {
+				const [status, , , highlighted] = call.slice(-5);
+				return [status.vehicleId, highlighted];
+			})
+		);
+
+	function renderVehicles(mapProvider, props) {
+		return render(StopRoutesLayer, {
+			props: { mapProvider, activeRoutes: routes, routeColors: colors, ...props }
+		});
+	}
+
+	test('draws each vehicle in its route color and requests no vehicle feed', () => {
+		const mapProvider = makeProvider();
+		const v1 = vehicle('v1', 'r_c', ['t_c']);
+		renderVehicles(mapProvider, { vehicles: [v1] });
+
+		expect(mapProvider.addVehicleMarker).toHaveBeenCalledTimes(1);
+		expect(mapProvider.addVehicleMarker).toHaveBeenCalledWith(
+			v1.status,
+			v1.trip,
+			3,
+			false,
+			'#b02a37'
+		);
+		expect(global.fetch.mock.calls.some(([url]) => url.includes('trips-for-route'))).toBe(false);
+	});
+
+	test('moves, adds and removes markers as the arrivals change', async () => {
+		const mapProvider = makeProvider();
+		const v1 = vehicle('v1', 'r_c', ['t_c']);
+		const v2 = vehicle('v2', 'r_22', ['t_22']);
+		const v3 = vehicle('v3', 'r_22', ['t_22b']);
+		const { rerender } = renderVehicles(mapProvider, { vehicles: [v1, v2] });
+
+		await rerender({ vehicles: [v2, v3] });
+
+		expect(mapProvider.removeVehicleMarker).toHaveBeenCalledTimes(1);
+		expect(mapProvider.removeVehicleMarker).toHaveBeenCalledWith({ vehicleId: 'v1' });
+		expect(mapProvider.updateVehicleMarker).toHaveBeenCalledTimes(1);
+		expect(mapProvider.updateVehicleMarker.mock.calls[0][0]).toEqual({ vehicleId: 'v2' });
+		expect(mapProvider.addVehicleMarker).toHaveBeenCalledTimes(3);
+	});
+
+	test('highlights the opened arrival, including a later trip by the same vehicle', async () => {
+		const mapProvider = makeProvider();
+		const { rerender } = renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c', 't_c_later']), vehicle('v2', 'r_22', ['t_22'])]
+		});
+		expect(highlightsById(mapProvider.addVehicleMarker)).toEqual({ v1: false, v2: false });
+
+		await rerender({ highlightedTripId: 't_c_later' });
+		expect(highlightsById(mapProvider.updateVehicleMarker)).toEqual({ v1: true, v2: false });
+	});
+
+	test('highlights only the opened vehicle when several share a trip', () => {
+		const mapProvider = makeProvider();
+		renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c']), vehicle('v2', 'r_c', ['t_c'])],
+			highlightedTripId: 't_c',
+			highlightedVehicleId: 'v2'
+		});
+		expect(highlightsById(mapProvider.addVehicleMarker)).toEqual({ v1: false, v2: true });
+	});
+
+	test('refreshes markers between arrivals updates, so a silent vehicle can fade', () => {
+		vi.useFakeTimers();
+		const mapProvider = makeProvider();
+		renderVehicles(mapProvider, { vehicles: [vehicle('v1', 'r_c', ['t_c'])] });
+		expect(mapProvider.updateVehicleMarker).not.toHaveBeenCalled();
+
+		vi.advanceTimersByTime(30_000);
+		expect(mapProvider.updateVehicleMarker).toHaveBeenCalledTimes(1);
+	});
+
+	test('draws a vehicle again after something else cleared it from the map', async () => {
+		const mapProvider = makeProvider();
+		const vehicles = [vehicle('v1', 'r_c', ['t_c'])];
+		const { rerender } = renderVehicles(mapProvider, { vehicles });
+
+		mapProvider.hasVehicleMarker.mockReturnValueOnce(false);
+		await rerender({ vehicles: [...vehicles] });
+		expect(mapProvider.addVehicleMarker).toHaveBeenCalledTimes(2);
+		expect(mapProvider.updateVehicleMarker).not.toHaveBeenCalled();
+	});
+
+	test('one vehicle that cannot be drawn does not cost the rest', () => {
+		const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const mapProvider = makeProvider();
+		mapProvider.addVehicleMarker.mockImplementationOnce(() => {
+			throw new Error('boom');
+		});
+		renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c']), vehicle('v2', 'r_22', ['t_22'])]
+		});
+		expect(mapProvider.addVehicleMarker).toHaveBeenCalledTimes(2);
+		consoleErrorSpy.mockRestore();
 	});
 });

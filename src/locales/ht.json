@@ -160,7 +160,8 @@
 		"load_failed": "Nou pa t ka chaje arive yo.",
 		"update_failed": "Nou pa t ka mete arive yo ajou.",
 		"may_be_outdated": "Lè sa yo gendwa pa ajou.",
-		"last_updated": "Dènye mizajou: {time}."
+		"last_updated": "Dènye mizajou: {time}.",
+		"map_route_limit": "Kat la montre {shown} nan {total} wout yo. Louvri yon arive pou wè wout li."
 	},
 	"arrivals_and_departures": "Arive ak depa",
 	"show_more": "Montre plis",

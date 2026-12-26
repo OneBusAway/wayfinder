@@ -160,7 +160,8 @@
 		"load_failed": "到着情報を読み込めませんでした。",
 		"update_failed": "到着情報を更新できませんでした。",
 		"may_be_outdated": "表示中の時刻は最新でない可能性があります。",
-		"last_updated": "最終更新: {time}"
+		"last_updated": "最終更新: {time}",
+		"map_route_limit": "地図には{total}路線中{shown}路線を表示しています。到着情報を開くと、その路線が表示されます。"
 	},
 	"arrivals_and_departures": "到着・出発",
 	"show_more": "もっと見る",
