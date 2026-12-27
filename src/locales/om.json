@@ -198,8 +198,7 @@
 		"secs": "sek",
 		"min": "daqiiqaa",
 		"mins": "daqiiqaa",
-		"minutes": "daqiiqaawwan",
-		"min_compact": "{n} daq"
+		"minutes": "daqiiqaawwan"
 	},
 	"vehicle": {
 		"no_real_time_data": "Amma odeeffannoo yeroo qabatamaa konkolaataa kanaaf hin qabnu.",

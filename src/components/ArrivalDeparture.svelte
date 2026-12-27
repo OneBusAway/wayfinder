@@ -1,277 +1,156 @@
-<!-- eslint-disable svelte/block-lang -->
-<script>
+<!--
+	@component
+	One row of a stop's arrivals: the route, where it's going, when it comes and
+	how that compares to the schedule.
+-->
+<script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
-	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
+	import RouteBadge from '$components/RouteBadge.svelte';
+	import type { RouteColors } from '$lib/activeRoutes';
 	import { delayTextClass, getArrivalTimes } from '$lib/arrivalTimes';
 	import { isolate } from '$lib/bidi';
-	import RouteBadge from '$components/RouteBadge.svelte';
-	import { Clock, Rss } from '@lucide/svelte';
-	let {
-		arrivalDeparture,
-		includeArrivalDepartureInStatusLabel = true,
-		route = null,
-		expanded = false,
-		// Resolved by the map layer so the badge, the polyline, and the vehicle
-		// markers all use one color per route. mapContrastColor adjusts most
-		// GTFS colors for the basemap, so without this the badge and the line would
-		// differ for nearly every route in dark mode.
-		routeColors = null,
-		// The last refresh failed, so these times may be out of date: show them muted
-		// and without the live icon.
-		stale = false
-	} = $props();
+	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { isLongRouteName } from '$lib/routeUtils';
 
-	const MS_IN_MINS = 60000;
+	type ArrivalData = ArrivalAndDepartureListResponse['data'];
+
+	interface Props {
+		arrivalDeparture: ArrivalData['entry']['arrivalsAndDepartures'][number];
+		route?: Partial<ArrivalData['references']['routes'][number]> | null;
+		/** What the map draws this route in, so the badge matches its line. */
+		routeColors?: RouteColors | null;
+		/** The last refresh failed, so these times may be out of date. */
+		stale?: boolean;
+	}
+
+	let { arrivalDeparture, route = null, routeColors = null, stale = false }: Props = $props();
+
+	const MS_IN_MINUTE = 60_000;
+	const CLOCK_TICK_MS = 30_000;
+
 	const region = useCurrentRegion();
-	const regionTz = $derived(region.timezone);
+	const time = (ms: number) => msToLocalArrivalDepartureTimeString(ms, region.timezone);
 
-	let routeShortName = $derived(arrivalDeparture.routeShortName);
-	let tripHeadsign = $derived(arrivalDeparture.tripHeadsign);
-	let tripStatus = $derived(arrivalDeparture.tripStatus);
-	let frequency = $derived(arrivalDeparture.frequency);
-	let isCanceled = $derived(tripStatus?.status === 'CANCELED');
-
-	function computeArrivalInfo(now = Date.now()) {
-		const nowMins = Math.floor(now / MS_IN_MINS);
-
-		const { scheduled, displayTime, isPredicted, isArrival, delay, differsFromSchedule } =
-			getArrivalTimes(arrivalDeparture);
-
-		// eta is "estimated time of arrival" in minutes:
-		// - Positive number: Bus arrives/departs in X minutes from now (e.g., eta = 5 means "5 minutes from now")
-		// - Negative number: Bus already arrived/departed X minutes ago (e.g., eta = -3 means "3 minutes ago")
-		// - Zero: Bus is arriving/departing right now
-		// reference: Android App - ArrivalInfo.java
-		const eta = Math.floor(displayTime / MS_IN_MINS) - nowMins;
-
-		const isScheduledPast = !isPredicted && eta < 0 && !frequency && scheduled > 0;
-		// Colors the status text only; the countdown stays neutral.
-		const color =
-			isPredicted && !stale ? delayTextClass(delay) : 'text-gray-500 dark:text-gray-400';
-		const statusText = computeStatusLabel(now, isPredicted, delay, isArrival, eta, scheduled);
-		const timeText = computeTimeLabel(eta);
-
-		return {
-			eta,
-			scheduled,
-			displayTime,
-			differsFromSchedule,
-			isPredicted,
-			color,
-			statusText,
-			timeText,
-			isArrival,
-			hideTimePrefix:
-				(isScheduledPast && includeArrivalDepartureInStatusLabel) ||
-				!displayTime ||
-				displayTime <= 0
-		};
-	}
-
-	function computeStatusLabel(now, isPredicted, delay, isArrival, eta, scheduledTime) {
-		if (isCanceled) {
-			return $t('status.canceled');
-		}
-
-		// Frequency (exact_times=0) trips
-		if (frequency) {
-			const headwayAsMinutes = Math.floor(frequency.headway / 60);
-
-			if (now < frequency.startTime) {
-				const label = msToLocalArrivalDepartureTimeString(frequency.startTime, regionTz);
-				return $t('status.frequency_from', {
-					values: {
-						headway: headwayAsMinutes,
-						time: isolate(label)
-					}
-				});
-			} else {
-				const label = msToLocalArrivalDepartureTimeString(frequency.endTime, regionTz);
-				return $t('status.frequency_until', {
-					values: {
-						headway: headwayAsMinutes,
-						time: isolate(label)
-					}
-				});
-			}
-		}
-
-		if (isPredicted) {
-			if (eta >= 0) {
-				// Bus hasn't yet arrived/departed
-				return computeArrivalLabelFromDelay(delay);
-			} else {
-				// Arrival/departure time has passed
-				if (!includeArrivalDepartureInStatusLabel) {
-					if (delay === 0) {
-						return $t('status.on_time');
-					} else if (delay > 0) {
-						return $t('status.late_without_arrive_depart', {
-							values: { delay: Math.abs(delay) }
-						});
-					} else if (delay < 0) {
-						return $t('status.early_without_arrive_depart', {
-							values: { delay: Math.abs(delay) }
-						});
-					}
-				}
-
-				if (isArrival) {
-					// Is an arrival time
-					if (delay === 0) {
-						return $t('status.arrived_ontime');
-					} else if (delay > 0) {
-						return $t('status.arrived_delayed', { values: { delay: Math.abs(delay) } });
-					} else if (delay < 0) {
-						return $t('status.arrived_early', { values: { delay: Math.abs(delay) } });
-					}
-				} else {
-					// Is a departure time
-					if (delay === 0) {
-						return $t('status.departed_ontime');
-					} else if (delay > 0) {
-						return $t('status.depart_delayed', { values: { delay: Math.abs(delay) } });
-					} else if (delay < 0) {
-						return $t('status.depart_early', { values: { delay: Math.abs(delay) } });
-					}
-				}
-			}
-		} else {
-			// Scheduled times
-			if (eta < 0) {
-				if (!includeArrivalDepartureInStatusLabel || !scheduledTime || scheduledTime === 0) {
-					return $t('status.scheduled');
-				}
-				const formattedTime = msToLocalArrivalDepartureTimeString(scheduledTime, regionTz);
-				return isArrival
-					? $t('status.arrived_at_time', { values: { time: isolate(formattedTime) } })
-					: $t('status.departed_at_time', { values: { time: isolate(formattedTime) } });
-			}
-
-			if (!includeArrivalDepartureInStatusLabel) {
-				return $t('status.scheduled');
-			}
-			return isArrival ? $t('status.scheduled_arrival') : $t('status.scheduled_departure');
-		}
-	}
-
-	function computeArrivalLabelFromDelay(delay) {
-		if (delay === 0) {
-			return $t('status.on_time');
-		} else if (delay > 0) {
-			return $t('status.late_without_arrive_depart', {
-				values: { delay: Math.abs(delay) }
-			});
-		} else if (delay < 0) {
-			return $t('status.early_without_arrive_depart', {
-				values: { delay: Math.abs(delay) }
-			});
-		}
-	}
-
-	function computeTimeLabel(eta) {
-		if (eta < 0) {
-			return '';
-		}
-		if (eta === 0) {
-			return $t('time.now');
-		}
-		// Compact minute form (e.g. "19m", "1m"). Unit is localizable.
-		return $t('time.min_compact', { values: { n: eta } });
-	}
-
-	let currentTime = $state(Date.now());
-
+	let now = $state(Date.now());
 	$effect(() => {
-		const interval = setInterval(() => {
-			currentTime = Date.now();
-		}, 30000);
-
+		const interval = setInterval(() => (now = Date.now()), CLOCK_TICK_MS);
 		return () => clearInterval(interval);
 	});
 
-	let arrivalInfo = $derived(computeArrivalInfo(currentTime));
-	// The countdown and its icon: neutral when live, muted when not.
-	let countdownColor = $derived(
-		arrivalInfo.isPredicted && !stale
-			? 'text-gray-900 dark:text-white'
-			: 'text-gray-500 dark:text-gray-400'
+	const times = $derived(getArrivalTimes(arrivalDeparture));
+	const isCanceled = $derived(arrivalDeparture.tripStatus?.status === 'CANCELED');
+	const isLive = $derived(times.isPredicted && !stale);
+	/** Whole minutes from now; negative once it has gone. */
+	const minutes = $derived(
+		Math.floor(times.displayTime / MS_IN_MINUTE) - Math.floor(now / MS_IN_MINUTE)
+	);
+	const isPast = $derived(minutes < 0);
+
+	const status = $derived.by(() => {
+		if (isCanceled) return $t('status.canceled');
+		const { frequency } = arrivalDeparture;
+		if (frequency) return headwayText(frequency);
+		if (times.isPredicted) return punctualityText(times.delay);
+		if (isPast && times.scheduled) {
+			return $t(times.isArrival ? 'status.arrived_at_time' : 'status.departed_at_time', {
+				values: { time: isolate(time(times.scheduled)) }
+			});
+		}
+		return $t(
+			!times.scheduled
+				? 'status.scheduled'
+				: times.isArrival
+					? 'status.scheduled_arrival'
+					: 'status.scheduled_departure'
+		);
+	});
+
+	/** Trips that run every so often rather than to a timetable. */
+	function headwayText({ headway, startTime, endTime }: NonNullable<ArrivalFrequency>) {
+		const hasStarted = now >= startTime;
+		return $t(hasStarted ? 'status.frequency_until' : 'status.frequency_from', {
+			values: {
+				headway: Math.floor(headway / 60),
+				time: isolate(time(hasStarted ? endTime : startTime))
+			}
+		});
+	}
+	type ArrivalFrequency = Props['arrivalDeparture']['frequency'];
+
+	function punctualityText(delay: number) {
+		const keys = !isPast
+			? ['on_time', 'late_without_arrive_depart', 'early_without_arrive_depart']
+			: times.isArrival
+				? ['arrived_ontime', 'arrived_delayed', 'arrived_early']
+				: ['departed_ontime', 'depart_delayed', 'depart_early'];
+		const key = keys[delay === 0 ? 0 : delay > 0 ? 1 : 2];
+		return $t(`status.${key}`, { values: { delay: Math.abs(delay) } });
+	}
+
+	// A departed scheduled trip has its time in its status.
+	const showsTime = $derived(
+		times.displayTime > 0 &&
+			(isCanceled || times.isPredicted || !isPast || arrivalDeparture.frequency)
 	);
 </script>
 
-<div class="flex w-full min-w-0 items-center gap-3 pr-1">
+<div class="flex w-full min-w-0 items-center gap-3.5">
 	<RouteBadge
-		shortName={routeShortName}
+		shortName={arrivalDeparture.routeShortName}
 		color={routeColors?.badgeBg ?? route?.color}
 		textColor={routeColors?.badgeFg ?? route?.textColor}
+		routeType={route?.type}
 	/>
 
-	<div class="min-w-0 flex-1">
-		<p class="line-clamp-2 text-lg font-semibold text-gray-900 dark:text-white">
-			{tripHeadsign}
+	<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+		<p class="line-clamp-2 text-base leading-snug font-semibold text-balance text-foreground">
+			{arrivalDeparture.tripHeadsign}
 		</p>
-		<!-- Wraps instead of truncating: translated statuses can be long. Each part is
-		     isolated so right-to-left languages don't mix the times into the status. -->
-		<p class="text-sm">
-			{#if isCanceled}
-				{#if arrivalInfo.displayTime > 0}
-					<s class="text-gray-500 dark:text-gray-400"
-						><bdi>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)}</bdi></s
-					>
+		{#if isLongRouteName(arrivalDeparture.routeShortName)}
+			<p class="truncate text-sm font-normal text-muted-foreground">
+				{arrivalDeparture.routeShortName}
+			</p>
+		{/if}
+		<!-- Wraps, because translated statuses can be long. Each part is isolated so
+		     right-to-left languages don't mix the time into the status. -->
+		<p class="flex flex-wrap gap-x-2 text-sm font-normal text-muted-foreground">
+			{#if showsTime}
+				{#if isCanceled}
+					<s><bdi>{time(times.displayTime)}</bdi></s>
+				{:else}
+					<bdi class="whitespace-nowrap">{time(times.displayTime)}</bdi>
 				{/if}
-			{:else}
-				{#if !arrivalInfo.hideTimePrefix && arrivalInfo.displayTime > 0}
-					{#if arrivalInfo.differsFromSchedule}
-						<!-- Screen readers don't announce a strikethrough. -->
-						<span class="sr-only">{$t('status.scheduled')}</span>
-						<s class="whitespace-nowrap text-gray-500 dark:text-gray-400"
-							><bdi>{msToLocalArrivalDepartureTimeString(arrivalInfo.scheduled, regionTz)}</bdi></s
-						>
-					{/if}
-					<bdi
-						class="whitespace-nowrap {arrivalInfo.differsFromSchedule && !stale
-							? 'font-semibold text-gray-900 dark:text-white'
-							: 'text-gray-500 dark:text-gray-400'}"
-						>{msToLocalArrivalDepartureTimeString(arrivalInfo.displayTime, regionTz)}</bdi
-					>
-					<span class="text-gray-500 dark:text-gray-400" aria-hidden="true">·</span>
-				{/if}
-				<bdi class="inline-block {arrivalInfo.color}">{arrivalInfo.statusText}</bdi>
+			{/if}
+			{#if !isCanceled}
+				<bdi class="inline-block first-letter:uppercase {isLive ? delayTextClass(times.delay) : ''}"
+					>{status}</bdi
+				>
 			{/if}
 		</p>
 	</div>
 
-	<div class="flex shrink-0 flex-col items-center gap-1">
-		{#if isCanceled}
-			<!-- Takes the countdown's place, so nobody waits for a trip that isn't coming. -->
-			<span class="text-sm leading-none font-bold text-red-600 dark:text-red-400"
-				>{arrivalInfo.statusText}</span
-			>
-		{:else if arrivalInfo.timeText || (arrivalInfo.isPredicted && !stale)}
-			<div class="flex items-start gap-0.5">
-				{#if arrivalInfo.timeText}
-					<span class="text-xl leading-none font-bold {countdownColor}">{arrivalInfo.timeText}</span
-					>
-				{/if}
-				{#if arrivalInfo.isPredicted && !stale}
-					<Rss class="h-3 w-3 {countdownColor}" />
-				{:else if arrivalInfo.timeText}
-					<Clock class="h-3 w-3 {countdownColor}" />
-				{/if}
-			</div>
-		{/if}
-		<!-- Expand/collapse chevron, stacked under the ETA (AccordionItem's own
-		     chevron is hidden via hideChevron). -->
-		<svg
-			class="h-5 w-5 text-gray-500 transition-transform dark:text-gray-400"
-			class:rotate-180={expanded}
-			fill="none"
-			stroke="currentColor"
-			viewBox="0 0 24 24"
-			xmlns="http://www.w3.org/2000/svg"
+	{#if isCanceled}
+		<!-- Takes the countdown's place, so nobody waits for a trip that isn't coming. -->
+		<span class="shrink-0 text-sm font-bold text-destructive">{status}</span>
+	{:else if !isPast && times.displayTime > 0}
+		<span
+			data-testid="countdown"
+			class="flex shrink-0 items-baseline gap-1 {isLive
+				? 'text-foreground'
+				: 'text-muted-foreground'}"
 		>
-			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-		</svg>
-	</div>
+			{#if minutes === 0}
+				<span class="inline-block text-xl leading-8 font-semibold first-letter:uppercase"
+					>{$t('time.now')}</span
+				>
+			{:else}
+				<span class="text-[28px] leading-8 font-semibold tracking-tight tabular-nums"
+					>{minutes}</span
+				>
+				<span class="text-sm font-normal text-muted-foreground">{$t('time.min')}</span>
+			{/if}
+		</span>
+	{/if}
 </div>

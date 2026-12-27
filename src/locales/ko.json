@@ -198,8 +198,7 @@
 		"secs": "초",
 		"min": "분",
 		"mins": "분",
-		"minutes": "분",
-		"min_compact": "{n}분"
+		"minutes": "분"
 	},
 	"vehicle": {
 		"no_real_time_data": "현재 이 차량의 실시간 정보가 없습니다.",

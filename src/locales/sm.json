@@ -198,8 +198,7 @@
 		"secs": "sek",
 		"min": "min",
 		"mins": "min",
-		"minutes": "minute",
-		"min_compact": "{n} min"
+		"minutes": "minute"
 	},
 	"vehicle": {
 		"no_real_time_data": "E leai ni faʻamatalaga taimi moni mo lenei taʻavale i le taimi nei.",

@@ -198,8 +198,7 @@
 		"secs": "sek",
 		"min": "min",
 		"mins": "min",
-		"minutes": "minit",
-		"min_compact": "{n} min"
+		"minutes": "minit"
 	},
 	"vehicle": {
 		"no_real_time_data": "Nou pa gen done an tan reyèl pou machin sa a kounye a.",

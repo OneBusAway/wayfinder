@@ -1,10 +1,6 @@
 /* eslint-disable no-restricted-syntax */
-// Integration coverage for layover collapsing in StopPane's arrival list.
-// StopPane.test.js mocks the accordion wrappers, so it can never observe how
-// many rows the list renders. Here the REAL SingleSelectAccordion and
-// AccordionItem are used; the row body (ArrivalDeparture) and the unrelated
-// panes are stubbed, so each rendered row shows up as one call to the
-// ArrivalDeparture mock with its arrival.
+// The arrivals list itself: which rows it has, and opening and closing them. The
+// row body (ArrivalDeparture) is stubbed, so each row shows up as one call to it.
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { expect, test, describe, vi, beforeEach } from 'vitest';
 import StopPane from '../StopPane.svelte';
@@ -100,7 +96,7 @@ function renderedTripIds() {
 	return ArrivalDeparture.mock.calls.map(([, props]) => props.arrivalDeparture.tripId);
 }
 
-describe('StopPane layover collapsing', () => {
+describe('StopPane arrivals list', () => {
 	const defaultProps = { stop: mockStopData, handleUpdateRouteMap: vi.fn(), tripSelected: vi.fn() };
 
 	beforeEach(() => {
@@ -129,6 +125,77 @@ describe('StopPane layover collapsing', () => {
 		await fireEvent.click(button);
 		expect(tripSelected).toHaveBeenLastCalledWith({ detail: null });
 		expect(handleUpdateRouteMap).toHaveBeenLastCalledWith({ detail: { show: false } });
+	});
+
+	test('opens the arrival behind a vehicle, brings it into view and collapses it', async () => {
+		const { departure } = makeLayoverPair(Date.now());
+		const other = { ...departure, tripId: '1_other', vehicleId: '1_22' };
+		global.fetch.mockImplementation(() => new Promise(() => {}));
+		const scrollIntoView = vi.fn();
+		Element.prototype.scrollIntoView = scrollIntoView;
+		const tripSelected = vi.fn();
+		const { container, component } = render(StopPane, {
+			props: {
+				stop: mockStopData,
+				tripSelected,
+				arrivalsAndDeparturesResponse: responseWith([other, departure])
+			}
+		});
+		const states = () =>
+			[...container.querySelectorAll('button[aria-expanded]')].map((button) =>
+				button.getAttribute('aria-expanded')
+			);
+
+		component.openArrivalOf('1_4391');
+		await tick();
+		await waitFor(() => expect(states()).toEqual(['false', 'true']));
+		expect(tripSelected).toHaveBeenLastCalledWith({ detail: departure });
+		await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+
+		expect(component.collapseArrival()).toBe(true);
+		await waitFor(() => expect(states()).toEqual(['false', 'false']));
+		expect(tripSelected).toHaveBeenLastCalledWith({ detail: null });
+		expect(component.collapseArrival()).toBe(false);
+	});
+
+	test('clears the selection when the opened arrival leaves the list', async () => {
+		const { departure } = makeLayoverPair(Date.now());
+		global.fetch
+			.mockResolvedValueOnce({ ok: true, json: async () => responseWith([departure]) })
+			.mockResolvedValue({
+				ok: true,
+				json: async () => responseWith([{ ...departure, tripId: '1_next' }])
+			});
+		const tripSelected = vi.fn();
+		const { container, component } = render(StopPane, {
+			props: { stop: mockStopData, tripSelected }
+		});
+		await waitFor(() => expect(container.querySelector('button[aria-expanded]')).not.toBeNull());
+		await fireEvent.click(container.querySelector('button[aria-expanded]'));
+		component.refresh();
+		await waitFor(() => expect(tripSelected).toHaveBeenLastCalledWith({ detail: null }));
+	});
+
+	test('reports the arrival a rider points at, and marks the one they point at on the map', async () => {
+		const { departure } = makeLayoverPair(Date.now());
+		global.fetch.mockImplementation(() => new Promise(() => {}));
+		const onArrivalPoint = vi.fn();
+		const { container, rerender } = render(StopPane, {
+			props: {
+				stop: mockStopData,
+				onArrivalPoint,
+				arrivalsAndDeparturesResponse: responseWith([departure])
+			}
+		});
+		const row = container.querySelector('[data-arrival-row]');
+		await fireEvent.mouseEnter(row);
+		expect(onArrivalPoint).toHaveBeenLastCalledWith('1_4391');
+		await fireEvent.mouseLeave(row);
+		expect(onArrivalPoint).toHaveBeenLastCalledWith(null);
+
+		expect(row).not.toHaveAttribute('data-pointed');
+		await rerender({ pointedVehicleKey: '1_4391' });
+		expect(row).toHaveAttribute('data-pointed');
 	});
 
 	test.each(['manual', 'poll'])(

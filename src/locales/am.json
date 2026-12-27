@@ -198,8 +198,7 @@
 		"secs": "ሰከንድ",
 		"min": "ደቂቃ",
 		"mins": "ደቂቃ",
-		"minutes": "ደቂቃ",
-		"min_compact": "{n} ደቂቃ"
+		"minutes": "ደቂቃ"
 	},
 	"vehicle": {
 		"no_real_time_data": "ለዚህ ተሽከርካሪ በእሁድኛ ጊዜ ውሂብ አናስተውላም።",

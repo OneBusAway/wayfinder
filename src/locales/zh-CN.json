@@ -198,8 +198,7 @@
 		"secs": "秒",
 		"min": "分钟",
 		"mins": "分钟",
-		"minutes": "分钟",
-		"min_compact": "{n} 分钟"
+		"minutes": "分钟"
 	},
 	"vehicle": {
 		"no_real_time_data": "暂无该车辆的实时数据。",

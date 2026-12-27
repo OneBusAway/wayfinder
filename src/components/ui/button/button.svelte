@@ -21,7 +21,7 @@
 					'hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-foreground',
 				destructive:
 					'bg-destructive text-white hover:bg-[color-mix(in_oklch,var(--destructive),black_15%)] focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 focus-visible:border-destructive/40',
-				link: 'text-primary underline-offset-2 underline hover:decoration-2 dark:text-brand'
+				link: 'text-link underline-offset-2 underline hover:decoration-2'
 			},
 			size: {
 				default:

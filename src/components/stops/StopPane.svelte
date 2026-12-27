@@ -3,8 +3,6 @@
 	// @ts-check
 	import ArrivalDeparture from '$components/ArrivalDeparture.svelte';
 	import TripDetailsPane from '$components/oba/TripDetailsPane.svelte';
-	import Accordion from '$components/containers/SingleSelectAccordion.svelte';
-	import AccordionItem from '$components/containers/AccordionItem.svelte';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
 	import ServiceAlerts from '$components/service-alerts/ServiceAlerts.svelte';
 	import OnDemandStopCard from '$components/stops/OnDemandStopCard.svelte';
@@ -22,12 +20,15 @@
 	import { routeShortNamesForStop } from '$lib/utils';
 	import { makeKey, visibleArrivals } from '$lib/arrivalFiltering';
 	import { fade } from 'svelte/transition';
+	import * as Accordion from '$components/ui/accordion';
 	import * as Alert from '$components/ui/alert';
 	import { Button } from '$components/ui/button';
+	import { Skeleton } from '$components/ui/skeleton';
 	import { CircleAlert, RefreshCw } from '@lucide/svelte';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { getArrivalTimes } from '$lib/arrivalTimes';
 	import { isolate } from '$lib/bidi';
+	import { arrivalVehicleKey } from '$lib/stopVehicles';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
 	/**
@@ -51,6 +52,9 @@
 	 * @property {boolean} [loading]
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Set when the map beside this pane leaves routes out
 	 * @property {Map<string, RouteColors> | null} [routeColors]
+	 * @property {string | null} [pointedVehicleKey] - The vehicle the rider is pointing at on the map
+	 * @property {((vehicleKey: string | null) => void) | null} [onArrivalPoint] - The rider is pointing at this vehicle's arrival
+	 * @property {number | null} [lastUpdated] - Bindable: when the rows were fetched (ms)
 	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Open an on-demand service in place
 	 */
 
@@ -66,6 +70,9 @@
 		loading = $bindable(false),
 		routeColors = null,
 		mapRouteCount = null,
+		pointedVehicleKey = null,
+		onArrivalPoint = null,
+		lastUpdated = $bindable(null),
 		onOnDemandServiceSelect = null
 	} = $props();
 
@@ -95,8 +102,7 @@
 	const region = useCurrentRegion();
 	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
 	let loadFailed = $state(false);
-	/** @type {number | null} When the rows on screen were fetched (ms) */
-	let lastUpdated = $state(arrivalsAndDeparturesResponse?.currentTime ?? null);
+	lastUpdated = arrivalsAndDeparturesResponse?.currentTime ?? null;
 	let autoExtending = $state(shouldAutoExtendOnSeed(arrivalsAndDeparturesResponse, stop));
 	// Seed alerts from the same server-rendered response so they show on first
 	// render instead of waiting for the initial client fetch to complete.
@@ -474,20 +480,53 @@
 		new Map((arrivalsAndDeparturesResponse?.data?.references?.routes ?? []).map((r) => [r.id, r]))
 	);
 
-	/**
-	 * @param {{ activeData: ArrivalsAndDeparture | null }} event
-	 */
-	function handleAccordionSelectionChanged(event) {
-		const data = event.activeData;
-		const show = !!data;
-		if (tripSelected) {
-			tripSelected({ detail: data });
-		}
-		if (handleUpdateRouteMap) {
-			handleUpdateRouteMap({ detail: { show } });
-		}
+	/** The key of the opened row, or '' when they're all closed. */
+	let openKey = $state('');
+	/** @type {HTMLElement | null} */
+	let list = $state(null);
+	let arrivals = $derived(arrivalsAndDepartures?.arrivalsAndDepartures ?? []);
+
+	/** @param {string} key */
+	function setOpenArrival(key) {
+		if (key === openKey) return;
+		openKey = key;
+		tripSelected?.({ detail: arrivals.find((arrival) => makeKey(arrival) === key) ?? null });
+		handleUpdateRouteMap?.({ detail: { show: Boolean(key) } });
+	}
+
+	/** @param {string} key */
+	function handleRowToggled(key) {
+		setOpenArrival(key);
 		analytics.reportArrivalClicked('Clicked on arrival/departure');
 	}
+
+	/**
+	 * Opens the soonest arrival a vehicle is behind, for a rider who picked it on the map.
+	 * @param {string} vehicleKey
+	 */
+	export async function openArrivalOf(vehicleKey) {
+		const arrival = arrivals.find((candidate) => arrivalVehicleKey(candidate) === vehicleKey);
+		if (!arrival) return;
+		setOpenArrival(makeKey(arrival));
+		await tick();
+		list
+			?.querySelector('[data-arrival-row][data-open]')
+			?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+	}
+
+	/** Closes the opened arrival. Returns whether there was one. */
+	export function collapseArrival() {
+		if (!openKey) return false;
+		setOpenArrival('');
+		return true;
+	}
+
+	// An opened arrival can leave the list, and its trip must leave the map with it.
+	$effect(() => {
+		if (openKey && !arrivals.some((arrival) => makeKey(arrival) === openKey)) {
+			untrack(collapseArrival);
+		}
+	});
 
 	/** @type {SurveyAnswer} */
 	let heroAnswer = '';
@@ -574,15 +613,15 @@
 {#snippet skeletonList()}
 	<!-- First-load placeholder. Once real data arrives, `arrivalsAndDepartures`
 	     stays set, so background refreshes never bring this back. -->
-	<div class="space-y-4" role="status" aria-busy="true" aria-label={$t('loading')}>
+	<div class="-mx-4" role="status" aria-busy="true" aria-label={$t('loading')}>
 		{#each Array.from({ length: 4 }, (_, i) => i) as i (i)}
-			<div class="flex items-center gap-3 px-1">
-				<div class="h-14 w-14 shrink-0 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700"></div>
+			<div class="flex items-center gap-3.5 border-t border-border px-4 py-4">
+				<Skeleton class="h-8 w-14 shrink-0" />
 				<div class="flex-1 space-y-2">
-					<div class="h-4 w-3/4 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-					<div class="h-3 w-1/2 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+					<Skeleton class="h-3.5 w-3/4" />
+					<Skeleton class="h-3 w-1/2" />
 				</div>
-				<div class="h-5 w-10 shrink-0 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
+				<Skeleton class="h-6 w-11 shrink-0" />
 			</div>
 		{/each}
 	</div>
@@ -695,18 +734,15 @@
 				/>
 
 				{#snippet loadMoreButton(emptyResults = false)}
-					<div bind:this={loadMoreArea} class="flex scroll-mb-4 flex-col items-center gap-2">
+					<div bind:this={loadMoreArea} class="flex w-full scroll-mb-4 flex-col items-center gap-2">
 						{#if loadMoreFailed}
-							<p
-								role="alert"
-								class="flex items-center gap-1.5 text-sm font-medium text-gray-900 dark:text-white"
-							>
+							<p role="alert" class="flex items-center gap-1.5 text-sm font-medium text-foreground">
 								<CircleAlert class="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
 								{$t('arrivals.load_failed')}
 							</p>
 						{:else if emptyResults}
 							{#if !autoExtending}
-								<p class="text-sm text-gray-600 dark:text-gray-400">
+								<p class="text-sm text-muted-foreground">
 									{isFlexOnlyStop
 										? $t('ondemand.flex_only_empty_arrivals')
 										: formatTimeWindowMessage(
@@ -717,7 +753,7 @@
 								</p>
 							{/if}
 						{:else if noMoreArrivals}
-							<p class="text-sm text-gray-600 dark:text-gray-400">
+							<p class="text-sm text-muted-foreground">
 								{formatTimeWindowMessage(
 									'no_more_arrivals_in_next_hours',
 									'no_more_arrivals_in_next_minutes',
@@ -725,11 +761,12 @@
 								)}
 							</p>
 						{/if}
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="lg"
 							onclick={loadMoreArrivals}
 							disabled={loadingMore || autoExtending}
-							class="inline-flex items-center gap-2 rounded-lg border border-brand-accent bg-brand-accent px-4 py-2 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand disabled:cursor-not-allowed disabled:opacity-60"
+							class="w-full font-semibold text-link"
 						>
 							{#if loadingMore || autoExtending}
 								{$t('loading')}
@@ -738,7 +775,7 @@
 							{:else}
 								{$t('load_more_arrivals')}
 							{/if}
-						</button>
+						</Button>
 					</div>
 				{/snippet}
 
@@ -753,42 +790,60 @@
 						</p>
 					{/if}
 					{#key arrivalsAndDepartures.stopId}
-						<Accordion {handleAccordionSelectionChanged}>
-							{#each arrivalsAndDepartures.arrivalsAndDepartures as arrival (makeKey(arrival))}
-								<div in:fade={{ duration: isFirstLoad ? 0 : 300 }} out:fade={{ duration: 200 }}>
-									<AccordionItem data={arrival} fullBleed hideChevron>
-										{#snippet header(isActive)}
-											<!-- min-w-0 lets this flex child shrink below its content width so the
-											     card's headsign wraps/clamps instead of pushing the ETA off-screen.
-											     ArrivalDeparture renders the chevron itself (stacked under the ETA),
-											     so the built-in AccordionItem chevron is hidden. -->
-											<span class="block min-w-0 flex-1">
-												<ArrivalDeparture
-													arrivalDeparture={arrival}
-													route={routeById.get(arrival.routeId)}
-													routeColors={routeColors?.get(arrival.routeId) ?? null}
-													expanded={isActive}
-													stale={loadFailed}
-												/>
-											</span>
-										{/snippet}
-										<TripDetailsPane
-											{stop}
-											tripId={arrival.tripId}
-											serviceDate={arrival.serviceDate}
-											vehicleId={arrival.vehicleId}
-											stopSequence={arrival.stopSequence}
-											riderTimes={arrival.tripStatus?.status === 'CANCELED'
-												? null
-												: getArrivalTimes(arrival)}
-											stale={loadFailed}
-										/>
-									</AccordionItem>
+						<Accordion.Root
+							type="single"
+							class="-mx-4 w-auto border-b border-border"
+							bind:ref={list}
+							bind:value={() => openKey, handleRowToggled}
+						>
+							{#each arrivals as arrival (makeKey(arrival))}
+								{@const key = makeKey(arrival)}
+								{@const vehicleKey = arrivalVehicleKey(arrival)}
+								{@const route = routeById.get(arrival.routeId)}
+								{@const colors = routeColors?.get(arrival.routeId)}
+								<div
+									in:fade={{ duration: isFirstLoad ? 0 : 300 }}
+									out:fade={{ duration: 200 }}
+									role="presentation"
+									class="scroll-my-2 border-t border-border transition-colors data-pointed:bg-accent data-open:bg-accent"
+									data-arrival-row
+									data-open={key === openKey ? '' : undefined}
+									data-pointed={vehicleKey === pointedVehicleKey ? '' : undefined}
+									onmouseenter={() => onArrivalPoint?.(vehicleKey)}
+									onmouseleave={() => onArrivalPoint?.(null)}
+								>
+									<Accordion.Item value={key} class="border-none">
+										<Accordion.Trigger
+											class="min-w-0 items-center gap-2.5 rounded-none px-4 py-3.5 text-start hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+										>
+											<ArrivalDeparture
+												arrivalDeparture={arrival}
+												{route}
+												routeColors={colors ?? null}
+												stale={loadFailed}
+											/>
+										</Accordion.Trigger>
+										<Accordion.Content class="px-4 pt-0.5 pb-4.5">
+											<TripDetailsPane
+												{stop}
+												tripId={arrival.tripId}
+												serviceDate={arrival.serviceDate}
+												vehicleId={arrival.vehicleId}
+												stopSequence={arrival.stopSequence}
+												riderTimes={arrival.tripStatus?.status === 'CANCELED'
+													? null
+													: getArrivalTimes(arrival)}
+												stale={loadFailed}
+												routeType={route?.type}
+												color={colors?.line ?? (route?.color ? `#${route.color}` : undefined)}
+											/>
+										</Accordion.Content>
+									</Accordion.Item>
 								</div>
 							{/each}
-						</Accordion>
+						</Accordion.Root>
 					{/key}
-					<div class="mt-4 flex justify-center first:mt-0">
+					<div class="mt-1 flex justify-center">
 						{@render loadMoreButton()}
 					</div>
 				{/if}

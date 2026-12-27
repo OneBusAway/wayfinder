@@ -198,8 +198,7 @@
 		"secs": "ilbiriqsi",
 		"min": "daqiiqo",
 		"mins": "daqiiqo",
-		"minutes": "daqiiqo",
-		"min_compact": "{n} daq"
+		"minutes": "daqiiqo"
 	},
 	"vehicle": {
 		"no_real_time_data": "Ma hayno xog ku saabsan wakhtiga dhabta ah ee gaarigan hadda.",

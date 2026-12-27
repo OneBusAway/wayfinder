@@ -198,8 +198,7 @@
 		"secs": "秒",
 		"min": "分鐘",
 		"mins": "分鐘",
-		"minutes": "分鐘",
-		"min_compact": "{n} 分"
+		"minutes": "分鐘"
 	},
 	"vehicle": {
 		"no_real_time_data": "目前沒有此車輛的即時資料。",

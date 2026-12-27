@@ -30,19 +30,6 @@ vi.mock('$components/oba/TripDetailsPane.svelte', () => ({
 	default: vi.fn().mockImplementation(() => ({ $set: vi.fn(), $destroy: vi.fn(), $on: vi.fn() }))
 }));
 
-vi.mock('$components/containers/SingleSelectAccordion.svelte', () => ({
-	default: vi.fn().mockImplementation(() => ({
-		$set: vi.fn(),
-		$destroy: vi.fn(),
-		$on: vi.fn(),
-		handleAccordionSelectionChanged: vi.fn()
-	}))
-}));
-
-vi.mock('$components/containers/AccordionItem.svelte', () => ({
-	default: vi.fn().mockImplementation(() => ({ $set: vi.fn(), $destroy: vi.fn(), $on: vi.fn() }))
-}));
-
 vi.mock('$components/surveys/SurveyModal.svelte', () => ({
 	default: vi.fn().mockImplementation(() => ({ $set: vi.fn(), $destroy: vi.fn(), $on: vi.fn() }))
 }));

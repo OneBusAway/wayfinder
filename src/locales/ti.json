@@ -198,8 +198,7 @@
 		"secs": "ካልኢታት",
 		"min": "ደቂቕ",
 		"mins": "ደቃይቕ",
-		"minutes": "ደቃይቕ",
-		"min_compact": "{n} ደቂቕ"
+		"minutes": "ደቃይቕ"
 	},
 	"vehicle": {
 		"no_real_time_data": "ብቐጥታ ዝኾነ ሓበሬታ ናይዚ ተሽከርካሪ ሕጂ የብልናን።",

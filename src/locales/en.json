@@ -250,8 +250,7 @@
 		"secs": "secs",
 		"min": "min",
 		"mins": "mins",
-		"minutes": "minutes",
-		"min_compact": "{n}m"
+		"minutes": "minutes"
 	},
 	"vehicle": {
 		"next_stop_label": "Next stop",
@@ -405,12 +404,20 @@
 		"go_back": "Go back"
 	},
 	"trip_details": {
-		"route": "Route",
-		"no_stops": "No stop times available for this trip.",
 		"loading": "Loading trip details...",
-		"live_vehicle": "Live · vehicle {vehicleId}",
-		"previous_trip": "Vehicle is finishing a previous trip",
-		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}"
+		"load_failed": "Couldn't find the vehicle for this trip.",
+		"live": "Live",
+		"near": "Near {stop}",
+		"next_stop": "Next stop: {stop}",
+		"stops_away": "{count, plural, one {# stop away} other {# stops away}}",
+		"on_its_way": "On its way",
+		"previous_trip": "Finishing an earlier trip",
+		"no_live_location": "No live location",
+		"from_schedule": "This time comes from the schedule",
+		"arrives_here": "Arrives here {time}",
+		"departs_here": "Departs here {time}",
+		"scheduled_time": "Scheduled {time}",
+		"minutes_ago": "{n} min ago"
 	},
 	"ondemand": {
 		"card_title": "On-demand service",

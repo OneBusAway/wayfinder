@@ -198,8 +198,7 @@
 		"secs": "giây",
 		"min": "phút",
 		"mins": "phút",
-		"minutes": "phút",
-		"min_compact": "{n} phút"
+		"minutes": "phút"
 	},
 	"vehicle": {
 		"no_real_time_data": "Hiện tại không có dữ liệu thời gian thực cho xe này.",

@@ -43,31 +43,6 @@ vi.mock('$components/oba/TripDetailsPane.svelte', () => ({
 	})
 }));
 
-// Keep the accordion test double local to this file and render every item body
-// without creating Svelte context that could leak into other mounted tests.
-vi.mock('$components/containers/SingleSelectAccordion.svelte', () => ({
-	default: vi.fn((anchor, props) => {
-		props.children?.(anchor);
-		return {
-			$set: vi.fn(),
-			$destroy: vi.fn(),
-			$on: vi.fn()
-		};
-	})
-}));
-
-vi.mock('$components/containers/AccordionItem.svelte', () => ({
-	default: vi.fn((anchor, props) => {
-		props.header?.(anchor, () => false);
-		props.children?.(anchor);
-		return {
-			$set: vi.fn(),
-			$destroy: vi.fn(),
-			$on: vi.fn()
-		};
-	})
-}));
-
 // Stub card: sets its bound `services` only when a test opts in via onDemandStub.
 const onDemandStub = vi.hoisted(() => ({ services: [] }));
 vi.mock('$components/stops/OnDemandStopCard.svelte', () => ({
@@ -694,25 +669,6 @@ describe('StopPane', () => {
 				expect.any(Object)
 			);
 		});
-	});
-
-	test('handles accordion selection change', async () => {
-		global.fetch.mockResolvedValueOnce({
-			ok: true,
-			status: 200,
-			json: async () => mockArrivalsAndDeparturesResponse
-		});
-
-		render(StopPane, { props: defaultProps });
-
-		await waitFor(() => {
-			expect(screen.getByText('Pine St & 3rd Ave')).toBeInTheDocument();
-		});
-
-		// Since the accordion component is mocked, we can test that the props are set up correctly
-		// The actual accordion functionality would be tested in the accordion component's own tests
-		expect(defaultProps.tripSelected).toBeDefined();
-		expect(defaultProps.handleUpdateRouteMap).toBeDefined();
 	});
 
 	test('sets up polling interval for data refresh', async () => {

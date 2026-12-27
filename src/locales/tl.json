@@ -198,8 +198,7 @@
 		"secs": "seg",
 		"min": "min",
 		"mins": "min",
-		"minutes": "minuto",
-		"min_compact": "{n} min"
+		"minutes": "minuto"
 	},
 	"vehicle": {
 		"no_real_time_data": "Wala kaming real-time na data para sa sasakyang ito ngayon.",

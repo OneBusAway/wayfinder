@@ -198,8 +198,7 @@
 		"secs": "sek",
 		"min": "min",
 		"mins": "min",
-		"minutes": "min",
-		"min_compact": "{n} min"
+		"minutes": "min"
 	},
 	"vehicle": {
 		"no_real_time_data": "Obecnie nie mamy danych w czasie rzeczywistym dla tego pojazdu.",

@@ -59,9 +59,4 @@ const prioritizedRouteTypeForDisplay = (routeType) => {
 	}
 };
 
-export {
-	RouteType,
-	routePriorities,
-	prioritizedRouteTypeForDisplay,
-	SHOW_ROUTE_LABELS_AT_ZOOM
-};
+export { RouteType, routePriorities, prioritizedRouteTypeForDisplay, SHOW_ROUTE_LABELS_AT_ZOOM };
