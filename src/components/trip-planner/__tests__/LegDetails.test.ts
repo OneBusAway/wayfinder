@@ -1,81 +1,63 @@
 import { describe, expect, test, vi } from 'vitest';
-import { render } from '@testing-library/svelte';
-import LegDetails from '../LegDetails.svelte';
+import { render, screen } from '@testing-library/svelte';
 import type { ItineraryLeg } from '$lib/types';
+import LegDetails from '../LegDetails.svelte';
 
-function renderLeg(mode: string) {
+vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
+
+function renderLeg(overrides: Partial<ItineraryLeg>, props = {}) {
 	const leg: ItineraryLeg = {
 		distance: 1200,
-		duration: 300,
-		headsign: 'Downtown',
-		mode,
-		routeShortName: 'A'
+		duration: 17 * 60,
+		mode: 'BUS',
+		startTime: Date.UTC(2026, 0, 15, 20, 38),
+		to: { name: 'Alaska Junction' },
+		...overrides
 	};
 	const { container } = render(LegDetails, {
-		props: { expandedSteps: {}, index: 0, leg, toggleSteps: vi.fn() }
+		expandedSteps: {},
+		index: 0,
+		leg,
+		toggleSteps: vi.fn(),
+		...props
 	});
-	// The mode icon sits in the round badge at the start of the leg's timeline row.
-	return container.querySelector('.rounded-full.shadow-md')!;
+	return container.textContent!.replace(/[\u2068\u2069]/g, '').replace(/\s+/g, ' ');
 }
 
 describe('LegDetails', () => {
-	test.each([
-		['BUS', 'bus'],
-		['TROLLEYBUS', 'bus'],
-		['RAIL', 'train'],
-		['FERRY', 'ferry'],
-		['TRAM', 'train-subway'],
-		['SUBWAY', 'train-subway'],
-		['MONORAIL', 'train-subway'],
-		['CABLE_CAR', 'cable-car'],
-		['GONDOLA', 'cable-car'],
-		['FUNICULAR', 'cable-car'],
-		['COACH', 'bus'],
-		['AIRPLANE', 'plane'],
-		['BICYCLE', 'bicycle']
-	])('shows the mode icon for a %s leg', (mode, iconName) => {
-		const badge = renderLeg(mode);
-
-		expect(badge.querySelector('svg')).toHaveAttribute('data-icon', iconName);
+	test('says when to board what, toward where, and how long to stay on', () => {
+		const text = renderLeg({ headsign: 'West Seattle', routeShortName: 'C Line' });
+		expect(text).toMatch(/\d+:38 [AP]M/);
+		expect(screen.getByTestId('route-badge')).toHaveTextContent('C Line');
+		expect(text).toContain('Toward West Seattle');
+		expect(text).toContain('Ride 17 min to Alaska Junction');
 	});
 
-	test('shows the walking icon for a WALK leg', () => {
-		const badge = renderLeg('WALK');
-
-		expect(badge.querySelector('svg')).toBeInTheDocument();
-		expect(badge.querySelector('svg')).not.toHaveAttribute('data-icon');
+	test('says how long and how far to walk, and to where', () => {
+		const text = renderLeg({ mode: 'WALK', duration: 700 });
+		expect(text).toContain('Walk 12 min to Alaska Junction');
+		expect(text).toMatch(/\d (miles|km|m|ft)/);
+		expect(screen.queryByTestId('route-badge')).not.toBeInTheDocument();
 	});
 
-	test('shows a generic icon for a mode it does not know', () => {
-		const badge = renderLeg('HOVERCRAFT');
-
-		expect(badge.querySelector('svg')).toHaveAttribute('data-icon', 'route');
+	test("ends at the rider's own name for the place", () => {
+		// OpenTripPlanner calls every end "Destination".
+		const text = renderLeg({ mode: 'WALK', to: { name: 'Destination' } }, { destination: 'Home' });
+		expect(text).toContain('to Home');
+		expect(text).not.toContain('Destination');
 	});
 
-	test.each([
-		['TROLLEYBUS', 'bg-green-100'],
-		['COACH', 'bg-green-100'],
-		['MONORAIL', 'bg-purple-100'],
-		['CABLE_CAR', 'bg-amber-100'],
-		['GONDOLA', 'bg-amber-100'],
-		['FUNICULAR', 'bg-amber-100'],
-		['AIRPLANE', 'bg-sky-100']
-	])('colours a %s leg', (mode, className) => {
-		expect(renderLeg(mode)).toHaveClass(className);
+	test('gets by without a headsign, a time or an end', () => {
+		const text = renderLeg({ routeShortName: '40', startTime: undefined, to: undefined });
+		expect(text).toContain('Ride 17 min');
+		expect(text).not.toMatch(/Toward|undefined|null|Ride 17 min to/);
 	});
 
-	test('labels a route that has only a long name', () => {
-		const leg: ItineraryLeg = {
-			distance: 14000,
-			duration: 2100,
-			headsign: 'Bainbridge Island',
-			mode: 'FERRY',
-			routeLongName: 'Seattle - Bainbridge Island'
-		};
-		const { getByText } = render(LegDetails, {
-			props: { expandedSteps: {}, index: 0, leg, toggleSteps: vi.fn() }
-		});
-
-		expect(getByText('Seattle - Bainbridge Island')).toBeInTheDocument();
+	test('says to stay on when the vehicle becomes another route', () => {
+		const text = renderLeg(
+			{ routeShortName: '40' },
+			{ isInterline: true, nextLegRouteName: '5 - Shoreline' }
+		);
+		expect(text).toContain('This trip continues as Route 5 - Shoreline.');
 	});
 });

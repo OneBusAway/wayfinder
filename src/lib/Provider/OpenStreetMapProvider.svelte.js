@@ -318,8 +318,7 @@ export default class OpenStreetMapProvider {
 		const customIcon = this.L.divIcon({
 			html: container,
 			className: '',
-			iconSize: [32, 50],
-			iconAnchor: [16, 50]
+			iconSize: [0, 0]
 		});
 
 		const marker = this.L.marker([position.lat, position.lng], { icon: customIcon }).addTo(

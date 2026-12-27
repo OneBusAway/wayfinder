@@ -11,15 +11,24 @@ import {
 	UNIT_IMPERIAL
 } from '$lib/distanceUtils';
 
-// Modal visibility store
-export const showTripOptionsModal = writable(false);
-
 // Default walk distance for UI (1 mile in meters)
 // Note: This is intentionally different from OTP_DEFAULTS.maxWalkDistance (3 miles)
 // which serves as the API fallback. The UI default is more conservative.
 export const DEFAULT_WALK_DISTANCE_METERS = 1609;
 
+/**
+ * @typedef {Object} TripOptions
+ * @property {'now' | 'departAt' | 'arriveBy'} departureType
+ * @property {string | null} departureTime
+ * @property {string | null} departureDate
+ * @property {boolean} wheelchair
+ * @property {'fastest' | 'fewestTransfers'} optimize
+ * @property {number} maxWalkDistance - Meters
+ * @property {'metric' | 'imperial' | null} distanceUnit
+ */
+
 // Default values
+/** @type {TripOptions} */
 const defaults = {
 	// Session-only (not persisted)
 	departureType: 'now', // 'now' | 'departAt' | 'arriveBy'
@@ -33,8 +42,7 @@ const defaults = {
 	distanceUnit: null // null = auto-detect, 'metric', or 'imperial'
 };
 
-// Exported so the options modal can reset its local editing copies to the same
-// source of truth the store uses. The spread already makes this a separate
+// Exported so the options view can reset to the same source of truth the store uses. The spread already makes this a separate
 // object from `defaults`; Object.freeze additionally stops consumers from
 // mutating this exported snapshot.
 export const DEFAULT_TRIP_OPTIONS = Object.freeze({ ...defaults });

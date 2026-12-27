@@ -4,6 +4,7 @@
 	map, and one width, so badges line up down a list.
 -->
 <script lang="ts">
+	import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
 	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
 	import { contrastRatio, readableOn } from '$lib/colorUtils';
@@ -16,9 +17,11 @@
 		textColor?: string | null;
 		/** GTFS route type, for the icon that stands in for a name too long to fit. */
 		routeType?: number;
+		/** That icon itself, when the route has no GTFS type. */
+		icon?: IconDefinition;
 	}
 
-	let { shortName, color = null, textColor = null, routeType }: Props = $props();
+	let { shortName, color = null, textColor = null, routeType, icon }: Props = $props();
 
 	const MIN_CONTRAST = 4.5;
 	const hex = (value: string) => `#${value.replace(/^#/, '')}`;
@@ -44,7 +47,10 @@
 	style="background-color: {background}; color: {foreground};"
 >
 	{#if showsIcon}
-		<FontAwesomeIcon icon={prioritizedRouteTypeForDisplay(routeType as number)} class="size-4" />
+		<FontAwesomeIcon
+			icon={icon ?? prioritizedRouteTypeForDisplay(routeType as number)}
+			class="size-4"
+		/>
 		<span class="sr-only">{name}</span>
 	{:else}
 		{name}

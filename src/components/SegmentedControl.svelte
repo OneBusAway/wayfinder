@@ -19,14 +19,14 @@
 <ToggleGroup.Root
 	type="single"
 	aria-label={label}
-	class="w-full items-stretch rounded-[10px] bg-muted p-1"
+	class="w-full items-stretch rounded-[10px] bg-muted p-1 dark:bg-black/35"
 	spacing={1}
 	bind:value={() => value, (next) => next && onChange(next as Value)}
 >
 	{#each options as option (option.value)}
 		<ToggleGroup.Item
 			value={option.value}
-			class="h-auto min-h-11 min-w-0 flex-1 shrink rounded-[7px] px-2 py-1 text-sm leading-tight font-semibold text-balance whitespace-normal text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-input"
+			class="h-auto min-h-11 min-w-0 flex-1 shrink rounded-[7px] px-2 py-1 text-sm leading-tight font-semibold text-balance whitespace-normal text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent"
 		>
 			{option.label}
 		</ToggleGroup.Item>

@@ -429,8 +429,8 @@ export default class GoogleMapProvider {
 			const pos = projection.fromLatLngToDivPixel(
 				new google.maps.LatLng(position.lat, position.lng)
 			);
-			container.style.left = `${pos.x - 16}px`;
-			container.style.top = `${pos.y - 50}px`;
+			container.style.left = `${pos.x}px`;
+			container.style.top = `${pos.y}px`;
 			container.style.position = 'absolute';
 			container.style.zIndex = '1000';
 		};

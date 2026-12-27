@@ -1,16 +1,15 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	import { debounce } from '$lib/utils';
-	import { onMount, onDestroy, untrack } from 'svelte';
+	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import { Button } from '$components/ui/button/';
 	import TripPlanSearchField from './TripPlanSearchField.svelte';
-	import OptionsPill from './OptionsPill.svelte';
+	import TripOptionsView from './TripOptionsView.svelte';
 	import { browser } from '$app/environment';
 	import { locale, t } from 'svelte-i18n';
-	import { ArrowLeftRight, Circle, History, LoaderCircle, MapPin } from '@lucide/svelte';
+	import { ArrowDownUp, LoaderCircle } from '@lucide/svelte';
 	import {
 		tripOptions,
-		showTripOptionsModal,
 		formatWalkDistance,
 		effectiveDistanceUnit,
 		DEFAULT_WALK_DISTANCE_METERS
@@ -30,7 +29,27 @@
 	const region = useCurrentRegion();
 	const regionTz = $derived(region.timezone);
 
-	let { handleTripPlan, mapProvider, clearTripItineraries, tripPlanAttempted } = $props();
+	/**
+	 * @typedef {Object} Props
+	 * @property {(tripPlanData: { data: import('$lib/types').TripPlanResponse }) => void} handleTripPlan
+	 * @property {any} mapProvider
+	 * @property {() => void} clearTripItineraries
+	 * @property {boolean} [tripPlanAttempted]
+	 * @property {boolean} [isShowingOptions] - The trip options are open in the form's place.
+	 * @property {import('svelte').Snippet<[string]>} [results] - What the plan came to, given the rider's
+	 *   name for the destination.
+	 */
+	/**
+	 * @type {Props}
+	 */
+	let {
+		handleTripPlan,
+		mapProvider,
+		clearTripItineraries,
+		tripPlanAttempted,
+		isShowingOptions = $bindable(false),
+		results
+	} = $props();
 
 	let fromPlace = $state('');
 	let toPlace = $state('');
@@ -67,6 +86,27 @@
 	let linkWheelchair = $state(false);
 	let wheelchair = $derived($tripOptions.wheelchair || linkWheelchair);
 
+	// The options that aren't as they usually are.
+	const changedOptions = $derived(
+		[
+			$tripOptions.departureType !== 'now' && formatDepartureDisplay($tripOptions, $t, regionTz),
+			wheelchair && $t('trip-planner.wheelchair'),
+			$tripOptions.optimize === 'fewestTransfers' && $t('trip-planner.fewest_transfers'),
+			$tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS &&
+				formatWalkDistance($tripOptions.maxWalkDistance, $effectiveDistanceUnit, $t, $locale)
+		].filter(Boolean)
+	);
+
+	// Everything under the two places makes room for the matches while one is typed.
+	const isFinding = $derived(
+		isLookupPendingFrom ||
+			isLookupPendingTo ||
+			isLoadingFrom ||
+			isLoadingTo ||
+			fromResults.length > 0 ||
+			toResults.length > 0
+	);
+
 	let fromMarker;
 	let toMarker;
 	let loading = $state(false);
@@ -81,9 +121,6 @@
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
 	let deferredReplanPending = false;
-	// Recent trips stay behind a compact control so the plan form doesn't grow
-	// a tall history list under From/To (see #577).
-	let showRecentTrips = $state(false);
 
 	async function fetchAutocompleteResults(query) {
 		const response = await fetch(
@@ -670,14 +707,21 @@
 		});
 	}
 
-	// The rider's own choice in Trip Options replaces the link's wheelchair option.
-	function handleTripOptionsDone() {
+	// The rider's own choice replaces the link's.
+	function setWheelchair(value) {
 		linkWheelchair = false;
+		tripOptions.setPersisted('wheelchair', value);
 	}
+
+	let optionsButton = $state(null);
+	let wasShowingOptions = false;
+	$effect(() => {
+		if (wasShowingOptions && !isShowingOptions) tick().then(() => optionsButton?.focus());
+		wasShowingOptions = isShowingOptions;
+	});
 
 	let loadSharedTripHandler;
 	let invalidSharedTripHandler;
-	let tripOptionsDoneHandler;
 
 	onMount(() => {
 		if (browser) {
@@ -689,13 +733,11 @@
 			tripPlanModalClosedHandler = handleTripPlanModalClosed;
 			loadSharedTripHandler = handleLoadSharedTrip;
 			invalidSharedTripHandler = handleInvalidSharedTrip;
-			tripOptionsDoneHandler = handleTripOptionsDone;
 			window.addEventListener('tabSwitched', tabSwitchedHandler);
 			window.addEventListener('setTripPlanLocation', setTripPlanLocationHandler);
 			window.addEventListener('tripPlanModalClosed', tripPlanModalClosedHandler);
 			window.addEventListener('loadSharedTrip', loadSharedTripHandler);
 			window.addEventListener('invalidSharedTrip', invalidSharedTripHandler);
-			window.addEventListener('tripOptionsDone', tripOptionsDoneHandler);
 		}
 	});
 
@@ -724,14 +766,10 @@
 			if (invalidSharedTripHandler) {
 				window.removeEventListener('invalidSharedTrip', invalidSharedTripHandler);
 			}
-			if (tripOptionsDoneHandler) {
-				window.removeEventListener('tripOptionsDone', tripOptionsDoneHandler);
-			}
 		}
 	});
 
 	function handleRecentTripSelect(trip) {
-		showRecentTrips = false;
 		cancelPendingLookups();
 		fromPlace = fromQuery = trip.fromPlace;
 		toPlace = toQuery = trip.toPlace;
@@ -746,146 +784,111 @@
 	}
 </script>
 
-<form onsubmit={handleSubmit}>
-	<div class="flex flex-row items-center justify-between gap-x-2 py-1">
-		<div class="flex w-full gap-x-3">
-			<div class="flex flex-col items-center py-3">
-				<label for="from-location-input" class="flex">
-					<Circle aria-hidden="true" class="size-4 shrink-0 text-gray-500 dark:text-gray-400" />
-					<span class="sr-only">{$t('trip-planner.from')}</span>
-				</label>
-				<div
-					aria-hidden="true"
-					class="my-1 w-0 flex-1 border-l-2 border-dotted border-gray-400 dark:border-gray-500"
-				></div>
-				<label for="to-location-input" class="flex">
-					<MapPin aria-hidden="true" class="size-4 shrink-0 text-red-600 dark:text-red-400" />
-					<span class="sr-only">{$t('trip-planner.to')}</span>
-				</label>
+{#snippet note(error, isUnpicked, isDismissed, hasNoResults)}
+	{#if error}
+		<p role="alert" class="mt-2 text-sm text-destructive">{error}</p>
+	{:else if isUnpicked && isDismissed}
+		<p class="mt-2 text-sm text-muted-foreground">
+			{$t('trip-planner.select_location_from_results')}
+		</p>
+	{:else if isUnpicked && hasNoResults}
+		<p class="mt-2 text-sm text-muted-foreground">{$t('trip-planner.no_matches')}</p>
+	{/if}
+{/snippet}
+
+{#if isShowingOptions}
+	<TripOptionsView {wheelchair} onWheelchairChange={setWheelchair} />
+{/if}
+
+<div hidden={isShowingOptions}>
+	<form onsubmit={handleSubmit}>
+		<div class="relative flex items-center rounded-xl bg-muted">
+			<div class="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3">
+				<TripPlanSearchField
+					label={$t('trip-planner.from')}
+					inputId="from-location-input"
+					isLoading={isLoadingFrom}
+					isPending={isLookupPendingFrom}
+					results={fromResults}
+					bind:value={fromQuery}
+					onInput={(query) => handleSearchInput(query, true)}
+					onClear={() => clearInput(true)}
+					onSelect={(location) => selectLocation(location, true)}
+					onDismiss={() => dismissSearchResults(true)}
+				/>
+				<div class="col-span-full ms-9 border-t border-border"></div>
+				<TripPlanSearchField
+					label={$t('trip-planner.to')}
+					inputId="to-location-input"
+					isDestination
+					isLoading={isLoadingTo}
+					isPending={isLookupPendingTo}
+					results={toResults}
+					bind:value={toQuery}
+					onInput={(query) => handleSearchInput(query, false)}
+					onClear={() => clearInput(false)}
+					onSelect={(location) => selectLocation(location, false)}
+					onDismiss={() => dismissSearchResults(false)}
+				/>
 			</div>
-			<div class="flex w-full flex-col gap-y-2">
-				<div>
-					<TripPlanSearchField
-						inputId="from-location-input"
-						isLoading={isLoadingFrom}
-						results={fromResults}
-						bind:value={fromQuery}
-						onInput={(query) => handleSearchInput(query, true)}
-						onClear={() => clearInput(true)}
-						onSelect={(location) => selectLocation(location, true)}
-						onDismiss={() => dismissSearchResults(true)}
-					/>
-					{#if fromLocationError}
-						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
-							{fromLocationError}
-						</p>
-					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromResults.length === 0 && !isGeocodingFrom && fromResultsDismissed}
-						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
-							{$t('trip-planner.select_location_from_results')}
-						</p>
-					{:else if isFromEdited && !isLoadingFrom && !isLookupPendingFrom && fromNoResults && !isGeocodingFrom}
-						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
-							{$t('trip-planner.no_matches')}
-						</p>
-					{/if}
-				</div>
-				<div>
-					<TripPlanSearchField
-						inputId="to-location-input"
-						isLoading={isLoadingTo}
-						results={toResults}
-						bind:value={toQuery}
-						onClear={() => clearInput(false)}
-						onDismiss={() => dismissSearchResults(false)}
-						onInput={(query) => handleSearchInput(query, false)}
-						onSelect={(location) => selectLocation(location, false)}
-					/>
-					{#if toLocationError}
-						<p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">
-							{toLocationError}
-						</p>
-					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toResults.length === 0 && !isGeocodingTo && toResultsDismissed}
-						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
-							{$t('trip-planner.select_location_from_results')}
-						</p>
-					{:else if isToEdited && !isLoadingTo && !isLookupPendingTo && toNoResults && !isGeocodingTo}
-						<p class="mt-1 text-xs text-gray-600 dark:text-gray-300">
-							{$t('trip-planner.no_matches')}
-						</p>
-					{/if}
-				</div>
-			</div>
-		</div>
-		<div class="flex justify-center">
 			<Button
 				aria-label={$t('trip-planner.swap_locations')}
 				disabled={!fromPlace && !toPlace}
 				onclick={swapLocations}
-				size="icon-sm"
-				variant="outline"
+				size="icon-lg"
+				variant="ghost"
 			>
-				<ArrowLeftRight class="size-4 rotate-90" />
+				<ArrowDownUp class="size-4.5" />
 			</Button>
 		</div>
-	</div>
+		{@render note(
+			fromLocationError,
+			isFromEdited && !isLookupPendingFrom && !isLoadingFrom && !isGeocodingFrom,
+			fromResultsDismissed,
+			fromNoResults
+		)}
+		{@render note(
+			toLocationError,
+			isToEdited && !isLookupPendingTo && !isLoadingTo && !isGeocodingTo,
+			toResultsDismissed,
+			toNoResults
+		)}
 
-	<!-- Options Pills (only show non-default options) -->
-	{#if $tripOptions.departureType !== 'now' || wheelchair || $tripOptions.optimize === 'fewestTransfers' || $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
-		<div class="mt-3 flex flex-wrap gap-1.5">
-			{#if $tripOptions.departureType !== 'now'}
-				<OptionsPill icon="🕐" label={formatDepartureDisplay($tripOptions, $t, regionTz)} />
+		<div hidden={isFinding}>
+			{#if changedOptions.length > 0}
+				<ul class="mt-3 flex flex-wrap gap-1.5 text-[13px] font-medium">
+					{#each changedOptions as option (option)}
+						<li class="rounded-full bg-muted px-2.5 py-1">{option}</li>
+					{/each}
+				</ul>
 			{/if}
-			{#if wheelchair}
-				<OptionsPill icon="♿" label={$t('trip-planner.wheelchair')} />
-			{/if}
-			{#if $tripOptions.optimize === 'fewestTransfers'}
-				<OptionsPill icon="🔄" label={$t('trip-planner.fewest_transfers')} />
-			{/if}
-			{#if $tripOptions.maxWalkDistance !== DEFAULT_WALK_DISTANCE_METERS}
-				<OptionsPill
-					icon="🚶"
-					label={formatWalkDistance(
-						$tripOptions.maxWalkDistance,
-						$effectiveDistanceUnit,
-						$t,
-						$locale
-					)}
-				/>
-			{/if}
+			<div class="mt-3 flex gap-2 pb-4">
+				<Button
+					bind:ref={optionsButton}
+					class="h-11 px-3.5 text-[15px] font-semibold"
+					onclick={() => (isShowingOptions = true)}
+					variant="outline"
+				>
+					{$t('trip-planner.options')}
+				</Button>
+				<Button
+					class="h-auto min-h-11 min-w-0 flex-1 px-3 text-[15px] font-semibold whitespace-normal"
+					disabled={!canPlan}
+					type="submit"
+				>
+					{#if loading}
+						<LoaderCircle class="size-4 animate-spin" />
+						{$t('trip-planner.planning')}…
+					{:else}
+						{$t('trip-planner.plan_your_trip')}
+					{/if}
+				</Button>
+			</div>
 		</div>
-	{/if}
+	</form>
 
-	<div class="mt-3 flex items-stretch gap-2">
-		<Button variant="outline" onclick={() => showTripOptionsModal.set(true)}>
-			{$t('trip-planner.options')}
-		</Button>
-		{#if $recentTrips.length > 0 || $pinnedTrips.length > 0}
-			<Button
-				aria-controls="trip-plan-recent-trips"
-				aria-expanded={showRecentTrips}
-				class="aria-expanded:border-brand-accent aria-expanded:text-brand-accent dark:aria-expanded:border-brand dark:aria-expanded:text-brand"
-				variant="outline"
-				onclick={() => (showRecentTrips = !showRecentTrips)}
-			>
-				<History class="size-4" />
-				<span class="hidden md:inline">{$t('trip-planner.recents')}</span>
-				<span class="sr-only md:hidden">{$t('trip-planner.recent_searches')}</span>
-			</Button>
-		{/if}
-		<div class="flex-1"></div>
-		<Button disabled={!canPlan} type="submit">
-			{#if loading}
-				<LoaderCircle class="size-4 animate-spin" />
-				{$t('trip-planner.planning')}…
-			{:else}
-				{$t('trip-planner.plan_your_trip')}
-			{/if}
-		</Button>
-	</div>
-</form>
-
-{#if showRecentTrips && ($recentTrips.length > 0 || $pinnedTrips.length > 0)}
-	<div id="trip-plan-recent-trips">
+	<div hidden={isFinding}>
+		{@render results?.(toPlace)}
 		<RecentTripsList onSelect={handleRecentTripSelect} />
 	</div>
-{/if}
+</div>

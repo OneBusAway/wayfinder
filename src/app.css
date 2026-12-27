@@ -177,35 +177,6 @@
 		animation: tab-pending 1.2s ease-in-out 100ms infinite backwards;
 	}
 
-	/* Pill-style itinerary tabs */
-	.itinerary-tabs {
-		@apply flex gap-2 overflow-x-auto px-1 py-3;
-		scrollbar-width: none;
-		-ms-overflow-style: none;
-	}
-
-	.itinerary-tabs::-webkit-scrollbar {
-		display: none;
-	}
-
-	.itinerary-tab {
-		@apply flex flex-shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 whitespace-nowrap;
-		@apply bg-gray-100 text-sm font-medium text-gray-700;
-		@apply transition-all duration-200 ease-out;
-		@apply hover:bg-gray-200;
-		@apply dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700;
-	}
-
-	.itinerary-tab:active {
-		@apply scale-95;
-	}
-
-	.itinerary-tab--active {
-		@apply bg-brand-accent text-white shadow-md;
-		@apply hover:bg-brand-accent-dark;
-		@apply dark:bg-brand-accent dark:text-white dark:hover:bg-brand-accent-dark;
-	}
-
 	.rtl {
 		@apply flex-row-reverse text-right;
 		direction: rtl;

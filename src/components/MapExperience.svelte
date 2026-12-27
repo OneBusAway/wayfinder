@@ -38,9 +38,6 @@
 	} from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import { calcDistanceBetweenTwoPoints } from '$lib/mathUtils';
-	import TripOptionsModal from '$components/trip-planner/TripOptionsModal.svelte';
-	import { showTripOptionsModal } from '$stores/tripOptionsStore';
-	import ClearRecentSearchesDialog from '$components/trip-planner/ClearRecentSearchesDialog.svelte';
 	import { mapStopPath } from '$lib/mapStopUrl.js';
 	import { removeAgencyPrefix } from '$lib/utils';
 	import { clearVehicleMarkersMap } from '$lib/vehicleUtils';
@@ -973,6 +970,7 @@
 						itineraries={tripItineraries}
 						error={tripPlanError}
 						loading={loadingItineraries}
+						isDark={isDarkMode}
 						closePane={closeTripPlanner}
 						bind:snap={sheetSnap}
 					/>
@@ -997,9 +995,6 @@
 	{/if}
 
 	<SurveyModal bind:open={$showSurveyModal} />
-
-	<TripOptionsModal bind:open={$showTripOptionsModal} />
-	<ClearRecentSearchesDialog />
 
 	<MapContainer
 		{selectedTrip}

@@ -43,6 +43,7 @@ describe('TripPlanSearchField', () => {
 
 		defaultProps = {
 			inputId: 'from-location-input',
+			label: 'From',
 			value: '',
 			results: [],
 			isLoading: false,
@@ -56,7 +57,7 @@ describe('TripPlanSearchField', () => {
 		it('renders with default props', () => {
 			render(TripPlanSearchField, { props: defaultProps });
 
-			const input = screen.getByPlaceholderText('Search for a place...');
+			const input = screen.getByPlaceholderText('Search for a place');
 			expect(input).toBeInTheDocument();
 			expect(input).toHaveAttribute('id', 'from-location-input');
 		});
@@ -105,8 +106,12 @@ describe('TripPlanSearchField', () => {
 			const props = { ...defaultProps, results };
 			render(TripPlanSearchField, { props });
 
-			expect(screen.getByText('Capitol Hill, Seattle, WA, USA')).toBeInTheDocument();
-			expect(screen.getByText('University District, Seattle, WA, USA')).toBeInTheDocument();
+			expect(
+				screen.getByRole('option', { name: /^Capitol Hill\s+Seattle, WA, USA$/ })
+			).toBeInTheDocument();
+			expect(
+				screen.getByRole('option', { name: /^University District\s+Seattle, WA, USA$/ })
+			).toBeInTheDocument();
 		});
 
 		it('deduplicates results by place ID', () => {
@@ -137,7 +142,7 @@ describe('TripPlanSearchField', () => {
 		it('calls onInput when user types', async () => {
 			render(TripPlanSearchField, { props: defaultProps });
 
-			const input = screen.getByPlaceholderText('Search for a place...');
+			const input = screen.getByPlaceholderText('Search for a place');
 			await user.type(input, 'Capitol');
 
 			// onInput should be called for each character
@@ -168,7 +173,7 @@ describe('TripPlanSearchField', () => {
 			const props = { ...defaultProps, results: [result] };
 			render(TripPlanSearchField, { props });
 
-			const resultButton = screen.getByText('Capitol Hill, Seattle, WA, USA');
+			const resultButton = screen.getByRole('option', { name: /^Capitol Hill/ });
 			await user.click(resultButton);
 
 			expect(mockOnSelect).toHaveBeenCalledWith(result);
@@ -212,6 +217,25 @@ describe('TripPlanSearchField', () => {
 			expect(mockOnSelect).toHaveBeenCalledWith(result);
 		});
 
+		it('takes the top match when Enter is pressed without choosing one', async () => {
+			const results = [
+				{ displayText: 'Capitol Hill', name: 'Capitol Hill' },
+				{ displayText: 'Capitol Way', name: 'Capitol Way' }
+			];
+			render(TripPlanSearchField, { props: { ...defaultProps, results } });
+			await user.click(screen.getByRole('combobox'));
+			await user.keyboard('{Enter}');
+			expect(mockOnSelect).toHaveBeenCalledWith(results[0]);
+		});
+
+		it('takes nothing on Enter while the matches are for earlier text', async () => {
+			const results = [{ displayText: 'Capitol Hill', name: 'Capitol Hill' }];
+			render(TripPlanSearchField, { props: { ...defaultProps, results, isPending: true } });
+			await user.click(screen.getByRole('combobox'));
+			await user.keyboard('{Enter}');
+			expect(mockOnSelect).not.toHaveBeenCalled();
+		});
+
 		it('dismisses the results with Escape', async () => {
 			const onDismiss = vi.fn();
 			const results = [{ displayText: 'Capitol Hill, Seattle, WA, USA', name: 'Capitol Hill' }];
@@ -243,9 +267,9 @@ describe('TripPlanSearchField', () => {
 		it('has proper input attributes for external labeling', () => {
 			render(TripPlanSearchField, { props: defaultProps });
 
-			const input = screen.getByPlaceholderText('Search for a place...');
+			const input = screen.getByPlaceholderText('Search for a place');
 			expect(input).toHaveAttribute('id', 'from-location-input');
-			// Label is now in the parent component (TripPlan.svelte) and connects via the inputId
+			expect(screen.getByRole('combobox', { name: 'From' })).toBe(input);
 		});
 
 		it('clear button has proper accessibility label', () => {
@@ -335,7 +359,7 @@ describe('TripPlanSearchField', () => {
 		it('handles rapid input changes', async () => {
 			render(TripPlanSearchField, { props: defaultProps });
 
-			const input = screen.getByPlaceholderText('Search for a place...');
+			const input = screen.getByPlaceholderText('Search for a place');
 
 			// Simulate rapid typing
 			await user.type(input, 'Capitol Hill', { delay: 1 });
@@ -349,7 +373,7 @@ describe('TripPlanSearchField', () => {
 		it('works with reactive place binding', async () => {
 			renderWithUtils(TripPlanSearchField, { props: defaultProps });
 
-			const input = screen.getByPlaceholderText('Search for a place...');
+			const input = screen.getByPlaceholderText('Search for a place');
 			await user.type(input, 'New Place');
 
 			// The component's internal state should update
@@ -361,7 +385,9 @@ describe('TripPlanSearchField', () => {
 			const props = { ...defaultProps, results: newResults };
 			render(TripPlanSearchField, { props });
 
-			expect(screen.getByText('Capitol Hill, Seattle, WA, USA')).toBeInTheDocument();
+			expect(
+				screen.getByRole('option', { name: /^Capitol Hill\s+Seattle, WA, USA$/ })
+			).toBeInTheDocument();
 		});
 
 		it('updates when loading state changes', async () => {

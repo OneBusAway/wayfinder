@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import TripPlan from '../TripPlan.svelte';
-import TripOptionsModal from '../TripOptionsModal.svelte';
 import * as navigation from '$app/navigation';
 import { recentTrips } from '$stores/recentTripsStore';
 import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
@@ -618,21 +617,19 @@ describe('TripPlan shared URL round trip', () => {
 			unmount();
 		});
 
-		it("drops a link's wheelchair option when Trip Options is confirmed, without saving it", async () => {
+		it("drops a link's wheelchair option when it is turned off in Options, without saving it", async () => {
 			mockPlanSuccess();
-			const { unmount } = render(TripPlan, { props });
+			const { rerender, unmount } = render(TripPlan, { props });
 
 			openLink({ ...sharedTrip, options: { wheelchair: true } });
 			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
 			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
 
-			const modal = render(TripOptionsModal, { props: { open: true } });
-			await fireEvent.click(screen.getByText('trip-planner.done'));
-			// The dialog locks the page until it has closed, so wait before going on.
-			await waitFor(() => {
-				expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-				expect(document.body.style.pointerEvents).toBe('');
-			});
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.options' }));
+			const wheelchairSwitch = screen.getByRole('switch');
+			expect(wheelchairSwitch).toBeChecked();
+			await fireEvent.click(wheelchairSwitch);
+			await rerender({ isShowingOptions: false });
 
 			expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
 			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_wheelchair', 'true');
@@ -641,7 +638,6 @@ describe('TripPlan shared URL round trip', () => {
 			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
 			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
 
-			modal.unmount();
 			unmount();
 		});
 
@@ -949,6 +945,50 @@ describe('TripPlan shared URL round trip', () => {
 
 		setItemSpy.mockRestore();
 		unmount();
+	});
+});
+
+describe('TripPlan lists', () => {
+	const trip = {
+		fromPlace: 'Home',
+		toPlace: 'Work',
+		selectedFrom: { lat: 47.5, lng: -122.2 },
+		selectedTo: { lat: 47.8, lng: -122.5 }
+	};
+
+	beforeEach(() => {
+		recentTrips.clearAll();
+		recentTrips.addTrip(trip);
+		global.fetch = vi.fn(() => new Promise(() => {}));
+		render(TripPlan, {
+			props: {
+				handleTripPlan: vi.fn(),
+				clearTripItineraries: vi.fn(),
+				mapProvider: {
+					addPinMarker: vi.fn(),
+					removePinMarker: vi.fn(),
+					clearAllPolylines: vi.fn()
+				}
+			}
+		});
+	});
+
+	afterEach(() => {
+		recentTrips.clearAll();
+		delete global.fetch;
+	});
+
+	it('are in view without a button to open them', () => {
+		expect(screen.getByRole('button', { name: /^Work/ })).toBeVisible();
+		expect(screen.queryByRole('button', { name: /recents/ })).not.toBeInTheDocument();
+	});
+
+	it('make room while a place is being looked up', async () => {
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Cap' } });
+		expect(screen.queryByRole('button', { name: /^Work/ })).not.toBeInTheDocument();
+		await fireEvent.input(fromInput, { target: { value: '' } });
+		expect(screen.getByRole('button', { name: /^Work/ })).toBeVisible();
 	});
 });
 
@@ -1771,8 +1811,7 @@ describe('TripPlan pending location selection', () => {
 		await vi.advanceTimersByTimeAsync(500);
 		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
 
-		await fireEvent.click(screen.getByRole('button', { name: /trip-planner\.recents/ }));
-		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.recent_trip' }));
+		await fireEvent.click(screen.getByRole('button', { name: /^Work/ }));
 		expect(global.fetch).toHaveBeenLastCalledWith(expect.stringContaining('/api/otp/plan'));
 
 		resolveGeocode();
@@ -1832,8 +1871,7 @@ describe('TripPlan pending location selection', () => {
 			selectedFrom: { lat: 47.5, lng: -122.2 },
 			selectedTo: { lat: 47.8, lng: -122.5 }
 		});
-		await fireEvent.click(await screen.findByRole('button', { name: /trip-planner\.recents/ }));
-		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.recent_trip' }));
+		await fireEvent.click(await screen.findByRole('button', { name: /^Work/ }));
 		await waitFor(() =>
 			expect(global.fetch).toHaveBeenLastCalledWith(expect.stringContaining('/api/otp/plan'))
 		);

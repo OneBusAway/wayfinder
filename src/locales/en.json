@@ -13,13 +13,7 @@
 		"tomorrow": "Tomorrow",
 		"plan_your_trip": "Plan Your Trip",
 		"itinerary": "Itinerary",
-		"duration": "Duration",
-		"start_time": "Start Time",
-		"end_time": "End Time",
 		"minutes": "min",
-		"distance": "Distance:",
-		"end": "End",
-		"start": "Start",
 		"meters": "meters",
 		"no_itineraries_found": "No itineraries found",
 		"loading": "Loading",
@@ -69,7 +63,6 @@
 		"options": "Options",
 		"trip_options": "Trip Options",
 		"cancel": "Cancel",
-		"done": "Done",
 		"reset_to_defaults": "Reset to defaults",
 		"departure_time": "Departure Time",
 		"departure_date": "Departure date",
@@ -83,7 +76,6 @@
 		"fastest_trip": "Fastest Trip",
 		"fewest_transfers": "Fewest Transfers",
 		"stay_on_board": "Remain on board. This trip continues as Route {route}.",
-		"walking_distance": "Walking Distance",
 		"max_walking_distance": "Maximum walking distance",
 		"distance_unit": "Distance Unit",
 		"unit_auto": "Auto-detect",
@@ -91,12 +83,9 @@
 		"unit_imperial": "Imperial (mi, ft)",
 		"swap_locations": "Swap From and To locations",
 		"error_code": "Error code",
-		"remove_recent_trip": "Remove recent trip",
-		"recent_trip": "Use recent trip from {from} to {to}",
+		"remove_recent_trip": "Remove recent trip from {from} to {to}",
 		"recent_searches": "Recent Searches",
-		"clear_recent_searches": "Clear recent searches",
 		"clear_recent_searches_confirmation": "Are you sure you want to clear all recent searches?",
-		"recents": "Recents",
 		"clear_all": "Clear All",
 		"request_failed": "We couldn't reach the trip planning service. Please try again.",
 		"select_location_from_results": "Choose a location from the search results before planning your trip.",
@@ -105,9 +94,15 @@
 		"invalid_shared_link": "This shared trip link looks broken. Try planning the trip again.",
 		"pinned_trips": "Pinned Trips",
 		"pin_trip": "Pin trip from {from} to {to}",
-		"remove_pinned_trip": "Remove pinned trip",
-		"pinned_trip": "Use pinned trip from {from} to {to}",
-		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first."
+		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first.",
+		"from_place": "From {place}",
+		"time_range": "{start} to {end}",
+		"walk_minutes": "{n} min walk",
+		"walk": "Walk {n} min",
+		"walk_to": "Walk {n} min to {place}",
+		"ride": "Ride {n} min",
+		"ride_to": "Ride {n} min to {place}",
+		"toward": "Toward {headsign}"
 	},
 	"tabs": {
 		"plan_trip": "Plan a Trip"
@@ -246,8 +241,7 @@
 		"sec": "sec",
 		"secs": "secs",
 		"min": "min",
-		"mins": "mins",
-		"minutes": "minutes"
+		"mins": "mins"
 	},
 	"vehicle": {
 		"next_stop_label": "Next stop",
@@ -418,7 +412,8 @@
 		"arrives_here": "Arrives here {time}",
 		"departs_here": "Departs here {time}",
 		"scheduled_time": "Scheduled {time}",
-		"minutes_ago": "{n} min ago"
+		"minutes_ago": "{n} min ago",
+		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}"
 	},
 	"ondemand": {
 		"card_title": "On-demand service",

@@ -77,6 +77,17 @@
  */
 
 /**
+ * A pinned trip or a recent search.
+ *
+ * @typedef {Object} SavedTrip
+ * @property {string} id
+ * @property {string} fromPlace
+ * @property {string} toPlace
+ * @property {{ lat: number, lng: number }} fromCoords
+ * @property {{ lat: number, lng: number }} toCoords
+ */
+
+/**
  * A leg endpoint in a trip plan itinerary. Coordinates may be missing from a
  * malformed planner response, so callers check them before use.
  *

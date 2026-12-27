@@ -86,7 +86,7 @@ vi.mock('$components/navigation/AlertsModal.svelte', () => ({ default: () => ({}
 import MapExperience from '../MapExperience.svelte';
 import SearchField from '../search/SearchField.svelte';
 import ViewAllRoutesModal from '../routes/ViewAllRoutesModal.svelte';
-import ItineraryDetails from '../trip-planner/ItineraryDetails.svelte';
+import LegDetails from '../trip-planner/LegDetails.svelte';
 import TripPlan from '../trip-planner/TripPlan.svelte';
 import {
 	resetCurrentRegionForTesting,
@@ -355,11 +355,12 @@ test('picking a region drops a trip still being planned, even once its form is g
 test('times follow the region', async () => {
 	useCurrentRegion();
 	const startTime = Date.UTC(2026, 0, 15, 20, 0);
-	const { container } = render(ItineraryDetails, {
+	const { container } = render(LegDetails, {
 		expandedSteps: {},
-		itinerary: { duration: 600, startTime, endTime: startTime + 600_000, legs: [] },
+		index: 0,
+		leg: { distance: 100, duration: 600, mode: 'WALK', startTime },
 		toggleSteps: vi.fn()
-	} as never);
+	});
 	expect(container).toHaveTextContent('12:00');
 	setCurrentRegion(TAMPA);
 	await tick();

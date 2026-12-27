@@ -1,14 +1,26 @@
+<!--
+	@component
+	One end of a trip: its label, what the rider types, and the places that match. The
+	matches hang under the nearest positioned ancestor, which is the box that holds
+	both ends.
+-->
 <script lang="ts">
-	import * as InputGroup from '$components/ui/input-group';
-	import { MapPin, X } from '@lucide/svelte';
+	import { X } from '@lucide/svelte';
 	import type { FormEventHandler } from 'svelte/elements';
-	import type { PlaceSuggestion } from '$lib/types';
 	import { t } from 'svelte-i18n';
+	import { Button } from '$components/ui/button';
+	import { Input } from '$components/ui/input';
+	import type { PlaceSuggestion } from '$lib/types';
 
 	interface Props {
+		label: string;
 		inputId?: string;
+		/** Which end of the trip it is, which decides its dot. */
+		isDestination?: boolean;
 		isLoading?: boolean;
-		results?: PlaceSuggestion[];
+		/** The matches are still those of what was typed before. */
+		isPending?: boolean;
+		results?: PlaceSuggestion[] | null;
 		value?: string;
 		onInput: (value: string) => void;
 		onClear: () => void;
@@ -17,44 +29,49 @@
 	}
 
 	let {
+		label,
 		inputId = 'location-input',
+		isDestination = false,
 		isLoading = false,
+		isPending = false,
 		results = [],
 		value = $bindable(''),
 		onInput,
 		onClear,
 		onSelect,
-		onDismiss = () => {}
+		onDismiss
 	}: Props = $props();
 
+	let inputRef = $state<HTMLInputElement | null>(null);
 	let activeIndex = $state(-1);
-	let listboxId = $derived(`${inputId}-listbox`);
-	function resultKey(result: PlaceSuggestion) {
-		return result.placeId ?? `${result.name}:${result.displayText}`;
-	}
-	let uniqueResults = $derived(
-		Array.isArray(results)
-			? [...new Map(results.map((result) => [resultKey(result), result])).values()]
-			: []
-	);
-	let hasResults = $derived(!isLoading && uniqueResults.length > 0);
+	const listboxId = $derived(`${inputId}-listbox`);
+	const resultKey = (result: PlaceSuggestion) =>
+		result.placeId ?? `${result.name}:${result.displayText}`;
+	const uniqueResults = $derived([
+		...new Map((results ?? []).map((result) => [resultKey(result), result])).values()
+	]);
+	const hasResults = $derived(!isLoading && uniqueResults.length > 0);
+	const optionId = (index: number) => `${listboxId}-option-${index}`;
 
-	const handleInput: FormEventHandler<HTMLInputElement> = function handleInput(event) {
+	/** "Capitol Hill, Seattle, WA" as its name and the rest. */
+	function linesOf({ name, displayText }: PlaceSuggestion): string[] {
+		return (displayText ?? name).split(/, (.*)/, 2);
+	}
+
+	const handleInput: FormEventHandler<HTMLInputElement> = (event) => {
 		activeIndex = -1;
 		onInput(event.currentTarget.value);
 	};
 
 	function handleClear() {
 		onClear();
+		// The clear button goes away, and focus would go with it.
+		inputRef?.focus();
 	}
 
 	function handleSelect(result: PlaceSuggestion) {
 		activeIndex = -1;
 		onSelect(result);
-	}
-
-	function optionId(index: number) {
-		return `${listboxId}-option-${index}`;
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -63,7 +80,7 @@
 
 			event.preventDefault();
 			activeIndex = -1;
-			onDismiss();
+			onDismiss?.();
 			return;
 		}
 
@@ -79,72 +96,90 @@
 				activeIndex = activeIndex > 0 ? activeIndex - 1 : uniqueResults.length - 1;
 				break;
 			case 'Enter':
-				if (activeIndex < 0) return;
 				event.preventDefault();
-				handleSelect(uniqueResults[activeIndex]);
+				if (activeIndex >= 0) {
+					handleSelect(uniqueResults[activeIndex]);
+				} else if (!isPending) {
+					handleSelect(uniqueResults[0]);
+				}
 				break;
 		}
 	}
 </script>
 
-<div class="relative">
-	<InputGroup.Root class="bg-background">
-		<InputGroup.Input
-			aria-autocomplete="list"
-			aria-expanded={hasResults}
-			aria-haspopup="listbox"
-			aria-controls={hasResults ? listboxId : undefined}
-			aria-activedescendant={hasResults && activeIndex >= 0 ? optionId(activeIndex) : undefined}
-			autocomplete="off"
-			id={inputId}
-			bind:value
-			oninput={handleInput}
-			onkeydown={handleKeydown}
-			role="combobox"
-			placeholder="{$t('trip-planner.search_for_a_place')}..."
-		/>
+<div
+	class="col-span-full grid grid-cols-subgrid items-center rounded-xl ps-3.5 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring has-[input:focus-visible]:ring-inset"
+>
+	<label for={inputId} class="flex items-center gap-3 text-sm text-muted-foreground">
+		<span
+			class="size-2.5 flex-none rounded-full {isDestination
+				? 'bg-link'
+				: 'border-2 border-muted-foreground'}"
+		></span>
+		{label}
+	</label>
+	<Input
+		aria-autocomplete="list"
+		aria-expanded={hasResults}
+		aria-haspopup="listbox"
+		aria-controls={hasResults ? listboxId : undefined}
+		aria-activedescendant={hasResults && activeIndex >= 0 ? optionId(activeIndex) : undefined}
+		autocomplete="off"
+		bind:ref={inputRef}
+		bind:value
+		class="h-12 rounded-none border-0 px-0 text-ellipsis focus-visible:ring-0 md:text-base dark:bg-transparent"
+		id={inputId}
+		oninput={handleInput}
+		onkeydown={handleKeydown}
+		placeholder={$t('trip-planner.search_for_a_place')}
+		role="combobox"
+	/>
+	<!-- Keeps its place when there's nothing to clear, so the text doesn't shift. -->
+	<div class="size-11">
 		{#if value}
-			<InputGroup.Addon align="inline-end">
-				<InputGroup.Button aria-label={$t('search.clear')} onclick={handleClear} size="icon-sm">
-					<X />
-				</InputGroup.Button>
-			</InputGroup.Addon>
+			<Button
+				aria-label={$t('search.clear')}
+				class="text-muted-foreground"
+				onclick={handleClear}
+				size="icon-lg"
+				variant="ghost"
+			>
+				<X class="size-4" />
+			</Button>
 		{/if}
-	</InputGroup.Root>
-	{#if isLoading}
-		<p
-			role="status"
-			class="absolute z-10 mt-1 w-full rounded-md border border-gray-300 bg-white px-4 py-2 text-gray-500 shadow-lg"
-		>
-			{$t('trip-planner.loading')}...
-		</p>
-	{:else if uniqueResults.length > 0}
-		<ul
-			id={listboxId}
-			role="listbox"
-			class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-300 bg-white scheme-light shadow-lg"
-		>
-			{#each uniqueResults as result, index (resultKey(result))}
-				<li role="presentation">
-					<button
-						id={optionId(index)}
-						type="button"
-						role="option"
-						tabindex="-1"
-						aria-selected={activeIndex === index}
-						aria-posinset={index + 1}
-						aria-setsize={uniqueResults.length}
-						class="flex w-full cursor-pointer items-center px-4 py-2 text-left hover:bg-gray-100 dark:text-black {activeIndex ===
-						index
-							? 'bg-gray-100'
-							: ''}"
-						onclick={() => handleSelect(result)}
-					>
-						<MapPin class="mr-2 h-4 w-4 text-gray-400" />
-						{result.displayText}
-					</button>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	</div>
 </div>
+
+{#if isLoading || uniqueResults.length > 0}
+	<div class="absolute -inset-x-(--panel-padding) top-full z-10 mt-4 border-t border-border">
+		{#if isLoading}
+			<p role="status" class="px-(--panel-padding) py-4 text-sm text-muted-foreground">
+				{$t('trip-planner.loading')}...
+			</p>
+		{:else}
+			<ul id={listboxId} role="listbox" aria-label={label}>
+				{#each uniqueResults as result, index (resultKey(result))}
+					{@const [name, details] = linesOf(result)}
+					<li role="presentation" class="border-b border-border">
+						<button
+							id={optionId(index)}
+							type="button"
+							role="option"
+							tabindex="-1"
+							aria-selected={activeIndex === index}
+							aria-posinset={index + 1}
+							aria-setsize={uniqueResults.length}
+							class="flex min-h-13 w-full flex-col justify-center gap-0.5 px-(--panel-padding) py-2 text-start hover:bg-accent aria-selected:bg-accent"
+							onclick={() => handleSelect(result)}
+						>
+							<span class="text-base leading-snug font-medium">{name}&#32;</span>
+							{#if details}
+								<span class="text-sm text-muted-foreground">{details}</span>
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+{/if}

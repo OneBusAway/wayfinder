@@ -11,7 +11,7 @@
 		subtitle?: string | null;
 		onclick: () => void;
 		/** What stands for the item, in a column as wide as a route's badge. */
-		leading: Snippet;
+		leading?: Snippet;
 		/** Lets the leading column shrink to its icon, for lists without badges. */
 		compact?: boolean;
 		trailing?: Snippet;
@@ -40,9 +40,11 @@
 			? 'min-h-13'
 			: 'min-h-14'}"
 	>
-		<span class="flex flex-none justify-center text-muted-foreground {compact ? '' : 'w-14'}">
-			{@render leading()}
-		</span>
+		{#if leading}
+			<span class="flex flex-none justify-center text-muted-foreground {compact ? '' : 'w-14'}">
+				{@render leading()}
+			</span>
+		{/if}
 		<span class="flex min-w-0 flex-1 flex-col gap-0.5">
 			<!-- The space after it keeps the two apart in the button's name. -->
 			<span class="text-base leading-snug font-medium text-foreground">{title}&#32;</span>
