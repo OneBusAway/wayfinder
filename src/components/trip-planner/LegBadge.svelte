@@ -3,7 +3,6 @@
 	The badge of the route a leg of a trip is on, in the color of its line on the map.
 -->
 <script lang="ts">
-	import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import type { ItineraryLeg } from '$lib/types';
 	import { legColors } from './legColors';
@@ -24,5 +23,5 @@
 	shortName={leg.routeShortName || leg.routeLongName}
 	color={colors.badgeBg}
 	textColor={colors.badgeFg}
-	icon={getLegModeIcon(leg.mode) as IconDefinition}
+	icon={getLegModeIcon(leg.mode)}
 />

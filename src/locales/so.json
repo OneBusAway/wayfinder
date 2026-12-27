@@ -21,7 +21,6 @@
 		"from": "Laga soo bilaabo",
 		"to": "Ku socda",
 		"search_for_a_place": "Raadi meel",
-		"trip_itineraries": "Jadwalka safarada",
 		"show_steps": "Muuji tillaabooyinka",
 		"hide_steps": "Qari tillaabooyinka",
 		"options": "Ikhtiyaarada",
@@ -166,8 +165,6 @@
 		"check_schedule": "Ka eeg jadwalka adeegga dambe."
 	},
 	"arrivals_and_departures": "Imaatinka iyo baxsashada",
-	"show_more": "Muuji wax dheeraad ah",
-	"show_less": "Muuji wax yar",
 	"load_more_arrivals": "Soo rar imaatinno dheeraad ah",
 	"refresh": "Cusbooneysii",
 	"no_arrivals_found_in_next_minutes": "Lama helin soo gaadhis {minutes} daqiiqo ee soo socda",
@@ -191,7 +188,6 @@
 	},
 	"loading": "Shaqeynaya",
 	"arrives": "imaataa",
-	"NA": "M/Q",
 	"time": {
 		"ago": "hore",
 		"now": "hadda",
@@ -248,7 +244,6 @@
 		"service_alerts": "Ogeysiisyada adeegga",
 		"service_alert": "Ogeysiiska adeegga",
 		"advice": "Talo",
-		"no_summary": "Koob-soo-koob ma jiro ogeysiiskan",
 		"no_description": "Sharax faahfaahsan ma jiro ogeysiiskan",
 		"affects_this_stop": "Kuwa saameeya joogsigan",
 		"other_alerts": "Ogeysiisyo kale",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "Faahfaahinta safarka waa la soo rarayaa...",
 		"collapsed_stops": "{count, plural, one {# joogsi} other {# joogsi}}",
-		"load_failed": "Gaariga safarkan lama heli karin.",
+		"load_failed": "Faahfaahinta safarkan lama soo rari karin.",
 		"live": "Toos ah",
 		"near": "U dhow {stop}",
 		"next_stop": "Joogsiga xiga: {stop}",

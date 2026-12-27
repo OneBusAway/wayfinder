@@ -40,6 +40,11 @@ export function delayInMinutes(delayMs: number): number {
 	return Math.abs(minutes) <= ON_TIME_MINUTES ? 0 : minutes;
 }
 
+/** Whole minutes until a time as a clock shows it; negative once it has passed. */
+export function minutesUntil(ms: number, now: number): number {
+	return Math.floor(ms / MS_IN_MINS) - Math.floor(now / MS_IN_MINS);
+}
+
 export function getArrivalTimes(arrival: ArrivalTimeFields): ArrivalTimes {
 	const isArrival = (arrival.stopSequence ?? 1) !== 0;
 	const hasDepartureTime =

@@ -50,7 +50,7 @@
 	} from '$lib/activeRoutes.js';
 	import { arrivalVehicleKey, stopVehiclesFromArrivals } from '$lib/stopVehicles';
 	import { frameWithVehicle } from '$lib/vehicleFraming';
-	import { panelFitPadding } from '$lib/mapFitPadding';
+	import { sheetFitPadding } from '$lib/mapFitPadding';
 	import { msToPlainTime } from '$lib/dateTimeFormat';
 
 	const region = useCurrentRegion();
@@ -108,7 +108,6 @@
 	let tripItineraries = $state([]);
 	let tripPlanError = $state(null);
 	let tripPlanAttempted = $state(false);
-	let loadingItineraries = false;
 	let currentHighlightedStopId = null;
 
 	// Last stop id the effect acted on, and whether the map was already interactive
@@ -539,10 +538,7 @@
 	let isHoldingMap = false;
 
 	function getStopSheetPadding() {
-		return panelFitPadding(stopSheetElement?.getBoundingClientRect(), {
-			width: window.innerWidth,
-			height: window.innerHeight
-		});
+		return sheetFitPadding(stopSheetElement);
 	}
 
 	// The rider is looking right at the vehicle, so the map mustn't move under it.
@@ -876,7 +872,7 @@
 	<div class="pointer-events-none absolute top-0 right-0 bottom-0 left-0 z-40">
 		<!-- On desktop everything opens in this one column along the map's edge. On a
 		     phone it opens in sheets over the bottom of the map. -->
-		<div class="relative flex h-full flex-col md:w-[400px]">
+		<div class="relative flex h-full flex-col md:w-(--panel-width)">
 			<SearchPane
 				bind:this={searchPane}
 				bind:isExpanded={isSearchExpanded}
@@ -963,7 +959,6 @@
 						{clearTripItineraries}
 						itineraries={tripItineraries}
 						error={tripPlanError}
-						loading={loadingItineraries}
 						isDark={isDarkMode}
 						closePane={closeTripPlanner}
 						bind:snap={sheetSnap}
@@ -975,7 +970,7 @@
 
 	{#if farVehicleFrame}
 		<div
-			class="pointer-events-none absolute inset-x-3 top-3 z-40 flex justify-center max-md:pe-14 md:top-4 md:ms-[400px]"
+			class="pointer-events-none absolute inset-x-3 top-3 z-40 flex justify-center max-md:pe-14 md:top-4 md:ms-(--panel-width)"
 		>
 			<FarVehicleNote
 				meters={farVehicleFrame.meters}

@@ -10,7 +10,7 @@
 	import { Button } from '$components/ui/button';
 	import { formatLastUpdated } from '$lib/dateTimeFormat';
 	import { isStaleVehicle } from '$lib/vehicleFreshness';
-	import { delayInMinutes, delayTextClass } from '$lib/arrivalTimes';
+	import { delayInMinutes, delayTextClass, minutesUntil } from '$lib/arrivalTimes';
 	import '$lib/i18n';
 	import { t } from 'svelte-i18n';
 
@@ -46,7 +46,6 @@
 	}: Props = $props();
 
 	const CLOCK_TICK_MS = 1000;
-	const MS_IN_MINUTE = 60_000;
 
 	let now = $state(Date.now());
 
@@ -71,7 +70,7 @@
 
 	const eta = $derived.by(() => {
 		if (!arrivalTime) return null;
-		const minutesAway = Math.floor(arrivalTime / MS_IN_MINUTE) - Math.floor(now / MS_IN_MINUTE);
+		const minutesAway = minutesUntil(arrivalTime, now);
 		return minutesAway > 0
 			? $t('vehicle.minutes_away', { values: { n: minutesAway } })
 			: $t('vehicle.arriving_now');

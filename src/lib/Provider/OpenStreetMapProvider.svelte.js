@@ -32,7 +32,7 @@ import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte
 import { mount, unmount } from 'svelte';
 import { env } from '$env/dynamic/public';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
-import { vehicleMarkerLabel, vehicleTooltip } from '$lib/vehicleName';
+import { vehicleIdentity, vehicleMarkerLabel, vehicleTooltip } from '$lib/vehicleName';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import {
@@ -590,12 +590,7 @@ export default class OpenStreetMapProvider {
 	}
 
 	_vehicleNames(vehicle, activeTrip, routeType, { routeShortName }) {
-		const identity = {
-			routeType,
-			vehicleId: vehicle.vehicleId,
-			routeName: routeShortName,
-			headsign: activeTrip?.tripHeadsign
-		};
+		const identity = vehicleIdentity(vehicle, activeTrip, routeType, routeShortName);
 		const translate = get(t);
 		return {
 			label: vehicleMarkerLabel(identity, translate),

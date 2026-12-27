@@ -14,6 +14,7 @@ function update() {
 
 export function reportSheetInset(node: HTMLElement) {
 	const measure = () => {
+		if (heights.get(node) === node.offsetHeight) return;
 		heights.set(node, node.offsetHeight);
 		update();
 	};

@@ -21,7 +21,6 @@
 		"from": "出発地",
 		"to": "目的地",
 		"search_for_a_place": "場所を検索",
-		"trip_itineraries": "旅程一覧",
 		"show_steps": "手順を表示",
 		"hide_steps": "手順を非表示",
 		"options": "オプション",
@@ -166,8 +165,6 @@
 		"check_schedule": "以降の便は時刻表でご確認ください。"
 	},
 	"arrivals_and_departures": "到着・出発",
-	"show_more": "もっと見る",
-	"show_less": "折りたたむ",
 	"load_more_arrivals": "さらに到着を読み込む",
 	"refresh": "更新",
 	"no_arrivals_found_in_next_minutes": "今後{minutes}分以内に到着はありません",
@@ -191,7 +188,6 @@
 	},
 	"loading": "読み込み中",
 	"arrives": "到着",
-	"NA": "該当なし",
 	"time": {
 		"ago": "前",
 		"now": "今",
@@ -248,7 +244,6 @@
 		"service_alerts": "運行情報",
 		"service_alert": "運行情報",
 		"advice": "お知らせ",
-		"no_summary": "この通知の概要はありません",
 		"no_description": "この通知の詳細説明はありません",
 		"affects_this_stop": "この停留所に影響あり",
 		"other_alerts": "その他の運行情報",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "便の詳細を読み込み中...",
 		"collapsed_stops": "{count, plural, other {停留所#か所}}",
-		"load_failed": "この便の車両が見つかりませんでした。",
+		"load_failed": "この便の詳細を読み込めませんでした。",
 		"live": "リアルタイム",
 		"near": "{stop}付近",
 		"next_stop": "次の停留所: {stop}",

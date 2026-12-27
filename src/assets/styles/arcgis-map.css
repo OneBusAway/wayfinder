@@ -89,12 +89,12 @@
 /* The map's credits keep clear of the panel. */
 @media (min-width: 768px) {
 	.esri-view .esri-attribution {
-		padding-left: 400px;
+		padding-left: var(--panel-width);
 	}
 
 	/* Esri keeps its credits left to right. */
 	[dir='rtl'] .esri-view .esri-attribution {
-		padding-right: 400px;
+		padding-right: var(--panel-width);
 		padding-left: 0;
 	}
 }

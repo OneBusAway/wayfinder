@@ -21,7 +21,6 @@
 		"from": "출발지",
 		"to": "도착지",
 		"search_for_a_place": "장소 검색",
-		"trip_itineraries": "여행 여정",
 		"show_steps": "단계 보기",
 		"hide_steps": "단계 숨기기",
 		"options": "옵션",
@@ -166,8 +165,6 @@
 		"check_schedule": "이후 운행은 시간표에서 확인하세요."
 	},
 	"arrivals_and_departures": "도착 및 출발",
-	"show_more": "더 보기",
-	"show_less": "접기",
 	"load_more_arrivals": "도착 정보 더 보기",
 	"refresh": "새로고침",
 	"no_arrivals_found_in_next_minutes": "{minutes}분 이내 도착 예정이 없습니다",
@@ -191,7 +188,6 @@
 	},
 	"loading": "로딩 중",
 	"arrives": "도착",
-	"NA": "정보 없음",
 	"time": {
 		"ago": "전",
 		"now": "지금",
@@ -248,7 +244,6 @@
 		"service_alerts": "운행 알림",
 		"service_alert": "운행 알림",
 		"advice": "안내",
-		"no_summary": "이 알림에 대한 요약 정보가 없습니다",
 		"no_description": "이 알림에 대한 상세 설명이 없습니다",
 		"affects_this_stop": "이 정류장 관련 알림",
 		"other_alerts": "기타 알림",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "운행 정보를 불러오는 중...",
 		"collapsed_stops": "{count, plural, other {정류장 #개}}",
-		"load_failed": "이 운행의 차량을 찾지 못했습니다.",
+		"load_failed": "이 운행의 정보를 불러오지 못했습니다.",
 		"live": "실시간",
 		"near": "{stop} 부근",
 		"next_stop": "다음 정류장: {stop}",

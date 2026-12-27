@@ -21,7 +21,6 @@
 		"from": "ካብ",
 		"to": "ናብ",
 		"search_for_a_place": "ቦታ ድለ",
-		"trip_itineraries": "መስመራት መገሻ",
 		"show_steps": "ስጉምትታት ኣርኢ",
 		"hide_steps": "ስጉምትታት ሕባእ",
 		"options": "ኣማራጺታት",
@@ -166,8 +165,6 @@
 		"check_schedule": "ንዝመጽእ ኣገልግሎት መደብ ርአ።"
 	},
 	"arrivals_and_departures": "ምብጻሕን ምብጋስን",
-	"show_more": "ተወሳኺ ኣርኢ",
-	"show_less": "ውሑድ ኣርኢ",
 	"load_more_arrivals": "ተወሳኺ ምብጻሓት ጽዓን",
 	"refresh": "ኣሓድስ",
 	"no_arrivals_found_in_next_minutes": "ኣብ ዝመጽእ {minutes} ደቓይቕ ዝኾነ ምብጻሕ ኣይተረኽበን",
@@ -191,7 +188,6 @@
 	},
 	"loading": "ይጽዕን ኣሎ",
 	"arrives": "ይበጽሕ",
-	"NA": "የለን",
 	"time": {
 		"ago": "ቅድሚ",
 		"now": "ሕጂ",
@@ -248,7 +244,6 @@
 		"service_alerts": "ናይ ኣገልግሎት ምልክታታት",
 		"service_alert": "ናይ ኣገልግሎት ምልክታ",
 		"advice": "ምኽሪ",
-		"no_summary": "ንዚ ምልክታ ጽማቝ ሓበሬታ የለን",
 		"no_description": "ንዚ ምልክታ ዝርዝር መግለጺ የለን",
 		"affects_this_stop": "ነዚ መዕረፊ ይትንክፍ",
 		"other_alerts": "ካልኦት ምልክታታት",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "ዝርዝር መገሻ ይጽዕን ኣሎ...",
 		"collapsed_stops": "{count, plural, one {# መዕረፊ} other {# መዕረፊታት}}",
-		"load_failed": "ናይዚ መገሻ ተሽከርካሪ ክርከብ ኣይከኣለን።",
+		"load_failed": "ዝርዝር ናይዚ መገሻ ክጽዓን ኣይከኣለን።",
 		"live": "ብቐጥታ",
 		"near": "ኣብ ጥቓ {stop}",
 		"next_stop": "ዝቕጽል መዕረፊ፦ {stop}",

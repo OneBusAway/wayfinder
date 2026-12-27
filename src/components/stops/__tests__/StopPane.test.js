@@ -514,7 +514,7 @@ describe('StopPane', () => {
 		expect(screen.queryByText('View Schedule')).not.toBeInTheDocument();
 	});
 
-	test('passes each arrival trip identity to its own trip details pane', async () => {
+	test('asks about a trip only once its arrival is opened', async () => {
 		const arrivals = mockArrivalsAndDeparturesResponse.data.entry.arrivalsAndDepartures.map(
 			(arrival, index) => ({
 				...arrival,
@@ -543,26 +543,23 @@ describe('StopPane', () => {
 
 		render(StopPane, { props: defaultProps });
 
-		await waitFor(() => {
-			expect(tripDetailsPaneMock.instances).toHaveLength(arrivals.length);
+		const rows = await waitFor(() => {
+			const found = [...document.querySelectorAll('[data-arrival-row] button')];
+			expect(found).toHaveLength(arrivals.length);
+			return found;
 		});
+		expect(tripDetailsPaneMock.instances).toHaveLength(0);
 
-		expect(
-			tripDetailsPaneMock.instances.map(({ tripId, serviceDate, vehicleId }) => ({
-				tripId,
-				serviceDate,
-				vehicleId
-			}))
-		).toEqual(
-			arrivals.map(({ tripId, serviceDate, vehicleId }) => ({
-				tripId,
-				serviceDate,
-				vehicleId
-			}))
-		);
-		expect(
-			tripDetailsPaneMock.instances.every((instance) => !('scheduledArrivalTime' in instance))
-		).toBe(true);
+		await userEvent.click(rows[1]);
+
+		expect(tripDetailsPaneMock.instances).toHaveLength(1);
+		const shown = tripDetailsPaneMock.instances[0];
+		const arrival = arrivals.find(({ tripId }) => tripId === shown.tripId);
+		expect(arrival).toBeDefined();
+		expect(shown).toMatchObject({
+			serviceDate: arrival.serviceDate,
+			vehicleId: arrival.vehicleId
+		});
 	});
 
 	test('keys a refreshed arrival by its trip identity instead of reusing the row at its index', async () => {

@@ -1,8 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, it, expect } from 'vitest';
 import {
-	getRouteDisplayName,
-	getRouteTitle,
 	extractNumericValue,
 	compareRoutes,
 	matchesQuery,
@@ -10,46 +8,6 @@ import {
 } from '../routeUtils';
 
 describe('routeUtils', () => {
-	describe('getRouteDisplayName', () => {
-		it('should use the short name when there is one', () => {
-			expect(getRouteDisplayName({ shortName: '44', longName: 'Ballard', id: '1_100' })).toBe('44');
-			expect(getRouteDisplayName({ shortName: ' 44 ', id: '1_100' })).toBe('44');
-		});
-
-		it('should use the long name when the short name is empty', () => {
-			const ferry = { shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_73' };
-			expect(getRouteDisplayName(ferry)).toBe('Seattle - Bainbridge Island');
-			expect(getRouteDisplayName({ shortName: '  ', longName: ' Ferry ', id: '95_73' })).toBe(
-				'Ferry'
-			);
-		});
-
-		it('should use the id without its agency prefix when both names are empty', () => {
-			expect(getRouteDisplayName({ shortName: '', longName: '  ', id: '95_73' })).toBe('73');
-			expect(getRouteDisplayName({ id: '1_44' })).toBe('44');
-		});
-
-		it('should return an empty string when there is no route', () => {
-			expect(getRouteDisplayName({})).toBe('');
-			expect(getRouteDisplayName(null)).toBe('');
-			expect(getRouteDisplayName(undefined)).toBe('');
-		});
-	});
-
-	describe('getRouteTitle', () => {
-		it('should put the route label before a short name or an id', () => {
-			expect(getRouteTitle({ shortName: '44', longName: 'Ballard', id: '1_100' }, 'Route')).toBe(
-				'Route 44'
-			);
-			expect(getRouteTitle({ id: '95_73' }, 'Route')).toBe('Route 73');
-		});
-
-		it('should show a long name without the route label', () => {
-			const ferry = { shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_73' };
-			expect(getRouteTitle(ferry, 'Route')).toBe('Seattle - Bainbridge Island');
-		});
-	});
-
 	describe('extractNumericValue', () => {
 		it('should extract numeric value from route shortName', () => {
 			expect(extractNumericValue({ shortName: '44' })).toBe(44);

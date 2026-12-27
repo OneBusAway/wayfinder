@@ -24,7 +24,7 @@ import { mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
-import { vehicleMarkerLabel } from '$lib/vehicleName';
+import { vehicleIdentity, vehicleMarkerLabel } from '$lib/vehicleName';
 import {
 	CHEVRON,
 	CHEVRON_SPACING,
@@ -492,6 +492,7 @@ export default class GoogleMapProvider {
 
 		this.vehicleMarkers.push(marker);
 		marker.vehicleIconOptions = iconOptions;
+		marker.vehicleIconUrl = vehicleIconUrl(iconOptions, this._darkTheme);
 		marker.vehicleData = vehicleData;
 		marker.popupComponent = null;
 		// The card has its own heading and Close button.
@@ -512,12 +513,7 @@ export default class GoogleMapProvider {
 	/** Shown while the pointer rests on the marker, and read out by screen readers. */
 	_vehicleTitle(vehicle, activeTrip, routeType, { routeShortName }) {
 		return vehicleMarkerLabel(
-			{
-				routeType,
-				vehicleId: vehicle.vehicleId,
-				routeName: routeShortName,
-				headsign: activeTrip?.tripHeadsign
-			},
+			vehicleIdentity(vehicle, activeTrip, routeType, routeShortName),
 			get(t)
 		);
 	}
@@ -576,7 +572,7 @@ export default class GoogleMapProvider {
 		);
 
 		marker.vehicleIconOptions = vehicleIconOptions(vehicleStatus, routeType, emphasis, routeColor);
-		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
+		this._drawVehicleIcon(marker);
 		marker.setZIndex(vehicleZIndex(emphasis));
 
 		Object.assign(
@@ -584,6 +580,14 @@ export default class GoogleMapProvider {
 			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap, routeColor)
 		);
 		marker.setTitle(this._vehicleTitle(vehicleStatus, activeTrip, routeType, marker.vehicleData));
+	}
+
+	/** Skips an icon that already looks right, so its pulse doesn't start over. */
+	_drawVehicleIcon(marker) {
+		const icon = this._vehicleIcon(marker.vehicleIconOptions);
+		if (icon.url === marker.vehicleIconUrl) return;
+		marker.vehicleIconUrl = icon.url;
+		marker.setIcon(icon);
 	}
 
 	_vehicleIcon(iconOptions) {
@@ -598,7 +602,7 @@ export default class GoogleMapProvider {
 	_refreshVehicleMarkerIcons() {
 		for (const marker of this.vehicleMarkers) {
 			if (marker.vehicleIconOptions) {
-				marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
+				this._drawVehicleIcon(marker);
 			}
 		}
 	}

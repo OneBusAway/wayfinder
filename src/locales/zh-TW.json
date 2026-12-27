@@ -21,7 +21,6 @@
 		"from": "從",
 		"to": "到",
 		"search_for_a_place": "搜尋地點",
-		"trip_itineraries": "行程方案",
 		"show_steps": "顯示步驟",
 		"hide_steps": "隱藏步驟",
 		"options": "選項",
@@ -166,8 +165,6 @@
 		"check_schedule": "請查看時刻表了解後續班次。"
 	},
 	"arrivals_and_departures": "到站與發車",
-	"show_more": "顯示更多",
-	"show_less": "顯示較少",
 	"load_more_arrivals": "載入更多到站班次",
 	"refresh": "重新整理",
 	"no_arrivals_found_in_next_minutes": "未來 {minutes} 分鐘內沒有到站班次",
@@ -191,7 +188,6 @@
 	},
 	"loading": "載入中",
 	"arrives": "到達",
-	"NA": "無資料",
 	"time": {
 		"ago": "前",
 		"now": "現在",
@@ -248,7 +244,6 @@
 		"service_alerts": "服務公告",
 		"service_alert": "服務公告",
 		"advice": "建議",
-		"no_summary": "此公告無摘要",
 		"no_description": "此公告無詳細說明",
 		"affects_this_stop": "影響此站牌",
 		"other_alerts": "其他公告",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "正在載入班次詳細資訊...",
 		"collapsed_stops": "{count, plural, other {# 站}}",
-		"load_failed": "找不到本班次的車輛。",
+		"load_failed": "無法載入本班次的詳細資訊。",
 		"live": "即時",
 		"near": "在 {stop} 附近",
 		"next_stop": "下一站：{stop}",

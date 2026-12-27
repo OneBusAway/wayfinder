@@ -21,7 +21,6 @@
 		"from": "من",
 		"to": "إلى",
 		"search_for_a_place": "ابحث عن المكان",
-		"trip_itineraries": "مسارات الرحلة",
 		"show_steps": "عرض الخطوات",
 		"hide_steps": "إخفاء الخطوات",
 		"options": "خيارات",
@@ -166,8 +165,6 @@
 		"check_schedule": "راجع الجدول لمعرفة الرحلات اللاحقة."
 	},
 	"arrivals_and_departures": "الوصول والمغادرة",
-	"show_more": "عرض المزيد",
-	"show_less": "عرض أقل",
 	"load_more_arrivals": "تحميل المزيد من الوصولات",
 	"refresh": "تحديث",
 	"no_arrivals_found_in_next_minutes": "لا توجد وصولات في الدقائق {minutes} القادمة",
@@ -191,7 +188,6 @@
 	},
 	"loading": "جاري التحميل",
 	"arrives": "يصل",
-	"NA": "غير متاح",
 	"time": {
 		"ago": "منذ",
 		"now": "الآن",
@@ -248,7 +244,6 @@
 		"service_alerts": "تنبيهات الخدمة",
 		"service_alert": "تنبيه الخدمة",
 		"advice": "نصيحة",
-		"no_summary": "لا يوجد ملخص متاح لهذا التنبيه",
 		"no_description": "لا يوجد وصف تفصيلي متاح لهذا التنبيه",
 		"affects_this_stop": "يؤثر على هذه المحطة",
 		"other_alerts": "تنبيهات أخرى",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "جاري تحميل تفاصيل الرحلة...",
 		"collapsed_stops": "{count, plural, zero {# محطة} one {# محطة} two {# محطتان} few {# محطات} many {# محطة} other {# محطة}}",
-		"load_failed": "تعذّر العثور على مركبة هذه الرحلة.",
+		"load_failed": "تعذّر تحميل تفاصيل هذه الرحلة.",
 		"live": "مباشر",
 		"near": "بالقرب من {stop}",
 		"next_stop": "المحطة التالية: {stop}",

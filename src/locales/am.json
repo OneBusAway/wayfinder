@@ -21,7 +21,6 @@
 		"from": "ከ",
 		"to": "ወደ",
 		"search_for_a_place": "ቦታ ይፈልጉ",
-		"trip_itineraries": "የጉዞ አይነቶች",
 		"show_steps": "ደረጃዎችን አሳይ",
 		"hide_steps": "ደረጃዎችን ደብቅ",
 		"options": "አማራጮች",
@@ -166,8 +165,6 @@
 		"check_schedule": "በኋላ ስላለው አገልግሎት ለማወቅ የጊዜ ሰንጠረዡን ይመልከቱ።"
 	},
 	"arrivals_and_departures": "መግቢያዎችና መውጫዎች",
-	"show_more": "ተጨማሪ አሳይ",
-	"show_less": "ያነሰ አሳይ",
 	"load_more_arrivals": "ተጨማሪ መድረሻዎችን ጫን",
 	"refresh": "አድስ",
 	"no_arrivals_found_in_next_minutes": "በሚቀጥሉት {minutes} ደቂቃዎች ውስጥ ምንም መድረሻ አልተገኘም",
@@ -191,7 +188,6 @@
 	},
 	"loading": "በመጫን ላይ",
 	"arrives": "ይደርሳል",
-	"NA": "አቅርኛ",
 	"time": {
 		"ago": "በፊት",
 		"now": "አሁን",
@@ -248,7 +244,6 @@
 		"service_alerts": "አገልግሎት ማስጠንቀቂያዎች",
 		"service_alert": "አገልግሎት ማስጠንቀቂያ",
 		"advice": "ምክር",
-		"no_summary": "ለዚህ ማስጠንቀቂያ ምንም ማጠቃለያ የለም",
 		"no_description": "ለዚህ ማስጠንቀቂያ ዝርዝር መግለጫ የለም",
 		"affects_this_stop": "ይህን ማቆሚያ ይነካል",
 		"other_alerts": "ሌሎች ማስጠንቀቂያዎች",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "የጉዞ ዝርዝሮች በመጫን ላይ...",
 		"collapsed_stops": "{count, plural, one {# ማቆሚያ} other {# ማቆሚያዎች}}",
-		"load_failed": "የዚህን ጉዞ ተሽከርካሪ ማግኘት አልተቻለም።",
+		"load_failed": "የዚህን ጉዞ ዝርዝሮች መጫን አልተቻለም።",
 		"live": "በቀጥታ",
 		"near": "በ{stop} አቅራቢያ",
 		"next_stop": "ቀጣይ ማቆሚያ፦ {stop}",

@@ -52,3 +52,15 @@ export function panelFitPadding(panelRect, viewport, base = 48) {
 
 	return padding;
 }
+
+/**
+ * Padding that keeps what is fitted clear of a sheet or panel already on the page.
+ *
+ * @param {Element | null | undefined} element
+ */
+export function sheetFitPadding(element) {
+	return panelFitPadding(element?.getBoundingClientRect(), {
+		width: window.innerWidth,
+		height: window.innerHeight
+	});
+}

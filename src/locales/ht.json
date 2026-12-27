@@ -21,7 +21,6 @@
 		"from": "Soti",
 		"to": "Ale",
 		"search_for_a_place": "Chèche yon kote",
-		"trip_itineraries": "Itinerè Vwayaj",
 		"show_steps": "Montre etap yo",
 		"hide_steps": "Kache etap yo",
 		"options": "Opsyon",
@@ -166,8 +165,6 @@
 		"check_schedule": "Gade orè a pou wè sèvis ki vini pita."
 	},
 	"arrivals_and_departures": "Arive ak depa",
-	"show_more": "Montre plis",
-	"show_less": "Montre mwens",
 	"load_more_arrivals": "Chaje plis arive",
 	"refresh": "Aktyalize",
 	"no_arrivals_found_in_next_minutes": "Pa gen arive nan {minutes} minit kap vini yo",
@@ -191,7 +188,6 @@
 	},
 	"loading": "Ap chaje",
 	"arrives": "rive",
-	"NA": "Pa disponib",
 	"time": {
 		"ago": "pase",
 		"now": "kounye a",
@@ -248,7 +244,6 @@
 		"service_alerts": "Avètisman Sèvis",
 		"service_alert": "Avètisman Sèvis",
 		"advice": "Konsèy",
-		"no_summary": "Pa gen rezime disponib pou avètisman sa a",
 		"no_description": "Pa gen deskripsyon detaye disponib pou avètisman sa a",
 		"affects_this_stop": "Afekte arè sa a",
 		"other_alerts": "Lòt avètisman",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "Ap chaje detay vwayaj la...",
 		"collapsed_stops": "{count, plural, one {# arè} other {# arè}}",
-		"load_failed": "Nou pa t ka jwenn machin pou vwayaj sa a.",
+		"load_failed": "Nou pa t ka chaje detay vwayaj sa a.",
 		"live": "An tan reyèl",
 		"near": "Toupre {stop}",
 		"next_stop": "Pwochen arè: {stop}",

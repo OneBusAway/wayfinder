@@ -4,7 +4,7 @@
 @config '../tailwind.config.js';
 
 /* Use :is() (not :where()) so dark: keeps specificity and can beat light utilities
-   on the same node — e.g. modal-pane's dark:bg-surface-dark vs bg-white/80. */
+   on the same node — e.g. dark:bg-surface-dark vs bg-white/80. */
 @custom-variant dark (&:is(.dark, .dark *));
 
 /* shadcn-svelte theme. Each token maps onto a color from tailwind.config.js so
@@ -72,6 +72,8 @@
 @media (min-width: 768px) {
 	:root {
 		--panel-padding: 1.25rem;
+		/* The panel beside the map. clearOfPanel.ts has it too. */
+		--panel-width: 400px;
 	}
 }
 
@@ -136,11 +138,6 @@
 		@apply mb-2 text-lg font-semibold dark:text-surface-foreground-dark;
 	}
 
-	.modal-pane {
-		@apply rounded-lg border-gray-500 bg-surface/90 px-3 shadow-lg dark:bg-surface-dark dark:text-surface-foreground-dark dark:shadow-lg dark:shadow-gray-200/10;
-		@apply md:px-4;
-	}
-
 	.tab-container {
 		@apply flex border-b border-gray-300 dark:border-gray-700;
 	}
@@ -186,30 +183,8 @@
 		transform: rotate(180deg);
 	}
 
-	.rtl .ml-3 {
-		margin-right: 0.75rem;
-	}
-
 	.rtl .mr-3 {
 		margin-left: 0.75rem;
-	}
-
-	.rtl .space-x-4 {
-		margin-left: 1rem;
-	}
-
-	.rtl .space-x-reverse {
-		margin-right: 1rem;
-	}
-
-	.rtl .border-l-4 {
-		border-left-width: 0;
-		border-right-width: 4px;
-	}
-
-	.rtl .left-5 {
-		left: auto;
-		right: 1.25rem;
 	}
 }
 

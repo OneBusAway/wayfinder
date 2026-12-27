@@ -21,7 +21,6 @@
 		"from": "从",
 		"to": "到",
 		"search_for_a_place": "搜索地点",
-		"trip_itineraries": "行程方案",
 		"show_steps": "显示步骤",
 		"hide_steps": "隐藏步骤",
 		"options": "选项",
@@ -166,8 +165,6 @@
 		"check_schedule": "请查看时刻表了解后续班次。"
 	},
 	"arrivals_and_departures": "到站与发车",
-	"show_more": "显示更多",
-	"show_less": "收起",
 	"load_more_arrivals": "加载更多到站信息",
 	"refresh": "刷新",
 	"no_arrivals_found_in_next_minutes": "未来{minutes}分钟内无到站信息",
@@ -191,7 +188,6 @@
 	},
 	"loading": "加载中",
 	"arrives": "到达",
-	"NA": "暂无",
 	"time": {
 		"ago": "前",
 		"now": "现在",
@@ -248,7 +244,6 @@
 		"service_alerts": "服务通知",
 		"service_alert": "服务通知",
 		"advice": "建议",
-		"no_summary": "该通知暂无摘要",
 		"no_description": "该通知暂无详细描述",
 		"affects_this_stop": "影响此站点",
 		"other_alerts": "其他通知",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "正在加载行程详情...",
 		"collapsed_stops": "{count, plural, other {# 个站点}}",
-		"load_failed": "找不到本次行程的车辆。",
+		"load_failed": "无法加载本次行程的详情。",
 		"live": "实时",
 		"near": "在 {stop} 附近",
 		"next_stop": "下一站：{stop}",

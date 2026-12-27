@@ -9,7 +9,7 @@ describe('resolveLiveState', () => {
 				'trip-a',
 				'vehicle-a'
 			)
-		).toEqual({ state: 'live', isLive: true });
+		).toEqual('live');
 	});
 
 	it.each([null, ''])('treats a selected vehicle ID of %j as no vehicle filter', (vehicleId) => {
@@ -19,7 +19,7 @@ describe('resolveLiveState', () => {
 				'trip-a',
 				vehicleId
 			)
-		).toEqual({ state: 'live', isLive: true });
+		).toEqual('live');
 	});
 
 	it('reports previous-trip only when the vehicle is on the immediately preceding trip', () => {
@@ -32,7 +32,7 @@ describe('resolveLiveState', () => {
 				'trip-a',
 				'vehicle-a'
 			)
-		).toEqual({ state: 'previous-trip', isLive: false });
+		).toEqual('previous-trip');
 	});
 
 	it('does not claim a previous trip when the vehicle is already on a later trip', () => {
@@ -44,13 +44,13 @@ describe('resolveLiveState', () => {
 				},
 				'trip-a'
 			)
-		).toEqual({ state: 'scheduled', isLive: false });
+		).toEqual('scheduled');
 	});
 
 	it('does not claim a previous trip when the schedule names no preceding trip', () => {
 		expect(
 			resolveLiveState({ status: { activeTripId: 'trip-b', vehicleId: 'vehicle-a' } }, 'trip-a')
-		).toEqual({ state: 'scheduled', isLive: false });
+		).toEqual('scheduled');
 	});
 
 	it('does not claim a previous trip when there is no vehicle', () => {
@@ -62,11 +62,8 @@ describe('resolveLiveState', () => {
 				},
 				'trip-a'
 			)
-		).toEqual({ state: 'scheduled', isLive: false });
-		expect(resolveLiveState({ status: { vehicleId: 'vehicle-a' } }, 'trip-a')).toEqual({
-			state: 'scheduled',
-			isLive: false
-		});
+		).toEqual('scheduled');
+		expect(resolveLiveState({ status: { vehicleId: 'vehicle-a' } }, 'trip-a')).toEqual('scheduled');
 	});
 
 	it('falls back to scheduled when a different vehicle than the selected one is on the trip', () => {
@@ -76,7 +73,7 @@ describe('resolveLiveState', () => {
 				'trip-a',
 				'vehicle-a'
 			)
-		).toEqual({ state: 'scheduled', isLive: false });
+		).toEqual('scheduled');
 	});
 
 	it.each([null, ''])(
@@ -91,12 +88,12 @@ describe('resolveLiveState', () => {
 					'trip-a',
 					vehicleId
 				)
-			).toEqual({ state: 'scheduled', isLive: false });
+			).toEqual('scheduled');
 		}
 	);
 
 	it('falls back to scheduled state when no live status is available', () => {
-		expect(resolveLiveState(null, 'trip-a')).toEqual({ state: 'scheduled', isLive: false });
+		expect(resolveLiveState(null, 'trip-a')).toEqual('scheduled');
 	});
 
 	it.each([undefined, ''])(
@@ -108,15 +105,12 @@ describe('resolveLiveState', () => {
 					'trip-a',
 					'vehicle-a'
 				)
-			).toEqual({ state: 'scheduled', isLive: false });
+			).toEqual('scheduled');
 		}
 	);
 
 	it('requires the status to include a vehicle ID before marking it live', () => {
-		expect(resolveLiveState({ status: { activeTripId: 'trip-a' } }, 'trip-a')).toEqual({
-			state: 'scheduled',
-			isLive: false
-		});
+		expect(resolveLiveState({ status: { activeTripId: 'trip-a' } }, 'trip-a')).toEqual('scheduled');
 	});
 });
 

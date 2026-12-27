@@ -826,9 +826,7 @@
 									onmouseleave={() => onArrivalPoint?.(null)}
 								>
 									<Accordion.Item value={key} class="border-none">
-										<Accordion.Trigger
-											class="min-w-0 items-center gap-2.5 rounded-none px-(--panel-padding) py-3.5 text-start hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-										>
+										<Accordion.Trigger variant="row">
 											<ArrivalDeparture
 												arrivalDeparture={arrival}
 												{route}
@@ -837,19 +835,25 @@
 											/>
 										</Accordion.Trigger>
 										<Accordion.Content class="px-(--panel-padding) pt-0.5 pb-4.5">
-											<TripDetailsPane
-												{stop}
-												tripId={arrival.tripId}
-												serviceDate={arrival.serviceDate}
-												vehicleId={arrival.vehicleId}
-												stopSequence={arrival.stopSequence}
-												riderTimes={arrival.tripStatus?.status === 'CANCELED'
-													? null
-													: getArrivalTimes(arrival)}
-												stale={loadFailed}
-												routeType={route?.type}
-												color={colors?.line ?? (route?.color ? `#${route.color}` : undefined)}
-											/>
+											<!-- Closed content stays mounted, and each of these polls. The fade keeps
+											     this one until the row has closed. -->
+											{#if key === openKey}
+												<div out:fade={{ duration: 200 }}>
+													<TripDetailsPane
+														{stop}
+														tripId={arrival.tripId}
+														serviceDate={arrival.serviceDate}
+														vehicleId={arrival.vehicleId}
+														stopSequence={arrival.stopSequence}
+														riderTimes={arrival.tripStatus?.status === 'CANCELED'
+															? null
+															: getArrivalTimes(arrival)}
+														stale={loadFailed}
+														routeType={route?.type}
+														color={colors?.line ?? (route?.color ? `#${route.color}` : undefined)}
+													/>
+												</div>
+											{/if}
 										</Accordion.Content>
 									</Accordion.Item>
 								</div>

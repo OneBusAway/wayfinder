@@ -903,6 +903,25 @@ describe('ArcGISMapProvider', () => {
 		expect(polyline.symbol.color.toHex()).toBe('#112233');
 	});
 
+	test('leaves a vehicle icon that looks the same alone, so its pulse does not start over', async () => {
+		const provider = await initializedProvider();
+		const vehicle = {
+			vehicleId: 'vehicle-1',
+			position: { lat: 47.6, lon: -122.3 },
+			orientation: 0,
+			predicted: true,
+			lastUpdateTime: Date.now()
+		};
+		const marker = provider.addVehicleMarker(vehicle, {}, 3, 'selected');
+		const drawn = marker.graphic.symbol;
+
+		provider.updateVehicleMarker(marker, vehicle, {}, 3, 'selected');
+		expect(marker.graphic.symbol).toBe(drawn);
+
+		provider.updateVehicleMarker(marker, vehicle, {}, 3, 'faded');
+		expect(marker.graphic.symbol).not.toBe(drawn);
+	});
+
 	test('uses the latest vehicle data for a shared hit-test popup and clears popup components on close', async () => {
 		const provider = await initializedProvider();
 		const marker = provider.addVehicleMarker(

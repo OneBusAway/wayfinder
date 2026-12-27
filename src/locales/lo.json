@@ -21,7 +21,6 @@
 		"from": "ຈາກ",
 		"to": "ໄປ",
 		"search_for_a_place": "ຄົ້ນຫາສະຖານທີ່",
-		"trip_itineraries": "ລາຍການເດີນທາງ",
 		"show_steps": "ສະແດງຂັ້ນຕອນ",
 		"hide_steps": "ເຊື່ອງຂັ້ນຕອນ",
 		"options": "ຕົວເລືອກ",
@@ -166,8 +165,6 @@
 		"check_schedule": "ເບິ່ງຕາຕະລາງສຳລັບຖ້ຽວຕໍ່ໄປ."
 	},
 	"arrivals_and_departures": "ການມາຮອດ ແລະ ການອອກເດີນທາງ",
-	"show_more": "ສະແດງເພີ່ມເຕີມ",
-	"show_less": "ສະແດງໜ້ອຍລົງ",
 	"load_more_arrivals": "ໂຫຼດການມາຮອດເພີ່ມເຕີມ",
 	"refresh": "ໂຫຼດຄືນ",
 	"no_arrivals_found_in_next_minutes": "ບໍ່ພົບການມາຮອດໃນ {minutes} ນາທີຕໍ່ໄປ",
@@ -191,7 +188,6 @@
 	},
 	"loading": "ກຳລັງໂຫລດ",
 	"arrives": "ມາຮອດ",
-	"NA": "ບໍ່ມີຂໍ້ມູນ",
 	"time": {
 		"ago": "ກ່ອນ",
 		"now": "ດຽວນີ້",
@@ -248,7 +244,6 @@
 		"service_alerts": "ການແຈ້ງເຕືອນການບໍລິການ",
 		"service_alert": "ການແຈ້ງເຕືອນການບໍລິການ",
 		"advice": "ຄຳແນະນຳ",
-		"no_summary": "ບໍ່ມີບົດສະຫຼຸບສຳລັບການແຈ້ງເຕືອນນີ້",
 		"no_description": "ບໍ່ມີລາຍລະອຽດສຳລັບການແຈ້ງເຕືອນນີ້",
 		"affects_this_stop": "ມີຜົນຕໍ່ປ້າຍນີ້",
 		"other_alerts": "ການແຈ້ງເຕືອນອື່ນໆ",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "ກຳລັງໂຫຼດລາຍລະອຽດການເດີນທາງ...",
 		"collapsed_stops": "{count, plural, other {# ປ້າຍ}}",
-		"load_failed": "ບໍ່ພົບລົດສຳລັບການເດີນທາງນີ້.",
+		"load_failed": "ບໍ່ສາມາດໂຫຼດລາຍລະອຽດການເດີນທາງນີ້ໄດ້.",
 		"live": "ເວລາຈິງ",
 		"near": "ໃກ້ {stop}",
 		"next_stop": "ປ້າຍຕໍ່ໄປ: {stop}",

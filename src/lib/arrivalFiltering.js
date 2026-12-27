@@ -6,9 +6,7 @@
  * straightforward to unit-test without mocking Svelte or the DOM.
  */
 
-import { getArrivalTimes } from '$lib/arrivalTimes';
-
-const MS_IN_MINS = 60000;
+import { getArrivalTimes, minutesUntil } from '$lib/arrivalTimes';
 
 /** @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse['data']['entry']['arrivalsAndDepartures'][number]} ArrivalsAndDeparture */
 
@@ -43,12 +41,7 @@ export function makeKey(arrival) {
 export function filterDeparted(arrivals, now) {
 	if (!arrivals || arrivals.length === 0) return [];
 
-	const nowMins = Math.floor(now / MS_IN_MINS);
-
-	return arrivals.filter((arrival) => {
-		const eta = Math.floor(getArrivalTimes(arrival).displayTime / MS_IN_MINS) - nowMins;
-		return eta >= 0;
-	});
+	return arrivals.filter((arrival) => minutesUntil(getArrivalTimes(arrival).displayTime, now) >= 0);
 }
 
 /**

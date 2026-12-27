@@ -21,7 +21,6 @@
 		"from": "Desde",
 		"to": "Hasta",
 		"search_for_a_place": "Buscar un lugar",
-		"trip_itineraries": "Itinerarios de viaje",
 		"show_steps": "Mostrar pasos",
 		"hide_steps": "Ocultar pasos",
 		"options": "Opciones",
@@ -166,8 +165,6 @@
 		"check_schedule": "Consulta el horario para ver salidas posteriores."
 	},
 	"arrivals_and_departures": "Llegadas y salidas",
-	"show_more": "Mostrar más",
-	"show_less": "Mostrar menos",
 	"load_more_arrivals": "Cargar más llegadas",
 	"refresh": "Actualizar",
 	"no_arrivals_found_in_next_minutes": "No se encontraron llegadas en los próximos {minutes} minutos",
@@ -191,7 +188,6 @@
 	},
 	"loading": "Cargando",
 	"arrives": "llega",
-	"NA": "N/D",
 	"time": {
 		"ago": "hace",
 		"now": "ahora",
@@ -248,7 +244,6 @@
 		"service_alerts": "Alertas de servicio",
 		"service_alert": "Alerta de servicio",
 		"advice": "Consejo",
-		"no_summary": "No hay resumen disponible para esta alerta",
 		"no_description": "No hay descripción detallada disponible para esta alerta",
 		"affects_this_stop": "Afecta a esta parada",
 		"other_alerts": "Otras alertas",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "Cargando detalles del viaje...",
 		"collapsed_stops": "{count, plural, one {# parada} other {# paradas}}",
-		"load_failed": "No se pudo encontrar el vehículo de este viaje.",
+		"load_failed": "No se pudieron cargar los detalles de este viaje.",
 		"live": "En tiempo real",
 		"near": "Cerca de {stop}",
 		"next_stop": "Próxima parada: {stop}",

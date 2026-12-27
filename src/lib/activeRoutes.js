@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { visibleArrivals } from '$lib/arrivalFiltering.js';
-import { mapContrastColor, colorDistance, contrastRatio } from '$lib/colorUtils.js';
+import { getArrivalTimes } from '$lib/arrivalTimes';
+import { mapContrastColor, colorDistance, readableOn } from '$lib/colorUtils.js';
 import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
 
 /**
@@ -21,41 +22,6 @@ import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
  * @property {{id: string, serviceDate?: number}[]} tripCandidates
  * @property {string|null} gtfsColor
  */
-
-/**
- * Effective arrival/departure time for ordering.
- *
- * OBA sends `predictedArrivalTime: 0` (or `predictedDepartureTime: 0`) — not null —
- * when there is no real-time prediction, so `predictedTime ?? scheduledTime` would
- * read every unpredicted arrival as "at the epoch" and sort it to the front.
- * Mirrors the guard ArrivalDeparture.svelte and arrivalFiltering.js use, distinguishing
- * first-stop origin rows (stopSequence === 0) as departures from intermediate/final stop
- * rows as arrivals.
- * @param {Object} arrival
- * @returns {number}
- */
-function effectiveArrivalTime(arrival) {
-	const isFirstStop = (arrival.stopSequence ?? 1) === 0;
-	let predicted, scheduled;
-
-	if (isFirstStop) {
-		const hasDepartureTime =
-			(arrival.predicted && arrival.predictedDepartureTime > 0) ||
-			arrival.scheduledDepartureTime > 0;
-		if (hasDepartureTime) {
-			predicted = arrival.predictedDepartureTime;
-			scheduled = arrival.scheduledDepartureTime;
-		} else {
-			predicted = arrival.predictedArrivalTime;
-			scheduled = arrival.scheduledArrivalTime;
-		}
-	} else {
-		predicted = arrival.predictedArrivalTime;
-		scheduled = arrival.scheduledArrivalTime;
-	}
-
-	return arrival.predicted && predicted > 0 ? predicted : scheduled;
-}
 
 /**
  * @param {Object} response - an /arrivals-and-departures-for-stop response
@@ -82,7 +48,7 @@ export function activeRoutesFromArrivals(response, { now } = {}) {
 		const routeId = arrival?.routeId;
 		if (!routeId) continue;
 
-		const time = effectiveArrivalTime(arrival);
+		const time = getArrivalTimes(arrival).displayTime;
 		if (!arrivalsByRoute.has(routeId)) arrivalsByRoute.set(routeId, []);
 		arrivalsByRoute.get(routeId).push({ arrival, time, index });
 	}
@@ -143,23 +109,6 @@ function paletteIndexFor(routeId) {
 	return Math.abs(hash) % ROUTE_FALLBACK_PALETTE.length;
 }
 
-// Badge text: the background is no longer the agency's own color, so the
-// agency's textColor (chosen for that original hex) may be unreadable against
-// it. Pick from the resolved background instead.
-//
-// Picking whichever of white/black has the higher *true* WCAG contrast
-// (contrastRatio, not the NTSC-weighted getBrightness) is a structural
-// guarantee, not an empirical one: the worst case is the background luminance
-// L where white and black tie, i.e. (L+0.05)/0.05 == 1.05/(L+0.05), which
-// solves to L ≈ 0.1791 and a ratio of ≈4.58. Since 4.58 > the 4.5:1 WCAG AA
-// text minimum, "better of white/black" clears AA for *any* background hex —
-// no palette-specific tuning required.
-function badgeForeground(hex) {
-	const whiteContrast = contrastRatio(hex, '#ffffff');
-	const blackContrast = contrastRatio(hex, '#000000');
-	return blackContrast >= whiteContrast ? '000000' : 'ffffff';
-}
-
 // Two lines closer than this in RGB look like one color. Agency yellows and the
 // palette's amber, say, differ by hex but not to a rider.
 export const MIN_COLOR_DISTANCE = 60;
@@ -207,7 +156,7 @@ export function assignRouteColors(
 
 	const finish = (routeId, line) => {
 		const badgeBg = line.slice(1);
-		colors.set(routeId, { line, badgeBg, badgeFg: badgeForeground(line) });
+		colors.set(routeId, { line, badgeBg, badgeFg: readableOn(line).slice(1) });
 	};
 	/** Gives each route the color `colorFor` finds it; returns those left without. */
 	const claim = (candidates, colorFor) =>

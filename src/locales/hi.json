@@ -21,7 +21,6 @@
 		"from": "से",
 		"to": "तक",
 		"search_for_a_place": "स्थान खोजें",
-		"trip_itineraries": "यात्रा विकल्प",
 		"show_steps": "चरण दिखाएँ",
 		"hide_steps": "चरण छिपाएँ",
 		"step": {
@@ -205,8 +204,6 @@
 		"check_schedule": "बाद की सेवा के लिए समय सारणी देखें।"
 	},
 	"arrivals_and_departures": "आगमन और प्रस्थान",
-	"show_more": "और दिखाएं",
-	"show_less": "कम दिखाएं",
 	"load_more_arrivals": "और आगमन लोड करें",
 	"refresh": "रीफ़्रेश करें",
 	"no_arrivals_found_in_next_minutes": "अगले {minutes} मिनट में कोई आगमन नहीं मिला",
@@ -230,7 +227,6 @@
 	},
 	"loading": "लोड हो रहा है",
 	"arrives": "पहुंचेगा",
-	"NA": "उपलब्ध नहीं",
 	"time": {
 		"ago": "पहले",
 		"now": "अभी",
@@ -302,7 +298,6 @@
 		"service_alerts": "सेवा सूचनाएं",
 		"service_alert": "सेवा सूचना",
 		"advice": "सलाह",
-		"no_summary": "इस सूचना के लिए कोई सारांश उपलब्ध नहीं",
 		"no_description": "इस सूचना के लिए कोई विस्तृत विवरण उपलब्ध नहीं",
 		"affects_this_stop": "इस स्टॉप पर प्रभाव",
 		"other_alerts": "अन्य सूचनाएं",
@@ -393,7 +388,7 @@
 		"loading": "यात्रा विवरण लोड हो रहा है...",
 		"previous_trip": "पिछली यात्रा पूरी हो रही है",
 		"collapsed_stops": "{count, plural, one {# स्टॉप} other {# स्टॉप}}",
-		"load_failed": "इस यात्रा का वाहन नहीं मिल सका।",
+		"load_failed": "इस यात्रा का विवरण लोड नहीं हो सका।",
 		"live": "लाइव",
 		"near": "{stop} के पास",
 		"next_stop": "अगला स्टॉप: {stop}",

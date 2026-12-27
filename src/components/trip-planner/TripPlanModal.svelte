@@ -1,6 +1,5 @@
 <script lang="ts">
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
-	import LoadingSpinner from '$components/LoadingSpinner.svelte';
 	import ItineraryDetails from './ItineraryDetails.svelte';
 	import ItinerarySummary from './ItinerarySummary.svelte';
 	import { legColors } from './legColors';
@@ -12,7 +11,7 @@
 	import { t } from 'svelte-i18n';
 	import { notifyPartialRouteShape } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
-	import { panelFitPadding } from '$lib/mapFitPadding.js';
+	import { sheetFitPadding } from '$lib/mapFitPadding.js';
 	import { calculateMidpoint } from '$lib/mathUtils.js';
 	import type {
 		Itinerary,
@@ -31,7 +30,6 @@
 		error?: TripPlanError | null;
 		handleTripPlan: (tripPlanData: { data: TripPlanResponse }) => void;
 		itineraries?: Itinerary[];
-		loading?: boolean;
 		mapProvider: MapProvider;
 		isDark?: boolean;
 		snap?: 'peek' | 'half' | 'full';
@@ -45,7 +43,6 @@
 		error = null,
 		handleTripPlan,
 		itineraries = [],
-		loading = false,
 		mapProvider,
 		isDark = false,
 		snap = $bindable('half'),
@@ -155,10 +152,7 @@
 
 		if (!fits) return;
 
-		const padding = panelFitPadding(sheetElement?.getBoundingClientRect(), {
-			width: window.innerWidth,
-			height: window.innerHeight
-		});
+		const padding = sheetFitPadding(sheetElement);
 
 		let fitted = false;
 		try {
@@ -240,10 +234,6 @@
 </script>
 
 {#snippet results(destination: string)}
-	{#if loading}
-		<LoadingSpinner />
-	{/if}
-
 	{#if hasResults}
 		<Accordion.Root
 			type="single"
@@ -252,9 +242,7 @@
 		>
 			{#each itineraries as itinerary, index (index)}
 				<Accordion.Item value={String(index)} class="data-[state=open]:bg-muted/60">
-					<Accordion.Trigger
-						class="min-w-0 items-center gap-2.5 rounded-none px-(--panel-padding) py-3.5 text-start hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-					>
+					<Accordion.Trigger variant="row">
 						<ItinerarySummary {itinerary} {isDark} />
 					</Accordion.Trigger>
 					<Accordion.Content class="px-(--panel-padding) pt-1 pb-4.5 [&_p:not(:last-child)]:mb-0">
@@ -265,11 +253,11 @@
 				</Accordion.Item>
 			{/each}
 		</Accordion.Root>
-	{:else if !loading && error}
+	{:else if error}
 		<div role="alert" class="-mx-(--panel-padding) border-t border-border">
 			<PanelNote title={error.msg} hint="{$t('trip-planner.error_code')}: {error.id}" />
 		</div>
-	{:else if !loading && tripPlanAttempted}
+	{:else if tripPlanAttempted}
 		<!-- Stays while the rider edits the form, and goes when the trip is cleared. -->
 		<div role="status" class="-mx-(--panel-padding) border-t border-border">
 			<PanelNote title={$t('trip-planner.no_itineraries_found')} />

@@ -17,10 +17,7 @@ interface TripDetails {
 	frequency?: unknown;
 }
 
-export interface LiveState {
-	state: 'live' | 'previous-trip' | 'scheduled';
-	isLive: boolean;
-}
+export type LiveState = 'live' | 'previous-trip' | 'scheduled';
 
 /**
  * Decide how the trip selected by the rider relates to the live status in the
@@ -42,25 +39,25 @@ export function resolveLiveState(
 	vehicleId: string | null = null
 ): LiveState {
 	const status = details?.status;
-	if (!status?.vehicleId) return { state: 'scheduled', isLive: false };
+	if (!status?.vehicleId) return 'scheduled';
 
 	const selectedVehicleAvailable = vehicleId != null && vehicleId !== '';
 	if (selectedVehicleAvailable && status.vehicleId !== vehicleId) {
-		return { state: 'scheduled', isLive: false };
+		return 'scheduled';
 	}
 
 	if (!selectedVehicleAvailable && details?.frequency) {
-		return { state: 'scheduled', isLive: false };
+		return 'scheduled';
 	}
 
-	if (status.activeTripId === tripId) return { state: 'live', isLive: true };
+	if (status.activeTripId === tripId) return 'live';
 
 	const previousTripId = details?.schedule?.previousTripId;
 	if (previousTripId && status.activeTripId === previousTripId) {
-		return { state: 'previous-trip', isLive: false };
+		return 'previous-trip';
 	}
 
-	return { state: 'scheduled', isLive: false };
+	return 'scheduled';
 }
 
 /**

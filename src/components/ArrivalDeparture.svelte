@@ -8,7 +8,7 @@
 	import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import type { RouteColors } from '$lib/activeRoutes';
-	import { delayTextClass, getArrivalTimes } from '$lib/arrivalTimes';
+	import { delayTextClass, getArrivalTimes, minutesUntil } from '$lib/arrivalTimes';
 	import { isolate } from '$lib/bidi';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
@@ -27,7 +27,6 @@
 
 	let { arrivalDeparture, route = null, routeColors = null, stale = false }: Props = $props();
 
-	const MS_IN_MINUTE = 60_000;
 	const CLOCK_TICK_MS = 30_000;
 
 	const region = useCurrentRegion();
@@ -43,9 +42,7 @@
 	const isCanceled = $derived(arrivalDeparture.tripStatus?.status === 'CANCELED');
 	const isLive = $derived(times.isPredicted && !stale);
 	/** Whole minutes from now; negative once it has gone. */
-	const minutes = $derived(
-		Math.floor(times.displayTime / MS_IN_MINUTE) - Math.floor(now / MS_IN_MINUTE)
-	);
+	const minutes = $derived(minutesUntil(times.displayTime, now));
 	const isPast = $derived(minutes < 0);
 
 	const status = $derived.by(() => {

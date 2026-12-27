@@ -21,7 +21,6 @@
 		"from": "From",
 		"to": "To",
 		"search_for_a_place": "Search for a place",
-		"trip_itineraries": "Trip Itineraries",
 		"show_steps": "Show Steps",
 		"hide_steps": "Hide Steps",
 		"step": {
@@ -205,8 +204,6 @@
 		"check_schedule": "Check the schedule for later service."
 	},
 	"arrivals_and_departures": "Arrivals and departures",
-	"show_more": "Show more",
-	"show_less": "Show less",
 	"load_more_arrivals": "Load more arrivals",
 	"refresh": "Refresh",
 	"no_arrivals_found_in_next_minutes": "No arrivals found in the next {minutes} minutes",
@@ -238,7 +235,6 @@
 	},
 	"loading": "Loading",
 	"arrives": "arrives",
-	"NA": "N/A",
 	"time": {
 		"ago": "ago",
 		"now": "now",
@@ -310,7 +306,6 @@
 		"service_alerts": "Service Alerts",
 		"service_alert": "Service Alert",
 		"advice": "Advice",
-		"no_summary": "No summary available for this alert",
 		"no_description": "No detailed description available for this alert",
 		"affects_this_stop": "Affects this stop",
 		"other_alerts": "Other alerts",
@@ -399,7 +394,7 @@
 	},
 	"trip_details": {
 		"loading": "Loading trip details...",
-		"load_failed": "Couldn't find the vehicle for this trip.",
+		"load_failed": "Couldn't load this trip's details.",
 		"live": "Live",
 		"near": "Near {stop}",
 		"next_stop": "Next stop: {stop}",

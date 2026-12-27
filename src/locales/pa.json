@@ -21,7 +21,6 @@
 		"from": "ਤੋਂ",
 		"to": "ਤੱਕ",
 		"search_for_a_place": "ਕੋਈ ਥਾਂ ਖੋਜੋ",
-		"trip_itineraries": "ਯਾਤਰਾ ਸੂਚੀਆਂ",
 		"show_steps": "ਕਦਮ ਦਿਖਾਓ",
 		"hide_steps": "ਕਦਮ ਲੁਕਾਓ",
 		"options": "ਵਿਕਲਪ",
@@ -166,8 +165,6 @@
 		"check_schedule": "ਬਾਅਦ ਦੀ ਸੇਵਾ ਲਈ ਸਮਾਂ-ਸਾਰਣੀ ਦੇਖੋ।"
 	},
 	"arrivals_and_departures": "ਆਗਮਨ ਅਤੇ ਰਵਾਨਗੀਆਂ",
-	"show_more": "ਹੋਰ ਦਿਖਾਓ",
-	"show_less": "ਘੱਟ ਦਿਖਾਓ",
 	"load_more_arrivals": "ਹੋਰ ਆਗਮਨ ਲੋਡ ਕਰੋ",
 	"refresh": "ਤਾਜ਼ਾ ਕਰੋ",
 	"no_arrivals_found_in_next_minutes": "ਅਗਲੇ {minutes} ਮਿੰਟਾਂ ਵਿੱਚ ਕੋਈ ਆਗਮਨ ਨਹੀਂ ਮਿਲਿਆ",
@@ -191,7 +188,6 @@
 	},
 	"loading": "ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ",
 	"arrives": "ਪਹੁੰਚਦਾ ਹੈ",
-	"NA": "ਉਪਲਬਧ ਨਹੀਂ",
 	"time": {
 		"ago": "ਪਹਿਲਾਂ",
 		"now": "ਹੁਣ",
@@ -248,7 +244,6 @@
 		"service_alerts": "ਸੇਵਾ ਚੇਤਾਵਨੀਆਂ",
 		"service_alert": "ਸੇਵਾ ਚੇਤਾਵਨੀ",
 		"advice": "ਸਲਾਹ",
-		"no_summary": "ਇਸ ਚੇਤਾਵਨੀ ਲਈ ਕੋਈ ਸਾਰ ਉਪਲਬਧ ਨਹੀਂ",
 		"no_description": "ਇਸ ਚੇਤਾਵਨੀ ਲਈ ਕੋਈ ਵਿਸਤ੍ਰਿਤ ਵੇਰਵਾ ਉਪਲਬਧ ਨਹੀਂ",
 		"affects_this_stop": "ਇਸ ਸਟਾਪ 'ਤੇ ਪ੍ਰਭਾਵ",
 		"other_alerts": "ਹੋਰ ਚੇਤਾਵਨੀਆਂ",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "ਯਾਤਰਾ ਦੇ ਵੇਰਵੇ ਲੋਡ ਹੋ ਰਹੇ ਹਨ...",
 		"collapsed_stops": "{count, plural, one {# ਸਟਾਪ} other {# ਸਟਾਪ}}",
-		"load_failed": "ਇਸ ਯਾਤਰਾ ਦਾ ਵਾਹਨ ਨਹੀਂ ਲੱਭਿਆ ਜਾ ਸਕਿਆ।",
+		"load_failed": "ਇਸ ਯਾਤਰਾ ਦੇ ਵੇਰਵੇ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ।",
 		"live": "ਲਾਈਵ",
 		"near": "{stop} ਦੇ ਨੇੜੇ",
 		"next_stop": "ਅਗਲਾ ਸਟਾਪ: {stop}",

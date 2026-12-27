@@ -21,7 +21,6 @@
 		"from": "Mai",
 		"to": "I",
 		"search_for_a_place": "Saili se nofoaga",
-		"trip_itineraries": "Lisi o Malaga",
 		"show_steps": "Faʻaali laasaga",
 		"hide_steps": "Natia laasaga",
 		"options": "Filifiliga",
@@ -166,8 +165,6 @@
 		"check_schedule": "Siaki le fuataga mo auaunaga mulimuli ane."
 	},
 	"arrivals_and_departures": "Taunuʻuga ma alu atu",
-	"show_more": "Faʻaali atili",
-	"show_less": "Faʻaali itiiti",
 	"load_more_arrivals": "Utaina atili taunuʻuga",
 	"refresh": "Faʻafou",
 	"no_arrivals_found_in_next_minutes": "E leai ni taunuʻuga na maua i le {minutes} minute o loʻo sosoo",
@@ -191,7 +188,6 @@
 	},
 	"loading": "O loʻo utaina",
 	"arrives": "taunuʻu",
-	"NA": "Leai",
 	"time": {
 		"ago": "talu ai",
 		"now": "nei",
@@ -248,7 +244,6 @@
 		"service_alerts": "Lapataiga o Auaunaga",
 		"service_alert": "Lapataiga o le Auaunaga",
 		"advice": "Fautuaga",
-		"no_summary": "E leai se aotelega o loʻo avanoa mo lenei lapataiga",
 		"no_description": "E leai se faʻamatalaga auiliili o loʻo avanoa mo lenei lapataiga",
 		"affects_this_stop": "E aʻafia ai lenei nofoaga taofi",
 		"other_alerts": "Isi lapataiga",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "O loʻo utaina faʻamatalaga o le malaga...",
 		"collapsed_stops": "{count, plural, one {# nofoaga taofi} other {# nofoaga taofi}}",
-		"load_failed": "E leʻi mafai ona maua le taʻavale mo lenei malaga.",
+		"load_failed": "E leʻi mafai ona utaina faʻamatalaga o lenei malaga.",
 		"live": "Taimi moni",
 		"near": "Latalata i {stop}",
 		"next_stop": "Nofoaga taofi e sosoo ai: {stop}",

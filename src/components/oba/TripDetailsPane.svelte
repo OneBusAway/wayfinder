@@ -111,7 +111,7 @@
 	});
 
 	const entry = $derived(details?.entry);
-	const liveState = $derived(resolveLiveState(entry, tripId, vehicleId).state);
+	const liveState = $derived(resolveLiveState(entry, tripId, vehicleId));
 	const progress = $derived(
 		vehicleProgress(entry?.status, entry?.schedule?.stopTimes, stop.id, stopSequence)
 	);

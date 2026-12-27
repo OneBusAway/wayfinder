@@ -12,6 +12,7 @@
 		fetchAndUpdateVehicles,
 		removePolledVehicleMarkers
 	} from '$lib/vehicleUtils';
+	import { clearOfPanel, clearOfPanelPadding } from '$lib/clearOfPanel';
 	import { calculateMidpoint } from '$lib/mathUtils';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
@@ -338,14 +339,14 @@
 			// regardless of route length. Fall back to the stops' midpoint when no
 			// polyline could be drawn. Awaiting the fit lets the stop markers appear
 			// in sync with the route reveal instead of popping in beforehand.
-			const fitted = await mapProvider.fitToPolylines?.();
+			const fitted = await mapProvider.fitToPolylines?.({ padding: clearOfPanelPadding() });
 			// A newer route click took over while the camera was settling; leave the
 			// map to that newer load instead of yanking it back to this route.
 			if (loadToken !== routeLoadToken) return;
 			if (!fitted) {
 				const midpoint = calculateMidpoint(orderedStops);
 				if (midpoint) {
-					mapProvider.flyTo(midpoint.lat, midpoint.lon, 12);
+					mapProvider.flyTo(midpoint.lat, midpoint.lon, 12, clearOfPanel());
 				}
 			}
 

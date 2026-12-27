@@ -262,6 +262,9 @@ export function ensureContrast(color, background, minimum) {
 }
 
 /**
+ * Text color for a background. The better of the two always clears WCAG AA: at worst,
+ * where they tie, the contrast is 4.58:1.
+ *
  * @param {string} background - Hex color
  * @returns {'#ffffff' | '#000000'} Whichever reads better on it
  */

@@ -21,7 +21,6 @@
 		"from": "De",
 		"to": "À",
 		"search_for_a_place": "Rechercher un lieu",
-		"trip_itineraries": "Itinéraires de trajet",
 		"show_steps": "Afficher les étapes",
 		"hide_steps": "Masquer les étapes",
 		"options": "Options",
@@ -166,8 +165,6 @@
 		"check_schedule": "Consultez les horaires pour voir les passages suivants."
 	},
 	"arrivals_and_departures": "Arrivées et départs",
-	"show_more": "Afficher plus",
-	"show_less": "Afficher moins",
 	"load_more_arrivals": "Charger plus d'arrivées",
 	"refresh": "Actualiser",
 	"no_arrivals_found_in_next_minutes": "Aucune arrivée trouvée dans les {minutes} prochaines minutes",
@@ -191,7 +188,6 @@
 	},
 	"loading": "Chargement",
 	"arrives": "arrive",
-	"NA": "N/D",
 	"time": {
 		"ago": "il y a",
 		"now": "maintenant",
@@ -248,7 +244,6 @@
 		"service_alerts": "Alertes de service",
 		"service_alert": "Alerte de service",
 		"advice": "Conseil",
-		"no_summary": "Aucun résumé disponible pour cette alerte",
 		"no_description": "Aucune description détaillée disponible pour cette alerte",
 		"affects_this_stop": "Concerne cet arrêt",
 		"other_alerts": "Autres alertes",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "Chargement des détails du trajet...",
 		"collapsed_stops": "{count, plural, one {# arrêt} other {# arrêts}}",
-		"load_failed": "Impossible de trouver le véhicule de ce trajet.",
+		"load_failed": "Impossible de charger les détails de ce trajet.",
 		"live": "En temps réel",
 		"near": "Près de {stop}",
 		"next_stop": "Prochain arrêt : {stop}",

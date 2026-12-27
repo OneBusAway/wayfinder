@@ -18,7 +18,7 @@ import { polylineArrowColor } from '$lib/colorUtils';
 import { vehicleIconOptions, vehicleIconSize, vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
-import { vehicleTooltip } from '$lib/vehicleName';
+import { vehicleIdentity, vehicleTooltip } from '$lib/vehicleName';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
 import PolylineUtil from 'polyline-encoded';
 import {
@@ -641,10 +641,7 @@ export default class ArcGISMapProvider {
 	}
 
 	_vehicleTooltip(vehicle, routeType, { routeShortName }) {
-		return vehicleTooltip(
-			{ routeType, vehicleId: vehicle.vehicleId, routeName: routeShortName },
-			get(t)
-		);
+		return vehicleTooltip(vehicleIdentity(vehicle, null, routeType, routeShortName), get(t));
 	}
 
 	/** Opens a vehicle's card. `onClose` runs however the card closes. */
@@ -718,12 +715,19 @@ export default class ArcGISMapProvider {
 			{ routePaths: this._getRoutePaths() }
 		);
 		marker.vehicleIconOptions = vehicleIconOptions(vehicleStatus, routeType, emphasis, routeColor);
-		marker.graphic.symbol = this._vehicleSymbol(marker.vehicleIconOptions);
+		this._drawVehicleIcon(marker);
 		Object.assign(
 			marker.vehicleData,
 			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap, routeColor)
 		);
 		marker.tooltip = this._vehicleTooltip(vehicleStatus, routeType, marker.vehicleData);
+	}
+
+	/** Skips an icon that already looks right, so its pulse doesn't start over. */
+	_drawVehicleIcon(marker) {
+		const symbol = this._vehicleSymbol(marker.vehicleIconOptions);
+		if (symbol.url === marker.graphic.symbol?.url) return;
+		marker.graphic.symbol = symbol;
 	}
 
 	_vehicleSymbol(iconOptions) {
@@ -737,7 +741,7 @@ export default class ArcGISMapProvider {
 
 	_refreshVehicleMarkerIcons() {
 		for (const marker of this.vehicleMarkers) {
-			marker.graphic.symbol = this._vehicleSymbol(marker.vehicleIconOptions);
+			this._drawVehicleIcon(marker);
 		}
 	}
 

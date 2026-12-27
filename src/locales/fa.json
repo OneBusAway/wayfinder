@@ -21,7 +21,6 @@
 		"from": "از",
 		"to": "به",
 		"search_for_a_place": "جستجوی مکان",
-		"trip_itineraries": "مسیرهای سفر",
 		"show_steps": "نمایش مراحل",
 		"hide_steps": "پنهان کردن مراحل",
 		"options": "گزینه‌ها",
@@ -166,8 +165,6 @@
 		"check_schedule": "برای سفرهای بعدی، برنامه زمانی را ببینید."
 	},
 	"arrivals_and_departures": "ورود و خروج",
-	"show_more": "نمایش بیشتر",
-	"show_less": "نمایش کمتر",
 	"load_more_arrivals": "بارگذاری ورودی‌های بیشتر",
 	"refresh": "به‌روزرسانی",
 	"no_arrivals_found_in_next_minutes": "هیچ ورودی در {minutes} دقیقه آینده یافت نشد",
@@ -191,7 +188,6 @@
 	},
 	"loading": "در حال بارگذاری",
 	"arrives": "می‌رسد",
-	"NA": "نامشخص",
 	"time": {
 		"ago": "پیش",
 		"now": "اکنون",
@@ -248,7 +244,6 @@
 		"service_alerts": "اطلاعیه‌های خدمات",
 		"service_alert": "اطلاعیه خدمات",
 		"advice": "توصیه",
-		"no_summary": "خلاصه‌ای برای این اطلاعیه موجود نیست",
 		"no_description": "توضیحات تکمیلی برای این اطلاعیه موجود نیست",
 		"affects_this_stop": "مربوط به این ایستگاه",
 		"other_alerts": "سایر اطلاعیه‌ها",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "در حال بارگذاری جزئیات سفر...",
 		"collapsed_stops": "{count, plural, one {# ایستگاه} other {# ایستگاه}}",
-		"load_failed": "وسیله نقلیه این سفر پیدا نشد.",
+		"load_failed": "بارگذاری جزئیات این سفر ممکن نشد.",
 		"live": "لحظه‌ای",
 		"near": "نزدیک {stop}",
 		"next_stop": "ایستگاه بعدی: {stop}",

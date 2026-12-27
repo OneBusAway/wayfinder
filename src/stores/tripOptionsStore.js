@@ -72,16 +72,6 @@ export function canonicalizeWalkDistance(meters, unit) {
 	return meters;
 }
 
-// Legacy static options - kept for backwards compatibility
-// New code should use getWalkDistanceOptions(unit) instead
-export const walkDistanceOptions = [
-	{ label: '¼ mile', value: 402 },
-	{ label: '½ mile', value: 805 },
-	{ label: '1 mile', value: 1609 },
-	{ label: '2 miles', value: 3219 },
-	{ label: '3 miles', value: 4828 }
-];
-
 function createTripOptionsStore() {
 	// Load persisted values from localStorage
 	let persisted = {};

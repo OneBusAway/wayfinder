@@ -21,7 +21,6 @@
 		"from": "Mula sa",
 		"to": "Patungo sa",
 		"search_for_a_place": "Maghanap ng lugar",
-		"trip_itineraries": "Mga itineraryo ng biyahe",
 		"show_steps": "Ipakita ang mga hakbang",
 		"hide_steps": "Itago ang mga hakbang",
 		"options": "Mga Opsyon",
@@ -166,8 +165,6 @@
 		"check_schedule": "Tingnan ang iskedyul para sa mga susunod na biyahe."
 	},
 	"arrivals_and_departures": "Mga pagdating at pag-alis",
-	"show_more": "Ipakita pa",
-	"show_less": "Ipakita nang mas kaunti",
 	"load_more_arrivals": "Mag-load pa ng mga pagdating",
 	"refresh": "I-refresh",
 	"no_arrivals_found_in_next_minutes": "Walang nahanap na pagdating sa susunod na {minutes} minuto",
@@ -191,7 +188,6 @@
 	},
 	"loading": "Naglo-load",
 	"arrives": "Dumarating",
-	"NA": "W/A",
 	"time": {
 		"ago": "nakaraan",
 		"now": "ngayon",
@@ -248,7 +244,6 @@
 		"service_alerts": "Mga abiso ng serbisyo",
 		"service_alert": "Abiso ng serbisyo",
 		"advice": "Payo",
-		"no_summary": "Walang buod na available para sa abisong ito",
 		"no_description": "Walang detalyadong paglalarawan na available para sa abisong ito",
 		"affects_this_stop": "Nakakaapekto sa hintuang ito",
 		"other_alerts": "Iba pang abiso",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "Naglo-load ng mga detalye ng biyahe...",
 		"collapsed_stops": "{count, plural, one {# hintuan} other {# na hintuan}}",
-		"load_failed": "Hindi mahanap ang sasakyan para sa biyaheng ito.",
+		"load_failed": "Hindi ma-load ang mga detalye ng biyaheng ito.",
 		"live": "Real-time",
 		"near": "Malapit sa {stop}",
 		"next_stop": "Susunod na hintuan: {stop}",

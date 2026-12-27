@@ -45,6 +45,16 @@ export interface VehicleIdentity {
 	headsign?: string | null;
 }
 
+/** What a map provider is told about a vehicle, as the names above want it. */
+export function vehicleIdentity(
+	vehicle: { vehicleId?: string | null },
+	trip: { tripHeadsign?: string | null } | null | undefined,
+	routeType: number | undefined,
+	routeName: string | null | undefined
+): VehicleIdentity {
+	return { routeType, vehicleId: vehicle.vehicleId, routeName, headsign: trip?.tripHeadsign };
+}
+
 /** Names a vehicle on the map for riders who can't see it there: its route, number and destination. */
 export function vehicleMarkerLabel(
 	{ routeType, vehicleId, routeName, headsign }: VehicleIdentity,

@@ -21,7 +21,6 @@
 		"from": "Irraa",
 		"to": "Gara",
 		"search_for_a_place": "Bakka barbaadi",
-		"trip_itineraries": "Karoorsawwan Imala",
 		"show_steps": "Tarkaanfii Agarsiisi",
 		"hide_steps": "Tarkaanfii Dhoksi",
 		"options": "Filannoowwan",
@@ -166,8 +165,6 @@
 		"check_schedule": "Tajaajila booda jiruuf sagantaa ilaali."
 	},
 	"arrivals_and_departures": "Dhufaatii fi ka'umsa",
-	"show_more": "Dabalataa agarsiisi",
-	"show_less": "Dabalataa dhoksi",
 	"load_more_arrivals": "Dhufaatii dabalataa fe'i",
 	"refresh": "Haaromsi",
 	"no_arrivals_found_in_next_minutes": "Daqiiqaa {minutes} itti aanu keessatti dhufaatiin hin argamne",
@@ -191,7 +188,6 @@
 	},
 	"loading": "Fe'aa jira",
 	"arrives": "ni ga'a",
-	"NA": "Hin jiru",
 	"time": {
 		"ago": "dura",
 		"now": "amma",
@@ -248,7 +244,6 @@
 		"service_alerts": "Beeksisa Tajaajilaa",
 		"service_alert": "Beeksisa Tajaajilaa",
 		"advice": "Gorsa",
-		"no_summary": "Beeksisa kanaaf cuunfaan hin jiru",
 		"no_description": "Beeksisa kanaaf ibsi bal'aan hin jiru",
 		"affects_this_stop": "Dhaabbii kana ilaallata",
 		"other_alerts": "Beeksisa biroo",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "Odeeffannoo imalaa fe'aa jira...",
 		"collapsed_stops": "{count, plural, one {Dhaabbii #} other {Dhaabbii #}}",
-		"load_failed": "Konkolaataa imala kanaa argachuun hin danda'amne.",
+		"load_failed": "Odeeffannoo imala kanaa fe'uun hin danda'amne.",
 		"live": "Yeroo qabatamaa",
 		"near": "Naannoo {stop}",
 		"next_stop": "Dhaabbii itti aanu: {stop}",

@@ -19,7 +19,7 @@
 	import { Button } from '$components/ui/button';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import { keybinding } from '$lib/keybinding';
-	import { panelFitPadding } from '$lib/mapFitPadding.js';
+	import { sheetFitPadding } from '$lib/mapFitPadding.js';
 	import {
 		fetchService,
 		onDemandState,
@@ -74,10 +74,7 @@
 	function frame(service, provider) {
 		const bounds = serviceBounds(service);
 		if (!bounds || !provider.fitToBounds) return;
-		const padding = panelFitPadding(sheetElement?.getBoundingClientRect(), {
-			width: window.innerWidth,
-			height: window.innerHeight
-		});
+		const padding = sheetFitPadding(sheetElement);
 		provider.fitToBounds(bounds, { padding });
 	}
 

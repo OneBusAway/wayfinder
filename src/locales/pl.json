@@ -21,7 +21,6 @@
 		"from": "Od",
 		"to": "Do",
 		"search_for_a_place": "Szukaj miejsca",
-		"trip_itineraries": "Plany podróży",
 		"show_steps": "Pokaż kroki",
 		"hide_steps": "Ukryj kroki",
 		"options": "Opcje",
@@ -166,8 +165,6 @@
 		"check_schedule": "Późniejsze kursy znajdziesz w rozkładzie."
 	},
 	"arrivals_and_departures": "Przyjazdy i odjazdy",
-	"show_more": "Pokaż więcej",
-	"show_less": "Pokaż mniej",
 	"load_more_arrivals": "Załaduj więcej przyjazdów",
 	"refresh": "Odśwież",
 	"no_arrivals_found_in_next_minutes": "Brak przyjazdów w ciągu najbliższych {minutes} minut",
@@ -191,7 +188,6 @@
 	},
 	"loading": "Ładowanie",
 	"arrives": "przyjeżdża",
-	"NA": "N/D",
 	"time": {
 		"ago": "temu",
 		"now": "teraz",
@@ -248,7 +244,6 @@
 		"service_alerts": "Alerty serwisowe",
 		"service_alert": "Alert serwisowy",
 		"advice": "Porada",
-		"no_summary": "Brak podsumowania dla tego alertu",
 		"no_description": "Brak szczegółowego opisu dla tego alertu",
 		"affects_this_stop": "Dotyczy tego przystanku",
 		"other_alerts": "Pozostałe alerty",
@@ -337,7 +332,7 @@
 	"trip_details": {
 		"loading": "Ładowanie szczegółów kursu...",
 		"collapsed_stops": "{count, plural, one {# przystanek} few {# przystanki} many {# przystanków} other {# przystanka}}",
-		"load_failed": "Nie udało się znaleźć pojazdu tego kursu.",
+		"load_failed": "Nie udało się wczytać szczegółów tego kursu.",
 		"live": "Na żywo",
 		"near": "W pobliżu przystanku {stop}",
 		"next_stop": "Następny przystanek: {stop}",
