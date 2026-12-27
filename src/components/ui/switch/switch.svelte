@@ -28,7 +28,9 @@
 		data-slot="switch-thumb"
 		class={cn(
 			'pointer-events-none block rounded-full bg-background ring-0 transition-transform group-data-[size=default]/switch:size-4 group-data-[size=lg]/switch:size-6 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%_-_2px)] group-data-[size=lg]/switch:data-checked:translate-x-[calc(100%_-_2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%_-_2px)] dark:data-checked:bg-primary-foreground group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=lg]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0 dark:data-unchecked:bg-foreground',
-			'rtl:data-[state=checked]:translate-x-[calc(-100%)]'
+			// One for each size: a rule without the size comes earlier in the stylesheet than
+			// the ones above, which then win and push the thumb off the track.
+			'rtl:group-data-[size=default]/switch:data-checked:translate-x-[calc(2px_-_100%)] rtl:group-data-[size=lg]/switch:data-checked:translate-x-[calc(2px_-_100%)] rtl:group-data-[size=sm]/switch:data-checked:translate-x-[calc(2px_-_100%)]'
 		)}
 	/>
 </SwitchPrimitive.Root>

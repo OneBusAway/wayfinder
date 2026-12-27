@@ -144,7 +144,11 @@
 		searchField?.focus();
 	}
 
-	function collapse() {
+	/**
+	 * Ends the search, along with a route it was loading. Anything opened from
+	 * elsewhere calls this too, or a wide screen would keep it behind the results.
+	 */
+	export function collapse() {
 		handleClearResults();
 		searchField?.reset();
 		isExpanded = false;

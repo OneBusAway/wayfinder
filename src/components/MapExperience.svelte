@@ -432,8 +432,10 @@
 	// which draw no overlays) so no modal reappears when the sheet that superseded
 	// it closes. Shared by the stop and on-demand sheets.
 	function supersedeRouteAndTripSelection(provider) {
-		// A route still loading would replace the sheet once it's ready.
-		searchPane?.cancelRouteLoad?.();
+		// Search results would cover the sheet, and a route still loading would
+		// replace it once it's ready. Untracked: an effect calls this, and the pane
+		// reads state of its own.
+		untrack(() => searchPane?.collapse?.());
 		if (
 			currentModal === Modal.ROUTE ||
 			currentModal === Modal.TRIP_PLANNER ||

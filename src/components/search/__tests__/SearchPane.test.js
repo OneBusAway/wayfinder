@@ -271,6 +271,25 @@ describe('SearchPane', () => {
 			expect(isShowingResults).toBe(false);
 		});
 
+		test('ends when something else is opened from the map', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ query: 'a', stops: [{ id: '1_1', name: 'Pine St', lat: 1, lon: 1 }] })
+			});
+			const { component, rerender } = render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'a{Enter}');
+			await screen.findByRole('button', { name: /Pine St/ });
+
+			await rerender({ mode: 'beside' });
+			component.collapse();
+
+			await waitFor(() =>
+				expect(screen.queryByRole('button', { name: /Pine St/ })).not.toBeInTheDocument()
+			);
+			expect(screen.getByRole('textbox')).toHaveValue('');
+		});
+
 		test('ends when a result is picked', async () => {
 			const user = userEvent.setup();
 			mockFetch.mockResolvedValue({

@@ -35,7 +35,7 @@ vi.mock('$components/MapContainer.svelte', () => ({
 // Captures the props MapExperience passes down (incl. handleRouteSelected) so the
 // route-flag-reset regression test below can invoke it the way the app does.
 let capturedSearchPaneProps = null;
-const searchPaneInstance = { cancelRouteLoad: vi.fn() };
+const searchPaneInstance = { cancelRouteLoad: vi.fn(), collapse: vi.fn() };
 vi.mock('$components/search/SearchPane.svelte', () => ({
 	default: function SearchPane(anchor, props) {
 		capturedSearchPaneProps = props;
@@ -948,15 +948,23 @@ describe('the panels', () => {
 		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
 	});
 
-	test('a stop opened while a route loads is not replaced by it', async () => {
+	test('a stop opened from the map ends a search and any route it was loading', async () => {
 		render(MapExperience);
 		capturedSearchPaneProps.handleViewFavorites();
 		await tick();
 		capturedFavoritesProps.onRouteClick({ type: 'route', ...route });
-		expect(searchPaneInstance.cancelRouteLoad).not.toHaveBeenCalled();
+		expect(searchPaneInstance.collapse).not.toHaveBeenCalled();
 		setPage(pageWithStop());
 		await tick();
-		expect(searchPaneInstance.cancelRouteLoad).toHaveBeenCalled();
+		expect(searchPaneInstance.collapse).toHaveBeenCalledOnce();
+	});
+
+	test('an on-demand service opened from the map ends a search', async () => {
+		render(MapExperience);
+		await tick();
+		expect(searchPaneInstance.collapse).not.toHaveBeenCalled();
+		setPage(pageWithOnDemandService());
+		await vi.waitFor(() => expect(searchPaneInstance.collapse).toHaveBeenCalledOnce());
 	});
 
 	test('a phone can search from the map while a panel is open', async () => {
