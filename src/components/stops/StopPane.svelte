@@ -21,7 +21,7 @@
 	import { makeKey, visibleArrivals } from '$lib/arrivalFiltering';
 	import { fade } from 'svelte/transition';
 	import * as Accordion from '$components/ui/accordion';
-	import * as Alert from '$components/ui/alert';
+	import PanelNote from '$components/PanelNote.svelte';
 	import { Button } from '$components/ui/button';
 	import { Skeleton } from '$components/ui/skeleton';
 	import { CircleAlert, RefreshCw } from '@lucide/svelte';
@@ -100,6 +100,19 @@
 	);
 	let hasArrivals = $derived((arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0);
 	const region = useCurrentRegion();
+	const staleHint = $derived(
+		[
+			$t('arrivals.may_be_outdated'),
+			lastUpdated &&
+				$t('arrivals.last_updated', {
+					values: {
+						time: isolate(msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone))
+					}
+				})
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
 	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
 	let loadFailed = $state(false);
 	lastUpdated = arrivalsAndDeparturesResponse?.currentTime ?? null;
@@ -632,32 +645,21 @@
 {:else}
 	<div>
 		{#if loadFailed}
-			<Alert.Root class="mt-2 mb-4">
-				<CircleAlert class="text-destructive" />
-				<Alert.Title>
-					{hasArrivals ? $t('arrivals.update_failed') : $t('arrivals.load_failed')}
-				</Alert.Title>
-				<Alert.Description>
-					{#if hasArrivals}
-						<div>
-							{$t('arrivals.may_be_outdated')}
-							{#if lastUpdated}
-								{$t('arrivals.last_updated', {
-									values: {
-										time: isolate(msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone))
-									}
-								})}
-							{/if}
-						</div>
-					{/if}
-					<!-- The label stays the same while loading: a screen reader reads the
-					     whole alert again when its text changes, so on every poll. -->
-					<Button class="mt-2" onclick={refresh} size="sm" variant="outline">
-						<RefreshCw class={loading ? 'animate-spin' : undefined} />
+			<!-- The words stay the same while loading: a screen reader reads the whole
+			     alert again when they change, so on every poll. -->
+			<div class="-mx-(--panel-padding) border-t border-border" role="alert">
+				<PanelNote
+					title={hasArrivals ? $t('arrivals.update_failed') : $t('arrivals.load_failed')}
+					hint={hasArrivals ? staleHint : $t('arrivals.check_connection')}
+				>
+					<Button onclick={refresh} size="lg" variant="outline">
+						{#if loading}
+							<RefreshCw class="animate-spin" />
+						{/if}
 						{$t('search.retry')}
 					</Button>
-				</Alert.Description>
-			</Alert.Root>
+				</PanelNote>
+			</div>
 		{/if}
 		{#if arrivalsAndDepartures}
 			<!-- No space-y here: the survey banner and the arrivals list must sit
@@ -702,7 +704,7 @@
 				{/if}
 
 				{#if serviceAlerts?.length}
-					<div class="mb-4">
+					<div class="-mx-(--panel-padding)">
 						<ServiceAlerts {serviceAlerts} stopId={stop.id} routeIds={stop.routeIds ?? []} />
 					</div>
 				{/if}
@@ -733,27 +735,18 @@
 					surveyPublicId={surveyPublicIdentifier}
 				/>
 
-				{#snippet loadMoreButton(emptyResults = false)}
-					<div bind:this={loadMoreArea} class="flex w-full scroll-mb-4 flex-col items-center gap-2">
+				{#snippet loadMoreButton()}
+					<div bind:this={loadMoreArea} class="-mx-(--panel-padding) scroll-mb-4">
 						{#if loadMoreFailed}
-							<p role="alert" class="flex items-center gap-1.5 text-sm font-medium text-foreground">
-								<CircleAlert class="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+							<p
+								role="alert"
+								class="flex items-center gap-1.5 px-(--panel-padding) pt-4 text-sm font-medium"
+							>
+								<CircleAlert class="size-4 shrink-0 text-destructive" aria-hidden="true" />
 								{$t('arrivals.load_failed')}
 							</p>
-						{:else if emptyResults}
-							{#if !autoExtending}
-								<p class="text-sm text-muted-foreground">
-									{isFlexOnlyStop
-										? $t('ondemand.flex_only_empty_arrivals')
-										: formatTimeWindowMessage(
-												'no_arrivals_found_in_next_hours',
-												'no_arrivals_found_in_next_minutes',
-												minutesAfter
-											)}
-								</p>
-							{/if}
-						{:else if noMoreArrivals}
-							<p class="text-sm text-muted-foreground">
+						{:else if noMoreArrivals && hasArrivals}
+							<p class="px-(--panel-padding) pt-4 text-sm text-muted-foreground">
 								{formatTimeWindowMessage(
 									'no_more_arrivals_in_next_hours',
 									'no_more_arrivals_in_next_minutes',
@@ -766,7 +759,7 @@
 							size="lg"
 							onclick={loadMoreArrivals}
 							disabled={loadingMore || autoExtending}
-							class="w-full font-semibold text-link"
+							class="h-13 w-full rounded-none font-semibold text-link"
 						>
 							{#if loadingMore || autoExtending}
 								{$t('loading')}
@@ -780,12 +773,32 @@
 				{/snippet}
 
 				{#if arrivalsAndDepartures.arrivalsAndDepartures.length === 0}
-					<div class="mt-4 flex flex-col items-center justify-center gap-3 first:mt-0">
-						{@render loadMoreButton(true)}
-					</div>
+					{#if !loadMoreFailed && !autoExtending}
+						<div class="-mx-(--panel-padding) border-y border-border">
+							{#if isFlexOnlyStop}
+								<PanelNote title={$t('ondemand.flex_only_empty_arrivals')} />
+							{:else}
+								<PanelNote
+									title={formatTimeWindowMessage(
+										'no_arrivals_found_in_next_hours',
+										'no_arrivals_found_in_next_minutes',
+										minutesAfter
+									)}
+									hint={$t('arrivals.check_schedule')}
+								>
+									<Button href={`/stops/${stop.id}/schedule`} size="lg" variant="outline">
+										{$t('schedule_for_stop.view_schedule')}
+									</Button>
+								</PanelNote>
+							{/if}
+						</div>
+					{/if}
+					{@render loadMoreButton()}
 				{:else}
 					{#if mapRouteCount}
-						<p class="mb-2 text-sm text-muted-foreground">
+						<p
+							class="-mx-(--panel-padding) border-t border-border px-(--panel-padding) py-3 text-sm text-muted-foreground"
+						>
 							{$t('arrivals.map_route_limit', { values: mapRouteCount })}
 						</p>
 					{/if}
@@ -843,9 +856,7 @@
 							{/each}
 						</Accordion.Root>
 					{/key}
-					<div class="mt-1 flex justify-center">
-						{@render loadMoreButton()}
-					</div>
+					{@render loadMoreButton()}
 				{/if}
 			</div>
 		{:else if !loadFailed}

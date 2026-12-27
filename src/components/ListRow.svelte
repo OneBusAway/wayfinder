@@ -49,7 +49,7 @@
 			<!-- The space after it keeps the two apart in the button's name. -->
 			<span class="text-base leading-snug font-medium text-foreground">{title}&#32;</span>
 			{#if subtitle}
-				<span class="text-sm text-muted-foreground">{subtitle}</span>
+				<span class="line-clamp-2 text-sm text-muted-foreground">{subtitle}</span>
 			{/if}
 		</span>
 		{@render trailing?.()}

@@ -66,9 +66,7 @@
 {#if heroQuestion?.content}
 	<!-- -mx-4 bleeds to the edges of both containers that host StopPane: the
 	     bottom sheet body (px-4) and StandalonePage (p-4). -->
-	<div
-		class="-mx-4 border-y border-gray-200 bg-primary-100 px-4 dark:border-gray-700 dark:bg-gray-800"
-	>
+	<div class="-mx-(--panel-padding) border-t border-border bg-muted px-(--panel-padding)">
 		<div class="flex items-center gap-3 py-3">
 			<span
 				aria-hidden="true"
@@ -85,14 +83,14 @@
 			>
 				<!-- min-w-0 lets these truncate instead of pushing the buttons off-screen. -->
 				<span class="min-w-0 flex-1">
-					<span class="block truncate font-bold text-gray-900 dark:text-white">
+					<span class="block truncate font-bold">
 						{stopSurvey.name}
 					</span>
-					<span class="block truncate text-sm text-gray-600 dark:text-gray-300">
+					<span class="block truncate text-sm text-muted-foreground">
 						{heroQuestion.content.label_text}
 					</span>
 				</span>
-				<span class="flex-none text-gray-500 dark:text-gray-400">
+				<span class="flex-none text-muted-foreground">
 					{#if expanded}
 						<ChevronUp class="h-4 w-4" />
 					{:else}
@@ -106,7 +104,7 @@
 				type="button"
 				onclick={onSkip}
 				aria-label={$t('survey.dismiss')}
-				class="flex-none px-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+				class="flex-none px-1 text-muted-foreground hover:text-foreground"
 			>
 				<X class="h-4 w-4" />
 			</button>

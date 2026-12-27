@@ -14,6 +14,7 @@
 	import { untrack } from 'svelte';
 	import { Phone } from '@lucide/svelte';
 	import { locale, t } from 'svelte-i18n';
+	import { Button } from '$components/ui/button';
 	import { fetchService, onDemandState } from '$lib/onDemand/onDemandState.svelte.js';
 	import { contactBookingRule, onDemandServiceIds } from '$lib/onDemand/models.js';
 	import { evaluateAvailability, sortByAvailability } from '$lib/onDemand/availability.js';
@@ -71,38 +72,38 @@
 </script>
 
 {#if isSupported && rows.length}
-	<section class="mb-4 rounded-lg bg-white p-4 dark:bg-gray-800">
-		<h3 class="mb-1 font-medium text-gray-700 dark:text-white">
+	<section class="-mx-(--panel-padding) border-t border-border pt-3.5">
+		<h3 class="px-(--panel-padding) pb-2 text-sm font-semibold text-muted-foreground">
 			{$t('ondemand.card_title')}
 		</h3>
-		<ul class="divide-y divide-gray-200 dark:divide-gray-700">
+		<ul>
 			{#each rows as { service, availability } (service.id)}
 				{@const phone = contactBookingRule(service)?.phoneNumber}
 				{@const status = statusLine(availability)}
-				<li class="flex items-center gap-3 py-2">
+				<li class="flex items-center border-t border-border pe-1.5 md:pe-2.5">
 					<!-- FIXME: navigation path not built with resolve() -->
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
 						href={onDemandServicePath(service.id)}
 						onclick={(event) => select(event, service.id)}
-						class="min-w-0 flex-1 rounded focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand"
+						class="flex min-h-14 min-w-0 flex-1 flex-col justify-center gap-0.5 px-(--panel-padding) py-2 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 					>
-						<span class="block truncate font-medium text-gray-900 dark:text-white"
-							>{service.name}</span
-						>
+						<span class="text-base leading-snug font-medium">{service.name}</span>
 						{#if status}
-							<span class="block text-sm text-gray-600 dark:text-gray-400">{status}</span>
+							<span class="text-sm text-muted-foreground">{status}</span>
 						{/if}
 					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					{#if phone}
-						<a
+						<Button
 							href={`tel:${phone}`}
 							aria-label={$t('ondemand.call', { values: { phone } })}
-							class="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand-accent text-white hover:bg-brand"
+							class="text-link"
+							size="icon-lg"
+							variant="ghost"
 						>
-							<Phone class="h-4 w-4" />
-						</a>
+							<Phone class="size-5" />
+						</Button>
 					{/if}
 				</li>
 			{/each}

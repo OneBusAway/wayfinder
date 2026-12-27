@@ -152,7 +152,9 @@
 		"cancel": "Cancel",
 		"skip": "Skip",
 		"submitted": "Survey Submitted",
-		"thank_you": "Thank you for taking the survey!"
+		"thank_you": "Thank you for taking the survey!",
+		"new": "New Survey",
+		"take": "Take Survey"
 	},
 	"header": {
 		"home": "Home",
@@ -198,7 +200,9 @@
 		"last_updated": "Last updated {time}.",
 		"map_route_limit": "The map shows {shown} of {total} routes. Open an arrival to see its route.",
 		"updated": "Updated {time}",
-		"updating": "Updating"
+		"updating": "Updating",
+		"check_connection": "Check your connection, then try again.",
+		"check_schedule": "Check the schedule for later service."
 	},
 	"arrivals_and_departures": "Arrivals and departures",
 	"show_more": "Show more",
@@ -308,12 +312,6 @@
 		"advice": "Advice",
 		"no_summary": "No summary available for this alert",
 		"no_description": "No detailed description available for this alert",
-		"page": "Page",
-		"previous_page": "Previous page",
-		"next_page": "Next page",
-		"show": "Show",
-		"hide": "Hide",
-		"open_alert": "Open {severity} service alert details: {summary}",
 		"affects_this_stop": "Affects this stop",
 		"other_alerts": "Other alerts",
 		"severity_severe": "Severe",
@@ -352,7 +350,8 @@
 		"effect_unknown": "Unknown effect",
 		"effect_stop_moved": "Stop moved",
 		"effect_no_effect": "No effect",
-		"effect_accessibility": "Accessibility issue"
+		"effect_accessibility": "Accessibility issue",
+		"count": "{count, plural, one {# service alert} other {# service alerts}}"
 	},
 	"arrives_at": "Arrives {time}",
 	"view_stop_information": "View Stop Information",

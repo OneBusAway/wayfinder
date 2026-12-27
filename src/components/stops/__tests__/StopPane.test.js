@@ -134,6 +134,8 @@ vi.mock('svelte-i18n', () => ({
 					'arrivals.update_failed': "Couldn't update arrivals.",
 					'arrivals.last_updated': 'Last updated {time}.',
 					'arrivals.map_route_limit': 'The map shows {shown} of {total} routes.',
+					'arrivals.check_connection': 'Check your connection, then try again.',
+					'arrivals.check_schedule': 'Check the schedule for later service.',
 					'search.retry': 'Try again',
 					no_arrivals_found_in_next_minutes: 'No arrivals found in the next {minutes} minutes',
 					no_arrivals_found_in_next_hours:
@@ -297,6 +299,7 @@ describe('StopPane', () => {
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent("Couldn't load arrivals.");
+		expect(alert).toHaveTextContent('Check your connection, then try again.');
 		expect(alert).not.toHaveTextContent('Last updated');
 
 		global.fetch.mockResolvedValue({
@@ -378,7 +381,7 @@ describe('StopPane', () => {
 			json: async () => mockEmptyArrivalsAndDeparturesResponse
 		});
 
-		render(StopPane, { props: defaultProps });
+		render(StopPane, { props: { ...defaultProps, showHeroCard: false } });
 
 		await waitFor(() => {
 			expect(screen.getByText('No arrivals found in the next 12 hours')).toBeInTheDocument();
@@ -387,6 +390,10 @@ describe('StopPane', () => {
 		expect(global.fetch).toHaveBeenCalledTimes(9);
 		const button = screen.getByRole('button', { name: 'Load more arrivals' });
 		expect(button).toBeEnabled();
+		expect(screen.getByRole('link', { name: 'View Schedule' })).toHaveAttribute(
+			'href',
+			`/stops/${mockStopData.id}/schedule`
+		);
 	});
 
 	test('tells riders at a flex-only stop that on-demand service is available', async () => {
@@ -397,12 +404,15 @@ describe('StopPane', () => {
 			json: async () => mockEmptyArrivalsAndDeparturesResponse
 		});
 
-		render(StopPane, { props: { ...defaultProps, stop: { ...mockStopData, routeIds: [] } } });
+		render(StopPane, {
+			props: { ...defaultProps, showHeroCard: false, stop: { ...mockStopData, routeIds: [] } }
+		});
 
 		await waitFor(() => {
 			expect(screen.getByText('ondemand.flex_only_empty_arrivals')).toBeInTheDocument();
 		});
 		expect(screen.queryByText(/No arrivals found in the next/)).not.toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: 'View Schedule' })).not.toBeInTheDocument();
 		expect(global.fetch).toHaveBeenCalledTimes(1);
 	});
 
