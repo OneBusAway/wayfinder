@@ -243,6 +243,35 @@ export function contrastRatio(hexA, hexB) {
 }
 
 /**
+ * Moves a color away from its background, lighter or darker, only as far as it
+ * takes to reach a WCAG contrast ratio. For agency colors shown on surfaces the
+ * agency never chose them for.
+ *
+ * @param {string} color - Hex color
+ * @param {string} background - Hex color behind it
+ * @param {number} minimum - Contrast ratio to reach
+ * @returns {string} Hex color
+ */
+export function ensureContrast(color, background, minimum) {
+	const move = readableOn(background) === '#ffffff' ? lightenColor : darkenColor;
+	let result = color;
+	for (let step = 1; contrastRatio(result, background) < minimum && step <= 50; step++) {
+		result = move(color, step / 50);
+	}
+	return result;
+}
+
+/**
+ * @param {string} background - Hex color
+ * @returns {'#ffffff' | '#000000'} Whichever reads better on it
+ */
+export function readableOn(background) {
+	return contrastRatio('#ffffff', background) >= contrastRatio('#000000', background)
+		? '#ffffff'
+		: '#000000';
+}
+
+/**
  * Adjusts a color for better visibility in dark mode
  * Method: lightens dark colors by mixing with white
  * @param {string} hexColor - Original hex color (e.g., "#ff0000")

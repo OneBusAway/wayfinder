@@ -19,18 +19,23 @@
 	--popover-foreground: theme(colors.surface-foreground);
 	--primary: theme(colors.brand-accent);
 	--primary-foreground: theme(colors.white);
-	--secondary: theme(colors.gray.200);
-	--secondary-foreground: theme(colors.gray.800);
-	--muted: theme(colors.gray.100);
-	--muted-foreground: theme(colors.gray.500);
-	--accent: theme(colors.gray.100);
-	--accent-foreground: theme(colors.gray.900);
+	--secondary: #e6e9e5;
+	--secondary-foreground: #14181a;
+	--muted: #eef0ee;
+	--muted-foreground: #535c63;
+	--accent: #f3f5f2;
+	--accent-foreground: #14181a;
 	--destructive: theme(colors.red.600);
-	--border: theme(colors.gray.200);
-	--input: theme(colors.gray.300);
-	--ring: theme(colors.brand-accent);
+	--border: #e3e6e2;
+	--input: #87908a;
+	--ring: theme(colors.brand-link);
+	--link: theme(colors.brand-link);
 	--radius: 0.5rem;
 	color-scheme: light;
+	/* A trip's status. The words carry the meaning; color only backs them up. */
+	--on-time: #1c6b36;
+	--late: #5b2fc4;
+	--early: #b3261e;
 }
 
 .dark {
@@ -38,24 +43,32 @@
 	--foreground: theme(colors.surface-foreground-dark);
 	--card: theme(colors.surface-dark);
 	--card-foreground: theme(colors.surface-foreground-dark);
-	--popover: theme(colors.gray.800);
+	--popover: #1f2429;
 	--popover-foreground: theme(colors.surface-foreground-dark);
-	--primary: theme(colors.brand-accent);
-	--primary-foreground: theme(colors.white);
-	--secondary: theme(colors.gray.700);
-	--secondary-foreground: theme(colors.gray.200);
-	--muted: theme(colors.gray.800);
-	--muted-foreground: theme(colors.gray.400);
-	--accent: theme(colors.gray.700);
-	--accent-foreground: theme(colors.white);
+	--primary: theme(colors.brand-fill-dark);
+	--primary-foreground: theme(colors.brand-fill-dark-foreground);
+	--secondary: #2c3238;
+	--secondary-foreground: #f3f5f6;
+	--muted: #22272c;
+	--muted-foreground: #a9b1b9;
+	--accent: #1f2429;
+	--accent-foreground: #f3f5f6;
 	--destructive: theme(colors.red.500);
-	--border: theme(colors.gray.700);
-	--input: theme(colors.gray.600);
-	--ring: theme(colors.brand);
 	color-scheme: dark;
+	--border: #2c3238;
+	--input: #717b85;
+	--ring: theme(colors.brand-link-dark);
+	--link: theme(colors.brand-link-dark);
+	--on-time: #9bdcae;
+	--late: #c9b8ff;
+	--early: #ffaaa5;
 }
 
 @theme inline {
+	--color-link: var(--link);
+	--color-on-time: var(--on-time);
+	--color-late: var(--late);
+	--color-early: var(--early);
 	--color-ring: var(--ring);
 	--color-input: var(--input);
 	--color-border: var(--border);

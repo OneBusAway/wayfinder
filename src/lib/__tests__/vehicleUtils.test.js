@@ -129,6 +129,15 @@ describe('buildVehiclePopupData', () => {
 		expect(result.nextStopTimeOffset).toBe(90);
 	});
 
+	it('carries the arrival at the open stop, and the color of the line on the map', () => {
+		const trip = { arrivalTime: 2000, scheduledArrivalTime: 1000 };
+		expect(buildVehiclePopupData({}, trip, new Map(), '#0a4ea2')).toMatchObject({
+			arrivalTime: 2000,
+			scheduledArrivalTime: 1000,
+			color: '#0a4ea2'
+		});
+	});
+
 	describe('with route references from a polled route', () => {
 		const provider = {
 			addVehicleMarker: vi.fn(() => ({})),
@@ -158,8 +167,7 @@ describe('buildVehiclePopupData', () => {
 
 			expect(result).toMatchObject({
 				routeShortName: '1 Line',
-				routeColor: '28813F',
-				routeTextColor: 'FFFFFF',
+				color: '28813F',
 				routeType: 0
 			});
 		});
@@ -232,7 +240,7 @@ test('refreshes cached vehicles with new colors without fetching, and retains th
 				expect.objectContaining({ predicted: true }),
 				expect.objectContaining({ id: 'trip-1' }),
 				undefined,
-				true,
+				'selected',
 				color
 			);
 			await poll.tick();
@@ -366,8 +374,8 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 	beforeEach(() => clearVehicleMarkersMap());
 	afterEach(() => vi.restoreAllMocks());
 
-	// addVehicleMarker(vehicleStatus, activeTrip, routeType, isHighlighted)
-	const highlightArg = (call) => call[3];
+	// addVehicleMarker(vehicleStatus, activeTrip, routeType, emphasis)
+	const emphasisArg = (call) => call[3];
 	const tripOf = (call) => call[1].id;
 
 	describe('highlighting', () => {
@@ -392,8 +400,8 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 			await updateRoute1(provider, { highlightedTripId: 'trip-1' });
 
 			const calls = provider.addVehicleMarker.mock.calls;
-			expect(highlightArg(calls.find((c) => tripOf(c) === 'trip-1'))).toBe(true);
-			expect(highlightArg(calls.find((c) => tripOf(c) === 'trip-2'))).toBe(false);
+			expect(emphasisArg(calls.find((c) => tripOf(c) === 'trip-1'))).toBe('selected');
+			expect(emphasisArg(calls.find((c) => tripOf(c) === 'trip-2'))).toBe('normal');
 		});
 
 		it('highlights no vehicle when highlightedTripId is null', async () => {
@@ -402,7 +410,7 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 			await updateRoute1(provider, { highlightedTripId: null });
 
 			for (const call of provider.addVehicleMarker.mock.calls) {
-				expect(highlightArg(call)).toBe(false);
+				expect(emphasisArg(call)).toBe('normal');
 			}
 		});
 
@@ -415,8 +423,8 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 			const calls = provider.updateVehicleMarker.mock.calls;
 			const trip2 = calls.find((c) => c[2].id === 'trip-2');
 			const trip1 = calls.find((c) => c[2].id === 'trip-1');
-			expect(trip2[4]).toBe(true);
-			expect(trip1[4]).toBe(false);
+			expect(trip2[4]).toBe('selected');
+			expect(trip1[4]).toBe('normal');
 		});
 	});
 
@@ -709,9 +717,9 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 		refresh();
 
 		expect(provider.updateVehicleMarker).toHaveBeenCalledTimes(1);
-		const [, , trip, , isHighlighted] = provider.updateVehicleMarker.mock.calls[0];
+		const [, , trip, , emphasis] = provider.updateVehicleMarker.mock.calls[0];
 		expect(trip.id).toBe('t_b');
-		expect(isHighlighted).toBe(true);
+		expect(emphasis).toBe('selected');
 
 		// Once r_b drops v1 too, r_a's cached data must not bring it back.
 		vehiclesByRoute.r_b = [];
@@ -835,7 +843,7 @@ describe('fetchAndUpdateVehiclesForRoutes — highlight and tick', () => {
 			{ highlightedTripId: 't_r_a' }
 		);
 
-		expect(provider.addVehicleMarker.mock.calls[0][3]).toBe(true);
+		expect(provider.addVehicleMarker.mock.calls[0][3]).toBe('selected');
 		clearInterval(intervalId);
 	});
 });
@@ -879,7 +887,7 @@ describe('fetchAndUpdateVehicles (wrapper)', () => {
 		clearInterval(intervalId);
 
 		expect(provider.addVehicleMarker).toHaveBeenCalledTimes(1);
-		// addVehicleMarker(vehicleStatus, activeTrip, routeType, isHighlighted, routeColor)
+		// addVehicleMarker(vehicleStatus, activeTrip, routeType, emphasis, routeColor)
 		expect(provider.addVehicleMarker.mock.calls[0][2]).toBe(3);
 	});
 
@@ -898,7 +906,7 @@ describe('fetchAndUpdateVehicles (wrapper)', () => {
 		clearInterval(intervalId);
 
 		const call = provider.addVehicleMarker.mock.calls[0];
-		expect(call[3]).toBe(true);
+		expect(call[3]).toBe('selected');
 		expect(call[4]).toBe('#0a4ea2');
 	});
 

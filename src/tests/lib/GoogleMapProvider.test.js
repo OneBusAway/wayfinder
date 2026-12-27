@@ -2,7 +2,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import GoogleMapProvider from '$lib/Provider/GoogleMapProvider.svelte.js';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { vehicleIconUrl } from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { createMap, nightModeStyles } from '$lib/googleMaps';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { isClockwise } from '$lib/MapHelpers/zoneGeometry.js';
@@ -11,11 +11,11 @@ import { mount, unmount } from 'svelte';
 
 vi.mock('$components/map/StopMarker.svelte', () => ({ default: {} }));
 vi.mock('$components/map/PopupContent.svelte', () => ({ default: {} }));
-vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
+vi.mock('$components/map/VehicleCard.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
-vi.mock('$lib/MapHelpers/generateVehicleIcon', async (importOriginal) => {
+vi.mock('$lib/MapHelpers/vehicleIcon', async (importOriginal) => {
 	const actual = await importOriginal();
 	return { ...actual, vehicleIconUrl: vi.fn(actual.vehicleIconUrl) };
 });
@@ -85,6 +85,10 @@ function makeGoogleMarkerMock() {
 			this.listeners[event] = handler;
 		});
 		this.setMap = vi.fn();
+		this.setTitle = vi.fn();
+		this.setIcon = vi.fn();
+		this.setZIndex = vi.fn();
+		this.getPosition = vi.fn(() => ({ lat: () => 47.6, lng: () => -122.3 }));
 	});
 }
 
@@ -193,6 +197,35 @@ describe('removeVehicleMarker — marker tracking', () => {
 		expect(marker.popupComponent).toBeNull();
 	});
 
+	test('leaves a click and the pointer to the caller when it wants them', () => {
+		const onSelect = vi.fn();
+		const onPoint = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onSelect, onPoint }
+		);
+		marker.listeners.click();
+		expect(onSelect).toHaveBeenCalledOnce();
+		expect(mount).not.toHaveBeenCalled();
+		marker.listeners.mouseover();
+		marker.listeners.mouseout();
+		expect(onPoint.mock.calls).toEqual([[true], [false]]);
+	});
+
+	test('shows one card at a time and says when each closes', () => {
+		const [first, second] = [addVehicle(), addVehicle()];
+		const onClose = vi.fn();
+		provider.openVehiclePopup(first, { onClose });
+		provider.openVehiclePopup(second);
+		expect(first.popupComponent).toBeNull();
+		expect(onClose).toHaveBeenCalledOnce();
+		expect(second.popupComponent).not.toBeNull();
+	});
+
 	test.each([
 		['removeVehicleMarker', (provider, marker) => provider.removeVehicleMarker(marker)],
 		['clearVehicleMarkers', (provider) => provider.clearVehicleMarkers()]
@@ -237,11 +270,11 @@ describe('addVehicleMarker — route color', () => {
 			{ position: { lat: 47.6, lon: -122.3 }, predicted: true, orientation: 90 },
 			{ tripHeadsign: 'Northgate' },
 			3,
-			false,
+			'normal',
 			'#0a4ea2'
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: '#0a4ea2', routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: '#0a4ea2', routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -251,11 +284,11 @@ describe('addVehicleMarker — route color', () => {
 			{ position: { lat: 47.6, lon: -122.3 }, predicted: false, orientation: 90 },
 			{ tripHeadsign: 'Northgate' },
 			3,
-			false,
+			'normal',
 			'#0a4ea2'
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: '#808080', routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: '#808080', routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -265,11 +298,11 @@ describe('addVehicleMarker — route color', () => {
 			{ position: { lat: 47.6, lon: -122.3 }, predicted: true, orientation: 90 },
 			{ tripHeadsign: 'Northgate' },
 			3,
-			false,
+			'normal',
 			null
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: undefined, routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -282,7 +315,7 @@ describe('addVehicleMarker — route color', () => {
 			3
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: undefined, routeType: 3, emphasis: 'normal', isStale: false },
 			true
 		);
 	});
@@ -589,7 +622,7 @@ describe('setBasemapDimmed / setTheme composition', () => {
 				orientation: 90,
 				color: '#dddddd',
 				routeType: 3,
-				isHighlighted: true
+				emphasis: 'selected'
 			},
 			setIcon: vi.fn()
 		};
@@ -602,11 +635,9 @@ describe('setBasemapDimmed / setTheme composition', () => {
 				decodeURIComponent(url.split(',')[1]),
 				'image/svg+xml'
 			);
-			expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
-			expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
-				theme === 'dark' ? '#ffffff' : '#000000'
+			expect(svg.querySelector('[data-part="casing"]').getAttribute('stroke')).toBe(
+				theme === 'dark' ? '#16191c' : '#ffffff'
 			);
-			expect(svg.querySelector('filter')).not.toBeNull();
 		}
 	});
 });

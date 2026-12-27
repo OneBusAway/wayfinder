@@ -4,8 +4,8 @@
 
 .dark .leaflet-popup-content-wrapper,
 .dark .leaflet-popup-tip {
-	background: #1f2937;
-	color: #f3f4f6;
+	background: var(--popover);
+	color: var(--popover-foreground);
 }
 
 /* Fade route stop markers in so they appear gently with the route reveal.
@@ -60,5 +60,5 @@
 
 .dark .leaflet-popup:has(.map-popup-card) .leaflet-popup-content-wrapper,
 .dark .leaflet-popup:has(.map-popup-card) .leaflet-popup-tip {
-	background: #111827;
+	background: var(--popover);
 }

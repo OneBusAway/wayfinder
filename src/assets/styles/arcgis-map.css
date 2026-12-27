@@ -61,7 +61,7 @@
 .dark .esri-popup:has(.map-popup-card) .esri-popup__main-container,
 .dark .esri-popup:has(.map-popup-card) .esri-popup__pointer-direction,
 .dark .esri-popup:has(.map-popup-card) .esri-features__header {
-	background-color: #111827;
+	background-color: var(--popover);
 }
 
 /*

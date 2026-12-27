@@ -186,7 +186,11 @@ describe('ArcGISMapProvider', () => {
 		});
 		expect(provider.map.basemap.baseLayers[0].url).toBe('https://tiles.example.test/style.json');
 		expect(provider.overlayContainer.className).toBe('arcgis-overlay-container');
-		expect(provider.view.on).toHaveBeenCalledTimes(1);
+		expect(provider.view.on.mock.calls.map(([event]) => event)).toEqual([
+			'click',
+			'pointer-move',
+			'pointer-leave'
+		]);
 		// Viewport and popup handlers, plus the zoom buttons' own.
 		expect(sdk.reactiveUtils.watch).toHaveBeenCalledTimes(3);
 		expect(provider.view.popup.dockOptions).toEqual({ breakpoint: false, buttonEnabled: false });
@@ -367,20 +371,26 @@ describe('ArcGISMapProvider', () => {
 				{ vehicleId, lastUpdateTime, position: { lat: 47.6, lon: -122.3 }, predicted: true },
 				{ tripHeadsign: 'Downtown' },
 				3,
-				false,
+				'normal',
 				'#ffb74d'
 			);
 		const icon = (marker) => decodeURIComponent(marker.graphic.symbol.url);
 		const live = vehicle('live', Date.now());
 		const stale = vehicle('stale', 1);
-		const backing = (fill) => `r="16" fill="${fill}"`;
-		expect(icon(live)).toContain(backing('#000000'));
+		const part = (marker, name) =>
+			new DOMParser()
+				.parseFromString(icon(marker).split(/,(.*)/s)[1], 'image/svg+xml')
+				.querySelector(`[data-part="${name}"]`);
+		expect(part(live, 'casing').getAttribute('stroke')).toBe('#ffffff');
 
 		provider.setTheme('dark');
 
-		for (const marker of [live, stale]) expect(icon(marker)).toContain(backing('#ffffff'));
-		expect(icon(live)).not.toContain('opacity=');
-		expect(icon(stale)).toContain('opacity=');
+		for (const marker of [live, stale]) {
+			expect(part(marker, 'casing').getAttribute('stroke')).toBe('#16191c');
+		}
+		// A stale vehicle is hollow.
+		expect(part(live, 'body').getAttribute('fill')).toBe('#ffb74d');
+		expect(part(stale, 'body').getAttribute('fill')).toBe('#16191c');
 	});
 
 	test('loads a portal item link as a portal item so its style is applied', async () => {
@@ -901,6 +911,43 @@ describe('ArcGISMapProvider', () => {
 		expect(provider.activePopupComponent).not.toBeNull();
 		popupWatch(false, true);
 		expect(provider.activePopupComponent).toBeNull();
+	});
+
+	test('hands a picked or pointed-at vehicle to the caller', async () => {
+		const provider = await initializedProvider();
+		const onSelect = vi.fn();
+		const onPoint = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onSelect, onPoint }
+		);
+		const listener = (event) => provider.view.on.mock.calls.find(([name]) => name === event)[1];
+		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: marker.graphic }] });
+		await listener('click')({});
+		expect(onSelect).toHaveBeenCalledOnce();
+		expect(provider.view.openPopup).not.toHaveBeenCalled();
+
+		await listener('pointer-move')({});
+		await listener('pointer-move')({});
+		listener('pointer-leave')();
+		await vi.waitFor(() => expect(onPoint.mock.calls).toEqual([[true], [false]]));
+	});
+
+	test('says when a vehicle card closes', async () => {
+		const provider = await initializedProvider();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3
+		);
+		const onClose = vi.fn();
+		provider.openVehiclePopup(marker, { onClose });
+		provider.removeVehicleMarker(marker);
+		expect(onClose).toHaveBeenCalledOnce();
 	});
 
 	test('hides off-screen HTML markers, catches hit-test errors, and safely destroys twice', async () => {

@@ -2,7 +2,7 @@
 import { browser } from '$app/environment';
 import StopMarker from '$components/map/StopMarker.svelte';
 import PopupContent from '$components/map/PopupContent.svelte';
-import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import VehicleCard from '$components/map/VehicleCard.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
@@ -15,14 +15,10 @@ import {
 } from '$config/routeConfig';
 import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
-import {
-	iconHeight,
-	iconWidth,
-	vehicleIconOptions,
-	vehicleIconUrl
-} from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconOptions, vehicleIconSize, vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
+import { vehicleTooltip } from '$lib/vehicleName';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
 import PolylineUtil from 'polyline-encoded';
 import {
@@ -38,6 +34,8 @@ import {
 import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 import { resolveCustomBasemap } from '$lib/arcgisBasemap';
 import { mount, unmount } from 'svelte';
+import { get } from 'svelte/store';
+import { t } from 'svelte-i18n';
 
 /** @typedef {import('@arcgis/core/Graphic.js').default & { _halo?: import('@arcgis/core/Graphic.js').default | null, _onZoneClick?: (() => void) | null }} ArcGISPolygonHandle */
 
@@ -289,6 +287,8 @@ export default class ArcGISMapProvider {
 				}
 			})
 		);
+		this._trackHandle(this.view.on('pointer-move', (event) => this._handlePointerMove(event)));
+		this._trackHandle(this.view.on('pointer-leave', () => this._setPointedVehicle(null)));
 	}
 
 	_trackHandle(handle) {
@@ -439,7 +439,7 @@ export default class ArcGISMapProvider {
 
 	unHighlightMarker(stopId) {
 		const marker = this.markersMap.get(stopId);
-		if (marker) marker.props.isHighlighted = false;
+		if (marker) marker.props.emphasis = 'normal';
 	}
 
 	/**
@@ -500,7 +500,8 @@ export default class ArcGISMapProvider {
 			if (stop) this.openStopMarker(stop, attributes.stopTime ?? null);
 		} else if (attributes.kind === 'vehicle') {
 			const marker = this.vehicleMarkers.find((item) => item.graphic === hit.graphic);
-			if (marker) this._openVehiclePopup(marker);
+			if (marker?.handlers?.onSelect) marker.handlers.onSelect();
+			else if (marker) this.openVehiclePopup(marker);
 		}
 	}
 
@@ -517,6 +518,9 @@ export default class ArcGISMapProvider {
 		this.activePopupComponent = null;
 		this.popupContentComponent = null;
 		this.globalInfoWindow = null;
+		const cardMarker = this._cardMarker;
+		this._cardMarker = null;
+		cardMarker?.onPopupClose?.();
 	}
 
 	_setPopupChrome({ closeButton }) {
@@ -602,31 +606,96 @@ export default class ArcGISMapProvider {
 		this.pinMarkers = this.pinMarkers.filter((item) => item !== marker);
 	}
 
-	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
+	/**
+	 * @param {Object} vehicle - its trip status
+	 * @param {Object} activeTrip
+	 * @param {number} routeType
+	 * @param {import('$lib/MapHelpers/vehicleIcon').VehicleEmphasis} [emphasis]
+	 * @param {string} [routeColor] - The color of its route's line
+	 * @param {{ onSelect?: () => void, onPoint?: (isPointedAt: boolean) => void }} [handlers]
+	 *   Without `onSelect`, picking the vehicle opens its card.
+	 */
+	addVehicleMarker(
+		vehicle,
+		activeTrip,
+		routeType,
+		emphasis = 'normal',
+		routeColor = undefined,
+		handlers = {}
+	) {
 		if (!this.vehicleLayer) return null;
-		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
+		const iconOptions = vehicleIconOptions(vehicle, routeType, emphasis, routeColor);
 		const graphic = new this.Graphic({
 			geometry: new this.Point({ longitude: vehicle.position.lon, latitude: vehicle.position.lat }),
 			symbol: this._vehicleSymbol(iconOptions),
 			attributes: { kind: 'vehicle', vehicleId: vehicle.vehicleId }
 		});
-		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
-		const marker = { graphic, vehicleData, vehicleIconOptions: iconOptions };
+		const vehicleData = $state(
+			buildVehiclePopupData(vehicle, activeTrip, this.stopsMap, routeColor)
+		);
+		const marker = { graphic, vehicleData, vehicleIconOptions: iconOptions, handlers };
+		marker.tooltip = this._vehicleTooltip(vehicle, routeType, marker.vehicleData);
 		this.vehicleLayer.add(graphic);
 		this.vehicleMarkers.push(marker);
 		return marker;
 	}
 
-	_openVehiclePopup(marker) {
-		if (!this.view) return;
+	_vehicleTooltip(vehicle, routeType, { routeShortName }) {
+		return vehicleTooltip(
+			{ routeType, vehicleId: vehicle.vehicleId, routeName: routeShortName },
+			get(t)
+		);
+	}
+
+	/** Opens a vehicle's card. `onClose` runs however the card closes. */
+	openVehiclePopup(marker, { onClose } = {}) {
+		if (!marker || !this.view) return;
+		if (this._cardMarker === marker) {
+			marker.onPopupClose = onClose;
+			return;
+		}
 		this.cleanupInfoWindow();
-		this._setPopupChrome({ closeButton: true });
+		marker.onPopupClose = onClose;
+		this._cardMarker = marker;
+		this._setPopupChrome({ closeButton: false });
+		marker.vehicleData.onClose = () => this.closeVehiclePopup(marker);
 		const container = document.createElement('div');
-		this.activePopupComponent = mount(VehiclePopupContent, {
+		this.activePopupComponent = mount(VehicleCard, {
 			target: container,
 			props: marker.vehicleData
 		});
 		this.view.openPopup({ location: marker.graphic.geometry, content: container });
+	}
+
+	closeVehiclePopup(marker) {
+		if (marker && this._cardMarker === marker) this.cleanupInfoWindow();
+	}
+
+	/** The map only says where the pointer is, so what's under it has to be looked up. */
+	async _handlePointerMove(event) {
+		if (this._isHitTesting || !this.vehicleMarkers.length) return;
+		this._isHitTesting = true;
+		try {
+			const response = await this.view?.hitTest(event, { include: [this.vehicleLayer] });
+			const graphic = response?.results?.[0]?.graphic;
+			this._setPointedVehicle(
+				this.vehicleMarkers.find((marker) => marker.graphic === graphic) ?? null
+			);
+		} catch (error) {
+			if (this.view && !this._destroyed) console.warn('ArcGIS hitTest failed', error);
+		} finally {
+			this._isHitTesting = false;
+		}
+	}
+
+	_setPointedVehicle(marker) {
+		if (marker === this._pointedVehicle) return;
+		this._pointedVehicle?.handlers?.onPoint?.(false);
+		this._pointedVehicle = marker;
+		marker?.handlers?.onPoint?.(true);
+		if (!this.view?.container) return;
+		this.view.container.title = marker?.tooltip ?? '';
+		this.view.container.style.cursor = marker ? 'pointer' : '';
 	}
 
 	updateVehicleMarker(
@@ -634,7 +703,7 @@ export default class ArcGISMapProvider {
 		vehicleStatus,
 		activeTrip,
 		routeType,
-		isHighlighted = false,
+		emphasis = 'normal',
 		routeColor = undefined
 	) {
 		if (!marker?.graphic || !this.view) return;
@@ -648,24 +717,21 @@ export default class ArcGISMapProvider {
 			},
 			{ routePaths: this._getRoutePaths() }
 		);
-		marker.vehicleIconOptions = vehicleIconOptions(
-			vehicleStatus,
-			routeType,
-			isHighlighted,
-			routeColor
-		);
+		marker.vehicleIconOptions = vehicleIconOptions(vehicleStatus, routeType, emphasis, routeColor);
 		marker.graphic.symbol = this._vehicleSymbol(marker.vehicleIconOptions);
 		Object.assign(
 			marker.vehicleData,
-			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
+			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap, routeColor)
 		);
+		marker.tooltip = this._vehicleTooltip(vehicleStatus, routeType, marker.vehicleData);
 	}
 
 	_vehicleSymbol(iconOptions) {
+		const size = vehicleIconSize(iconOptions.emphasis);
 		return new this.PictureMarkerSymbol({
 			url: vehicleIconUrl(iconOptions, this._darkTheme),
-			width: `${iconWidth}px`,
-			height: `${iconHeight}px`
+			width: `${size}px`,
+			height: `${size}px`
 		});
 	}
 
@@ -678,6 +744,8 @@ export default class ArcGISMapProvider {
 	removeVehicleMarker(marker) {
 		if (!marker) return;
 		cancelMarkerAnimation(marker);
+		this.closeVehiclePopup(marker);
+		if (this._pointedVehicle === marker) this._setPointedVehicle(null);
 		this.vehicleLayer?.remove(marker.graphic);
 		this.vehicleMarkers = this.vehicleMarkers.filter((item) => item !== marker);
 	}

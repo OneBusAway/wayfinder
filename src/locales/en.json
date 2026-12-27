@@ -254,19 +254,23 @@
 		"min_compact": "{n}m"
 	},
 	"vehicle": {
-		"no_real_time_data": "We don't have real-time data for this vehicle now.",
 		"next_stop_label": "Next stop",
-		"towards": "Towards",
-		"live": "Live",
 		"on_time": "On time",
 		"min_late": "{n} min late",
 		"min_early": "{n} min early",
 		"last_seen": "Last seen {time}",
 		"scheduled": "Scheduled",
-		"arriving": "Now",
 		"id": "Vehicle {id}",
 		"label": "Vehicle",
-		"to_headsign": "Vehicle to {headsign}"
+		"bus": "Bus",
+		"train": "Train",
+		"ferry": "Ferry",
+		"bus_number": "Bus {number}",
+		"train_number": "Train {number}",
+		"ferry_number": "Ferry {number}",
+		"toward": "{vehicle} toward {headsign}",
+		"minutes_away": "{n} min away",
+		"arriving_now": "Arriving now"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Arrivals and Departures"

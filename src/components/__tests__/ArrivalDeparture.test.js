@@ -291,7 +291,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(container.querySelector('svg.lucide-rss')).not.toBeInTheDocument();
-		expect(container.querySelector('.text-green-700')).not.toBeInTheDocument();
+		expect(container.querySelector('.text-on-time')).not.toBeInTheDocument();
 	});
 
 	test.each([
@@ -426,7 +426,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 
-		expect(screen.getByText('On time')).toHaveClass('text-green-700');
+		expect(screen.getByText('On time')).toHaveClass('text-on-time');
 		expect(screen.queryByText('0m late')).not.toBeInTheDocument();
 	});
 
@@ -442,7 +442,7 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 
-		expect(screen.getByText('On time')).toHaveClass('text-green-700');
+		expect(screen.getByText('On time')).toHaveClass('text-on-time');
 		expect(screen.queryByText('0m early')).not.toBeInTheDocument();
 	});
 
@@ -488,15 +488,15 @@ describe('ArrivalDeparture', () => {
 				}
 			});
 
-			expect(screen.getByText(expectedLabel)).toHaveClass('text-green-700');
+			expect(screen.getByText(expectedLabel)).toHaveClass('text-on-time');
 		}
 	);
 
 	test.each([
-		['arrival late', 1, 2 * MIN, 'Arrived 2m late', 'text-amber-700'],
-		['arrival early', 1, -2 * MIN, 'Arrived 2m early', 'text-fuchsia-700'],
-		['departure late', 0, 2 * MIN, 'Departed 2m late', 'text-amber-700'],
-		['departure early', 0, -2 * MIN, 'Departed 2m early', 'text-fuchsia-700']
+		['arrival late', 1, 2 * MIN, 'Arrived 2m late', 'text-late'],
+		['arrival early', 1, -2 * MIN, 'Arrived 2m early', 'text-early'],
+		['departure late', 0, 2 * MIN, 'Departed 2m late', 'text-late'],
+		['departure early', 0, -2 * MIN, 'Departed 2m early', 'text-early']
 	])(
 		'preserves direction and color for a non-zero %s',
 		(_label, stopSequence, difference, expectedLabel, expectedColor) => {

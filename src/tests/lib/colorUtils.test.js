@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-syntax */
-import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	hexToRgb,
 	rgbToHex,
@@ -11,7 +11,9 @@ import {
 	adjustColorForDarkMode,
 	mapContrastColor,
 	polylineArrowColor,
-	contrastRatio
+	contrastRatio,
+	ensureContrast,
+	readableOn
 } from '$lib/colorUtils.js';
 
 describe('colorUtils', () => {
@@ -637,5 +639,35 @@ describe('colorUtils', () => {
 			expect(out).not.toBe('#359ff7');
 			expect(getBrightness(hexToRgb(out))).toBeLessThan(getBrightness(hexToRgb('#359ff7')));
 		});
+	});
+});
+
+describe('ensureContrast', () => {
+	it('leaves a color alone when it already stands out', () => {
+		expect(ensureContrast('#78aa36', '#16191c', 3)).toBe('#78aa36');
+	});
+
+	it.each([
+		['#486621', '#16191c', 3],
+		['#000080', '#16191c', 4.5],
+		['#000000', '#16191c', 7],
+		['#ffff00', '#ffffff', 4.5]
+	])('moves %s away from %s until it reaches %d:1', (color, background, minimum) => {
+		expect(
+			contrastRatio(ensureContrast(color, background, minimum), background)
+		).toBeGreaterThanOrEqual(minimum);
+	});
+
+	it('keeps the hue rather than jumping to white', () => {
+		const { r, g, b } = hexToRgb(ensureContrast('#486621', '#16191c', 3));
+		expect(g).toBeGreaterThan(r);
+		expect(r).toBeGreaterThan(b);
+	});
+});
+
+describe('readableOn', () => {
+	it('picks black or white, whichever reads better', () => {
+		expect(readableOn('#ffd700')).toBe('#000000');
+		expect(readableOn('#003366')).toBe('#ffffff');
 	});
 });

@@ -66,12 +66,9 @@ export function getArrivalTimes(arrival: ArrivalTimeFields): ArrivalTimes {
 	};
 }
 
-/**
- * Text color for a live early/late/on-time status. Red is left out on purpose: it
- * means canceled. Every pair passes WCAG AA for small text in both themes.
- */
+/** Text color for a live early/late/on-time status (see app.css). Strong red means canceled. */
 export function delayTextClass(delay: number): string {
-	if (delay > 0) return 'text-amber-700 dark:text-amber-400';
-	if (delay < 0) return 'text-fuchsia-700 dark:text-fuchsia-400';
-	return 'text-green-700 dark:text-green-400';
+	if (delay > 0) return 'text-late';
+	if (delay < 0) return 'text-early';
+	return 'text-on-time';
 }

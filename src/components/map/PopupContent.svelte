@@ -1,7 +1,7 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	import { t } from 'svelte-i18n';
-	import RoutePill from '$components/map/RoutePill.svelte';
+	import RouteBadge from '$components/RouteBadge.svelte';
 	import { formatSecondsFromMidnight } from '$lib/dateTimeFormat';
 	import { stopSubtitle } from '$lib/utils';
 
@@ -32,7 +32,7 @@
 		{#if shownRoutes.length}
 			<div class="flex flex-wrap items-center gap-1.5">
 				{#each shownRoutes as route (route.id)}
-					<RoutePill
+					<RouteBadge
 						shortName={route.shortName}
 						color={route.color}
 						textColor={route.textColor}

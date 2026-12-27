@@ -38,6 +38,8 @@ function makeProvider(overrides = {}) {
 		hasPolyline: vi.fn(() => true),
 		hasVehicleMarker: vi.fn(() => true),
 		removeVehicleMarker: vi.fn(),
+		openVehiclePopup: vi.fn(),
+		closeVehiclePopup: vi.fn(),
 		...overrides
 	};
 }
@@ -896,12 +898,12 @@ describe('StopRoutesLayer — vehicles', () => {
 	});
 	afterEach(() => vi.useRealTimers());
 
-	// provider.*VehicleMarker(…, status, trip, routeType, isHighlighted, color)
-	const highlightsById = (mock) =>
+	// provider.*VehicleMarker(…, status, trip, routeType, emphasis, color[, handlers])
+	const emphasisById = (mock) =>
 		Object.fromEntries(
 			mock.mock.calls.map((call) => {
-				const [status, , , highlighted] = call.slice(-5);
-				return [status.vehicleId, highlighted];
+				const at = call.findIndex((arg) => arg?.position);
+				return [call[at].vehicleId, call[at + 3]];
 			})
 		);
 
@@ -921,8 +923,9 @@ describe('StopRoutesLayer — vehicles', () => {
 			v1.status,
 			v1.trip,
 			3,
-			false,
-			'#b02a37'
+			'normal',
+			'#b02a37',
+			{ onSelect: expect.any(Function), onPoint: expect.any(Function) }
 		);
 		expect(global.fetch.mock.calls.some(([url]) => url.includes('trips-for-route'))).toBe(false);
 	});
@@ -948,10 +951,10 @@ describe('StopRoutesLayer — vehicles', () => {
 		const { rerender } = renderVehicles(mapProvider, {
 			vehicles: [vehicle('v1', 'r_c', ['t_c', 't_c_later']), vehicle('v2', 'r_22', ['t_22'])]
 		});
-		expect(highlightsById(mapProvider.addVehicleMarker)).toEqual({ v1: false, v2: false });
+		expect(emphasisById(mapProvider.addVehicleMarker)).toEqual({ v1: 'normal', v2: 'normal' });
 
 		await rerender({ highlightedTripId: 't_c_later' });
-		expect(highlightsById(mapProvider.updateVehicleMarker)).toEqual({ v1: true, v2: false });
+		expect(emphasisById(mapProvider.updateVehicleMarker)).toEqual({ v1: 'selected', v2: 'faded' });
 	});
 
 	test('highlights only the opened vehicle when several share a trip', () => {
@@ -961,7 +964,104 @@ describe('StopRoutesLayer — vehicles', () => {
 			highlightedTripId: 't_c',
 			highlightedVehicleId: 'v2'
 		});
-		expect(highlightsById(mapProvider.addVehicleMarker)).toEqual({ v1: false, v2: true });
+		expect(emphasisById(mapProvider.addVehicleMarker)).toEqual({ v1: 'faded', v2: 'selected' });
+	});
+
+	test('points out the vehicle whose arrival the rider is pointing at', async () => {
+		const mapProvider = makeProvider();
+		const { rerender } = renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c']), vehicle('v2', 'r_22', ['t_22'])],
+			pointedVehicleKey: 'v1'
+		});
+		expect(emphasisById(mapProvider.addVehicleMarker)).toEqual({ v1: 'pointed', v2: 'normal' });
+
+		await rerender({ highlightedTripId: 't_c' });
+		expect(emphasisById(mapProvider.updateVehicleMarker)).toEqual({ v1: 'selected', v2: 'faded' });
+	});
+
+	test('reports the vehicle a rider picks or points at, as it is now', async () => {
+		const mapProvider = makeProvider();
+		const onVehicleSelect = vi.fn();
+		const onVehiclePoint = vi.fn();
+		const { rerender } = renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c'])],
+			onVehicleSelect,
+			onVehiclePoint
+		});
+		const handlers = mapProvider.addVehicleMarker.mock.calls[0][5];
+		await rerender({ vehicles: [vehicle('v1', 'r_c', ['t_next'])] });
+
+		handlers.onSelect();
+		expect(onVehicleSelect).toHaveBeenCalledWith(expect.objectContaining({ tripIds: ['t_next'] }));
+		handlers.onPoint(true);
+		expect(onVehiclePoint).toHaveBeenLastCalledWith('v1');
+		handlers.onPoint(false);
+		expect(onVehiclePoint).toHaveBeenLastCalledWith(null);
+	});
+
+	describe('card', () => {
+		const v1 = vehicle('v1', 'r_c', ['t_c']);
+		const v2 = vehicle('v2', 'r_22', ['t_22']);
+
+		test('opens on the chosen vehicle, moves to another, and closes', async () => {
+			const mapProvider = makeProvider();
+			const { rerender } = renderVehicles(mapProvider, { vehicles: [v1, v2] });
+			expect(mapProvider.openVehiclePopup).not.toHaveBeenCalled();
+
+			await rerender({ cardVehicleKey: 'v1' });
+			expect(mapProvider.openVehiclePopup).toHaveBeenLastCalledWith(
+				{ vehicleId: 'v1' },
+				expect.anything()
+			);
+			await rerender({ cardVehicleKey: 'v2' });
+			expect(mapProvider.closeVehiclePopup).toHaveBeenLastCalledWith({ vehicleId: 'v1' });
+			expect(mapProvider.openVehiclePopup).toHaveBeenLastCalledWith(
+				{ vehicleId: 'v2' },
+				expect.anything()
+			);
+			await rerender({ cardVehicleKey: null });
+			expect(mapProvider.closeVehiclePopup).toHaveBeenLastCalledWith({ vehicleId: 'v2' });
+		});
+
+		test('stays put when the arrivals update', async () => {
+			const mapProvider = makeProvider();
+			const { rerender } = renderVehicles(mapProvider, {
+				vehicles: [v1, v2],
+				cardVehicleKey: 'v1'
+			});
+			await rerender({ vehicles: [v2, v1] });
+			expect(mapProvider.openVehiclePopup).toHaveBeenCalledTimes(1);
+			expect(mapProvider.closeVehiclePopup).not.toHaveBeenCalled();
+		});
+
+		test('tells its owner when the rider or the map closes it, but not when it was asked to', async () => {
+			const mapProvider = makeProvider();
+			const onCardClose = vi.fn();
+			const { rerender } = renderVehicles(mapProvider, {
+				vehicles: [v1, v2],
+				cardVehicleKey: 'v1',
+				onCardClose
+			});
+			const [first] = mapProvider.openVehiclePopup.mock.calls;
+			await rerender({ cardVehicleKey: 'v2' });
+			first[1].onClose();
+			expect(onCardClose).not.toHaveBeenCalled();
+
+			mapProvider.openVehiclePopup.mock.calls.at(-1)[1].onClose();
+			expect(onCardClose).toHaveBeenCalledOnce();
+		});
+
+		test('closes with its vehicle', async () => {
+			const mapProvider = makeProvider();
+			const onCardClose = vi.fn();
+			const { rerender } = renderVehicles(mapProvider, {
+				vehicles: [v1, v2],
+				cardVehicleKey: 'v1',
+				onCardClose
+			});
+			await rerender({ vehicles: [v2] });
+			expect(onCardClose).toHaveBeenCalledOnce();
+		});
 	});
 
 	test('refreshes markers between arrivals updates, so a silent vehicle can fade', () => {

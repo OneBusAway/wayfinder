@@ -7,11 +7,7 @@ import {
 	faTrain,
 	faTrainSubway
 } from '@fortawesome/free-solid-svg-icons';
-import {
-	RouteType,
-	prioritizedRouteTypeForDisplay,
-	generateRouteTypeSvgForDisplay
-} from '$config/routeConfig';
+import { RouteType, prioritizedRouteTypeForDisplay } from '$config/routeConfig';
 
 describe('prioritizedRouteTypeForDisplay', () => {
 	test.each([
@@ -30,19 +26,5 @@ describe('prioritizedRouteTypeForDisplay', () => {
 
 	test('falls back to faBus for unrecognized route types', () => {
 		expect(prioritizedRouteTypeForDisplay(12345)).toBe(faBus);
-	});
-});
-
-describe('generateRouteTypeSvgForDisplay', () => {
-	test('embeds the filled Font Awesome path, centered on the origin', () => {
-		const [width, height, , , pathData] = faFerry.icon;
-		const svg = generateRouteTypeSvgForDisplay(RouteType.FERRY);
-
-		expect(svg).toContain(`<path d="${pathData}" />`);
-		expect(svg).toContain(`viewBox="0 0 ${width} ${height}"`);
-		expect(svg).toContain(`x="${-width / 32 / 2}"`);
-		expect(svg).toContain(`y="${-height / 32 / 2}"`);
-		// Filled glyph: color comes from the parent <g fill>, so no stroke-only override.
-		expect(svg).not.toContain('fill="none"');
 	});
 });

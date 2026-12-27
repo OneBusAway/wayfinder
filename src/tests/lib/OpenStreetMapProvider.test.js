@@ -6,7 +6,7 @@ import OpenStreetMapProvider, {
 	toLeafletPadding
 } from '$lib/Provider/OpenStreetMapProvider.svelte.js';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { vehicleIconUrl } from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { MARKER_Z_INDEX } from '$lib/mapPanes.js';
 import { square } from '../fixtures/onDemand.js';
@@ -16,11 +16,11 @@ import { square } from '../fixtures/onDemand.js';
 // trigger popupopen events.
 vi.mock('$components/map/StopMarker.svelte', () => ({ default: {} }));
 vi.mock('$components/map/PopupContent.svelte', () => ({ default: {} }));
-vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
+vi.mock('$components/map/VehicleCard.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
-vi.mock('$lib/MapHelpers/generateVehicleIcon', async (importOriginal) => {
+vi.mock('$lib/MapHelpers/vehicleIcon', async (importOriginal) => {
 	const actual = await importOriginal();
 	return { ...actual, vehicleIconUrl: vi.fn(actual.vehicleIconUrl) };
 });
@@ -82,8 +82,9 @@ vi.mock('svelte', async (importOriginal) => {
 // Local mock so getVehicleLabel resolves real strings with {headsign} interpolation.
 vi.mock('svelte-i18n', () => {
 	const translations = {
-		'vehicle.label': 'Vehicle',
-		'vehicle.to_headsign': 'Vehicle to {headsign}'
+		'vehicle.bus': 'Bus',
+		'vehicle.bus_number': 'Bus {number}',
+		'vehicle.toward': '{vehicle} toward {headsign}'
 	};
 	const translate = (key, options) => {
 		let str = translations[key] ?? key;
@@ -114,6 +115,11 @@ function makeFakeMarker() {
 		on: vi.fn(),
 		bindPopup: vi.fn().mockReturnThis(),
 		openPopup: vi.fn(),
+		closePopup: vi.fn(),
+		unbindPopup: vi.fn(),
+		bindTooltip: vi.fn(),
+		closeTooltip: vi.fn(),
+		setTooltipContent: vi.fn(),
 		setLatLng: vi.fn(),
 		setIcon: vi.fn(),
 		setZIndexOffset: vi.fn()
@@ -264,43 +270,36 @@ describe('addVehicleMarker — accessible label', () => {
 		provider.map = {};
 	});
 
-	test('"Vehicle to <headsign>" when trip has a headsign', () => {
+	test('names the vehicle and where it is going', () => {
 		const activeTrip = { tripHeadsign: 'Northgate' };
 		provider.addVehicleMarker(VEHICLE, activeTrip, 3);
 
-		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Vehicle to Northgate');
+		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Bus v1 toward Northgate');
 	});
 
-	test('"Vehicle" fallback when trip has no headsign', () => {
+	test('leaves out a missing headsign', () => {
 		const activeTrip = { tripHeadsign: null };
 		provider.addVehicleMarker(VEHICLE, activeTrip, 3);
 
-		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Vehicle');
+		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Bus v1');
 	});
 
-	test('"Vehicle" fallback when activeTrip has no headsign (empty object)', () => {
-		provider.addVehicleMarker(VEHICLE, {}, 3);
-
-		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Vehicle');
-	});
-
-	test('re-applies the aria-label after setIcon on update', () => {
+	test('renames the marker when the headsign changes', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
-		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Vehicle to Northgate');
+		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Bus v1 toward Northgate');
 
 		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3);
 
-		expect(fakeMarker.setIcon).toHaveBeenCalled();
-		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Vehicle to Downtown');
+		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Bus v1 toward Downtown');
 	});
 
-	test('re-applies the title tooltip after setIcon on update', () => {
-		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
+	test('leaves an icon that looks the same alone, so its pulse does not start over', () => {
+		provider.addVehicleMarker(VEHICLE, {}, 3, 'selected');
+		provider.updateVehicleMarker(fakeMarker, VEHICLE, {}, 3, 'selected');
+		expect(fakeMarker.setIcon).not.toHaveBeenCalled();
 
-		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3);
-
-		expect(fakeMarker._el.getAttribute('title')).toBe('Vehicle to Downtown');
-		expect(fakeMarker.options.title).toBe('Vehicle to Downtown');
+		provider.updateVehicleMarker(fakeMarker, VEHICLE, {}, 3, 'faded');
+		expect(fakeMarker.setIcon).toHaveBeenCalledOnce();
 	});
 
 	// divIcon ignores zIndexOffset, so the stacking order must be updated on the
@@ -308,11 +307,70 @@ describe('addVehicleMarker — accessible label', () => {
 	test('raises the z-index offset when highlighted on update', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
 
-		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, true);
+		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, 'selected');
 		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.HIGHLIGHTED_VEHICLE);
 
-		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, false);
+		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, 'normal');
 		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.VEHICLE);
+	});
+});
+
+describe('vehicle card', () => {
+	let provider;
+	let marker;
+	const component = { card: true };
+	const listener = (event) => marker.on.mock.calls.find(([name]) => name === event)?.[1];
+
+	beforeEach(() => {
+		mount.mockReset().mockReturnValue(component);
+		unmount.mockReset();
+		marker = makeFakeMarker();
+		provider = new OpenStreetMapProvider(vi.fn());
+		provider.L = makeFakeL(marker);
+		provider.map = {};
+	});
+
+	test('opens on a click, once, and is torn down when it closes', () => {
+		provider.addVehicleMarker(VEHICLE, {}, 3);
+		listener('click')();
+		listener('click')();
+		expect(mount).toHaveBeenCalledOnce();
+
+		mount.mock.calls[0][1].props.onClose();
+		expect(marker.closePopup).toHaveBeenCalled();
+		listener('popupclose')();
+		expect(unmount).toHaveBeenCalledWith(component);
+	});
+
+	test('leaves a click to the caller when it wants it', () => {
+		const onSelect = vi.fn();
+		provider.addVehicleMarker(VEHICLE, {}, 3, 'normal', undefined, { onSelect });
+		listener('click')();
+		expect(onSelect).toHaveBeenCalledOnce();
+		expect(mount).not.toHaveBeenCalled();
+	});
+
+	test('reports the pointer coming and going', () => {
+		const onPoint = vi.fn();
+		provider.addVehicleMarker(VEHICLE, {}, 3, 'normal', undefined, { onPoint });
+		listener('mouseover')();
+		listener('mouseout')();
+		expect(onPoint.mock.calls).toEqual([[true], [false]]);
+	});
+
+	test('says when it closes, and keeps clear of the panel', () => {
+		const onClose = vi.fn();
+		provider.addVehicleMarker(VEHICLE, {}, 3);
+		provider.openVehiclePopup(marker, {
+			onClose,
+			padding: { top: 48, right: 48, bottom: 48, left: 448 }
+		});
+		expect(marker.bindPopup.mock.calls[0][1]).toMatchObject({
+			autoPanPaddingTopLeft: [448, 48],
+			autoPanPaddingBottomRight: [48, 48]
+		});
+		listener('popupclose')();
+		expect(onClose).toHaveBeenCalledOnce();
 	});
 });
 
@@ -404,9 +462,9 @@ describe('addVehicleMarker — route color', () => {
 	});
 
 	test('passes the route color to the icon for a predicted vehicle', () => {
-		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, '#0a4ea2');
+		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, 'normal', '#0a4ea2');
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: '#0a4ea2', routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: '#0a4ea2', routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -416,19 +474,19 @@ describe('addVehicleMarker — route color', () => {
 			{ ...VEHICLE, predicted: false },
 			{ tripHeadsign: 'Northgate' },
 			3,
-			false,
+			'normal',
 			'#0a4ea2'
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: '#808080', routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: '#808080', routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
 
 	test('null route color falls back to the icon default', () => {
-		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, null);
+		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, 'normal', null);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: undefined, routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -437,7 +495,7 @@ describe('addVehicleMarker — route color', () => {
 		provider._darkTheme = true;
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: undefined, routeType: 3, emphasis: 'normal', isStale: false },
 			true
 		);
 	});
@@ -498,7 +556,7 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 				orientation: 90,
 				color: '#dddddd',
 				routeType: 3,
-				isHighlighted: true
+				emphasis: 'selected'
 			},
 			setIcon: vi.fn()
 		};
@@ -516,11 +574,9 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 				decodeURIComponent(url.split(',')[1]),
 				'image/svg+xml'
 			);
-			expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
-			expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
-				theme === 'dark' ? '#ffffff' : '#000000'
+			expect(svg.querySelector('[data-part="casing"]').getAttribute('stroke')).toBe(
+				theme === 'dark' ? '#16191c' : '#ffffff'
 			);
-			expect(svg.querySelector('filter')).not.toBeNull();
 		}
 	});
 

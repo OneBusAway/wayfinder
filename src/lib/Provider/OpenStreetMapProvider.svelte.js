@@ -24,19 +24,15 @@ import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
-import {
-	iconHeight,
-	iconWidth,
-	vehicleIconOptions,
-	vehicleIconUrl
-} from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconOptions, vehicleIconSize, vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
-import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import VehicleCard from '$components/map/VehicleCard.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
 import { env } from '$env/dynamic/public';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
+import { vehicleMarkerLabel, vehicleTooltip } from '$lib/vehicleName';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import {
@@ -61,15 +57,6 @@ function styleUrl(name) {
 	return `https://tiles.openfreemap.org/styles/${name}`;
 }
 
-// activeTrip is always truthy here: the sole caller (vehicleUtils.js) guards on
-// it. The optional chaining here and in buildVehiclePopupData is belt-and-braces.
-function getVehicleLabel(activeTrip) {
-	const translate = get(t);
-	return activeTrip?.tripHeadsign
-		? translate('vehicle.to_headsign', { values: { headsign: activeTrip.tripHeadsign } })
-		: translate('vehicle.label');
-}
-
 /**
  * Normalize padding for Leaflet `flyToBounds` / `fitBounds`.
  * Accepts a number, an `[x, y]` pair, or a `{top,right,bottom,left}` object
@@ -92,6 +79,16 @@ export function toLeafletPadding(padding) {
 		paddingTopLeft: [padding.left ?? 50, padding.top ?? 50],
 		paddingBottomRight: [padding.right ?? 50, padding.bottom ?? 50]
 	};
+}
+
+/** The same, under the names a popup's options use. */
+function toAutoPanPadding(padding) {
+	const {
+		padding: all,
+		paddingTopLeft = all,
+		paddingBottomRight = all
+	} = toLeafletPadding(padding);
+	return { autoPanPaddingTopLeft: paddingTopLeft, autoPanPaddingBottomRight: paddingBottomRight };
 }
 
 /**
@@ -354,7 +351,7 @@ export default class OpenStreetMapProvider {
 		const marker = this.markersMap.get(stopId);
 		if (!marker) return;
 
-		marker.props.isHighlighted = false;
+		marker.props.emphasis = 'normal';
 		marker.setZIndexOffset(MARKER_Z_INDEX.STOP);
 	}
 
@@ -541,53 +538,112 @@ export default class OpenStreetMapProvider {
 		marker.remove();
 	}
 
-	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
+	/**
+	 * @param {Object} vehicle - its trip status
+	 * @param {Object} activeTrip
+	 * @param {number} routeType
+	 * @param {import('$lib/MapHelpers/vehicleIcon').VehicleEmphasis} [emphasis]
+	 * @param {string} [routeColor] - The color of its route's line
+	 * @param {{ onSelect?: () => void, onPoint?: (isPointedAt: boolean) => void }} [handlers]
+	 *   Without `onSelect`, picking the vehicle opens its card.
+	 */
+	addVehicleMarker(
+		vehicle,
+		activeTrip,
+		routeType,
+		emphasis = 'normal',
+		routeColor = undefined,
+		handlers = {}
+	) {
 		if (!this.map || !this.L) return null;
 
-		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
-		const label = getVehicleLabel(activeTrip);
-
+		const iconOptions = vehicleIconOptions(vehicle, routeType, emphasis, routeColor);
 		const marker = this.L.marker([vehicle.position.lat, vehicle.position.lon], {
 			icon: this._vehicleIcon(iconOptions),
-			zIndexOffset: vehicleZIndex(isHighlighted),
-			title: label
+			zIndexOffset: vehicleZIndex(emphasis)
 		}).addTo(this.map);
-
-		// preventDefault inside attachKeyboardActivation is load-bearing here: bindPopup makes Leaflet attach its own _onKeyPress (Enter -> toggle popup) on the keypress event. Suppressing the default keydown stops that synthesized keypress, so our openPopup() doesn't double-fire and flash the popup open-then-closed. stopPropagation does NOT cover this (keydown and keypress are separate events) — do not remove preventDefault.
-		this.setupMarkerAccessibility(marker, {
-			label,
-			onActivate: () => marker.openPopup(),
-			context: 'vehicle marker'
-		});
 
 		this.vehicleMarkers.push(marker);
 		marker.vehicleIconOptions = iconOptions;
+		marker.vehicleIconUrl = vehicleIconUrl(iconOptions, this._darkTheme);
 
-		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
-
+		const vehicleData = $state(
+			buildVehiclePopupData(vehicle, activeTrip, this.stopsMap, routeColor)
+		);
 		marker.vehicleData = vehicleData;
 
-		marker.bindPopup(document.createElement('div'));
-
-		marker.on('popupopen', () => {
-			const popupContainer = document.createElement('div');
-
-			marker.popupComponent = mount(VehiclePopupContent, {
-				target: popupContainer,
-				props: marker.vehicleData
-			});
-
-			marker.getPopup().setContent(popupContainer);
+		const select = handlers.onSelect ?? (() => this.openVehiclePopup(marker));
+		const names = this._vehicleNames(vehicle, activeTrip, routeType, marker.vehicleData);
+		this.setupMarkerAccessibility(marker, {
+			label: names.label,
+			onActivate: select,
+			context: 'vehicle marker'
+		});
+		marker.bindTooltip(names.tooltip, {
+			direction: 'top',
+			offset: [0, -28],
+			className: 'vehicle-tooltip'
 		});
 
+		marker.on('click', select);
+		if (handlers.onPoint) {
+			marker.on('mouseover', () => handlers.onPoint(true));
+			marker.on('mouseout', () => handlers.onPoint(false));
+		}
 		marker.on('popupclose', () => {
-			if (marker.popupComponent) {
-				unmount(marker.popupComponent);
-				marker.popupComponent = null;
-			}
+			if (marker.popupComponent) unmount(marker.popupComponent);
+			marker.popupComponent = null;
+			marker.unbindPopup();
+			marker.onPopupClose?.();
 		});
 
 		return marker;
+	}
+
+	_vehicleNames(vehicle, activeTrip, routeType, { routeShortName }) {
+		const identity = {
+			routeType,
+			vehicleId: vehicle.vehicleId,
+			routeName: routeShortName,
+			headsign: activeTrip?.tripHeadsign
+		};
+		const translate = get(t);
+		return {
+			label: vehicleMarkerLabel(identity, translate),
+			tooltip: vehicleTooltip(identity, translate)
+		};
+	}
+
+	/**
+	 * Opens a vehicle's card, which follows it. `onClose` runs however the card closes.
+	 * `padding` is the part of the map covered by panels.
+	 */
+	openVehiclePopup(marker, { onClose, padding } = {}) {
+		if (!marker || !this.map) return;
+		marker.onPopupClose = onClose;
+		if (marker.popupComponent) return;
+
+		marker.vehicleData.onClose = () => this.closeVehiclePopup(marker);
+		const container = document.createElement('div');
+		marker.popupComponent = mount(VehicleCard, {
+			target: container,
+			props: marker.vehicleData
+		});
+		marker.bindPopup(container, {
+			closeButton: false,
+			// Whoever opened the card decides what Escape closes first.
+			closeOnEscapeKey: false,
+			offset: [0, -26],
+			maxWidth: 320,
+			// Only moves the map when the card would be cut off, or under the panel.
+			...toAutoPanPadding(padding)
+		});
+		marker.closeTooltip();
+		marker.openPopup();
+	}
+
+	closeVehiclePopup(marker) {
+		marker?.closePopup();
 	}
 
 	updateVehicleMarker(
@@ -595,17 +651,12 @@ export default class OpenStreetMapProvider {
 		vehicleStatus,
 		activeTrip,
 		routeType,
-		isHighlighted = false,
+		emphasis = 'normal',
 		routeColor = undefined
 	) {
 		if (!this.map || !this.L || !marker) return;
 
-		marker.vehicleIconOptions = vehicleIconOptions(
-			vehicleStatus,
-			routeType,
-			isHighlighted,
-			routeColor
-		);
+		marker.vehicleIconOptions = vehicleIconOptions(vehicleStatus, routeType, emphasis, routeColor);
 
 		const current = marker.getLatLng();
 		animateMarkerTo(
@@ -615,40 +666,42 @@ export default class OpenStreetMapProvider {
 			(lat, lng) => marker.setLatLng([lat, lng]),
 			{ routePaths: this._getRoutePaths() }
 		);
-		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
+		this._drawVehicleIcon(marker);
 		// setIcon doesn't touch stacking order, so update the offset directly to
 		// reflect the current highlight state (divIcon ignores zIndexOffset).
-		marker.setZIndexOffset(vehicleZIndex(isHighlighted));
-
-		// Leaflet reuses the existing <div> on setIcon and skips re-applying options.title, so refresh both the tooltip and the accessible name when the headsign changes mid-trip; otherwise the hover tooltip goes stale.
-		const updatedLabel = getVehicleLabel(activeTrip);
-		marker.options.title = updatedLabel;
-		const el = marker.getElement();
-		if (el) {
-			el.setAttribute('aria-label', updatedLabel);
-			el.setAttribute('title', updatedLabel);
-		}
+		marker.setZIndexOffset(vehicleZIndex(emphasis));
 
 		Object.assign(
 			marker.vehicleData,
-			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
+			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap, routeColor)
 		);
+		// The headsign can change mid-trip.
+		const names = this._vehicleNames(vehicleStatus, activeTrip, routeType, marker.vehicleData);
+		marker.setTooltipContent(names.tooltip);
+		marker.getElement()?.setAttribute('aria-label', names.label);
 	}
 
-	_vehicleIcon(iconOptions) {
+	/** Skips an icon that already looks right, so its pulse doesn't start over. */
+	_drawVehicleIcon(marker) {
+		const url = vehicleIconUrl(marker.vehicleIconOptions, this._darkTheme);
+		if (url === marker.vehicleIconUrl) return;
+		marker.vehicleIconUrl = url;
+		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions, url));
+	}
+
+	_vehicleIcon(iconOptions, url = vehicleIconUrl(iconOptions, this._darkTheme)) {
+		const size = vehicleIconSize(iconOptions.emphasis);
 		return this.L.divIcon({
-			html: `<img alt="" src="${vehicleIconUrl(iconOptions, this._darkTheme)}" />`,
-			iconSize: [iconWidth, iconHeight],
-			iconAnchor: [iconWidth / 2, iconHeight / 2],
+			html: `<img alt="" src="${url}" />`,
+			iconSize: [size, size],
+			iconAnchor: [size / 2, size / 2],
 			className: ''
 		});
 	}
 
 	_refreshVehicleMarkerIcons() {
 		for (const marker of this.vehicleMarkers) {
-			if (marker.vehicleIconOptions) {
-				marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
-			}
+			if (marker.vehicleIconOptions) this._drawVehicleIcon(marker);
 		}
 	}
 	removeVehicleMarker(marker) {

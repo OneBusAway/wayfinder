@@ -15,18 +15,16 @@ import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
-import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import VehicleCard from '$components/map/VehicleCard.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import {
-	iconHeight,
-	iconWidth,
-	vehicleIconOptions,
-	vehicleIconUrl
-} from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconOptions, vehicleIconSize, vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
+import { get } from 'svelte/store';
+import { t } from 'svelte-i18n';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
+import { vehicleMarkerLabel } from '$lib/vehicleName';
 import {
 	CHEVRON,
 	CHEVRON_SPACING,
@@ -363,7 +361,7 @@ export default class GoogleMapProvider {
 		const marker = this.markersMap.get(stopId);
 		if (!marker) return;
 
-		marker.props.isHighlighted = false;
+		marker.props.emphasis = 'normal';
 	}
 
 	/**
@@ -460,56 +458,101 @@ export default class GoogleMapProvider {
 		}
 	}
 
-	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
+	/**
+	 * @param {Object} vehicle - its trip status
+	 * @param {Object} activeTrip
+	 * @param {number} routeType
+	 * @param {import('$lib/MapHelpers/vehicleIcon').VehicleEmphasis} [emphasis]
+	 * @param {string} [routeColor] - The color of its route's line
+	 * @param {{ onSelect?: () => void, onPoint?: (isPointedAt: boolean) => void }} [handlers]
+	 *   Without `onSelect`, picking the vehicle opens its card.
+	 */
+	addVehicleMarker(
+		vehicle,
+		activeTrip,
+		routeType,
+		emphasis = 'normal',
+		routeColor = undefined,
+		handlers = {}
+	) {
 		if (!this.map) return null;
 
-		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
+		const vehicleData = $state(
+			buildVehiclePopupData(vehicle, activeTrip, this.stopsMap, routeColor)
+		);
+		const iconOptions = vehicleIconOptions(vehicle, routeType, emphasis, routeColor);
 		const marker = new google.maps.Marker({
 			position: { lat: vehicle.position.lat, lng: vehicle.position.lon },
 			map: this.map,
+			title: this._vehicleTitle(vehicle, activeTrip, routeType, vehicleData),
 			icon: this._vehicleIcon(iconOptions),
-			zIndex: vehicleZIndex(isHighlighted)
+			zIndex: vehicleZIndex(emphasis)
 		});
 
 		this.vehicleMarkers.push(marker);
 		marker.vehicleIconOptions = iconOptions;
-
-		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
-
 		marker.vehicleData = vehicleData;
-
 		marker.popupComponent = null;
-		marker.infoWindow = new google.maps.InfoWindow();
+		// The card has its own heading and Close button.
+		marker.infoWindow = new google.maps.InfoWindow({ headerDisabled: true });
 
-		// Mount on open and unmount on close, as the Leaflet provider does. The
-		// popup runs a timer while mounted, so an instance per marker would keep
-		// ticking for every vehicle ever drawn.
-		marker.addListener('click', () => this._openVehiclePopup(marker));
+		marker.addListener('click', handlers.onSelect ?? (() => this.openVehiclePopup(marker)));
+		if (handlers.onPoint) {
+			marker.addListener('mouseover', () => handlers.onPoint(true));
+			marker.addListener('mouseout', () => handlers.onPoint(false));
+		}
 		for (const event of ['closeclick', 'close']) {
-			marker.infoWindow.addListener?.(event, () => this._unmountVehiclePopup(marker));
+			marker.infoWindow.addListener?.(event, () => this._vehiclePopupClosed(marker));
 		}
 
 		return marker;
 	}
 
-	_openVehiclePopup(marker) {
-		this._unmountVehiclePopup(marker);
+	/** Shown while the pointer rests on the marker, and read out by screen readers. */
+	_vehicleTitle(vehicle, activeTrip, routeType, { routeShortName }) {
+		return vehicleMarkerLabel(
+			{
+				routeType,
+				vehicleId: vehicle.vehicleId,
+				routeName: routeShortName,
+				headsign: activeTrip?.tripHeadsign
+			},
+			get(t)
+		);
+	}
 
-		const popupContainer = document.createElement('div');
-		marker.popupComponent = mount(VehiclePopupContent, {
-			target: popupContainer,
+	/**
+	 * Opens a vehicle's card, which follows it. `onClose` runs however the card closes.
+	 * Mounted only while open, because the card runs a clock.
+	 */
+	openVehiclePopup(marker, { onClose } = {}) {
+		if (!marker || !this.map) return;
+		marker.onPopupClose = onClose;
+		if (marker.popupComponent) return;
+		for (const other of this.vehicleMarkers) {
+			if (other !== marker && other.popupComponent) this.closeVehiclePopup(other);
+		}
+
+		marker.vehicleData.onClose = () => this.closeVehiclePopup(marker);
+		const container = document.createElement('div');
+		marker.popupComponent = mount(VehicleCard, {
+			target: container,
 			props: marker.vehicleData
 		});
-
-		marker.infoWindow.setContent(popupContainer);
+		marker.infoWindow.setContent(container);
 		marker.infoWindow.open(this.map, marker);
 	}
 
-	_unmountVehiclePopup(marker) {
-		if (!marker) return;
+	closeVehiclePopup(marker) {
+		marker?.infoWindow?.close();
+		this._vehiclePopupClosed(marker);
+	}
 
-		if (marker.popupComponent) unmount(marker.popupComponent);
+	_vehiclePopupClosed(marker) {
+		if (!marker?.popupComponent) return;
+		unmount(marker.popupComponent);
 		marker.popupComponent = null;
+		marker.onPopupClose?.();
 	}
 
 	updateVehicleMarker(
@@ -517,7 +560,7 @@ export default class GoogleMapProvider {
 		vehicleStatus,
 		activeTrip,
 		routeType,
-		isHighlighted = false,
+		emphasis = 'normal',
 		routeColor = undefined
 	) {
 		if (!this.map || !marker) return;
@@ -531,26 +574,23 @@ export default class GoogleMapProvider {
 			{ routePaths: this._getRoutePaths() }
 		);
 
-		marker.vehicleIconOptions = vehicleIconOptions(
-			vehicleStatus,
-			routeType,
-			isHighlighted,
-			routeColor
-		);
+		marker.vehicleIconOptions = vehicleIconOptions(vehicleStatus, routeType, emphasis, routeColor);
 		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
-		marker.setZIndex(vehicleZIndex(isHighlighted));
+		marker.setZIndex(vehicleZIndex(emphasis));
 
 		Object.assign(
 			marker.vehicleData,
-			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
+			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap, routeColor)
 		);
+		marker.setTitle(this._vehicleTitle(vehicleStatus, activeTrip, routeType, marker.vehicleData));
 	}
 
 	_vehicleIcon(iconOptions) {
+		const size = vehicleIconSize(iconOptions.emphasis);
 		return {
 			url: vehicleIconUrl(iconOptions, this._darkTheme),
-			scaledSize: new google.maps.Size(iconWidth, iconHeight),
-			anchor: new google.maps.Point(iconWidth / 2, iconHeight / 2)
+			scaledSize: new google.maps.Size(size, size),
+			anchor: new google.maps.Point(size / 2, size / 2)
 		};
 	}
 
@@ -567,7 +607,7 @@ export default class GoogleMapProvider {
 
 		cancelMarkerAnimation(marker);
 		marker.infoWindow?.close();
-		this._unmountVehiclePopup(marker);
+		this._vehiclePopupClosed(marker);
 		marker.setMap(null);
 
 		const index = this.vehicleMarkers.indexOf(marker);
@@ -592,7 +632,7 @@ export default class GoogleMapProvider {
 		for (const marker of this.vehicleMarkers) {
 			cancelMarkerAnimation(marker);
 			marker.infoWindow?.close();
-			this._unmountVehiclePopup(marker);
+			this._vehiclePopupClosed(marker);
 			marker.setMap(null);
 		}
 		this.vehicleMarkers = [];

@@ -53,8 +53,11 @@ export const MARKER_Z_INDEX = {
 	HIGHLIGHTED_VEHICLE: 30_000
 };
 
-export function vehicleZIndex(isHighlighted) {
-	return isHighlighted ? MARKER_Z_INDEX.HIGHLIGHTED_VEHICLE : MARKER_Z_INDEX.VEHICLE;
+/** @param {import('$lib/MapHelpers/vehicleIcon').VehicleEmphasis} emphasis */
+export function vehicleZIndex(emphasis) {
+	return emphasis === 'selected' || emphasis === 'pointed'
+		? MARKER_Z_INDEX.HIGHLIGHTED_VEHICLE
+		: MARKER_Z_INDEX.VEHICLE;
 }
 
 /**

@@ -40,6 +40,20 @@ export function getRouteDisplayName(route) {
 	);
 }
 
+/** Longer names than this don't fit on a badge. */
+const MAX_BADGE_NAME_LENGTH = 7;
+
+/**
+ * Whether a route's name is too long for its badge, which then shows an icon, so
+ * the name has to be written out beside it.
+ *
+ * @param {string | null | undefined} name
+ * @returns {boolean}
+ */
+export function isLongRouteName(name) {
+	return (name?.trim().length ?? 0) > MAX_BADGE_NAME_LENGTH;
+}
+
 /**
  * Returns the title for a route in a list, such as "Route 44". A long name is
  * already a full title, so it is shown without the route label.

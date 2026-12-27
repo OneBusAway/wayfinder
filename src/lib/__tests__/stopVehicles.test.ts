@@ -1,6 +1,6 @@
 import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
 import { describe, expect, test } from 'vitest';
-import { stopVehiclesFromArrivals } from '$lib/stopVehicles';
+import { arrivalVehicleKey, stopVehiclesFromArrivals } from '$lib/stopVehicles';
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -60,6 +60,19 @@ describe('stopVehiclesFromArrivals', () => {
 			tripIds: ['a'],
 			trip: { id: 'a', tripHeadsign: 'Downtown', routeShortName: '1', nextStopName: 'Pine St' }
 		});
+	});
+
+	test('says when each vehicle reaches the stop, and when it was due', () => {
+		const late = arrival('a', 5, { scheduledArrivalTime: NOW + MINUTE });
+		expect(vehiclesFor([late])[0].trip).toMatchObject({
+			arrivalTime: NOW + 5 * MINUTE,
+			scheduledArrivalTime: NOW + MINUTE
+		});
+	});
+
+	test('gives an arrival the same key as its vehicle', () => {
+		const listed = arrival('a', 3);
+		expect(arrivalVehicleKey(listed as never)).toBe(vehiclesFor([listed])[0].key);
 	});
 
 	test('leaves out buses that have already gone, and routes the map is not drawing', () => {

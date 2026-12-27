@@ -19,6 +19,12 @@
     @prop {StopVehicle[]} vehicles - the buses behind the listed arrivals (see stopVehicles.ts)
     @prop {string|null} highlightedTripId - the expanded arrival's trip; its vehicle glows
     @prop {string|null} highlightedVehicleId - the expanded arrival's vehicle, if it has one
+    @prop {string|null} pointedVehicleKey - the vehicle whose arrival the rider is pointing at
+    @prop {string|null} cardVehicleKey - the vehicle whose card is open
+    @prop {(vehicle: StopVehicle) => void} onVehicleSelect
+    @prop {(key: string|null) => void} onVehiclePoint
+    @prop {() => void} onCardClose - the rider closed the card, or its vehicle has gone
+    @prop {() => Object} getCardPadding - the part of the map covered by panels
     @prop {Map<string,string>} routeStopIds - bindable out: stop id -> ring-dot color
 -->
 <script>
@@ -47,6 +53,12 @@
 		promotedRouteId = null,
 		highlightedTripId = null,
 		highlightedVehicleId = null,
+		pointedVehicleKey = null,
+		cardVehicleKey = null,
+		onVehicleSelect = null,
+		onVehiclePoint = null,
+		onCardClose = null,
+		getCardPadding = null,
 		routeStopIds = $bindable(new Map())
 	} = $props();
 
@@ -425,6 +437,7 @@
 		for (const routeId of [...drawnRoutes.keys()]) removeRoute(routeId);
 		for (const marker of vehicleMarkers.values()) mapProvider.removeVehicleMarker(marker);
 		vehicleMarkers.clear();
+		openCardKey = null;
 	}
 
 	// Lines still cross, and close up when zoomed out. Which is on top must not depend
@@ -438,22 +451,55 @@
 		);
 	}
 
+	// The vehicle whose card is on the map, so an arrivals update leaves it alone.
+	let openCardKey = null;
+
+	function syncCard() {
+		if (!mapProvider) return;
+		if (openCardKey && openCardKey !== cardVehicleKey) {
+			const key = openCardKey;
+			openCardKey = null;
+			mapProvider.closeVehiclePopup(vehicleMarkers.get(key));
+		}
+		if (!cardVehicleKey || openCardKey) return;
+
+		const key = cardVehicleKey;
+		const marker = vehicleMarkers.get(key);
+		if (!marker) {
+			onCardClose?.();
+			return;
+		}
+		openCardKey = key;
+		mapProvider.openVehiclePopup(marker, {
+			padding: getCardPadding?.(),
+			// Runs however the card closes, including by syncCard itself.
+			onClose: () => {
+				if (openCardKey !== key) return;
+				openCardKey = null;
+				onCardClose?.();
+			}
+		});
+	}
+
 	function syncVehicles() {
 		if (!mapProvider) return;
 
 		const listed = new Set(vehicles.map((vehicle) => vehicle.key));
 		for (const [key, marker] of vehicleMarkers) {
 			if (listed.has(key)) continue;
+			// syncCard reports it.
+			if (openCardKey === key) openCardKey = null;
 			mapProvider.removeVehicleMarker(marker);
 			vehicleMarkers.delete(key);
 		}
 
+		const hasSelection = vehicles.some(isHighlighted);
 		for (const vehicle of vehicles) {
 			const args = [
 				vehicle.status,
 				vehicle.trip,
 				vehicle.routeType,
-				isHighlighted(vehicle),
+				emphasisOf(vehicle, hasSelection),
 				routeColors.get(vehicle.routeId)?.line
 			];
 			// One bad vehicle must not cost the rider the rest.
@@ -464,13 +510,22 @@
 				if (marker && mapProvider.hasVehicleMarker(marker)) {
 					mapProvider.updateVehicleMarker(marker, ...args);
 				} else {
-					const added = mapProvider.addVehicleMarker(...args);
+					const added = mapProvider.addVehicleMarker(...args, {
+						onSelect: () => onVehicleSelect?.(vehicles.find(({ key }) => key === vehicle.key)),
+						onPoint: (isPointedAt) => onVehiclePoint?.(isPointedAt ? vehicle.key : null)
+					});
 					if (added) vehicleMarkers.set(vehicle.key, added);
 				}
 			} catch (error) {
 				console.error('StopRoutesLayer: could not draw vehicle', vehicle.key, error);
 			}
 		}
+	}
+
+	function emphasisOf(vehicle, hasSelection) {
+		if (isHighlighted(vehicle)) return 'selected';
+		if (vehicle.key === pointedVehicleKey) return 'pointed';
+		return hasSelection ? 'faded' : 'normal';
 	}
 
 	function isHighlighted(vehicle) {
@@ -550,7 +605,14 @@
 	// must not decide when this runs.
 	$effect(() => {
 		void [mapProvider, vehicles, routeColors, highlightedTripId, highlightedVehicleId];
+		void pointedVehicleKey;
 		untrack(syncVehicles);
+	});
+
+	// After the vehicles, so a card has its marker to open on.
+	$effect(() => {
+		void [mapProvider, vehicles, cardVehicleKey];
+		untrack(syncCard);
 	});
 
 	$effect(() => {
