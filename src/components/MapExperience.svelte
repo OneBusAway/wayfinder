@@ -12,7 +12,7 @@
 	import { Search } from '@lucide/svelte';
 	import { isLoading, t } from 'svelte-i18n';
 	import AlertsModal from '$components/navigation/AlertsModal.svelte';
-	import { onMount, onDestroy, untrack } from 'svelte';
+	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import { openOnDemandService } from '$lib/onDemand/navigation.js';
 	import FarVehicleNote from '$components/map/FarVehicleNote.svelte';
 	import StopBottomSheet from '$components/stops/StopBottomSheet.svelte';
@@ -548,7 +548,12 @@
 	}
 
 	// The rider is looking right at the vehicle, so the map mustn't move under it.
-	function handleVehicleSelect(vehicle) {
+	async function handleVehicleSelect(vehicle) {
+		if (isShowingSearchResults) {
+			// They cover the stop's panel, which the card has to measure to stay clear of.
+			searchPane?.collapse?.();
+			await tick();
+		}
 		isHoldingMap = true;
 		stopSheet?.openArrivalOf(vehicle.key);
 		isHoldingMap = false;
@@ -646,6 +651,10 @@
 		polylines = routeData.polylines;
 		stops = routeData.stops;
 		routeDirections = routeData.directions ?? [];
+		// The planner's form goes when the route takes its place, so its trips must too.
+		tripItineraries = [];
+		tripPlanError = null;
+		tripPlanAttempted = false;
 		currentIntervalId = routeData.currentIntervalId;
 		listBehindRoute = [Modal.ALL_ROUTES, Modal.FAVORITES].includes(currentModal)
 			? currentModal
@@ -733,6 +742,9 @@
 	 * @param {Object} tripPlanData.data - The trip planning data.
 	 */
 	function handleTripPlan(tripPlanData) {
+		// Whatever was opened while the trip was being planned has the map now, and the
+		// form that asked for the trip is gone.
+		if (stopSheetOpen || onDemandSheetOpen || currentModal === Modal.ROUTE) return;
 		const tripData = tripPlanData.data;
 		tripItineraries = tripData.plan?.itineraries || [];
 		tripPlanError = tripData.error || null;
@@ -974,7 +986,8 @@
 		</div>
 	</div>
 
-	{#if farVehicleFrame}
+	<!-- On a phone, a search or a full-height sheet covers the map it's about. -->
+	{#if farVehicleFrame && !(isNarrowViewport && (isSearchExpanded || sheetSnap === 'full'))}
 		<div
 			class="pointer-events-none absolute inset-x-3 top-3 z-40 flex justify-center max-md:pe-14 md:top-4 md:ms-(--panel-width)"
 		>

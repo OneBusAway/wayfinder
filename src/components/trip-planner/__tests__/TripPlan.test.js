@@ -845,6 +845,24 @@ describe('TripPlan shared URL round trip', () => {
 		unmount();
 	});
 
+	it('leaves the URL alone when the plan resolves after the form is gone', async () => {
+		let resolvePlan;
+		global.fetch = vi.fn(() => new Promise((resolve) => (resolvePlan = resolve)));
+		const { unmount } = render(TripPlan, { props });
+		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledOnce());
+		vi.mocked(navigation.replaceState).mockClear();
+
+		unmount();
+		resolvePlan({
+			ok: true,
+			json: () => Promise.resolve({ plan: { itineraries: [{ id: 'itin-1' }] } })
+		});
+
+		await waitFor(() => expect(props.handleTripPlan).toHaveBeenCalledOnce());
+		expect(navigation.replaceState).not.toHaveBeenCalled();
+	});
+
 	it('ignores a plan response that resolves after an input is cleared', async () => {
 		let resolvePlan;
 		global.fetch = vi.fn(
@@ -1329,6 +1347,21 @@ describe('TripPlan pending location selection', () => {
 		expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 		expect(screen.getByText('trip-planner.select_location_from_results')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
+		unmount();
+	});
+
+	it('shows a selection hint when the rider moves on without picking a match', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+
+		const [fromInput, toInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(screen.getByRole('option', { name: 'Capitol Hill' })).toBeInTheDocument();
+		expect(screen.queryByText('trip-planner.select_location_from_results')).not.toBeInTheDocument();
+
+		await fireEvent.focus(toInput);
+		expect(screen.getByText('trip-planner.select_location_from_results')).toBeVisible();
 		unmount();
 	});
 

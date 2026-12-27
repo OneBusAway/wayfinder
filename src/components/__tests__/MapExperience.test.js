@@ -931,6 +931,39 @@ describe('the panels', () => {
 		expect(capturedMapContainerProps.mapProvider.clearAllPolylines).toHaveBeenCalled();
 	});
 
+	test('a route opened over a trip takes its place, even while it is being planned', async () => {
+		render(MapExperience);
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		await tick();
+		const { handleTripPlan } = capturedTripPlanModalProps;
+		const planned = { data: { plan: { itineraries: [{ duration: 600 }] }, error: null } };
+		handleTripPlan(planned);
+		await tick();
+		openRoute();
+		handleTripPlan(planned);
+		await tick();
+		capturedTripPlanModalProps = null;
+		capturedRouteModalProps.closePane();
+		await tick();
+		expect(capturedTripPlanModalProps.itineraries).toHaveLength(0);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
+	});
+
+	test('a trip planned by the time a stop has taken its place is dropped', async () => {
+		render(MapExperience);
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		await tick();
+		const { handleTripPlan } = capturedTripPlanModalProps;
+		const home = get(pageStore);
+		setPage(pageWithStop());
+		await tick();
+		handleTripPlan({ data: { plan: { itineraries: [{ duration: 600 }] }, error: null } });
+		setPage(home);
+		await tick();
+		expect(capturedTripPlanModalProps.itineraries).toHaveLength(0);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
+	});
+
 	test('a stop opened over a trip leaves no news of trips not found', async () => {
 		render(MapExperience);
 		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
@@ -1267,6 +1300,17 @@ describe('a bus and its arrival', () => {
 		expect(provider.flyTo).not.toHaveBeenCalled();
 	});
 
+	test('picking a bus ends a search that covers the stop', async () => {
+		const { vehicle } = await setUp();
+		searchPaneInstance.collapse.mockClear();
+		capturedSearchPaneProps.isShowingResults = true;
+		await tick();
+		map().onVehicleSelect(vehicle);
+		expect(searchPaneInstance.collapse).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(map().cardVehicleKey).toBe('bus_route_a'));
+		expect(sheetInstance.openArrivalOf).toHaveBeenCalledWith('bus_route_a');
+	});
+
 	test('on a phone the arrival says it all, so there is no card', async () => {
 		const { vehicle } = await setUp({ narrow: true });
 		capturedSheetProps.snap = 'peek';
@@ -1339,6 +1383,23 @@ describe('a bus and its arrival', () => {
 		expect(provider.flyTo).toHaveBeenCalledWith(STOP.lat, STOP.lon, 16, expect.anything());
 
 		capturedSheetProps.tripSelected({ detail: null });
+		await tick();
+		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
+	});
+
+	test('on a phone the offer stays off a search and a full-height sheet', async () => {
+		const { arrivalA } = await setUp({ narrow: true, busAt: { lat: 47.7, lon: -122.3 } });
+		capturedSheetProps.snap = 'half';
+		capturedSheetProps.tripSelected({ detail: arrivalA });
+		await tick();
+		expect(screen.getByText('map.vehicle_distance')).toBeInTheDocument();
+
+		capturedSheetProps.snap = 'full';
+		await tick();
+		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
+
+		capturedSheetProps.snap = 'half';
+		capturedSearchPaneProps.isExpanded = true;
 		await tick();
 		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
 	});

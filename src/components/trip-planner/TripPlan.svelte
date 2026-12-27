@@ -120,6 +120,7 @@
 	let fromRequestId = 0;
 	let toRequestId = 0;
 	let planRequestId = 0;
+	let isDestroyed = false;
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
 	let deferredReplanPending = false;
@@ -524,6 +525,8 @@
 	// the actual trip the user just planned. The options are the ones the plan was
 	// requested with, which can differ from $tripOptions if they changed meanwhile.
 	function syncTripUrl(options) {
+		// Whatever took this form's place has the URL now, and its page state.
+		if (isDestroyed) return;
 		if (!browser || !selectedFrom || !selectedTo) return;
 		try {
 			const base = window?.location?.href || $page.url;
@@ -744,6 +747,7 @@
 	});
 
 	onDestroy(() => {
+		isDestroyed = true;
 		fetchFromLocationResults.cancel();
 		fetchToLocationResults.cancel();
 		// Safety when the plan tab unmounts before tabSwitched runs.
@@ -856,13 +860,13 @@
 			{@render note(
 				fromLocationError,
 				isFromEdited && !isLookupPendingFrom && !isLoadingFrom && !isGeocodingFrom,
-				fromResultsDismissed,
+				fromResultsDismissed || (activeField !== 'from' && fromResults.length > 0),
 				fromNoResults
 			)}
 			{@render note(
 				toLocationError,
 				isToEdited && !isLookupPendingTo && !isLoadingTo && !isGeocodingTo,
-				toResultsDismissed,
+				toResultsDismissed || (activeField !== 'to' && toResults.length > 0),
 				toNoResults
 			)}
 		</div>

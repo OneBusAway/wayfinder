@@ -290,6 +290,26 @@ describe('SearchPane', () => {
 			expect(screen.getByRole('textbox')).toHaveValue('');
 		});
 
+		test('shows a place clear of the sheet', async () => {
+			const user = userEvent.setup();
+			vi.stubGlobal('innerWidth', 390);
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({
+					query: 'park',
+					location: {
+						formatted_address: 'Jackson Park',
+						geometry: { location: { lat: 1, lng: 2 } }
+					}
+				})
+			});
+			render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'park{Enter}');
+			await user.click(await screen.findByRole('button', { name: /Jackson Park/ }));
+			expect(mockMapProvider.flyTo).toHaveBeenCalledWith(1, 2, 20, { offsetY: 0.25 });
+			vi.unstubAllGlobals();
+		});
+
 		test('ends when a result is picked', async () => {
 			const user = userEvent.setup();
 			mockFetch.mockResolvedValue({

@@ -186,8 +186,7 @@
 		collapse();
 		const lat = location.geometry.location.lat;
 		const lng = location.geometry.location.lng;
-		mapProvider.panTo(lat, lng);
-		mapProvider.setZoom(20);
+		mapProvider.flyTo(lat, lng, 20, clearOfPanel());
 	}
 
 	function handleStopClick(stop: Stop) {
