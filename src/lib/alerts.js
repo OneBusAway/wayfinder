@@ -40,6 +40,11 @@ function toSeconds(time) {
 	return typeof time?.toNumber === 'function' ? time.toNumber() : Number(time ?? NaN);
 }
 
+// An entity that also names a route, trip or stop only affects that part of the agency.
 export function isAgencyWideAlert(alert) {
-	return Boolean(alert?.informedEntity && alert.informedEntity.length > 0);
+	return Boolean(
+		alert?.informedEntity?.some(
+			(entity) => entity?.agencyId && !entity.routeId && !entity.trip && !entity.stopId
+		)
+	);
 }
