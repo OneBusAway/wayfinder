@@ -16,6 +16,8 @@
 	@prop {string|null} [longName]
 	@prop {string|null} [description]
 	@prop {number|null} [routeType]
+	@prop {string|null} [color] - Route color, hex (type=route)
+	@prop {string|null} [textColor]
 	@prop {string} [class] - Extra classes on the button
 -->
 <script>
@@ -38,6 +40,8 @@
 		longName = null,
 		description = null,
 		routeType = null,
+		color = null,
+		textColor = null,
 		class: className = ''
 	} = $props();
 
@@ -59,7 +63,9 @@
 			shortName,
 			longName,
 			description,
-			routeType
+			routeType,
+			color,
+			textColor
 		});
 
 		if (result === 'added') {

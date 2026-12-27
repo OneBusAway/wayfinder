@@ -1,131 +1,147 @@
-<!-- eslint-disable svelte/block-lang -->
 <!--
-    @component
-    Shows a selected route's description and its list of stops inside a draggable
-    bottom sheet so the map stays visible behind it, at every viewport width. The
-    condensed header (route title + close action) lives in the drag-handle row;
-    the route hero and stop list scroll in the sheet body.
-
-    @prop {Object} selectedRoute - The currently selected route
-    @prop {Array} stops - Stops served by the route
-    @prop {Object} mapProvider - Map provider used to reposition on stop taps
-    @prop {Function} closePane - Called when the close button is tapped (or Escape is pressed)
-    @prop {('peek'|'half'|'full')} snap - Bindable current snap point of the sheet
+	@component
+	A route opened on its own: its stops in order along its line, one direction at a
+	time, while the map shows where it goes.
 -->
-
-<script>
-	import StopItem from '$components/StopItem.svelte';
-	import BottomSheet from '$components/navigation/BottomSheet.svelte';
-	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
-	import { X } from '@lucide/svelte';
-	import { keybinding } from '$lib/keybinding';
-	import { getRouteDisplayName } from '$lib/routeUtils';
+<script lang="ts">
 	import { t } from 'svelte-i18n';
+	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
+	import BottomSheet from '$components/navigation/BottomSheet.svelte';
+	import PanelHeader from '$components/navigation/PanelHeader.svelte';
+	import RouteBadge from '$components/RouteBadge.svelte';
+	import SegmentedControl from '$components/SegmentedControl.svelte';
+	import StopItem from '$components/StopItem.svelte';
+	import type { RouteColors } from '$lib/activeRoutes';
+	import { type ListedRoute, routeHeading } from '$lib/routeHeading';
+	import type { MapProvider, RouteDirection, Stop } from '$lib/types';
 
-	let { selectedRoute, stops, mapProvider, closePane, snap = $bindable('half') } = $props();
+	interface Props {
+		selectedRoute: ListedRoute | null;
+		/** Every stop, for a route that isn't split into two directions. */
+		stops: Stop[] | null;
+		directions?: RouteDirection[];
+		/** What the map draws the route in. */
+		colors?: RouteColors | null;
+		mapProvider: Pick<MapProvider, 'flyTo' | 'openStopMarker'>;
+		closePane: () => void;
+		onStopSelect: (stop: Stop) => void;
+		snap?: 'peek' | 'half' | 'full';
+	}
 
-	let showFullDescription = $state(false);
-	const routeName = $derived(getRouteDisplayName(selectedRoute));
+	let {
+		selectedRoute,
+		stops,
+		directions = [],
+		colors = null,
+		mapProvider,
+		closePane,
+		onStopSelect,
+		snap = $bindable('half')
+	}: Props = $props();
 
-	// Check if description is long enough to need truncation (roughly 3 lines)
-	const isDescriptionLong = $derived(
-		selectedRoute?.description ? selectedRoute.description.length > 120 : false
+	const DESKTOP_MIN_WIDTH_PX = 768;
+	// Lifts the stop above the sheet, where its popup wouldn't fit.
+	const PHONE_MAP_OFFSET_Y = 0.25;
+
+	const heading = $derived(selectedRoute ? routeHeading(selectedRoute, $t) : null);
+	const description = $derived(
+		selectedRoute?.longName?.trim() ? selectedRoute.description?.trim() : null
 	);
+	const hasDirections = $derived(directions.length === 2);
 
-	// Reset expanded state when route changes
-	$effect(() => {
-		if (selectedRoute) {
-			showFullDescription = false;
-		}
+	const routeId = $derived(selectedRoute?.id);
+	// Both start again for another route.
+	let directionIndex = $derived.by(() => {
+		void routeId;
+		return 0;
 	});
+	let selectedStopId = $derived.by<string | null>(() => {
+		void routeId;
+		return null;
+	});
+	const listed = $derived((hasDirections ? directions[directionIndex].stops : stops) ?? []);
 
-	function handleStopItemClick(stop) {
-		// Reposition without a zoom animation so the displayed route stays glued
-		// to the basemap instead of flickering during the move (OSM/MapLibre GL).
+	function showStop(stop: Stop) {
+		selectedStopId = stop.id;
+		// Without a zoom animation, so the route stays glued to the basemap instead of
+		// flickering during the move (OSM/MapLibre GL).
+		if (window.innerWidth < DESKTOP_MIN_WIDTH_PX) {
+			mapProvider.flyTo(stop.lat, stop.lon, 18, { animate: false, offsetY: PHONE_MAP_OFFSET_Y });
+			return;
+		}
 		mapProvider.flyTo(stop.lat, stop.lon, 18, { animate: false });
 		mapProvider.openStopMarker(stop);
 	}
-
-	function title() {
-		if (!selectedRoute) {
-			return '';
-		}
-
-		return $t('route_modal_title', { values: { name: routeName } });
-	}
-
-	function toggleDescription() {
-		showFullDescription = !showFullDescription;
-	}
 </script>
+
+{#snippet badge()}
+	<RouteBadge
+		shortName={heading?.shortName}
+		color={colors?.badgeBg ?? selectedRoute?.color}
+		textColor={colors?.badgeFg ?? selectedRoute?.textColor}
+		routeType={selectedRoute?.type}
+	/>
+{/snippet}
 
 <BottomSheet bind:snap>
 	{#snippet header()}
-		<div class="flex items-center gap-2.5">
-			<p class="min-w-0 flex-1 truncate text-base font-semibold text-black dark:text-white">
-				{title()}
-			</p>
-			{#if selectedRoute}
-				<FavoriteToggle
-					type="route"
-					id={selectedRoute.id}
-					shortName={selectedRoute.shortName}
-					longName={selectedRoute.longName}
-					description={selectedRoute.description}
-					routeType={selectedRoute.type}
-					class="h-8 w-8"
+		<PanelHeader
+			title={heading?.title ?? ''}
+			onBack={closePane}
+			badge={selectedRoute ? badge : undefined}
+		>
+			{#snippet actions()}
+				{#if selectedRoute}
+					<FavoriteToggle
+						type="route"
+						id={selectedRoute.id}
+						shortName={selectedRoute.shortName}
+						longName={selectedRoute.longName}
+						description={selectedRoute.description}
+						routeType={selectedRoute.type}
+						color={selectedRoute.color}
+						textColor={selectedRoute.textColor}
+					/>
+				{/if}
+			{/snippet}
+		</PanelHeader>
+		{#if hasDirections}
+			<div class="px-(--panel-padding) pb-3.5">
+				<SegmentedControl
+					label={$t('route_view.direction')}
+					options={directions.map(({ name }, index) => ({ value: String(index), label: name }))}
+					value={String(directionIndex)}
+					onChange={(value) => {
+						directionIndex = Number(value);
+						selectedStopId = null;
+					}}
 				/>
-			{/if}
-			<button
-				type="button"
-				onclick={closePane}
-				use:keybinding={{ code: 'Escape' }}
-				class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-gray-200 text-sm text-black hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-			>
-				<X class="h-4 w-4" />
-				<span class="sr-only">{$t('sheet.close')}</span>
-			</button>
-		</div>
+			</div>
+		{/if}
 	{/snippet}
 
-	{#if stops && selectedRoute}
-		<div class="space-y-4">
-			<div>
-				<div class="min-h-36 rounded-lg bg-brand-accent/80 p-4">
-					<h1 class="mb-4 text-center text-2xl font-bold text-white">
-						Route: {routeName}
-					</h1>
-					<div class="relative">
-						<h2
-							class="text-center text-xl text-white transition-all duration-200 {showFullDescription
-								? ''
-								: 'line-clamp-3 max-h-24 overflow-hidden'}"
-						>
-							{selectedRoute.description}
-						</h2>
-						{#if isDescriptionLong || showFullDescription}
-							<button
-								type="button"
-								onclick={toggleDescription}
-								aria-expanded={showFullDescription}
-								class="mt-2 w-full rounded text-center text-sm font-semibold text-white underline hover:text-gray-200 focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-accent focus:outline-hidden"
-							>
-								{showFullDescription ? $t('show_less') : $t('show_more')}
-							</button>
-						{/if}
-					</div>
-				</div>
-			</div>
-
-			<div class="space-y-2 rounded-lg">
-				<div>
-					<!-- FIXME: each block has no key -->
-					<!-- eslint-disable-next-line svelte/require-each-key -->
-					{#each stops as stop}
-						<StopItem {stop} {handleStopItemClick} />
-					{/each}
-				</div>
-			</div>
+	{#if selectedRoute && stops}
+		<div class="-mx-(--panel-padding) border-t border-border">
+			{#if description}
+				<p
+					class="border-b border-border px-(--panel-padding) py-3 text-sm text-pretty text-muted-foreground"
+				>
+					{description}
+				</p>
+			{/if}
+			<ul class="py-1.5">
+				{#each listed as stop, index (stop.id)}
+					<StopItem
+						{stop}
+						color={colors?.line ?? (selectedRoute.color ? `#${selectedRoute.color}` : '#6b7280')}
+						isFirst={index === 0}
+						isLast={index === listed.length - 1}
+						isSelected={stop.id === selectedStopId}
+						onSelect={showStop}
+						onSeeArrivals={onStopSelect}
+					/>
+				{/each}
+			</ul>
 		</div>
 	{/if}
 </BottomSheet>

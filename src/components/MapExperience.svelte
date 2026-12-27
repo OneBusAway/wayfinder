@@ -7,15 +7,16 @@
 	import MapContainer from '$components/MapContainer.svelte';
 	import RouteModal from '$components/routes/RouteModal.svelte';
 	import ViewAllRoutesModal from '$components/routes/ViewAllRoutesModal.svelte';
-	import FavoritesFloatingControl from '$components/favorites/FavoritesFloatingControl.svelte';
-	import { isLoading } from 'svelte-i18n';
+	import FavoritesSheet from '$components/favorites/FavoritesSheet.svelte';
+	import { Button } from '$components/ui/button';
+	import { Search } from '@lucide/svelte';
+	import { isLoading, t } from 'svelte-i18n';
 	import AlertsModal from '$components/navigation/AlertsModal.svelte';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { openOnDemandService } from '$lib/onDemand/navigation.js';
 	import FarVehicleNote from '$components/map/FarVehicleNote.svelte';
 	import StopBottomSheet from '$components/stops/StopBottomSheet.svelte';
 	import OnDemandServiceSheet from '$components/ondemand/OnDemandServiceSheet.svelte';
-	import CollapsedSearchField from '$components/search/CollapsedSearchField.svelte';
 	import TripPlanModal from '$components/trip-planner/TripPlanModal.svelte';
 	import { browser } from '$app/environment';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
@@ -46,6 +47,7 @@
 	import {
 		activeRoutesFromArrivals,
 		assignRouteColors,
+		colorsForRoute,
 		MAX_DRAWN_ROUTES
 	} from '$lib/activeRoutes.js';
 	import { arrivalVehicleKey, stopVehiclesFromArrivals } from '$lib/stopVehicles';
@@ -100,6 +102,8 @@
 	let alert = $state(null);
 	let showAlertModal = $state(false);
 	let stops = $state([]);
+	/** @type {import('$lib/types').RouteDirection[]} */
+	let routeDirections = $state([]);
 	let polylines = [];
 	let themeChangeHandler = null;
 
@@ -119,6 +123,7 @@
 	const Modal = {
 		ROUTE: 'route',
 		ALL_ROUTES: 'allRoutes',
+		FAVORITES: 'favorites',
 		TRIP_PLANNER: 'tripPlanner'
 	};
 
@@ -194,10 +199,6 @@
 		return colors;
 	});
 
-	// While a stop's bottom sheet is open, the search pane collapses to a single
-	// floating field below the md breakpoint; on wider viewports the pane stays
-	// put (visibility is CSS-responsive, so there's no JS breakpoint detection).
-	let searchCollapsed = $state(false);
 	let sheetSnap = $state('half');
 	let stopSheetOpen = $derived(selectedStopId != null);
 
@@ -206,15 +207,24 @@
 	let selectedOnDemandServiceId = $derived($page.state?.onDemandServiceId ?? null);
 	let onDemandSheetOpen = $derived(!stopSheetOpen && selectedOnDemandServiceId != null);
 
-	let showCollapsedSearch = $derived((stopSheetOpen || onDemandSheetOpen) && searchCollapsed);
-
-	// Mobile: form + recent + results in the bottom sheet (#577). Desktop: form stays
-	// in SearchPane; sheet below is only for itinerary results after planning.
-	const NARROW_VIEWPORT_MQ = '(max-width: 767px)';
+	// Whether the trip planner is open, behind anything opened over it since.
 	let planTabActive = $state(false);
+
+	// What the search pane shows: see its `mode`.
+	let searchMode = $derived.by(() => {
+		if (stopSheetOpen || onDemandSheetOpen) return 'beside';
+		return currentModal === null && !planTabActive ? 'home' : 'hidden';
+	});
+	/** @type {ReturnType<typeof SearchPane> | null} */
+	let searchPane = $state(null);
+	let isSearchExpanded = $state(false);
+	let isShowingSearchResults = $state(false);
+
+	// The list a route was picked from, for going back to.
+	let listBehindRoute = null;
+
+	const NARROW_VIEWPORT_MQ = '(max-width: 767px)';
 	let isNarrowViewport = $state(browser ? window.matchMedia(NARROW_VIEWPORT_MQ).matches : false);
-	let mobilePlanSheetOpen = $derived(planTabActive && isNarrowViewport);
-	let hideSearchForMobilePlan = $derived(mobilePlanSheetOpen);
 	let mediaQueryList = null;
 	function syncNarrowViewport(event) {
 		isNarrowViewport = event.matches;
@@ -227,7 +237,7 @@
 		tripItineraries.length > 0 &&
 			!stopSheetOpen &&
 			!onDemandSheetOpen &&
-			(currentModal === Modal.TRIP_PLANNER || (currentModal === null && mobilePlanSheetOpen))
+			(currentModal === Modal.TRIP_PLANNER || (currentModal === null && planTabActive))
 	);
 
 	// An open stop, route or trip stays in its own region wherever the map goes.
@@ -258,7 +268,7 @@
 	}
 
 	/**
-	 * Open a favorited stop from the map floating control.
+	 * Open a favorited stop.
 	 * @param {Object} favorite
 	 */
 	async function handleFavoriteStopClick(favorite) {
@@ -303,7 +313,9 @@
 						longName: favorite.longName,
 						nullSafeShortName: favorite.shortName ?? removeAgencyPrefix(favorite.id),
 						description: favorite.description,
-						type: favorite.routeType
+						type: favorite.routeType,
+						color: favorite.color,
+						textColor: favorite.textColor
 					}
 				}
 			})
@@ -343,7 +355,7 @@
 			// selection state so no modal reappears when the stop sheet closes.
 			supersedeRouteAndTripSelection(provider);
 
-			openSheetChrome();
+			sheetSnap = 'half';
 
 			// A favorite or a shared link can be for a stop in another region. A link
 			// opens once its page has loaded, so a region picked meanwhile is newer.
@@ -464,37 +476,29 @@
 		if (serviceId == null || !provider) return;
 		untrack(() => {
 			supersedeRouteAndTripSelection(provider);
-			openSheetChrome();
+			sheetSnap = 'half';
 		});
 	});
 
-	// Collapse the search field behind a selection sheet; on desktop (md+) the
-	// sheet is a fixed side panel, so open it fully instead of at the half detent.
-	function openSheetChrome() {
-		searchCollapsed = true;
-		if (browser && window.innerWidth >= DESKTOP_MIN_WIDTH_PX) sheetSnap = 'full';
-	}
-
 	function handleViewAllRoutes() {
 		currentModal = Modal.ALL_ROUTES;
-		// On desktop (md+) the sheet is a fixed side panel rather than a mobile
-		// bottom sheet, so open it fully instead of at the half detent.
-		if (browser && window.innerWidth >= DESKTOP_MIN_WIDTH_PX) {
-			sheetSnap = 'full';
-		}
+		sheetSnap = 'full';
 	}
 
-	function handleModalRouteClick(route) {
-		const customEvent = new CustomEvent('routeSelectedFromModal', {
-			detail: { route }
-		});
+	function handleViewFavorites() {
+		currentModal = Modal.FAVORITES;
+		sheetSnap = 'full';
+	}
 
-		window.dispatchEvent(customEvent);
-		currentModal = null;
+	// The list stays up until the route has loaded: handleRouteSelected replaces it.
+	function handleModalRouteClick(route) {
+		window.dispatchEvent(new CustomEvent('routeSelectedFromModal', { detail: { route } }));
 		isRouteSelected = true;
 	}
 
 	function closePane() {
+		// A route still loading would open once whatever this closes is gone.
+		searchPane?.cancelRouteLoad?.();
 		if (stopSheetOpen || onDemandSheetOpen) {
 			// FIXME: navigation path not built with resolve()
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -517,25 +521,18 @@
 		currentModal = null;
 	}
 
-	let snapBeforeSearchExpand = null;
-
-	function expandSearch() {
-		// Drop the sheet to peek so the re-expanded search pane isn't competing
-		// with it for screen space.
-		snapBeforeSearchExpand = sheetSnap;
-		searchCollapsed = false;
-		sheetSnap = 'peek';
+	/** Back from a route: to the list it was picked from, if it was. */
+	function closeRoute() {
+		const list = listBehindRoute;
+		closePane();
+		if (!list) return;
+		currentModal = list;
+		sheetSnap = 'full';
 	}
 
-	function collapseSearch() {
-		searchCollapsed = true;
-		// Give the arrivals their space back — but only if the sheet is still at
-		// the programmatic peek from expandSearch; a height the rider chose in
-		// the meantime is left alone.
-		if (sheetSnap === 'peek' && snapBeforeSearchExpand) {
-			sheetSnap = snapBeforeSearchExpand;
-		}
-		snapBeforeSearchExpand = null;
+	function openSearch() {
+		isSearchExpanded = true;
+		searchPane?.startSearch?.();
 	}
 
 	/** @type {ReturnType<typeof StopBottomSheet> | null} */
@@ -644,6 +641,7 @@
 	 * @param {Object} routeData.route - The selected route object.
 	 * @param {Array} routeData.polylines - An array of polylines for the route.
 	 * @param {Array} routeData.stops - An array of stops for the route.
+	 * @param {import('$lib/types').RouteDirection[]} [routeData.directions] - The stops by direction.
 	 * @param {number} routeData.currentIntervalId - The current interval ID.
 	 */
 	function handleRouteSelected(routeData) {
@@ -654,24 +652,15 @@
 		switchToRegionOf(selectedRoute.id, { keepPick: true });
 		polylines = routeData.polylines;
 		stops = routeData.stops;
+		routeDirections = routeData.directions ?? [];
 		currentIntervalId = routeData.currentIntervalId;
+		listBehindRoute = [Modal.ALL_ROUTES, Modal.FAVORITES].includes(currentModal)
+			? currentModal
+			: null;
 		currentModal = Modal.ROUTE;
 		isRouteSelected = true;
-		// On desktop (md+) the sheet is a fixed side panel rather than a mobile
-		// bottom sheet, so open it fully instead of at the half detent.
-		if (browser && window.innerWidth >= DESKTOP_MIN_WIDTH_PX) {
-			sheetSnap = 'full';
-		}
+		sheetSnap = 'half';
 		analytics.reportRouteClicked(selectedRoute.id);
-	}
-
-	function clearPolylines() {
-		polylines.map((p) => {
-			mapProvider.removePolyline(p);
-		});
-
-		mapProvider.removeStopMarkers();
-		selectedRoute = null;
 	}
 
 	/** True while itinerary results, a plan error, or the planner modal are on screen. */
@@ -688,39 +677,18 @@
 		tripPlanAttempted = false;
 		currentModal = null;
 		mapProvider.clearAllPolylines();
-		// Back to edit height when the rider clears results but stays on the mobile plan sheet.
-		if (hadTripUi && planTabActive && isNarrowViewport) {
+		// Back to edit height when the rider clears results but stays in the planner.
+		if (hadTripUi && planTabActive) {
 			sheetSnap = 'half';
 		}
 	}
 
-	/** Close desktop itinerary results sheet; keep Plan tab and form in SearchPane. */
-	function closeTripPlanModal() {
-		if (browser) {
-			window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
-		}
-		clearTripItineraries();
-	}
-
-	/**
-	 * Close the mobile plan sheet.
-	 * After a plan, match desktop: drop pins and itineraries, keep the Plan tab
-	 * and the From/To fields (the form lives in this sheet on a narrow viewport).
-	 * With nothing planned, leave trip planning and return to Stops.
-	 */
-	function closeMobilePlanSheet() {
-		if (hasTripPlanResults()) {
-			closeTripPlanModal();
-			return;
-		}
-
-		if (browser) {
-			window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
-			window.dispatchEvent(new CustomEvent('openStopsTab'));
-		}
+	/** Leave the trip planner, results and all. */
+	function closeTripPlanner() {
 		planTabActive = false;
+		// SearchPane opened the planner, and tidies up after it.
+		window.dispatchEvent(new CustomEvent('openStopsTab'));
 		clearTripItineraries();
-		sheetSnap = 'half';
 	}
 
 	// Regions whose alert has been loaded, so that panning back to one doesn't
@@ -777,15 +745,9 @@
 		tripPlanError = tripData.error || null;
 		tripPlanAttempted = true;
 		currentModal = Modal.TRIP_PLANNER;
-		// Desktop: sheet fills the left rail. Mobile: stay at half when results land so
-		// the map stays visible; riders can drag to full or scroll inside the sheet.
-		// Keyed off isNarrowViewport (the same matchMedia the layout uses) so a
-		// fractional width from browser zoom can't disagree with mobilePlanSheetOpen.
-		if (!isNarrowViewport) {
-			sheetSnap = 'full';
-		} else if (tripItineraries.length > 0) {
-			sheetSnap = 'half';
-		}
+		// The map stays visible on a phone when results land; riders can drag the
+		// sheet to full or scroll inside it.
+		if (tripItineraries.length > 0) sheetSnap = 'half';
 	}
 
 	// The trip's times are in the timezone of where it starts. A stop or
@@ -798,18 +760,14 @@
 	});
 
 	function handleTabSwitched() {
-		// SearchPane owns trip-plan teardown when leaving the Plan tab (it dispatches tripPlanModalClosed and calls clearTripItineraries). Here we just close any open modal for the generic tab switch.
+		// SearchPane owns trip-plan teardown when leaving the planner (it dispatches tripPlanModalClosed and calls clearTripItineraries). Here we just close any open modal.
 		planTabActive = false;
 		currentModal = null;
 	}
 
 	function handlePlanTripTabClicked() {
 		planTabActive = true;
-		// Mobile: open the plan sheet at half. Desktop: form lives in SearchPane — no
-		// empty results sheet until the rider plans a trip.
-		if (isNarrowViewport) {
-			sheetSnap = 'half';
-		}
+		sheetSnap = 'half';
 		closePane();
 	}
 
@@ -925,51 +883,43 @@
 {:else}
 	<h1 class="sr-only">{region.name}</h1>
 	<div class="pointer-events-none absolute top-0 right-0 bottom-0 left-0 z-40">
-		<!-- Top spacing is padding (not margin) so h-full keeps the column's bottom
-		     edge — where the sheet anchors — exactly at the viewport bottom. Below md,
-		     horizontal margins live on the search wrapper and on each pane (not the
-		     column) so the bottom sheet in the slot below can run edge-to-edge. -->
-		<div class="flex h-full flex-col pt-2 md:mx-4 md:w-96 md:pt-4">
-			<div class="mx-2 md:mx-0">
-				{#if showCollapsedSearch}
-					<CollapsedSearchField onclick={expandSearch} />
-				{/if}
-				<SearchPane
-					{mapProvider}
-					isStopInteractive={(stop) => !selectedStopId || stop.id === selectedStopId}
-					cssClasses="pointer-events-auto"
-					collapsed={showCollapsedSearch || hideSearchForMobilePlan}
-					embedTripPlan={!mobilePlanSheetOpen}
-					{handleRouteSelected}
-					{handleViewAllRoutes}
-					{clearPolylines}
-					{handleTripPlan}
-					{tripPlanAttempted}
-					{handleStopMarkerSelect}
-					{handleMapStopMarkerSelect}
-					{clearTripItineraries}
-					onCollapse={stopSheetOpen || onDemandSheetOpen ? collapseSearch : null}
-				>
-					{#snippet childContent()}
-						<SurveyLauncher />
-					{/snippet}
-				</SearchPane>
-			</div>
-
-			<!-- Mobile: sit in flow below the search pane. Desktop: pin to the map's
-			     top-right (absolute against the full-screen overlay ancestor).
-			     Wrapper stays pointer-events transparent (and shrink-wrapped) so it
-			     cannot steal map pans; the control itself opts back in. -->
-			<div
-				class="relative z-30 mx-2 mt-2 w-fit self-end md:absolute md:top-4 md:right-2.5 md:mx-0 md:mt-0"
+		<!-- On desktop everything opens in this one column along the map's edge. On a
+		     phone it opens in sheets over the bottom of the map. -->
+		<div class="relative flex h-full flex-col md:w-[400px]">
+			<SearchPane
+				bind:this={searchPane}
+				bind:isExpanded={isSearchExpanded}
+				bind:isShowingResults={isShowingSearchResults}
+				mode={searchMode}
+				{mapProvider}
+				isStopInteractive={(stop) => !selectedStopId || stop.id === selectedStopId}
+				{handleRouteSelected}
+				{handleViewAllRoutes}
+				{handleViewFavorites}
+				{handleStopMarkerSelect}
+				{handleMapStopMarkerSelect}
+				{clearTripItineraries}
 			>
-				<FavoritesFloatingControl
-					onStopClick={handleFavoriteStopClick}
-					onRouteClick={handleFavoriteRouteClick}
-				/>
-			</div>
+				{#snippet childContent()}
+					<SurveyLauncher />
+				{/snippet}
+			</SearchPane>
 
-			<div class="relative mt-2 flex-1 md:mt-4">
+			{#if searchMode !== 'home'}
+				<!-- MapView keeps the location button's place under this one. -->
+				<Button
+					aria-label={$t('search.search')}
+					class="pointer-events-auto absolute end-3 top-3 size-11 rounded-t-lg rounded-b-none border-b-0 bg-background md:hidden dark:bg-background"
+					onclick={openSearch}
+					size="icon"
+					variant="outline"
+				>
+					<Search class="size-5" />
+				</Button>
+			{/if}
+
+			<!-- Results take the place of the stop they were searched for beside. -->
+			<div class="relative min-h-0 flex-1 {isShowingSearchResults ? 'md:hidden' : ''}">
 				{#if stopSheetOpen}
 					<StopBottomSheet
 						bind:this={stopSheet}
@@ -995,29 +945,35 @@
 						bind:snap={sheetSnap}
 					/>
 				{:else if currentModal === Modal.ROUTE}
-					<RouteModal {closePane} {mapProvider} {stops} {selectedRoute} bind:snap={sheetSnap} />
+					<RouteModal
+						closePane={closeRoute}
+						{mapProvider}
+						{stops}
+						directions={routeDirections}
+						colors={selectedRoute && colorsForRoute(selectedRoute, { dark: isDarkMode })}
+						{selectedRoute}
+						onStopSelect={handleStopMarkerSelect}
+						bind:snap={sheetSnap}
+					/>
 				{:else if currentModal === Modal.ALL_ROUTES}
 					<ViewAllRoutesModal {closePane} {handleModalRouteClick} bind:snap={sheetSnap} />
-				{:else if mobilePlanSheetOpen}
+				{:else if currentModal === Modal.FAVORITES}
+					<FavoritesSheet
+						{closePane}
+						onStopClick={handleFavoriteStopClick}
+						onRouteClick={handleFavoriteRouteClick}
+						bind:snap={sheetSnap}
+					/>
+				{:else if planTabActive || currentModal === Modal.TRIP_PLANNER}
 					<TripPlanModal
 						{mapProvider}
-						showForm={true}
 						{tripPlanAttempted}
 						{handleTripPlan}
 						{clearTripItineraries}
 						itineraries={tripItineraries}
 						error={tripPlanError}
 						loading={loadingItineraries}
-						closePane={closeMobilePlanSheet}
-						bind:snap={sheetSnap}
-					/>
-				{:else if currentModal === Modal.TRIP_PLANNER}
-					<TripPlanModal
-						{mapProvider}
-						itineraries={tripItineraries}
-						error={tripPlanError}
-						loading={loadingItineraries}
-						closePane={closeTripPlanModal}
+						closePane={closeTripPlanner}
 						bind:snap={sheetSnap}
 					/>
 				{/if}
@@ -1027,7 +983,7 @@
 
 	{#if farVehicleFrame}
 		<div
-			class="pointer-events-none absolute inset-x-2 top-16 z-40 flex justify-center md:top-4 md:ms-[400px]"
+			class="pointer-events-none absolute inset-x-3 top-3 z-40 flex justify-center max-md:pe-14 md:top-4 md:ms-[400px]"
 		>
 			<FarVehicleNote
 				meters={farVehicleFrame.meters}
@@ -1065,6 +1021,7 @@
 		onCardClose={closeVehicleCard}
 		getCardPadding={getStopSheetPadding}
 		{stopSheetOpen}
+		isBelowSearchButton={searchMode !== 'home'}
 		onMapReady={() => (readyProvider = mapProvider)}
 		bind:mapProvider
 	/>

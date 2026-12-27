@@ -161,7 +161,7 @@
 
 <BottomSheet bind:snap bind:element={sheetElement}>
 	{#snippet header()}
-		<div class="-mx-3.5 border-b border-gray-200 px-3.5 pb-3 dark:border-gray-700">
+		<div class="border-b border-border px-(--panel-padding) pb-3 md:pt-1.5">
 			<div class="flex items-start gap-2.5">
 				<h2 class="min-w-0 flex-1 text-xl font-bold text-black dark:text-white">
 					{service?.name ?? ''}

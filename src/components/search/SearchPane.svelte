@@ -1,11 +1,11 @@
 <script lang="ts">
-	import * as Tabs from '$components/ui/tabs';
 	import { Button } from '$components/ui/button';
+	import ListRow from '$components/ListRow.svelte';
+	import PanelNote from '$components/PanelNote.svelte';
+	import RouteItem from '$components/RouteItem.svelte';
 	import SearchField from '$components/search/SearchField.svelte';
-	import SearchResultItem from '$components/search/SearchResultItem.svelte';
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
-	import { MapPin, Signpost, X } from '@lucide/svelte';
+	import { ChevronLeft, List, MapPin, Route, Signpost, Star } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import {
 		clearVehicleMarkersMap,
@@ -15,11 +15,13 @@
 	import { calculateMidpoint } from '$lib/mathUtils';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
-	import TripPlan from '$components/trip-planner/TripPlan.svelte';
 	import { isMapLoaded } from '$src/stores/mapStore';
 	import { answeredSurveys, surveyStore } from '$stores/surveyStore';
 	import { attachRoutesToStops, stopSubtitle } from '$lib/utils';
-	import { getRouteTitle } from '$lib/routeUtils';
+	import { colorsForRoute } from '$lib/activeRoutes';
+	import { reportSheetInset } from '$lib/sheetInset';
+	import { cn } from '$lib/utils/shadcn.js';
+	import { favorites } from '$stores/favoritesStore';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 	import { parseTripParams, hasTripParams, clearTripUrl } from '$lib/urlState';
@@ -30,20 +32,20 @@
 	import type {
 		GeocodingResult,
 		MapProvider,
+		RouteDirection,
 		SearchResults,
-		Stop,
-		TripPlanResponse
+		Stop
 	} from '$lib/types';
 	import type { RoutesForLocationListResponse } from 'onebusaway-sdk/resources/routes-for-location';
 	import type { References } from 'onebusaway-sdk/resources/shared';
 	import type { StopsForRouteListResponse } from 'onebusaway-sdk/resources/stops-for-route';
 
-	type Route = RoutesForLocationListResponse.Data.List;
+	type RouteResult = RoutesForLocationListResponse.Data.List;
 
 	// The SDK types each stop grouping as holding `stopIds` directly, but the API
 	// nests them under `stopGroups`.
 	interface StopGrouping {
-		stopGroups?: ({ stopIds: string[] } | null)[];
+		stopGroups?: ({ name?: { name?: string }; stopIds: string[] } | null)[];
 	}
 
 	interface StopsForRouteResponse {
@@ -57,8 +59,9 @@
 	interface RouteData {
 		currentIntervalId: number | null;
 		polylines: Polyline[];
-		route: Route;
+		route: RouteResult;
 		stops: References.Stop[];
+		directions: RouteDirection[];
 	}
 
 	type Polyline = NonNullable<Awaited<ReturnType<MapProvider['createPolyline']>>>;
@@ -66,45 +69,45 @@
 	interface Props {
 		childContent: Snippet;
 		clearTripItineraries: () => void;
-		collapsed?: boolean;
-		cssClasses?: string;
-		embedTripPlan?: boolean;
+		/**
+		 * Everything the rider can open, with nothing open; just the search field,
+		 * beside an open stop; or out of the way of another panel.
+		 */
+		mode?: 'home' | 'beside' | 'hidden';
+		/** Filling a phone's screen, for searching. Wider screens ignore it. */
+		isExpanded?: boolean;
+		/** Results are listed, or the news that there are none. */
+		isShowingResults?: boolean;
 		handleMapStopMarkerSelect?: ((stop: Stop) => void) | null;
 		handleRouteSelected: (routeData: RouteData) => void;
 		handleStopMarkerSelect: (stop: Stop) => void;
-		handleTripPlan: (tripPlanData: { data: TripPlanResponse }) => void;
 		handleViewAllRoutes: () => void;
+		handleViewFavorites: () => void;
 		mapProvider: MapProvider;
 		isStopInteractive?: (stop: Stop) => boolean;
-		onCollapse?: (() => void) | null;
-		tripPlanAttempted?: boolean;
 	}
 
 	let {
 		handleRouteSelected,
 		handleViewAllRoutes,
+		handleViewFavorites,
 		handleStopMarkerSelect,
 		// For taps on the marker this pane drops on the map. Unlike picking a search
 		// result, a map tap must not replace an already-open stop.
 		handleMapStopMarkerSelect = null,
-		handleTripPlan,
-		tripPlanAttempted = false,
 		clearTripItineraries,
-		cssClasses = '',
 		mapProvider,
 		isStopInteractive,
-		onCollapse = null,
-		collapsed = false,
-		// When false, Plan tab stays available but TripPlan mounts elsewhere
-		// (mobile bottom sheet). Avoids two TripPlan instances.
-		embedTripPlan = true,
+		mode = 'home',
+		isExpanded = $bindable(false),
+		isShowingResults = $bindable(false),
 		childContent
 	}: Props = $props();
 
 	const region = useCurrentRegion();
 	const canPlanTrips = tripPlannerEnabled();
 
-	let routes = $state<Route[] | null>(null);
+	let routes = $state<RouteResult[] | null>(null);
 	let stops = $state<Stop[] | null>(null);
 	let location = $state<GeocodingResult | null>(null);
 	let query = $state<string | null>(null);
@@ -123,12 +126,58 @@
 	let notificationId: number | null = null;
 	let mapLoaded = $state(false);
 	let isSurveyAnswered = $state(false);
-	let activeTab = $state('stops');
+	let isPlanningTrip = false;
+	let searchField: SearchField | null = $state(null);
+	let paneElement: HTMLElement | null = $state(null);
 	let isContextMenuTrigger = false;
 
-	function handleLocationClick(location: GeocodingResult) {
+	$effect(() => {
+		isShowingResults = !!query;
+	});
+
+	/** Asked for from the map: opens the field and puts the cursor in it. */
+	export async function startSearch() {
+		isExpanded = true;
+		await tick();
+		searchField?.focus();
+	}
+
+	function collapse() {
+		handleClearResults();
+		searchField?.reset();
+		isExpanded = false;
+	}
+
+	// The results are the frontmost thing on screen, so Escape is for them first.
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || event.defaultPrevented || !(isExpanded || query)) return;
+		event.preventDefault();
+		collapse();
+		if (
+			document.activeElement instanceof HTMLElement &&
+			paneElement?.contains(document.activeElement)
+		) {
+			document.activeElement.blur();
+		}
+	}
+
+	function leaveFor(open: () => void) {
 		cancelRouteLoad();
-		clearResults();
+		collapse();
+		open();
+	}
+
+	function openTripPlanner() {
+		leaveFor(enterTripPlanner);
+	}
+
+	function pickRoute(route: RouteResult) {
+		collapse();
+		handleRouteClick(route);
+	}
+
+	function handleLocationClick(location: GeocodingResult) {
+		collapse();
 		const lat = location.geometry.location.lat;
 		const lng = location.geometry.location.lng;
 		mapProvider.panTo(lat, lng);
@@ -136,8 +185,7 @@
 	}
 
 	function handleStopClick(stop: Stop) {
-		cancelRouteLoad();
-		clearResults();
+		collapse();
 
 		const markerOptions = {
 			stop: stop,
@@ -196,7 +244,19 @@
 		return orderedStops;
 	}
 
-	async function handleRouteClick(route: Route) {
+	/** The route's stops one way at a time, when it has ways to tell apart. */
+	function directionsFrom(
+		stopGroupings: (StopGrouping | null)[] | undefined,
+		stopsMap: Map<string, References.Stop>
+	): RouteDirection[] {
+		return (stopGroupings?.[0]?.stopGroups ?? []).flatMap((group) => {
+			const stops = extractOrderedStops([{ stopGroups: [group] }], stopsMap);
+			const name = group?.name?.name?.trim();
+			return name && stops.length > 0 ? [{ name, stops }] : [];
+		});
+	}
+
+	async function handleRouteClick(route: RouteResult) {
 		// Supersede whatever load was already running: the token bump stops its
 		// awaits from touching the map, and the abort stops the request itself.
 		cancelRouteLoad();
@@ -246,10 +306,16 @@
 			// Reset the collection so each route click rebuilds it from scratch
 			// rather than accumulating stale references from previous selections.
 			polylines = [];
+			const color = colorsForRoute(route, {
+				dark: document.documentElement.classList.contains('dark')
+			}).line;
 			const segmentCount = polylinesData?.length ?? 0;
 			if (polylinesData != null) {
 				for (const polylineData of polylinesData) {
-					const polyline = await mapProvider.createPolyline(polylineData.points);
+					const polyline = await mapProvider.createPolyline(polylineData.points, {
+						color,
+						withArrow: false
+					});
 					if (loadToken !== routeLoadToken) {
 						// Whatever superseded this load has already cleared the rest.
 						if (polyline) mapProvider.removePolyline(polyline);
@@ -283,14 +349,20 @@
 				}
 			}
 
-			await showStopsOnRoute(orderedStops);
+			await showStopsOnRoute(orderedStops, color);
 			if (loadToken !== routeLoadToken) return;
 			// Clear any existing interval first to prevent memory leaks
 			if (currentIntervalId) {
 				clearInterval(currentIntervalId);
 				currentIntervalId = null;
 			}
-			const intervalId = await fetchAndUpdateVehicles(route.id, mapProvider, route.type);
+			const intervalId = await fetchAndUpdateVehicles(
+				route.id,
+				mapProvider,
+				route.type,
+				null,
+				color
+			);
 			if (loadToken !== routeLoadToken) {
 				// Superseded while polling was starting; tear down this stale
 				// interval rather than overwriting the newer load's id.
@@ -302,6 +374,7 @@
 			const routeData = {
 				route,
 				stops: orderedStops,
+				directions: directionsFrom(stopGroupings, stopsMap),
 				polylines,
 				currentIntervalId
 			};
@@ -322,9 +395,9 @@
 		}
 	}
 
-	async function showStopsOnRoute(stops: References.Stop[]) {
+	async function showStopsOnRoute(stops: References.Stop[], color: string) {
 		for (const stop of stops) {
-			mapProvider.addStopRouteMarker(stop, null);
+			mapProvider.addStopRouteMarker(stop, null, color);
 		}
 	}
 
@@ -339,10 +412,10 @@
 	 * Cancels the route load in flight, if any. The token bump makes every await
 	 * in that load bail, and the abort stops the response from arriving at all.
 	 * Anything that takes the map over from a route calls this: a stop or
-	 * location pick, entering or leaving a tab, Clear results, a region pick, and
-	 * unmount.
+	 * location pick, opening or leaving another panel, clearing the results, a
+	 * region pick, and unmount.
 	 */
-	function cancelRouteLoad() {
+	export function cancelRouteLoad() {
 		routeLoadToken += 1;
 		routeAbortController?.abort();
 		routeAbortController = null;
@@ -363,7 +436,7 @@
 	}
 
 	/**
-	 * Clear results takes the map back from a route being loaded, so the load is
+	 * Clearing takes the map back from a route being loaded, so the load is
 	 * cancelled first. This stays out of clearResults: handleRouteClick calls
 	 * that right after starting its own load.
 	 */
@@ -400,42 +473,19 @@
 		query = null;
 	});
 
-	function handlePlanTripTabClick() {
-		const event = new CustomEvent('planTripTabClicked');
-		window.dispatchEvent(event);
+	function enterTripPlanner() {
+		isPlanningTrip = true;
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
 	}
 
-	function handleTabChange(value: string) {
-		switch (value) {
-			case 'plan':
-				// Entering Plan takes the map over just as leaving it does: a route
-				// load still in flight must not draw, poll or open the route modal
-				// behind the trip plan.
-				cancelRouteLoad();
-				handlePlanTripTabClick();
-				break;
-			case 'stops':
-				handleTabSwitch();
-				break;
-			default:
-				throw new Error(`Unknown tab ${value}`);
-		}
-		activeTab = value;
-	}
-
-	function handleTabSwitch() {
-		if (isContextMenuTrigger) return;
-
-		// Leaving the stops tab takes the map away from any route being loaded.
+	function leaveTripPlanner() {
+		// Leaving takes the map away from any route being loaded.
 		cancelRouteLoad();
-
-		if (activeTab === 'plan') {
-			window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
-			clearTripItineraries();
-			clearTripUrl();
-		}
-		const event = new CustomEvent('tabSwitched');
-		window.dispatchEvent(event);
+		isPlanningTrip = false;
+		window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
+		clearTripItineraries();
+		clearTripUrl();
+		window.dispatchEvent(new CustomEvent('tabSwitched'));
 	}
 
 	$effect(() => {
@@ -448,25 +498,18 @@
 
 	let unsubscribeMapLoaded: Unsubscriber | undefined;
 
-	function handleRouteSelectedFromModal(event: CustomEvent<{ route: Route }>) {
+	function handleRouteSelectedFromModal(event: CustomEvent<{ route: RouteResult }>) {
 		handleRouteClick(event.detail.route);
 	}
 
 	async function handleContextMenuTripPlan(
 		e: CustomEvent<{ lat: number; lng: number; type: 'from' | 'to' }>
 	) {
-		// The context menu opens Plan without going through the tab handler, so
-		// the route load in flight is cancelled here too.
 		cancelRouteLoad();
 		isContextMenuTrigger = true;
-		activeTab = 'plan';
 		try {
-			await tick();
-			// Enter trip-plan mode the same way a Plan tab click does (mobile sheet,
-			// map chrome).
-			window.dispatchEvent(new CustomEvent('planTripTabClicked'));
-			// On mobile, TripPlan remounts inside the plan sheet after this event —
-			// wait one tick so its listeners exist before setTripPlanLocation.
+			enterTripPlanner();
+			// The form opens in answer to that: wait for it to be listening.
 			await tick();
 			window.dispatchEvent(new CustomEvent('setTripPlanLocation', { detail: e.detail }));
 		} finally {
@@ -475,15 +518,14 @@
 	}
 
 	function handleOpenStopsTab() {
-		if (isContextMenuTrigger || activeTab !== 'plan') return;
-		handleTabSwitch();
-		activeTab = 'stops';
+		if (isContextMenuTrigger || !isPlanningTrip) return;
+		leaveTripPlanner();
 	}
 
 	let hasRestoredSharedTrip = false;
 
 	// Restore a trip shared via the URL. Waits for the map so TripPlan can drop
-	// pins, then opens the Plan tab and hands the parsed trip to TripPlan. The
+	// pins, then opens the trip planner and hands the parsed trip to TripPlan. The
 	// parsed trip is captured up front because planTripTabClicked resets the URL
 	// to "/" (the planned trip rewrites it once the itinerary loads). Wrapped in
 	// try/catch since this runs from an isMapLoaded subscription callback with no
@@ -501,15 +543,10 @@
 
 		hasRestoredSharedTrip = true;
 		try {
-			activeTab = 'plan';
-			// tick() also lets the Plan tab mount so TripPlan's loadSharedTrip /
-			// invalidSharedTrip listeners are registered before either is dispatched.
+			// MapView has to be listening before this, and the form it opens before
+			// the trip is handed over.
 			await tick();
-			// Mirror a real Plan tab click so the map hides stop markers and enters
-			// trip-plan mode. Dispatched after tick so MapView's listener is ready.
-			window.dispatchEvent(new CustomEvent('planTripTabClicked'));
-			// On mobile, TripPlan remounts inside the plan sheet after this event —
-			// wait one more tick so its listeners exist before loadSharedTrip.
+			enterTripPlanner();
 			await tick();
 			if (trip) {
 				window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: trip }));
@@ -554,120 +591,159 @@
 	});
 </script>
 
-<!-- Collapsing hides the pane below md only (a floating stand-in field takes its
-     place there); md and up always shows it, so `collapsed` restores this root's
-     own flex display at that breakpoint. -->
 <div
-	class={`modal-pane flex flex-col justify-between bg-white/80 backdrop-blur-xs md:w-96 dark:bg-surface-dark ${collapsed ? 'hidden md:flex' : ''} ${cssClasses}`}
+	bind:this={paneElement}
+	use:reportSheetInset
+	data-testid="search-pane"
+	role="presentation"
+	onkeydown={handleKeydown}
+	class={cn(
+		'pointer-events-auto flex flex-col overflow-hidden bg-background text-foreground',
+		isExpanded
+			? 'max-md:absolute max-md:inset-0 max-md:z-20'
+			: mode === 'home'
+				? 'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-full max-md:rounded-t-2xl max-md:pb-[env(safe-area-inset-bottom)] max-md:shadow-[0_-8px_24px_rgba(0,0,0,.18)]'
+				: 'max-md:hidden',
+		mode === 'home' && 'md:m-4 md:max-h-[calc(100%-2rem)] md:w-92 md:rounded-xl md:shadow-lg',
+		mode === 'beside' && (query ? 'md:min-h-0 md:flex-1' : 'md:flex-none'),
+		mode === 'hidden' && 'md:hidden'
+	)}
 >
-	<Tabs.Root bind:value={() => activeTab, handleTabChange} class="pb-4">
-		<div class="flex items-center justify-between border-b">
-			<Tabs.List variant="line">
-				<Tabs.Trigger value="stops">
-					{$t('tabs.stops-and-stations')}
-				</Tabs.Trigger>
-				{#if canPlanTrips}
-					<Tabs.Trigger value="plan" disabled={!mapLoaded}>
-						{$t('tabs.plan_trip')}
-					</Tabs.Trigger>
-				{/if}
-			</Tabs.List>
+	{#if mode === 'home'}
+		<h2
+			class="px-(--panel-padding) pt-4 text-xl font-bold md:pt-5 {isExpanded
+				? 'max-md:sr-only'
+				: ''}"
+		>
+			{$t('search.title')}
+		</h2>
+	{/if}
 
-			{#if onCollapse}
-				<!-- Collapsing to the floating pill is a sub-md affordance; on wider
-				     viewports the pane always stays open. -->
-				<Button onclick={onCollapse} class="md:hidden" size="icon-sm" variant="secondary">
-					<X class="h-4 w-4" />
-					<span class="sr-only">{$t('search.collapse')}</span>
-				</Button>
+	<div class="flex flex-none items-center gap-1 px-(--panel-padding) py-3">
+		{#if isExpanded}
+			<Button
+				aria-label={$t('search.collapse')}
+				class="-ms-3 md:hidden"
+				onclick={collapse}
+				size="icon-lg"
+				variant="ghost"
+			>
+				<ChevronLeft class="rotate-rtl size-5" />
+			</Button>
+		{/if}
+		<SearchField
+			bind:this={searchField}
+			value={query}
+			{handleSearchResults}
+			onfocus={() => (isExpanded = true)}
+			onClear={handleClearResults}
+		/>
+		{#if mode === 'beside' && canPlanTrips}
+			<Button
+				aria-label={$t('tabs.plan_trip')}
+				class="-me-2.5 max-md:hidden"
+				disabled={!mapLoaded}
+				onclick={openTripPlanner}
+				size="icon-lg"
+				title={$t('tabs.plan_trip')}
+				variant="ghost"
+			>
+				<Route class="size-5" />
+			</Button>
+		{/if}
+	</div>
+
+	<div class="min-h-0 overflow-y-auto overscroll-contain">
+		<!-- Always mounted, so a screen reader announces the message when it appears. -->
+		<div aria-live="polite">
+			{#if hasNoResults}
+				<PanelNote
+					title={$t('search.no_results', { values: { query } })}
+					hint={$t('search.no_results_hint')}
+				/>
 			{/if}
 		</div>
 
-		<Tabs.Content value="stops" class="text-base">
-			<SearchField value={query} {handleSearchResults} />
+		{#if routes?.length}
+			{@render heading($t('routes'))}
+			{#each routes as route (route.id)}
+				<RouteItem {route} onclick={pickRoute} />
+			{/each}
+		{/if}
+		{#if stops?.length}
+			{@render heading($t('search.stops'))}
+			{#each stops as stop (stop.id)}
+				<ListRow
+					title={stop.name}
+					subtitle={stopSubtitle(stop, $t)}
+					onclick={() => handleStopClick(stop)}
+				>
+					{#snippet leading()}
+						<Signpost class="size-5" />
+					{/snippet}
+				</ListRow>
+			{/each}
+		{/if}
+		{#if location}
+			{@const place = location}
+			{@render heading($t('search.places'))}
+			<ListRow title={place.formatted_address} onclick={() => handleLocationClick(place)}>
+				{#snippet leading()}
+					<MapPin class="size-5" />
+				{/snippet}
+			</ListRow>
+		{/if}
 
-			{#if !isSurveyAnswered && $surveyStore}
-				<div class="mt-2">
+		{#if !query}
+			{#if mode !== 'hidden' && !isSurveyAnswered && $surveyStore}
+				<div class="px-(--panel-padding) pb-3">
 					{@render childContent()}
 				</div>
 			{/if}
 
-			<!-- Always mounted, so a screen reader announces the message when it appears. -->
-			<div aria-live="polite">
-				{#if hasNoResults}
-					<p class="pt-3 text-sm font-medium text-foreground">
-						{$t('search.no_results', { values: { query } })}
-					</p>
-					<p class="pt-1 text-sm text-muted-foreground">{$t('search.no_results_hint')}</p>
+			{#if mode === 'home'}
+				{#if canPlanTrips}
+					<ListRow
+						title={$t('tabs.plan_trip')}
+						compact
+						disabled={!mapLoaded}
+						onclick={openTripPlanner}
+					>
+						{#snippet leading()}
+							<Route class="size-5" />
+						{/snippet}
+					</ListRow>
 				{/if}
-			</div>
-
-			{#if hasNoResults}
-				<Button class="h-auto p-0 pt-2" onclick={handleClearResults} variant="link">
-					{$t('search.clear_results')}
-				</Button>
-			{:else if query}
-				<p class="py-2 text-sm text-gray-700 dark:text-gray-400">
-					{$t('search.results_for')} "{query}".
-					<Button class="h-auto p-0" onclick={handleClearResults} variant="link">
-						{$t('search.clear_results')}
-					</Button>
-				</p>
+				<ListRow
+					title={$t('search.all_routes')}
+					compact
+					onclick={() => leaveFor(handleViewAllRoutes)}
+				>
+					{#snippet leading()}
+						<List class="size-5" />
+					{/snippet}
+				</ListRow>
+				<ListRow
+					title={$t('favorites.title')}
+					compact
+					onclick={() => leaveFor(handleViewFavorites)}
+				>
+					{#snippet leading()}
+						<Star class="size-5" />
+					{/snippet}
+					{#snippet trailing()}
+						{#if $favorites.length > 0}
+							<span class="text-sm text-muted-foreground tabular-nums">{$favorites.length}</span>
+						{/if}
+					{/snippet}
+				</ListRow>
 			{/if}
-
-			<div class="max-h-96 overflow-y-auto">
-				{#if location}
-					<SearchResultItem
-						onclick={() => handleLocationClick(location!)}
-						title={location.formatted_address}
-						icon={MapPin}
-						subtitle={location?.types?.join(', ') || location.name}
-					/>
-				{/if}
-				{#if routes?.length}
-					{#each routes as route (route.id)}
-						<SearchResultItem
-							onclick={() => handleRouteClick(route)}
-							icon={prioritizedRouteTypeForDisplay(route.type)}
-							title={getRouteTitle(route, $t('route'))}
-							subtitle={route.description}
-						/>
-					{/each}
-				{/if}
-				{#if stops?.length}
-					{#each stops as stop (stop.id)}
-						<SearchResultItem
-							onclick={() => handleStopClick(stop)}
-							icon={Signpost}
-							title={stop.name}
-							subtitle={stopSubtitle(stop, $t)}
-						/>
-					{/each}
-				{/if}
-			</div>
-
-			<div class="mt-0 sm:mt-0">
-				<button
-					type="button"
-					class="mt-3 text-sm font-medium text-brand-accent underline hover:text-brand focus:outline-hidden dark:text-brand dark:hover:text-white"
-					onclick={handleViewAllRoutes}
-				>
-					{$t('search.click_here')}
-				</button>
-				<span class="text-sm font-medium text-black dark:text-white">
-					{$t('search.for_a_list_of_available_routes')}</span
-				>
-			</div>
-		</Tabs.Content>
-
-		{#if canPlanTrips}
-			<Tabs.Content value="plan">
-				<!-- Mount TripPlan only while its tab is open: it registers window
-				     listeners on mount, and shared-trip restore waits for that. -->
-				{#if embedTripPlan && activeTab === 'plan'}
-					<TripPlan {mapProvider} {handleTripPlan} {tripPlanAttempted} {clearTripItineraries} />
-				{/if}
-			</Tabs.Content>
 		{/if}
-	</Tabs.Root>
+	</div>
 </div>
+
+{#snippet heading(text: string)}
+	<h3 class="px-(--panel-padding) pt-3.5 pb-2 text-sm font-semibold text-muted-foreground">
+		{text}
+	</h3>
+{/snippet}

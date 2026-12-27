@@ -73,6 +73,8 @@ function normalizeFavorite(entry) {
 		longName: entry.longName ?? null,
 		description: entry.description ?? null,
 		routeType: entry.routeType ?? null,
+		color: entry.color ?? null,
+		textColor: entry.textColor ?? null,
 		savedAt
 	};
 }

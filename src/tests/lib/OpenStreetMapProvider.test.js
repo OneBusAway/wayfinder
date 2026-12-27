@@ -504,16 +504,21 @@ describe('addVehicleMarker — route color', () => {
 describe('setTheme — avoids redundant layer rebuilds', () => {
 	let provider;
 	let removeLayer;
+	let setStyle;
 
 	beforeEach(() => {
 		provider = new OpenStreetMapProvider(vi.fn());
 		removeLayer = vi.fn();
+		setStyle = vi.fn();
 		provider.map = { removeLayer };
 		provider.L = {
-			maplibreGL: vi.fn(() => ({ addTo: vi.fn().mockReturnThis() }))
+			maplibreGL: vi.fn(() => ({
+				addTo: vi.fn().mockReturnThis(),
+				getMaplibreMap: () => ({ setStyle })
+			}))
 		};
-		// Simulate post-initMap state: the light (positron) style is applied.
-		provider.currentStyleUrl = 'https://tiles.openfreemap.org/styles/positron';
+		// Simulate post-initMap state: the light style is applied.
+		provider.currentBasemap = 'light';
 		provider.maplibreLayer = { existing: true };
 	});
 
@@ -526,17 +531,19 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 
 		expect(removeLayer).not.toHaveBeenCalled();
 		expect(provider.L.maplibreGL).not.toHaveBeenCalled();
-		expect(provider.currentStyleUrl).toBe('https://tiles.openfreemap.org/styles/positron');
 	});
 
 	test('rebuilds with the new style when the theme actually changes', () => {
 		provider.setTheme('dark');
 
 		expect(removeLayer).toHaveBeenCalledWith({ existing: true });
-		expect(provider.L.maplibreGL).toHaveBeenCalledWith({
-			style: 'https://tiles.openfreemap.org/styles/fiord'
-		});
-		expect(provider.currentStyleUrl).toBe('https://tiles.openfreemap.org/styles/fiord');
+		expect(provider.L.maplibreGL).toHaveBeenCalledWith(
+			expect.objectContaining({ attribution: expect.stringContaining('OpenStreetMap') })
+		);
+		const [url, { transformStyle }] = setStyle.mock.lastCall;
+		expect(url).toBe('https://tiles.openfreemap.org/styles/positron');
+		const light = { layers: [{ id: 'background', type: 'background', paint: {} }] };
+		expect(transformStyle(undefined, light).layers[0].paint).not.toEqual({});
 	});
 
 	test('a repeated switch to the same theme is a no-op after the first change', () => {
@@ -835,20 +842,6 @@ describe('stop emphasis', () => {
 		provider.resetStopEmphasis();
 		expect(a.props.emphasis).toBe('full');
 		expect(a.props.dotColor).toBeNull();
-	});
-});
-
-describe('setBasemapDimmed', () => {
-	test('toggles the dim class on the map container', () => {
-		const provider = new OpenStreetMapProvider(vi.fn());
-		const container = document.createElement('div');
-		provider.map = { getContainer: () => container };
-
-		provider.setBasemapDimmed(true);
-		expect(container.classList.contains('oba-dim-basemap')).toBe(true);
-
-		provider.setBasemapDimmed(false);
-		expect(container.classList.contains('oba-dim-basemap')).toBe(false);
 	});
 });
 

@@ -764,9 +764,8 @@ describe('assignRouteColors', () => {
 	});
 });
 
-// The commonest colors on the dimmed dark OpenStreetMap basemap, sampled from a
-// screenshot, darkest to lightest. See .oba-dim-basemap in leaflet-map.css.
-const DIMMED_DARK_TILES = ['#242830', '#2d303a', '#383c48'];
+// Water, land and roads on the dark OpenStreetMap basemap. See quietBasemap.ts.
+const DARK_TILES = ['#14171b', '#1d2125', '#2c3238', '#373e45'];
 
 describe('ROUTE_FALLBACK_PALETTE', () => {
 	// These guarantees are asserted in the design spec; enforce them here so a
@@ -774,7 +773,7 @@ describe('ROUTE_FALLBACK_PALETTE', () => {
 	test('every entry clears 3:1 against its basemap and 4.5:1 against its text', () => {
 		for (const { light, dark } of ROUTE_FALLBACK_PALETTE) {
 			expect(contrast(light, '#F2F2F0')).toBeGreaterThanOrEqual(3);
-			for (const tile of DIMMED_DARK_TILES) {
+			for (const tile of DARK_TILES) {
 				expect(contrast(dark, tile), `${dark} on ${tile}`).toBeGreaterThanOrEqual(3);
 			}
 			expect(

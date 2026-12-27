@@ -13,8 +13,7 @@ const bus = {
 	color: '#81c784',
 	routeType: 3,
 	scheduleDeviation: 0,
-	nextStopName: 'Beacon Hill',
-	nextStopTimeOffset: 120
+	nextStopName: 'Beacon Hill'
 };
 /** The same bus on its way to the stop the rider has open. */
 const arrival = {

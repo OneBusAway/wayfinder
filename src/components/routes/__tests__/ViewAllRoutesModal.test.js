@@ -28,6 +28,9 @@ vi.mock('svelte-i18n', () => ({
 	}
 }));
 
+const routeRows = () =>
+	screen.queryAllByTestId('route-badge').map((badge) => badge.closest('button'));
+
 describe('ViewAllRoutesModal', () => {
 	const mockHandleModalRouteClick = vi.fn();
 	const mockClosePane = vi.fn();
@@ -80,9 +83,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should display routes
 		expect(screen.getByPlaceholderText('Search for routes')).toBeInTheDocument(); // Search input
-		expect(
-			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))
-		).toHaveLength(mockRoutesListData.length);
+		expect(routeRows()).toHaveLength(mockRoutesListData.length);
 	});
 
 	test('finds and selects a route with only a short name', async () => {
@@ -102,7 +103,7 @@ describe('ViewAllRoutesModal', () => {
 		});
 
 		await user.type(await screen.findByRole('textbox', { name: 'Search for routes' }), '40');
-		await user.click(screen.getByRole('button', { name: '40' }));
+		await user.click(screen.getByRole('button', { name: /40/ }));
 
 		expect(mockHandleModalRouteClick).toHaveBeenCalledTimes(1);
 		expect(mockHandleModalRouteClick).toHaveBeenCalledWith(shortOnlyRoute);
@@ -131,9 +132,7 @@ describe('ViewAllRoutesModal', () => {
 		expect(consoleSpy).toHaveBeenCalledWith('Failed to fetch routes:', 'Failed to fetch routes');
 		expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load routes. Please try again.");
 		expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-		const routeButtons = screen
-			.queryAllByRole('button')
-			.filter((btn) => btn.className.includes('route-item'));
+		const routeButtons = routeRows();
 		expect(routeButtons).toHaveLength(0);
 
 		consoleSpy.mockRestore();
@@ -168,9 +167,7 @@ describe('ViewAllRoutesModal', () => {
 			expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 		});
 
-		const routeButtons = screen
-			.getAllByRole('button')
-			.filter((btn) => btn.className.includes('route-item'));
+		const routeButtons = routeRows();
 		expect(routeButtons).toHaveLength(mockRoutesListData.length);
 		expect(global.fetch).toHaveBeenCalledTimes(2);
 		expect(screen.getByPlaceholderText('Search for routes')).toHaveFocus();
@@ -282,9 +279,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should filter routes
 		await waitFor(() => {
-			const routeItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item') && btn.textContent.includes('44'));
+			const routeItems = routeRows().filter((btn) => btn.textContent.includes('44'));
 			expect(routeItems.length).toBeGreaterThan(0);
 		});
 	});
@@ -342,9 +337,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should find route with short name '44'
 		await waitFor(() => {
-			const routeItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item'));
+			const routeItems = routeRows();
 			expect(routeItems.length).toBeGreaterThan(0);
 		});
 	});
@@ -373,9 +366,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should find route with 'Ballard' in long name
 		await waitFor(() => {
-			const routeItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item'));
+			const routeItems = routeRows();
 			expect(routeItems.length).toBeGreaterThan(0);
 		});
 	});
@@ -404,9 +395,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should find routes operated by Sound Transit
 		await waitFor(() => {
-			const routeItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item'));
+			const routeItems = routeRows();
 			expect(routeItems.length).toBeGreaterThan(0);
 		});
 	});
@@ -435,9 +424,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should find route with 'Ballard' in long name (case insensitive)
 		await waitFor(() => {
-			const routeItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item'));
+			const routeItems = routeRows();
 			expect(routeItems.length).toBeGreaterThan(0);
 		});
 	});
@@ -466,9 +453,7 @@ describe('ViewAllRoutesModal', () => {
 		// First, search for something
 		await user.type(searchInput, '44');
 		await waitFor(() => {
-			const filteredItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item'));
+			const filteredItems = routeRows();
 			expect(filteredItems.length).toBeLessThan(mockRoutesListData.length);
 		});
 
@@ -477,9 +462,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should show all routes again
 		await waitFor(() => {
-			const allItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item'));
+			const allItems = routeRows();
 			expect(allItems).toHaveLength(mockRoutesListData.length);
 		});
 	});
@@ -512,9 +495,7 @@ describe('ViewAllRoutesModal', () => {
 		expect(searchInput).toHaveValue('');
 		expect(searchInput).toHaveFocus();
 		expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
-		expect(
-			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))
-		).toHaveLength(mockRoutesListData.length);
+		expect(routeRows()).toHaveLength(mockRoutesListData.length);
 	});
 
 	test('handles route selection correctly', async () => {
@@ -537,9 +518,7 @@ describe('ViewAllRoutesModal', () => {
 		});
 
 		// Click on a route
-		const routeButtons = screen
-			.getAllByRole('button')
-			.filter((btn) => btn.className.includes('route-item'));
+		const routeButtons = routeRows();
 		if (routeButtons.length > 0) {
 			await user.click(routeButtons[0]);
 
@@ -620,15 +599,13 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should be able to tab to route items
 		await user.tab();
-		const routeButtons = screen
-			.getAllByRole('button')
-			.filter((btn) => btn.className.includes('route-item'));
+		const routeButtons = routeRows();
 		if (routeButtons.length > 0) {
 			expect(routeButtons[0]).toHaveFocus();
 		}
 	});
 
-	test('handles modal close correctly', async () => {
+	test('goes back', async () => {
 		const user = userEvent.setup();
 
 		global.fetch.mockResolvedValueOnce({
@@ -643,9 +620,8 @@ describe('ViewAllRoutesModal', () => {
 			}
 		});
 
-		// Find close button (rendered in the BottomSheet header)
-		const closeButton = screen.getByRole('button', { name: /close/i });
-		await user.click(closeButton);
+		const backButton = screen.getByRole('button', { name: 'sheet.back' });
+		await user.click(backButton);
 
 		expect(mockClosePane).toHaveBeenCalledTimes(1);
 	});
@@ -693,9 +669,7 @@ describe('ViewAllRoutesModal', () => {
 
 		expect(searchInput).toHaveValue('');
 		expect(mockClosePane).not.toHaveBeenCalled();
-		expect(
-			screen.getAllByRole('button').filter((btn) => btn.className.includes('route-item'))
-		).toHaveLength(mockRoutesListData.length);
+		expect(routeRows()).toHaveLength(mockRoutesListData.length);
 
 		await user.keyboard('{Escape}');
 
@@ -720,9 +694,7 @@ describe('ViewAllRoutesModal', () => {
 		});
 
 		// Should display all different route types
-		const routeItems = screen
-			.getAllByRole('button')
-			.filter((btn) => btn.className.includes('route-item'));
+		const routeItems = routeRows();
 		expect(routeItems).toHaveLength(mockRoutesListData.length);
 	});
 
@@ -808,9 +780,7 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should find routes by description
 		await waitFor(() => {
-			const routeItems = screen
-				.getAllByRole('button')
-				.filter((btn) => btn.className.includes('route-item'));
+			const routeItems = routeRows();
 			expect(routeItems.length).toBeGreaterThan(0);
 		});
 	});

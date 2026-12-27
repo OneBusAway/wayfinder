@@ -44,14 +44,18 @@ import {
 	ZONE_PANE_Z_INDEX,
 	vehicleZIndex
 } from '$lib/mapPanes.js';
+import { quietBasemap } from '$lib/MapHelpers/quietBasemap';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
 
-// OpenFreeMap styles for each app theme. fiord, not OpenFreeMap's own "dark"
-// style, because dark's streets barely contrast with the background (#639).
-const LIGHT_STYLE = 'positron';
-const DARK_STYLE = 'fiord';
+// The OpenFreeMap style that both of the app's themes are made from. See quietBasemap.
+const BASE_STYLE = 'positron';
+// OpenFreeMap's styles that are dark to begin with.
+const DARK_STYLES = ['dark', 'fiord'];
+
+const BASEMAP_ATTRIBUTION =
+	'<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
 
 function styleUrl(name) {
 	return `https://tiles.openfreemap.org/styles/${name}`;
@@ -124,7 +128,11 @@ export default class OpenStreetMapProvider {
 		// bookkeeping, not read reactively
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.pinMarkers = new Set();
-		this.maplibreLayer = env.PUBLIC_MAPLIBRE_STYLE || LIGHT_STYLE;
+		// A style of the deployment's own, until the first change of theme.
+		this.bootStyle = env.PUBLIC_MAPLIBRE_STYLE || BASE_STYLE;
+		this.maplibreLayer = null;
+		// 'light', 'dark', or the name of another style.
+		this.currentBasemap = null;
 		// bookkeeping, not read reactively
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.markersMap = new Map();
@@ -137,7 +145,7 @@ export default class OpenStreetMapProvider {
 		this.userLocationMarker = null;
 		this.zoomControlComponent = null;
 		this._destroyed = false;
-		this._darkTheme = this.maplibreLayer === DARK_STYLE;
+		this._darkTheme = DARK_STYLES.includes(this.bootStyle);
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
 		this._fitToken = 0;
@@ -161,14 +169,7 @@ export default class OpenStreetMapProvider {
 		this.map = this.L.map(element, { zoomControl: false }).setView([options.lat, options.lng], 14);
 
 		this.addZoomControl();
-		// Record the applied style URL so setTheme() can skip a redundant layer
-		// rebuild when the theme already matches the boot style (see setTheme).
-		this.currentStyleUrl = styleUrl(this.maplibreLayer);
-		this.maplibreLayer = this.L.maplibreGL({
-			style: this.currentStyleUrl,
-			interactive: true,
-			dragRotate: false
-		}).addTo(this.map);
+		this._showBasemap(this.bootStyle === BASE_STYLE ? 'light' : this.bootStyle);
 
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.on('zoomend', () => {
@@ -389,18 +390,8 @@ export default class OpenStreetMapProvider {
 		}
 	}
 
-	/**
-	 * Fades the basemap so the colored routes and vehicles carry the map.
-	 *
-	 * The MapLibre GL canvas is the only thing in Leaflet's tilePane, so a CSS
-	 * filter scoped there dims the basemap and nothing else — routes and markers
-	 * live in overlayPane/markerPane and keep full contrast. The class goes on the
-	 * container rather than the layer so it survives setTheme's layer rebuild.
-	 */
-	setBasemapDimmed(dimmed) {
-		if (!browser || !this.map) return;
-		this.map.getContainer().classList.toggle('oba-dim-basemap', dimmed);
-	}
+	/** Part of every provider's interface, but this basemap is quiet to begin with. */
+	setBasemapDimmed() {}
 
 	// Leaflet only activates markers on Enter, so we add Space for ARIA button parity.
 	attachKeyboardActivation(el, onActivate) {
@@ -438,14 +429,13 @@ export default class OpenStreetMapProvider {
 		);
 	}
 
-	addStopRouteMarker(stop, stopTime = null) {
+	addStopRouteMarker(stop, stopTime = null, color = '#000000') {
 		if (!this.map || !this.L) return;
 
 		const customIcon = this.L.divIcon({
-			html: `<svg width="15" height="15" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#000000"
-				stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
-				style="display:block;margin:auto;" aria-hidden="true">
-				<circle cx="12" cy="12" r="10"/>
+			html: `<svg width="24" height="24" viewBox="0 0 24 24" fill="#FFFFFF" stroke="${color}"
+				stroke-width="2" style="display:block" aria-hidden="true">
+				<circle cx="12" cy="12" r="4.5"/>
 			</svg>`,
 			className: 'route-stop-marker',
 			iconSize: [24, 24],
@@ -871,22 +861,34 @@ export default class OpenStreetMapProvider {
 		if (!browser || !this.map) return;
 		this._refreshVehicleMarkerIcons();
 
-		const url = styleUrl(theme === 'dark' ? DARK_STYLE : LIGHT_STYLE);
+		this._showBasemap(this._darkTheme ? 'dark' : 'light');
+	}
 
+	/** @param {string} basemap - 'light', 'dark', or the name of an OpenFreeMap style */
+	_showBasemap(basemap) {
 		// Rebuilding the MapLibre layer re-fetches the style, sprites, glyph fonts,
 		// and vector tiles. Skip it when the style is unchanged — otherwise the
 		// themeChange dispatched right after initMap tears down and rebuilds the
 		// layer with the identical style, doubling the map's cold-load network cost.
-		if (url === this.currentStyleUrl) return;
-		this.currentStyleUrl = url;
+		if (basemap === this.currentBasemap) return;
+		this.currentBasemap = basemap;
 
-		if (this.maplibreLayer) {
-			this.map.removeLayer(this.maplibreLayer);
-		}
-
+		if (this.maplibreLayer) this.map.removeLayer(this.maplibreLayer);
 		this.maplibreLayer = this.L.maplibreGL({
-			style: url
+			attribution: BASEMAP_ATTRIBUTION,
+			interactive: true,
+			dragRotate: false
 		}).addTo(this.map);
+
+		const isThemed = basemap === 'light' || basemap === 'dark';
+		this.maplibreLayer.getMaplibreMap().setStyle(
+			styleUrl(isThemed ? BASE_STYLE : basemap),
+			isThemed
+				? {
+						transformStyle: (_previous, style) => quietBasemap(style, { dark: basemap === 'dark' })
+					}
+				: undefined
+		);
 	}
 
 	/**

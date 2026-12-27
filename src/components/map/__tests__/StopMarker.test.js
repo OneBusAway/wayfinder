@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { render, screen } from '@testing-library/svelte';
 import { describe, test, expect, vi } from 'vitest';
-import { faBus } from '@fortawesome/free-solid-svg-icons';
+import { faBus, faFerry } from '@fortawesome/free-solid-svg-icons';
 import StopMarker from '../StopMarker.svelte';
 
 const stop = {
@@ -18,10 +18,23 @@ function renderMarker(props = {}) {
 }
 
 describe('StopMarker emphasis', () => {
-	test('renders the full pin by default', () => {
-		const { container } = renderMarker();
-		expect(container.querySelector('.custom-marker')).toBeInTheDocument();
-		expect(container.querySelector('.emphasis-dot')).not.toBeInTheDocument();
+	test('a bus stop is a dot that points the way its buses go', () => {
+		const { container } = renderMarker({ stop: { ...stop, direction: 'SE' } });
+		expect(container.querySelector('.stop-dot')).toBeInTheDocument();
+		expect(container.querySelector('.stop-dot-pointer')).toHaveStyle('rotate: 135deg');
+		expect(container.querySelector('.custom-marker, .emphasis-dot')).not.toBeInTheDocument();
+	});
+
+	test('a bus stop with no direction points nowhere', () => {
+		const { container } = renderMarker({ stop: { ...stop, direction: undefined } });
+		expect(container.querySelector('.stop-dot')).toBeInTheDocument();
+		expect(container.querySelector('.stop-dot-pointer')).not.toBeInTheDocument();
+	});
+
+	test('any other stop says what stops there', () => {
+		const { container } = renderMarker({ icon: faFerry });
+		expect(container.querySelector('.custom-marker .bus-icon')).toBeInTheDocument();
+		expect(container.querySelector('.stop-dot')).not.toBeInTheDocument();
 	});
 
 	test('renders a route-colored ring dot for routeDot', () => {

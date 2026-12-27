@@ -97,7 +97,7 @@
 <BottomSheet bind:snap bind:element>
 	{#snippet header()}
 		<div
-			class="px-4 pb-1 md:px-5 md:pt-1.5"
+			class="px-(--panel-padding) pb-1 md:pt-1.5"
 			use:keybinding={{ code: 'Escape', callback: handleEscape }}
 		>
 			<div class="flex items-start gap-1">

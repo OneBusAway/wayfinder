@@ -23,13 +23,14 @@ export function frameWithVehicle(
 	stop: Place,
 	vehicle: Place | null | undefined
 ): VehicleFrame | null {
-	const kilometers = calcDistanceBetweenTwoPoints(stop.lat, stop.lon, vehicle?.lat, vehicle?.lon);
+	const { lat, lon } = stop;
+	if (lat == null || lon == null || vehicle?.lat == null || vehicle.lon == null) return null;
+	const kilometers = calcDistanceBetweenTwoPoints(lat, lon, vehicle.lat, vehicle.lon);
 	if (kilometers === null) return null;
 
-	const [lat, lon] = [stop.lat!, stop.lon!];
 	const margin = MIN_SPAN_METERS / 2 / METERS_PER_DEGREE;
-	const [south, north] = span(lat, vehicle!.lat!, margin);
-	const [west, east] = span(lon, vehicle!.lon!, margin / Math.cos((lat * Math.PI) / 180));
+	const [south, north] = span(lat, vehicle.lat, margin);
+	const [west, east] = span(lon, vehicle.lon, margin / Math.cos((lat * Math.PI) / 180));
 	const meters = kilometers * 1000;
 	return { bounds: { north, south, east, west }, meters, isFar: meters > FAR_METERS };
 }

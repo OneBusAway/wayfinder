@@ -25,7 +25,6 @@
 		/** Seconds behind schedule. */
 		scheduleDeviation?: number;
 		nextStopName?: string;
-		nextStopTimeOffset?: number;
 		/** When it reaches the open stop, in ms, if one is open. */
 		arrivalTime?: number;
 		scheduledArrivalTime?: number;
@@ -41,7 +40,6 @@
 		routeType,
 		scheduleDeviation,
 		nextStopName,
-		nextStopTimeOffset,
 		arrivalTime,
 		scheduledArrivalTime,
 		onClose
@@ -62,7 +60,7 @@
 
 	const age = $derived.by(() => {
 		void now;
-		return formatLastUpdated(lastUpdateTime, {
+		return formatLastUpdated(lastUpdateTime ?? NaN, {
 			min: $t('time.min'),
 			mins: $t('time.mins'),
 			sec: $t('time.sec'),
@@ -71,14 +69,9 @@
 		});
 	});
 
-	const minutesAway = $derived.by(() => {
-		if (arrivalTime) return Math.floor(arrivalTime / MS_IN_MINUTE) - Math.floor(now / MS_IN_MINUTE);
-		return nextStopTimeOffset != null && Number.isFinite(nextStopTimeOffset)
-			? Math.round(nextStopTimeOffset / 60)
-			: null;
-	});
 	const eta = $derived.by(() => {
-		if (minutesAway === null || (!arrivalTime && !isLive)) return null;
+		if (!arrivalTime) return null;
+		const minutesAway = Math.floor(arrivalTime / MS_IN_MINUTE) - Math.floor(now / MS_IN_MINUTE);
 		return minutesAway > 0
 			? $t('vehicle.minutes_away', { values: { n: minutesAway } })
 			: $t('vehicle.arriving_now');

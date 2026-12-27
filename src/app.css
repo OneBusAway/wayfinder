@@ -64,6 +64,17 @@
 	--early: #ffaaa5;
 }
 
+:root {
+	/* From a panel's edge to its content. Full-width rows undo it. */
+	--panel-padding: 1rem;
+}
+
+@media (min-width: 768px) {
+	:root {
+		--panel-padding: 1.25rem;
+	}
+}
+
 @theme inline {
 	--color-link: var(--link);
 	--color-on-time: var(--on-time);

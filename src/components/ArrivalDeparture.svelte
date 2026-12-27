@@ -51,7 +51,7 @@
 	const status = $derived.by(() => {
 		if (isCanceled) return $t('status.canceled');
 		const { frequency } = arrivalDeparture;
-		if (frequency) return headwayText(frequency);
+		if (frequency) return headwayText(frequency as unknown as ArrivalFrequency);
 		if (times.isPredicted) return punctualityText(times.delay);
 		if (isPast && times.scheduled) {
 			return $t(times.isArrival ? 'status.arrived_at_time' : 'status.departed_at_time', {
@@ -68,7 +68,7 @@
 	});
 
 	/** Trips that run every so often rather than to a timetable. */
-	function headwayText({ headway, startTime, endTime }: NonNullable<ArrivalFrequency>) {
+	function headwayText({ headway, startTime, endTime }: ArrivalFrequency) {
 		const hasStarted = now >= startTime;
 		return $t(hasStarted ? 'status.frequency_until' : 'status.frequency_from', {
 			values: {
@@ -77,7 +77,12 @@
 			}
 		});
 	}
-	type ArrivalFrequency = Props['arrivalDeparture']['frequency'];
+	/** The SDK says it's a string, which it isn't. */
+	interface ArrivalFrequency {
+		headway: number;
+		startTime: number;
+		endTime: number;
+	}
 
 	function punctualityText(delay: number) {
 		const keys = !isPast

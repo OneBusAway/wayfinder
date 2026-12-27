@@ -260,3 +260,18 @@ export function assignRouteColors(
 
 	return colors;
 }
+
+/**
+ * The colors of a route shown on its own, on the map and beside it.
+ *
+ * @param {{ id: string, color?: string | null }} route
+ * @param {{ dark?: boolean }} [options]
+ * @returns {RouteColors}
+ */
+export function colorsForRoute(route, { dark = false } = {}) {
+	const colors = assignRouteColors(
+		[/** @type {ActiveRoute} */ ({ id: route.id, gtfsColor: route.color ?? null })],
+		{ dark }
+	);
+	return /** @type {RouteColors} */ (colors.get(route.id));
+}

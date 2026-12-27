@@ -270,7 +270,7 @@ export async function fetchAndUpdateVehicles(
 	mapProvider,
 	routeType,
 	highlightedTripId = null,
-	routeColor = undefined
+	/** @type {string | undefined} */ routeColor = undefined
 ) {
 	const { intervalId } = await fetchAndUpdateVehiclesForRoutes(
 		[{ id: routeId, type: routeType }],
@@ -315,7 +315,6 @@ export function buildVehiclePopupData(vehicle, activeTrip, stopsMap, color = nul
 		routeType: route?.type,
 		arrivalTime: activeTrip?.arrivalTime,
 		scheduledArrivalTime: activeTrip?.scheduledArrivalTime,
-		scheduleDeviation: vehicle.scheduleDeviation,
-		nextStopTimeOffset: vehicle.nextStopTimeOffset
+		scheduleDeviation: vehicle.scheduleDeviation
 	};
 }

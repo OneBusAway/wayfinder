@@ -4,8 +4,7 @@
 	import ItineraryDetails from './ItineraryDetails.svelte';
 	import ItineraryTab from './ItineraryTab.svelte';
 	import TripPlan from './TripPlan.svelte';
-	import { X } from '@lucide/svelte';
-	import { keybinding } from '$lib/keybinding';
+	import PanelHeader from '$components/navigation/PanelHeader.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { browser } from '$app/environment';
@@ -25,17 +24,13 @@
 	type Polyline = NonNullable<Awaited<ReturnType<MapProvider['createPolyline']>>>;
 
 	interface Props {
-		// Required when `showForm` is true
-		clearTripItineraries?: () => void;
+		clearTripItineraries: () => void;
 		closePane: () => void;
 		error?: TripPlanError | null;
-		// Required when `showForm` is true
-		handleTripPlan?: (tripPlanData: { data: TripPlanResponse }) => void;
+		handleTripPlan: (tripPlanData: { data: TripPlanResponse }) => void;
 		itineraries?: Itinerary[];
 		loading?: boolean;
 		mapProvider: MapProvider;
-		// When true (mobile plan sheet), embed From/To form in this sheet
-		showForm?: boolean;
 		snap?: 'peek' | 'half' | 'full';
 		// True after the rider submits a plan (even if zero results)
 		tripPlanAttempted?: boolean;
@@ -49,7 +44,6 @@
 		itineraries = [],
 		loading = false,
 		mapProvider,
-		showForm = false,
 		snap = $bindable('half'),
 		tripPlanAttempted = false
 	}: Props = $props();
@@ -210,7 +204,7 @@
 
 	/**
 	 * Stop a route draw that has not finished and remove the lines it already added.
-	 * The mobile plan sheet stays mounted when results are dismissed, so destroy-time
+	 * The sheet stays mounted when results are dismissed, so destroy-time
 	 * cleanup alone cannot stop this draw.
 	 */
 	function cancelRouteDraw() {
@@ -255,40 +249,24 @@
 		}
 	});
 
-	let headerTitle = $derived(showForm ? $t('tabs.plan_trip') : $t('trip-planner.trip_itineraries'));
 	let hasResults = $derived(itineraries.length > 0);
 	// "No itineraries" empty state only after a plan attempt. It stays while the
 	// rider edits the form and goes away when the trip is cleared.
-	let showEmptyState = $derived(!loading && !hasResults && (!showForm || tripPlanAttempted));
+	let showEmptyState = $derived(!loading && !hasResults && tripPlanAttempted);
 </script>
 
 <BottomSheet bind:snap bind:element={sheetElement}>
 	{#snippet header()}
-		<div class="flex items-center gap-2.5">
-			<p class="min-w-0 flex-1 truncate text-base font-semibold text-black dark:text-white">
-				{headerTitle}
-			</p>
-			<button
-				type="button"
-				onclick={closePane}
-				use:keybinding={{ code: 'Escape' }}
-				class="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-gray-200 text-sm text-black hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-			>
-				<X class="h-4 w-4" />
-				<span class="sr-only">{$t('sheet.close')}</span>
-			</button>
-		</div>
+		<PanelHeader title={$t('tabs.plan_trip')} onBack={closePane} />
 	{/snippet}
 
-	{#if showForm && handleTripPlan && clearTripItineraries}
-		<div
-			class={hasResults || loading || error
-				? 'border-b border-gray-200 pb-4 dark:border-gray-700'
-				: ''}
-		>
-			<TripPlan {mapProvider} {handleTripPlan} {tripPlanAttempted} {clearTripItineraries} />
-		</div>
-	{/if}
+	<div
+		class={hasResults || loading || error
+			? 'border-b border-gray-200 pb-4 dark:border-gray-700'
+			: ''}
+	>
+		<TripPlan {mapProvider} {handleTripPlan} {tripPlanAttempted} {clearTripItineraries} />
+	</div>
 
 	{#if loading}
 		<LoadingSpinner />
@@ -313,11 +291,7 @@
 			{/if}
 		</div>
 	{:else if showEmptyState}
-		<!-- On the mobile plan sheet this block sits below the From/To form, so
-		     h-full would push the centered message past the visible body and below
-		     the fold. Let it size to its content there; keep full-height centering
-		     for the standalone desktop results sheet. -->
-		<div class="flex flex-col items-center justify-center gap-3 py-12 {showForm ? '' : 'h-full'}">
+		<div class="flex flex-col items-center justify-center gap-3 py-12">
 			<p class="text-gray-400 dark:text-gray-500">
 				{$t('trip-planner.no_itineraries_found')}
 			</p>

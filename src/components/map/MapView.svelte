@@ -9,6 +9,7 @@
 	import { debounce } from '$lib/utils';
 	import { followMap, stopFollowing, useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
+	import { cn } from '$lib/utils/shadcn';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
@@ -49,6 +50,7 @@
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
 	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
 	 * @property {() => void} [onMapReady] - Called once the map can be moved, or has failed to start.
+	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
 	 */
 	/**
 	 * @type {Props}
@@ -73,7 +75,8 @@
 		getCardPadding = undefined,
 		startInTripPlanMode = false,
 		followRegion = true,
-		onMapReady = () => {}
+		onMapReady = () => {},
+		isBelowSearchButton = false
 	} = $props();
 
 	const region = useCurrentRegion();
@@ -699,9 +702,9 @@
 
 <div class="controls">
 	{#if stopsLimited && isBrowsingMap}
-		<!-- Leaves room for the zoom buttons on a phone: long translations wrap. -->
+		<!-- Centered on what the panel leaves of the map. Long translations wrap. -->
 		<div
-			class="absolute bottom-6 left-1/2 z-5 w-max max-w-[calc(100%-7.5rem)] -translate-x-1/2 rounded-lg bg-background"
+			class="absolute bottom-[calc(var(--sheet-inset,0px)+1.75rem)] left-1/2 z-5 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg bg-background md:bottom-6 md:left-[calc(50%+200px)] md:max-w-[calc(100%-33rem)] md:rtl:left-[calc(50%-200px)]"
 		>
 			<Button
 				class="h-auto min-h-8 py-1 whitespace-normal"
@@ -717,10 +720,12 @@
 
 	<!-- Google and ArcGIS place the zoom buttons higher, above their attribution bars. -->
 	<LocationButton
-		class={PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||
-		PUBLIC_OBA_MAP_PROVIDER === MapSource.Google
-			? 'bottom-[110px]'
-			: undefined}
+		class={cn(
+			(PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||
+				PUBLIC_OBA_MAP_PROVIDER === MapSource.Google) &&
+				'md:bottom-32',
+			isBelowSearchButton && 'max-md:top-14 max-md:[&_button]:rounded-t-none'
+		)}
 		{handleLocationObtained}
 	/>
 </div>

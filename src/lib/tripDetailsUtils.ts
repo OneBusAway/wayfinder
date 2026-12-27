@@ -8,12 +8,12 @@ interface VehicleStatus {
 }
 
 interface StopTime {
-	stopId: string;
+	stopId?: string;
 }
 
 interface TripDetails {
 	status?: VehicleStatus | null;
-	schedule?: { previousTripId?: string } | null;
+	schedule?: { previousTripId?: string; nextTripId?: string } | null;
 	frequency?: unknown;
 }
 
@@ -49,7 +49,7 @@ export function resolveLiveState(
 		return { state: 'scheduled', isLive: false };
 	}
 
-	if (!selectedVehicleAvailable && details.frequency) {
+	if (!selectedVehicleAvailable && details?.frequency) {
 		return { state: 'scheduled', isLive: false };
 	}
 

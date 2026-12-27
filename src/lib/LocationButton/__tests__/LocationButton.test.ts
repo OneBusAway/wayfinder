@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { get } from 'svelte/store';
+import { notifications } from '$stores/notificationStore';
 import LocationButton from '../LocationButton.svelte';
+
+vi.mock('$app/environment', () => ({ browser: true }));
 
 describe('LocationButton', () => {
 	afterEach(() => {
@@ -40,5 +44,19 @@ describe('LocationButton', () => {
 		await user.click(button);
 		arrive[1](position);
 		expect(handleLocationObtained).toHaveBeenCalledWith(47.6, -122.3);
+	});
+
+	it('says so when the rider cannot be found, instead of raising an alert', async () => {
+		const user = userEvent.setup();
+		const alert = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
+		vi.spyOn(navigator.geolocation, 'getCurrentPosition').mockImplementation((_, onError) =>
+			onError?.({ code: 1 } as GeolocationPositionError)
+		);
+		render(LocationButton, { handleLocationObtained: vi.fn() });
+
+		await user.click(screen.getByRole('button', { name: 'map.find_my_location' }));
+
+		expect(get(notifications)?.message).toBe('map.location_failed');
+		expect(alert).not.toHaveBeenCalled();
 	});
 });

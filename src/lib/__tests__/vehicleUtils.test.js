@@ -120,13 +120,12 @@ describe('buildVehiclePopupData', () => {
 		});
 	});
 
-	it('passes through schedule deviation and next stop offset from the vehicle status', () => {
-		const vehicle = { vehicleId: 'v-1', scheduleDeviation: 240, nextStopTimeOffset: 90 };
+	it('passes through the schedule deviation from the vehicle status', () => {
+		const vehicle = { vehicleId: 'v-1', scheduleDeviation: 240 };
 
 		const result = buildVehiclePopupData(vehicle, undefined, new Map());
 
 		expect(result.scheduleDeviation).toBe(240);
-		expect(result.nextStopTimeOffset).toBe(90);
 	});
 
 	it('carries the arrival at the open stop, and the color of the line on the map', () => {

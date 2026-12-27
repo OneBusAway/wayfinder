@@ -35,7 +35,7 @@
 
 <span
 	data-testid="route-badge"
-	class="flex h-8 w-14 flex-none items-center justify-center rounded-md px-1 leading-none font-bold whitespace-nowrap {name.length >
+	class="flex h-8 w-14 flex-none items-center justify-center rounded-md px-1 leading-none font-bold whitespace-nowrap dark:ring-1 dark:ring-white/15 dark:ring-inset {name.length >
 	6
 		? 'text-xs'
 		: name.length > 4

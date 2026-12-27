@@ -41,8 +41,8 @@ describe('vehicleGlyphInks', () => {
 	it.each([false, true])('stands out from every color the map draws (dark=%s)', (dark) => {
 		const colors = [
 			...ROUTE_FALLBACK_PALETTE.map((pair) => pair[dark ? 'dark' : 'light']),
-			...['#000000', '#003366', '#007BFF', '#fdb71a', '#ffffff', '#ffff00'].map((color) =>
-				mapContrastColor(color, { dark })
+			...['#000000', '#003366', '#007BFF', '#fdb71a', '#ffffff', '#ffff00'].map(
+				(color) => mapContrastColor(color, { dark })!
 			)
 		];
 		for (const color of colors) {

@@ -82,15 +82,15 @@ test('picking a region drops a route that is still loading', async () => {
 		mapProvider: provider,
 		handleRouteSelected,
 		handleViewAllRoutes: vi.fn(),
+		handleViewFavorites: vi.fn(),
 		handleStopMarkerSelect: vi.fn(),
-		handleTripPlan: vi.fn(),
 		clearTripItineraries: vi.fn(),
 		childContent: vi.fn()
 	} as never);
 
 	await fireEvent.input(screen.getByRole('textbox'), { target: { value: '7' } });
 	await fireEvent.click(screen.getByRole('button', { name: 'search.search' }));
-	await fireEvent.click(await screen.findByRole('button', { name: /route 7/i }));
+	await fireEvent.click(await screen.findByRole('button', { name: /^7/ }));
 	await waitFor(() => expect(answerVehicles).toBeDefined());
 	provider.removeStopMarkers.mockClear();
 
@@ -126,8 +126,8 @@ test.each([
 		mapProvider: provider,
 		handleRouteSelected: vi.fn(),
 		handleViewAllRoutes: vi.fn(),
+		handleViewFavorites: vi.fn(),
 		handleStopMarkerSelect: vi.fn(),
-		handleTripPlan: vi.fn(),
 		clearTripItineraries: vi.fn(),
 		childContent: vi.fn()
 	} as never);

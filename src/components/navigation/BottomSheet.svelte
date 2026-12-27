@@ -16,6 +16,7 @@
 
 <script>
 	import '$lib/i18n.js';
+	import { reportSheetInset } from '$lib/sheetInset';
 	import { t } from 'svelte-i18n';
 
 	let { snap = $bindable('half'), element = $bindable(null), header, children } = $props();
@@ -92,6 +93,7 @@
 <div class="pointer-events-none absolute inset-0" bind:clientHeight={containerHeight}>
 	<div
 		bind:this={element}
+		use:reportSheetInset
 		class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-(--sheet-height) flex-col overflow-hidden rounded-t-2xl bg-background text-foreground shadow-[0_-8px_24px_rgba(0,0,0,.18)] md:h-full md:rounded-none md:shadow-none"
 		style:--sheet-height="{sheetHeight}px"
 		style:transition={dragging ? 'none' : 'height .28s cubic-bezier(0,0,.2,1)'}
@@ -121,11 +123,10 @@
 			{@render header?.()}
 		</div>
 
-		<!-- px-4 (not px-3) so full-bleed accordion rows, which reach the edge with
-		     `-mx-4` (1rem), line up exactly with this padding instead of spilling 4px
-		     past it. overflow-x-hidden guards against any other incidental overflow. -->
+		<!-- Rows that reach the edges undo this padding with -mx-(--panel-padding).
+		     overflow-x-hidden guards against any other incidental overflow. -->
 		<div
-			class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4"
+			class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-(--panel-padding)"
 			style:padding-bottom="calc(1rem + env(safe-area-inset-bottom))"
 		>
 			{@render children?.()}

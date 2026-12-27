@@ -277,7 +277,7 @@ describe('TripPlanModal map fit', () => {
 			expect(mapProvider.removePolyline).toHaveBeenCalledWith({ id: 'late-line' })
 		);
 		expect(mapProvider.fitToPolylines).not.toHaveBeenCalled();
-		expect(screen.getByRole('button', { name: 'sheet.close' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'sheet.back' })).toBeInTheDocument();
 
 		unmount();
 	});

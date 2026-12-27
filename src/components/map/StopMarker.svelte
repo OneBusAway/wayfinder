@@ -2,6 +2,7 @@
 <script>
 	// @ts-check
 	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
+	import { faBus } from '@fortawesome/free-solid-svg-icons';
 	import { routeLabel } from '$lib/stopNumber';
 	// The direction caret is an inline SVG matching FA's faCaretUp filled triangle.
 
@@ -62,6 +63,12 @@
 	const resolvedEmphasis = $derived(isHighlighted ? 'full' : emphasis);
 	const isFullPin = $derived(!isHighlighted && resolvedEmphasis === 'full');
 
+	// Nearly every stop is a bus stop, so only the others say what stops there.
+	const isBrowsingDot = $derived(isFullPin && icon.iconName === faBus.iconName);
+
+	const DIRECTIONS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+	const directionIndex = $derived(DIRECTIONS.indexOf(stop?.direction?.toLowerCase() ?? ''));
+
 	const labelPosition = $derived(
 		(() => {
 			if (!stop?.direction) return 'bottom';
@@ -119,6 +126,12 @@
 				<!-- Not an icon: the bus is what a rider looks for on the map, and this isn't one. -->
 				<span class="selected-dot"></span>
 				<span class="selected-label" aria-hidden="true">{stop.name}</span>
+			{:else if isBrowsingDot}
+				<span class="stop-dot">
+					{#if directionIndex >= 0}
+						<span class="stop-dot-pointer" style:rotate="{directionIndex * 45}deg"></span>
+					{/if}
+				</span>
 			{:else if isFullPin}
 				<span class="custom-marker border-border">
 					<span class="bus-icon">
@@ -219,8 +232,40 @@
 		box-shadow: 0 1px 2px rgb(0 0 0 / 0.28);
 	}
 
+	.stop-dot {
+		@apply bg-link;
+		position: relative;
+		height: 14px;
+		width: 14px;
+		border: 2.5px solid #fff;
+		border-radius: 50%;
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+	}
+
+	.marker-hit-area:not(:disabled):hover .stop-dot {
+		scale: 1.25;
+	}
+
+	/* Turns about the middle of the dot, just clear of its edge. */
+	.stop-dot-pointer {
+		position: absolute;
+		inset: -8px;
+	}
+
+	.stop-dot-pointer::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 50%;
+		translate: -50% 0;
+		border: 4px solid transparent;
+		border-top: 0;
+		border-bottom: 5px solid #fff;
+		filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+	}
+
 	.selected-dot {
-		@apply bg-brand-link;
+		@apply bg-link;
 		height: 22px;
 		width: 22px;
 		border: 3px solid #fff;

@@ -273,7 +273,7 @@ export default class GoogleMapProvider {
 		}
 	}
 
-	addStopRouteMarker(stop, stopTime = null) {
+	addStopRouteMarker(stop, stopTime = null, color = '#000000') {
 		const marker = new google.maps.Marker({
 			position: { lat: stop.lat, lng: stop.lon },
 			map: this.map,
@@ -283,8 +283,8 @@ export default class GoogleMapProvider {
 				scale: 5,
 				fillColor: '#FFFFFF',
 				fillOpacity: 1,
-				strokeWeight: 1,
-				strokeColor: '#000000'
+				strokeWeight: 2,
+				strokeColor: color
 			}
 		});
 

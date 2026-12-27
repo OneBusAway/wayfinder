@@ -613,9 +613,9 @@
 {#snippet skeletonList()}
 	<!-- First-load placeholder. Once real data arrives, `arrivalsAndDepartures`
 	     stays set, so background refreshes never bring this back. -->
-	<div class="-mx-4" role="status" aria-busy="true" aria-label={$t('loading')}>
+	<div class="-mx-(--panel-padding)" role="status" aria-busy="true" aria-label={$t('loading')}>
 		{#each Array.from({ length: 4 }, (_, i) => i) as i (i)}
-			<div class="flex items-center gap-3.5 border-t border-border px-4 py-4">
+			<div class="flex items-center gap-3.5 border-t border-border px-(--panel-padding) py-4">
 				<Skeleton class="h-8 w-14 shrink-0" />
 				<div class="flex-1 space-y-2">
 					<Skeleton class="h-3.5 w-3/4" />
@@ -792,7 +792,7 @@
 					{#key arrivalsAndDepartures.stopId}
 						<Accordion.Root
 							type="single"
-							class="-mx-4 w-auto border-b border-border"
+							class="-mx-(--panel-padding) w-auto border-b border-border"
 							bind:ref={list}
 							bind:value={() => openKey, handleRowToggled}
 						>
@@ -814,7 +814,7 @@
 								>
 									<Accordion.Item value={key} class="border-none">
 										<Accordion.Trigger
-											class="min-w-0 items-center gap-2.5 rounded-none px-4 py-3.5 text-start hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+											class="min-w-0 items-center gap-2.5 rounded-none px-(--panel-padding) py-3.5 text-start hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
 										>
 											<ArrivalDeparture
 												arrivalDeparture={arrival}
@@ -823,7 +823,7 @@
 												stale={loadFailed}
 											/>
 										</Accordion.Trigger>
-										<Accordion.Content class="px-4 pt-0.5 pb-4.5">
+										<Accordion.Content class="px-(--panel-padding) pt-0.5 pb-4.5">
 											<TripDetailsPane
 												{stop}
 												tripId={arrival.tripId}

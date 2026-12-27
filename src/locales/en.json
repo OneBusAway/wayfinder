@@ -110,43 +110,40 @@
 		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first."
 	},
 	"tabs": {
-		"stops-and-stations": "Stops and Stations",
 		"plan_trip": "Plan a Trip"
 	},
 	"favorites": {
 		"title": "Favorites",
 		"add": "Add to favorites",
 		"remove": "Remove from favorites",
-		"clear_all": "Clear All",
-		"open_panel": "Open favorites",
-		"close_panel": "Close favorites",
-		"empty": "No favorites yet. Tap the star on a stop or route to save it here.",
-		"open_item": "Open {name}",
-		"remove_item": "Remove {name} from favorites"
+		"empty": "No favorites yet",
+		"remove_item": "Remove {name} from favorites",
+		"empty_hint": "Tap the star on a stop or route to save it here."
 	},
 	"search": {
-		"placeholder": "Search for stops, routes, and places",
-		"results_for": "Search results for",
-		"clear_results": "Clear results",
+		"placeholder": "Search stops, routes, places",
 		"search": "Search",
-		"click_here": "Click here",
-		"for_a_list_of_available_routes": "for a list of available routes",
-		"search_for_routes": "Search for routes...",
+		"search_for_routes": "Search for routes",
 		"no_routes_found": "No routes found",
 		"no_results": "No stops, routes or places match \"{query}\".",
 		"no_results_hint": "Check the spelling, or try a stop number, route or street name.",
-		"routes_load_failed": "Couldn't load routes. Please try again.",
-		"retry": "Try again",
+		"routes_load_failed": "Couldn't load routes.",
+		"retry": "Try Again",
 		"all_routes": "All Routes",
 		"clear": "Clear",
-		"collapse": "Collapse search"
+		"collapse": "Collapse search",
+		"title": "Find Your Stop",
+		"stops": "Stops",
+		"places": "Places",
+		"no_routes_hint": "Try a route number or a place it serves."
 	},
 	"sheet": {
 		"close": "Close",
 		"resize_handle": "Resize panel",
 		"snap_full": "Full height",
 		"snap_half": "Half height",
-		"snap_peek": "Collapsed"
+		"snap_peek": "Collapsed",
+		"back": "Back"
 	},
 	"survey": {
 		"required_question": "Required question",
@@ -380,7 +377,8 @@
 		"zoom_in_for_all_stops": "Zoom in to see all stops",
 		"vehicle_distance": "{vehicle} is {distance} away",
 		"show_on_map": "Show on Map",
-		"back_to_stop": "Back to Stop"
+		"back_to_stop": "Back to Stop",
+		"location_failed": "Couldn't find your location."
 	},
 	"context-menu": {
 		"start_here": "Start Here",
@@ -472,5 +470,9 @@
 		"SW": "southwestbound",
 		"W": "westbound",
 		"NW": "northwestbound"
+	},
+	"route_view": {
+		"direction": "Direction",
+		"see_arrivals": "See Arrivals"
 	}
 }

@@ -319,7 +319,7 @@ export default class ArcGISMapProvider {
 	// with the temporary view padding that fitToPolylines() sets.
 	addZoomControl() {
 		this.zoomControlContainer = document.createElement('div');
-		this.zoomControlContainer.className = 'absolute right-2.5 bottom-6 z-10';
+		this.zoomControlContainer.className = 'absolute end-2.5 bottom-6 z-10';
 		this.zoomControlComponent = mount(ZoomControl, {
 			target: this.zoomControlContainer,
 			props: { mapProvider: this }
@@ -463,7 +463,7 @@ export default class ArcGISMapProvider {
 		}
 	}
 
-	addStopRouteMarker(stop, stopTime = null) {
+	addStopRouteMarker(stop, stopTime = null, color = '#000000') {
 		if (!this.routeStopLayer) return null;
 		const graphic = new this.Graphic({
 			geometry: new this.Point({ longitude: stop.lon, latitude: stop.lat }),
@@ -471,7 +471,7 @@ export default class ArcGISMapProvider {
 				style: 'circle',
 				color: [255, 255, 255, 1],
 				size: 10,
-				outline: { color: [0, 0, 0, 1], width: 1 }
+				outline: { color, width: 1.5 }
 			}),
 			attributes: { kind: 'route-stop', stopId: stop.id, stopTime }
 		});
