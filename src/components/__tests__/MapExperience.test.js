@@ -1007,6 +1007,41 @@ describe('the panels', () => {
 		await fireEvent.click(await screen.findByRole('button', { name: 'search.search' }));
 		expect(capturedSearchPaneProps.isExpanded).toBe(true);
 	});
+
+	test('Escape ends a search that covers a stop, and the stop never hears of it', async () => {
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		searchPaneInstance.collapse.mockClear();
+
+		// Nothing covers the stop, so Escape is left for it.
+		expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+		expect(searchPaneInstance.collapse).not.toHaveBeenCalled();
+
+		capturedSearchPaneProps.isShowingResults = true;
+		await tick();
+		expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+		expect(searchPaneInstance.collapse).toHaveBeenCalledOnce();
+	});
+
+	test('an open route is redrawn when the theme changes', async () => {
+		const changeTheme = (darkMode) =>
+			window.dispatchEvent(new CustomEvent('themeChange', { detail: { darkMode } }));
+		render(MapExperience);
+		const recolor = vi.fn();
+		capturedSearchPaneProps.handleRouteSelected({ route, polylines: [], stops: [], recolor });
+		await tick();
+		changeTheme(true);
+		await tick();
+		expect(recolor).toHaveBeenLastCalledWith(true);
+
+		capturedRouteModalProps.closePane();
+		await tick();
+		recolor.mockClear();
+		changeTheme(false);
+		await tick();
+		expect(recolor).not.toHaveBeenCalled();
+	});
 });
 
 const MAP_ONLY_SURVEY = {

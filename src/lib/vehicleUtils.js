@@ -256,33 +256,6 @@ export async function fetchAndUpdateVehiclesForRoutes(
 	return { intervalId, tick, refresh };
 }
 
-/**
- * Single-route wrapper, kept so SearchPane runs through the same
- * code path. Signature and behavior are unchanged: unlike
- * `fetchAndUpdateVehiclesForRoutes`, this still resolves to a bare interval
- * id — SearchPane.svelte does
- * `currentIntervalId = await fetchAndUpdateVehicles(...)` and later
- * `clearInterval(currentIntervalId)`, so returning `{ intervalId, tick }`
- * here instead would silently break that caller.
- */
-export async function fetchAndUpdateVehicles(
-	routeId,
-	mapProvider,
-	routeType,
-	highlightedTripId = null,
-	/** @type {string | undefined} */ routeColor = undefined
-) {
-	const { intervalId } = await fetchAndUpdateVehiclesForRoutes(
-		[{ id: routeId, type: routeType }],
-		mapProvider,
-		{
-			highlightedTripId,
-			colorsByRouteId: routeColor ? new Map([[routeId, { line: routeColor }]]) : new Map()
-		}
-	);
-	return intervalId;
-}
-
 /** Takes every polled vehicle off the map, leaving any other layer's alone. */
 export function removePolledVehicleMarkers(mapProvider) {
 	removeInactiveMarkers(new Set(), mapProvider);

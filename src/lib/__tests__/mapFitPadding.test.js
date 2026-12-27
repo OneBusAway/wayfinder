@@ -62,6 +62,18 @@ describe('panelFitPadding', () => {
 		expect(padding.top).toBe(base);
 	});
 
+	it('pads the side for a column that covers more than half of a small tablet', () => {
+		const viewport = { width: 768, height: 1024 };
+		const panel = { top: 60, left: 0, right: 400, bottom: 1024, width: 400, height: 964 };
+
+		expect(panelFitPadding(panel, viewport, base)).toEqual({
+			top: base,
+			right: base,
+			bottom: base,
+			left: 400 + base
+		});
+	});
+
 	it('pads the right for an RTL side column', () => {
 		const viewport = { width: 1280, height: 800 };
 		const panel = { top: 80, left: 880, right: 1264, bottom: 800, width: 384, height: 720 };

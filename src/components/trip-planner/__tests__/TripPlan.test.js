@@ -845,7 +845,7 @@ describe('TripPlan shared URL round trip', () => {
 		unmount();
 	});
 
-	it('leaves the URL alone when the plan resolves after the form is gone', async () => {
+	it('drops a plan that resolves after the form is gone', async () => {
 		let resolvePlan;
 		global.fetch = vi.fn(() => new Promise((resolve) => (resolvePlan = resolve)));
 		const { unmount } = render(TripPlan, { props });
@@ -859,7 +859,8 @@ describe('TripPlan shared URL round trip', () => {
 			json: () => Promise.resolve({ plan: { itineraries: [{ id: 'itin-1' }] } })
 		});
 
-		await waitFor(() => expect(props.handleTripPlan).toHaveBeenCalledOnce());
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(props.handleTripPlan).not.toHaveBeenCalled();
 		expect(navigation.replaceState).not.toHaveBeenCalled();
 	});
 

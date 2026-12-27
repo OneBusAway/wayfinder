@@ -9,7 +9,7 @@
 	import { t } from 'svelte-i18n';
 	import {
 		clearVehicleMarkersMap,
-		fetchAndUpdateVehicles,
+		fetchAndUpdateVehiclesForRoutes,
 		removePolledVehicleMarkers
 	} from '$lib/vehicleUtils';
 	import { clearOfPanel, clearOfPanelPadding } from '$lib/clearOfPanel';
@@ -63,9 +63,14 @@
 		route: RouteResult;
 		stops: References.Stop[];
 		directions: RouteDirection[];
+		/** Redraws it in its color for the theme, which its panel follows too. */
+		recolor: (dark: boolean) => void;
 	}
 
 	type Polyline = NonNullable<Awaited<ReturnType<MapProvider['createPolyline']>>>;
+
+	/** Close enough to pick out the street, with the names around it still in view. */
+	const ADDRESS_ZOOM = 17;
 
 	interface Props {
 		childContent: Snippet;
@@ -186,7 +191,7 @@
 		collapse();
 		const lat = location.geometry.location.lat;
 		const lng = location.geometry.location.lng;
-		mapProvider.flyTo(lat, lng, 20, clearOfPanel());
+		mapProvider.flyTo(lat, lng, ADDRESS_ZOOM, clearOfPanel());
 	}
 
 	function handleStopClick(stop: Stop) {
@@ -311,9 +316,13 @@
 			// Reset the collection so each route click rebuilds it from scratch
 			// rather than accumulating stale references from previous selections.
 			polylines = [];
-			const color = colorsForRoute(route, {
+			const colors = colorsForRoute(route, {
 				dark: document.documentElement.classList.contains('dark')
-			}).line;
+			});
+			const color = colors.line;
+			// local to this function
+			// eslint-disable-next-line svelte/prefer-svelte-reactivity
+			const colorsByRouteId = new Map([[route.id, colors]]);
 			const segmentCount = polylinesData?.length ?? 0;
 			if (polylinesData != null) {
 				for (const polylineData of polylinesData) {
@@ -361,12 +370,10 @@
 				clearInterval(currentIntervalId);
 				currentIntervalId = null;
 			}
-			const intervalId = await fetchAndUpdateVehicles(
-				route.id,
+			const { intervalId, refresh: refreshVehicles } = await fetchAndUpdateVehiclesForRoutes(
+				[{ id: route.id, type: route.type }],
 				mapProvider,
-				route.type,
-				null,
-				color
+				{ colorsByRouteId }
 			);
 			if (loadToken !== routeLoadToken) {
 				// Superseded while polling was starting; tear down this stale
@@ -376,12 +383,26 @@
 			}
 			currentIntervalId = intervalId;
 
+			const lines = polylines;
+			const recolor = (dark: boolean) => {
+				const newColors = colorsForRoute(route, { dark });
+				if (newColors.line === colorsByRouteId.get(route.id)?.line) return;
+				// Loading another route over this one has already cleared it.
+				if (!lines.every((line) => mapProvider.hasPolyline(line))) return;
+				colorsByRouteId.set(route.id, newColors);
+				for (const line of lines) mapProvider.setPolylineColor(line, newColors.line);
+				mapProvider.removeStopMarkers();
+				showStopsOnRoute(orderedStops, newColors.line);
+				refreshVehicles();
+			};
+
 			const routeData = {
 				route,
 				stops: orderedStops,
 				directions: directionsFrom(stopGroupings, stopsMap),
 				polylines,
-				currentIntervalId
+				currentIntervalId,
+				recolor
 			};
 
 			handleRouteSelected(routeData);

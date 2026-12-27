@@ -261,6 +261,22 @@ describe('TripPlanSearchField', () => {
 
 			expect(onDismiss).toHaveBeenCalledOnce();
 		});
+
+		it('keeps Escape from the panel while a lookup is still pending', async () => {
+			const onDismiss = vi.fn();
+			render(TripPlanSearchField, { props: { ...defaultProps, isPending: true, onDismiss } });
+
+			const input = screen.getByRole('combobox');
+			const escape = new KeyboardEvent('keydown', {
+				key: 'Escape',
+				bubbles: true,
+				cancelable: true
+			});
+			input.dispatchEvent(escape);
+
+			expect(escape.defaultPrevented).toBe(true);
+			expect(onDismiss).toHaveBeenCalledOnce();
+		});
 	});
 
 	describe('Accessibility', () => {

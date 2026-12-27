@@ -659,6 +659,28 @@ describe('StopRoutesLayer integration', () => {
 			expect(lastCall[0].get('stop_a')).toEqual({ emphasis: 'routeDot', dotColor: '#b02a37' });
 		});
 	});
+
+	test("a stop whose routes haven't loaded doesn't show the last stop's", async () => {
+		const mapProvider = makeProvider();
+		const props = { handleStopMarkerSelect: vi.fn(), mapProvider, routeColors: ROUTE_COLORS };
+		const { rerender } = render(MapView, {
+			props: {
+				...props,
+				stop: { id: 'stop_sel', lat: 47.6, lon: -122.3 },
+				activeRoutes: [ROUTE_C]
+			}
+		});
+		await vi.waitFor(() => expect(capturedStopRoutesLayerProps).not.toBeNull());
+		capturedStopRoutesLayerProps.routeStopIds = new Map([['stop_a', '#b02a37']]);
+		await vi.waitFor(() => expect(mapProvider.setStopEmphasis.mock.calls.at(-1)?.[0].size).toBe(1));
+
+		await rerender({ ...props, stop: null, activeRoutes: [] });
+		await rerender({ ...props, stop: { id: 'stop_b', lat: 47.6, lon: -122.3 }, activeRoutes: [] });
+
+		const [byStopId, , selectedStopId] = mapProvider.setStopEmphasis.mock.calls.at(-1);
+		expect(selectedStopId).toBe('stop_b');
+		expect(byStopId.size).toBe(0);
+	});
 });
 
 // Finding 2: every other test's fetch mock returns an empty stop list, so

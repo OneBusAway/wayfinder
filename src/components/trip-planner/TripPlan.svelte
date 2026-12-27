@@ -120,7 +120,6 @@
 	let fromRequestId = 0;
 	let toRequestId = 0;
 	let planRequestId = 0;
-	let isDestroyed = false;
 	let fromAutocompleteRequestId = 0;
 	let toAutocompleteRequestId = 0;
 	let deferredReplanPending = false;
@@ -525,8 +524,6 @@
 	// the actual trip the user just planned. The options are the ones the plan was
 	// requested with, which can differ from $tripOptions if they changed meanwhile.
 	function syncTripUrl(options) {
-		// Whatever took this form's place has the URL now, and its page state.
-		if (isDestroyed) return;
 		if (!browser || !selectedFrom || !selectedTo) return;
 		try {
 			const base = window?.location?.href || $page.url;
@@ -560,8 +557,7 @@
 		const options = { ...$tripOptions, wheelchair };
 		loading = true;
 		// A region picked from the list is newer than this trip, which would take
-		// the rider back. Listened for here, not in onMount: on a phone a stop opened
-		// meanwhile takes this form's place, and the trip is still being planned.
+		// the rider back.
 		const dropPlan = () => {
 			planRequestId++;
 			loading = false;
@@ -747,7 +743,9 @@
 	});
 
 	onDestroy(() => {
-		isDestroyed = true;
+		// A trip still being planned would bring the planner back without its form, or
+		// take the URL from whatever is open now.
+		planRequestId++;
 		fetchFromLocationResults.cancel();
 		fetchToLocationResults.cancel();
 		// Safety when the plan tab unmounts before tabSwitched runs.

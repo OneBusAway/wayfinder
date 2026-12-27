@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { createMockStore } from '../../../tests/helpers/test-utils.js';
 import { notifyRouteLoadFailed } from '$lib/routeNotifications';
-import { removePolledVehicleMarkers } from '$lib/vehicleUtils';
+import { fetchAndUpdateVehiclesForRoutes, removePolledVehicleMarkers } from '$lib/vehicleUtils';
 import { favorites } from '$stores/favoritesStore';
 import * as navigation from '$app/navigation';
 import SearchPane from '../SearchPane.svelte';
@@ -37,7 +37,10 @@ vi.mock('$lib/routeNotifications', () => ({
 vi.mock('$lib/vehicleUtils', () => ({
 	clearVehicleMarkersMap: vi.fn(),
 	removePolledVehicleMarkers: vi.fn(),
-	fetchAndUpdateVehicles: vi.fn().mockResolvedValue('interval-id-123')
+	fetchAndUpdateVehiclesForRoutes: vi.fn(async () => ({
+		intervalId: 'interval-id-123',
+		refresh: vi.fn()
+	}))
 }));
 
 vi.mock('$lib/mathUtils', () => ({
@@ -306,7 +309,7 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 			await user.type(screen.getByRole('textbox'), 'park{Enter}');
 			await user.click(await screen.findByRole('button', { name: /Jackson Park/ }));
-			expect(mockMapProvider.flyTo).toHaveBeenCalledWith(1, 2, 20, { offsetY: 0.25 });
+			expect(mockMapProvider.flyTo).toHaveBeenCalledWith(1, 2, 17, { offsetY: 0.25 });
 			vi.unstubAllGlobals();
 		});
 
@@ -355,6 +358,61 @@ describe('SearchPane', () => {
 			['Ballard', ['1', '2']],
 			['Downtown', ['2', '3']]
 		]);
+	});
+
+	describe('an opened route follows the theme', () => {
+		async function openRoute() {
+			const user = userEvent.setup();
+			const stops = [{ id: '1', name: '1', lat: 47.6, lon: -122.3 }];
+			mockFetch
+				.mockResolvedValueOnce({
+					ok: true,
+					json: async () => ({
+						query: '44',
+						routes: [{ id: '1_44', shortName: '44', type: 3, color: '0A2A5E' }]
+					})
+				})
+				.mockResolvedValueOnce({
+					ok: true,
+					json: async () => ({
+						data: { entry: { polylines: [{ points: 'abc' }] }, references: { stops, routes: [] } }
+					})
+				});
+			// vi.restoreAllMocks() in afterEach may have dropped the module mock's answer.
+			const refresh = vi.fn();
+			vi.mocked(fetchAndUpdateVehiclesForRoutes).mockResolvedValueOnce({ intervalId: 1, refresh });
+			mockMapProvider.hasPolyline = vi.fn(() => true);
+			mockMapProvider.setPolylineColor = vi.fn();
+			render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), '44{Enter}');
+			await user.click(await screen.findByRole('button', { name: /Route 44/ }));
+			await waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalled());
+			const { recolor } = mockProps.handleRouteSelected.mock.calls[0][0];
+			mockMapProvider.addStopRouteMarker.mockClear();
+			return { recolor, refresh };
+		}
+
+		test('its line, stops and vehicles change color together', async () => {
+			const { recolor, refresh } = await openRoute();
+			recolor(false);
+			expect(mockMapProvider.setPolylineColor).not.toHaveBeenCalled();
+
+			recolor(true);
+			expect(mockMapProvider.setPolylineColor).toHaveBeenCalledOnce();
+			const [, color] = mockMapProvider.setPolylineColor.mock.calls[0];
+			expect(mockMapProvider.addStopRouteMarker.mock.calls.map((call) => call[2])).toEqual([color]);
+			const [, , { colorsByRouteId }] = vi.mocked(fetchAndUpdateVehiclesForRoutes).mock.lastCall;
+			expect(colorsByRouteId.get('1_44').line).toBe(color);
+			expect(refresh).toHaveBeenCalledOnce();
+		});
+
+		test('but not once another route has cleared it', async () => {
+			const { recolor, refresh } = await openRoute();
+			mockMapProvider.hasPolyline.mockReturnValue(false);
+			recolor(true);
+			expect(mockMapProvider.addStopRouteMarker).not.toHaveBeenCalled();
+			expect(refresh).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('the trip planner', () => {

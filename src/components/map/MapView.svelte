@@ -102,10 +102,11 @@
 	// washed-out basemap would be noise.
 	let routeLayerActive = $derived(!!stop && activeRoutes.length > 0);
 
-	// Ring-dot tier for every stop the drawn routes serve.
+	// Ring-dot tier for every stop the drawn routes serve. Without the layer, the ids
+	// are left over from the last stop that had one.
 	let emphasisByStopId = $derived(
 		new Map(
-			[...routeStopIds].map(([stopId, color]) => [
+			[...(routeLayerActive ? routeStopIds : [])].map(([stopId, color]) => [
 				stopId,
 				{ emphasis: 'routeDot', dotColor: color }
 			])

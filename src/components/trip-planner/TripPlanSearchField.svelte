@@ -78,7 +78,8 @@
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
-			if (!hasResults && !isLoading) return;
+			// Nothing shows yet while a lookup is pending, but it is still what Escape ends.
+			if (!hasResults && !isLoading && !isPending) return;
 
 			event.preventDefault();
 			activeIndex = -1;

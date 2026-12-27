@@ -103,6 +103,8 @@
 	/** @type {import('$lib/types').RouteDirection[]} */
 	let routeDirections = $state([]);
 	let polylines = [];
+	// Redraws the open route for a theme.
+	let recolorRoute = $state.raw(null);
 	let themeChangeHandler = null;
 
 	let tripItineraries = $state([]);
@@ -476,6 +478,13 @@
 		});
 	});
 
+	// The open route's line, stops and vehicles keep the color its panel shows.
+	$effect(() => {
+		const recolor = recolorRoute; // track
+		const dark = isDarkMode; // track
+		if (currentModal === Modal.ROUTE) untrack(() => recolor?.(dark));
+	});
+
 	function handleViewAllRoutes() {
 		currentModal = Modal.ALL_ROUTES;
 		sheetSnap = 'full';
@@ -562,6 +571,15 @@
 		else if (sheetSnap === 'peek') sheetSnap = 'half';
 	}
 
+	// A search covers whatever is open, so Escape ends it first, wherever the focus is.
+	// Heard before the panels below, which are mounted later and listen on the window too.
+	function handleKeydown(event) {
+		if (event.key !== 'Escape' || event.defaultPrevented || searchMode === 'home') return;
+		if (!isShowingSearchResults && !(isNarrowViewport && isSearchExpanded)) return;
+		event.preventDefault();
+		searchPane?.collapse?.();
+	}
+
 	function closeVehicleCard() {
 		if (!cardVehicleKey) return false;
 		cardVehicleKey = null;
@@ -641,6 +659,7 @@
 	 * @param {Array} routeData.stops - An array of stops for the route.
 	 * @param {import('$lib/types').RouteDirection[]} [routeData.directions] - The stops by direction.
 	 * @param {number} routeData.currentIntervalId - The current interval ID.
+	 * @param {(dark: boolean) => void} [routeData.recolor] - Redraws the route for a theme.
 	 */
 	function handleRouteSelected(routeData) {
 		// FIXME: navigation path not built with resolve()
@@ -651,6 +670,7 @@
 		polylines = routeData.polylines;
 		stops = routeData.stops;
 		routeDirections = routeData.directions ?? [];
+		recolorRoute = routeData.recolor ?? null;
 		// The planner's form goes when the route takes its place, so its trips must too.
 		tripItineraries = [];
 		tripPlanError = null;
@@ -870,6 +890,8 @@
 		}
 	});
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 <svelte:head>
 	<title>{region.name}</title>
