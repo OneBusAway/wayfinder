@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { visibleArrivals } from '$lib/arrivalFiltering.js';
-import { mapContrastColor, contrastRatio } from '$lib/colorUtils.js';
+import { mapContrastColor, colorDistance, contrastRatio } from '$lib/colorUtils.js';
 import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
 
 /**
@@ -119,6 +119,13 @@ export function activeRoutesFromArrivals(response, { now } = {}) {
 }
 
 /**
+ * How many routes the map draws for one stop. A downtown stop can serve twenty,
+ * which is more lines than anyone can follow and more than the palette has colors
+ * for. Matches the iOS app.
+ */
+export const MAX_DRAWN_ROUTES = 6;
+
+/**
  * @typedef {Object} RouteColors
  * @property {string} line    - '#rrggbb', for polylines and vehicle markers
  * @property {string} badgeBg - 'rrggbb' (no '#'), for RouteBadge `color`
@@ -153,84 +160,102 @@ function badgeForeground(hex) {
 	return blackContrast >= whiteContrast ? '000000' : 'ffffff';
 }
 
+// Two lines closer than this in RGB look like one color. Agency yellows and the
+// palette's amber, say, differ by hex but not to a rider.
+export const MIN_COLOR_DISTANCE = 60;
+
+const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
 /**
  * Resolves one color per route, used identically by the polyline, the vehicle
  * markers, and the arrival badge.
  *
+ * Every route gets a color that looks unlike the rest while there are enough to
+ * go around.
+ * `others` are routes the map isn't drawing: each gets a color unlike any of
+ * `routes`, but may share one with another of the `others`. That way a rider can open
+ * any one of them and its line is distinct, without a single color changing.
+ *
+ * `previous` is the last result for the same stop and theme. Routes come and go as
+ * arrivals roll over, and one that stays keeps its color as long as it is still
+ * unlike the rest, so no line changes color while a rider is following it.
+ *
+ * `openedId` is the one of the `others` the rider has open, if any. It is on the map
+ * too, so a route joining `routes` leaves it the color it had.
+ *
  * @param {ActiveRoute[]} routes - in draw order (soonest arrival first)
- * @param {{ dark?: boolean }} options
+ * @param {{ dark?: boolean, others?: ActiveRoute[], previous?: Map<string, RouteColors>, openedId?: string | null }} options
  * @returns {Map<string, RouteColors>}
  */
-export function assignRouteColors(routes, { dark = false } = {}) {
+export function assignRouteColors(
+	routes,
+	{ dark = false, others = [], previous = new Map(), openedId = null } = {}
+) {
 	/** @type {Map<string, RouteColors>} */
 	const colors = new Map();
-	const taken = new Set();
+	const heldColor = others.some((route) => route.id === openedId)
+		? previous.get(openedId)?.line
+		: null;
+	/** @type {string[]} */
+	const taken = heldColor ? [heldColor] : [];
+	// How far a color is from the nearest line already on the map.
+	const clearance = (hex) => Math.min(...taken.map((line) => colorDistance(hex, line)));
+
+	const ifDistinct = (hex) => (hex && clearance(hex) > MIN_COLOR_DISTANCE ? hex : null);
+	const previousColorFor = (route) => ifDistinct(previous.get(route.id)?.line);
+	const ownColorFor = (route) => ifDistinct(mapContrastColor(route.gtfsColor, { dark }));
 
 	const finish = (routeId, line) => {
-		taken.add(line.toLowerCase());
 		const badgeBg = line.slice(1);
 		colors.set(routeId, { line, badgeBg, badgeFg: badgeForeground(line) });
 	};
+	/** Gives each route the color `colorFor` finds it; returns those left without. */
+	const claim = (candidates, colorFor) =>
+		candidates.filter((route) => {
+			const line = colorFor(route);
+			if (!line) return true;
+			taken.push(line);
+			finish(route.id, line);
+			return false;
+		});
 
-	// Two passes so palette assignment is order-independent: every route that can
+	// Separate passes so palette assignment is order-independent: every route that can
 	// keep its own GTFS color claims it first, and only then do the leftovers pick
 	// from the palette. A single pass would let an early colorless route grab a
 	// palette slot that a later route's GTFS color also maps to.
 	//
-	// Routes are grouped by their *resolved* GTFS color before anyone claims one,
-	// rather than letting whichever route is processed first win. Routes arrive in
-	// draw order (soonest arrival first), which reorders on every 30s poll — if the
-	// winner were "first in the array", two same-colored routes with close arrival
-	// times would flip colors on every poll with no underlying data change, and the
-	// loser's fallback color would flip with it. Picking the keeper by lowest
-	// routeId is a stable, data-only rule: the same two routes always resolve the
-	// same way regardless of what order they're passed in.
-	const needsFallback = [];
-	const byResolvedColor = new Map();
-	for (const route of routes) {
-		const resolved = mapContrastColor(route.gtfsColor, { dark });
-		if (!resolved) {
-			needsFallback.push(route);
-			continue;
-		}
-		const key = resolved.toLowerCase();
-		if (!byResolvedColor.has(key)) byResolvedColor.set(key, []);
-		byResolvedColor.get(key).push({ route, resolved });
-	}
+	// Every pass goes by route id, not draw order. Draw order is soonest arrival
+	// first, which reshuffles on every 30s poll, so "first in the array wins" would
+	// flip the colors of two contending routes with no underlying data change.
+	const needsColor = claim([...routes].sort(byId), previousColorFor);
+	const needsFallback = claim(needsColor, ownColorFor);
 
-	for (const group of byResolvedColor.values()) {
-		group.sort((a, b) => (a.route.id < b.route.id ? -1 : a.route.id > b.route.id ? 1 : 0));
-		const [keeper, ...rest] = group;
-		finish(keeper.route.id, keeper.resolved);
-		needsFallback.push(...rest.map((entry) => entry.route));
-	}
-
-	// Sorted by id before probing so palette allocation is order-independent too:
-	// two ids that hash to the same slot (e.g. `r_a` and `r_i` both land on slot
-	// 4) would otherwise let whichever arrives first claim it and force the other
-	// to probe forward, so reversing the arrivals order would swap their colors.
-	// activeRoutes reshuffles soonest-arrival-first on every 30s poll, so an
-	// input-order-dependent rule would flip both colors with no data change.
-	needsFallback.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-
-	for (const route of needsFallback) {
+	// Linear-probe from the hashed slot to the first palette entry that stands
+	// apart from every line on the map, or failing that, the one that does best.
+	const fallbackFor = (route) => {
 		const start = paletteIndexFor(route.id);
-		let line = null;
-		// Linear-probe from the hashed slot to the next unused palette entry.
+		let best = null;
+		let bestClearance = -1;
 		for (let offset = 0; offset < ROUTE_FALLBACK_PALETTE.length; offset++) {
 			const entry = ROUTE_FALLBACK_PALETTE[(start + offset) % ROUTE_FALLBACK_PALETTE.length];
 			const candidate = dark ? entry.dark : entry.light;
-			if (!taken.has(candidate.toLowerCase())) {
-				line = candidate;
-				break;
+			const candidateClearance = clearance(candidate);
+			if (candidateClearance > MIN_COLOR_DISTANCE) return candidate;
+			if (candidateClearance > bestClearance) {
+				best = candidate;
+				bestClearance = candidateClearance;
 			}
 		}
-		// More routes than palette entries: accept a repeat rather than no color.
-		if (!line) {
-			const entry = ROUTE_FALLBACK_PALETTE[start];
-			line = dark ? entry.dark : entry.light;
-		}
-		finish(route.id, line);
+		return best;
+	};
+
+	claim(needsFallback, fallbackFor);
+
+	// Only `routes` had to keep off it: the opened route takes it back here, and the
+	// rest of the `others` may share it.
+	if (heldColor) taken.shift();
+	for (const route of others) {
+		finish(route.id, previousColorFor(route) ?? ownColorFor(route) ?? fallbackFor(route));
 	}
 
 	return colors;

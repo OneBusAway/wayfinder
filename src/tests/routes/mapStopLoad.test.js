@@ -36,6 +36,19 @@ describe('/(map)/map/stops/[stopID] load', () => {
 		expect(result).toEqual({ stopData: entry });
 	});
 
+	test("includes the stop's own routes, which pick its icon", async () => {
+		const entry = { id: '1_1', routeIds: ['1_10'] };
+		const routes = [
+			{ id: '1_10', type: 1 },
+			{ id: '1_99', type: 3 }
+		];
+		retrieve.mockResolvedValue({ data: { entry, references: { routes } } });
+
+		const result = await load({ params: { stopID: '1_1' } });
+
+		expect(result.stopData.routes).toEqual([routes[0]]);
+	});
+
 	test('degrades to a map with no selected stop when the lookup returns 502', async () => {
 		callOBA.mockImplementation(async () => {
 			error(502, 'Unable to fetch stop.');

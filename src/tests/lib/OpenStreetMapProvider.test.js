@@ -6,8 +6,9 @@ import OpenStreetMapProvider, {
 	toLeafletPadding
 } from '$lib/Provider/OpenStreetMapProvider.svelte.js';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconUrl } from '$lib/MapHelpers/generateVehicleIcon';
 import { polylineArrowColor } from '$lib/colorUtils';
+import { MARKER_Z_INDEX } from '$lib/mapPanes.js';
 import { square } from '../fixtures/onDemand.js';
 
 // Minimal Svelte component stubs — only imported by the module, never called
@@ -19,11 +20,10 @@ vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
-vi.mock('$lib/MapHelpers/generateVehicleIcon', () => ({
-	createVehicleIconSvg: vi.fn(() => '<svg></svg>'),
-	iconHeight: 40,
-	iconWidth: 40
-}));
+vi.mock('$lib/MapHelpers/generateVehicleIcon', async (importOriginal) => {
+	const actual = await importOriginal();
+	return { ...actual, vehicleIconUrl: vi.fn(actual.vehicleIconUrl) };
+});
 
 // updateVehicleMarker animates the marker to its new position via animateMarkerTo
 // (a requestAnimationFrame loop). Stub it out so these unit tests exercise only the
@@ -149,7 +149,7 @@ const STOP = { id: 'stop_1', name: 'Market & Main', lat: 47.6, lon: -122.3 };
 const VEHICLE = {
 	position: { lat: 47.6, lon: -122.3 },
 	vehicleId: 'v1',
-	lastUpdateTime: 0,
+	lastUpdateTime: Date.now(),
 	nextStop: 'stop_1',
 	predicted: true,
 	orientation: 90
@@ -309,10 +309,10 @@ describe('addVehicleMarker — accessible label', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
 
 		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, true);
-		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(2000);
+		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.HIGHLIGHTED_VEHICLE);
 
 		provider.updateVehicleMarker(fakeMarker, VEHICLE, { tripHeadsign: 'Downtown' }, 3, false);
-		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(1000);
+		expect(fakeMarker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.VEHICLE);
 	});
 });
 
@@ -400,12 +400,15 @@ describe('addVehicleMarker — route color', () => {
 		provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
 		provider.map = {};
-		createVehicleIconSvg.mockClear();
+		vehicleIconUrl.mockClear();
 	});
 
 	test('passes the route color to the icon for a predicted vehicle', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, '#0a4ea2');
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#0a4ea2', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('gray override still wins for a non-predicted vehicle', () => {
@@ -416,18 +419,27 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#808080', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('null route color falls back to the icon default', () => {
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3, false, null);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('passes the current dark-map state to the icon', () => {
 		provider._darkTheme = true;
 		provider.addVehicleMarker(VEHICLE, { tripHeadsign: 'Northgate' }, 3);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, true);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			true
+		);
 	});
 });
 
@@ -493,28 +505,22 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 		provider.L.divIcon = vi.fn(() => ({}));
 		provider.vehicleMarkers = [marker];
 
-		const actual = await vi.importActual('$lib/MapHelpers/generateVehicleIcon');
-		createVehicleIconSvg.mockImplementation(actual.createVehicleIconSvg);
-		try {
-			for (const theme of ['dark', 'light']) {
-				provider.setTheme(theme);
-				const html = provider.L.divIcon.mock.calls.at(-1)[0].html;
-				const url = new DOMParser()
-					.parseFromString(html, 'text/html')
-					.querySelector('img')
-					.getAttribute('src');
-				const svg = new DOMParser().parseFromString(
-					decodeURIComponent(url.split(',')[1]),
-					'image/svg+xml'
-				);
-				expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
-				expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
-					theme === 'dark' ? '#ffffff' : '#000000'
-				);
-				expect(svg.querySelector('filter')).not.toBeNull();
-			}
-		} finally {
-			createVehicleIconSvg.mockImplementation(() => '<svg></svg>');
+		for (const theme of ['dark', 'light']) {
+			provider.setTheme(theme);
+			const html = provider.L.divIcon.mock.calls.at(-1)[0].html;
+			const url = new DOMParser()
+				.parseFromString(html, 'text/html')
+				.querySelector('img')
+				.getAttribute('src');
+			const svg = new DOMParser().parseFromString(
+				decodeURIComponent(url.split(',')[1]),
+				'image/svg+xml'
+			);
+			expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
+			expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
+				theme === 'dark' ? '#ffffff' : '#000000'
+			);
+			expect(svg.querySelector('filter')).not.toBeNull();
 		}
 	});
 
@@ -794,54 +800,157 @@ describe('createPolyline casing', () => {
 	function makeProvider() {
 		const provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
-		provider.map = { hasLayer: () => true, removeLayer: vi.fn() };
+		provider.map = {
+			hasLayer: () => true,
+			removeLayer: vi.fn(),
+			project: ([lat, lng]) => ({ x: lng * 100_000, y: lat * -100_000 })
+		};
 		return provider;
 	}
 
-	test('draws a wider white casing under the colored stroke', () => {
-		const provider = makeProvider();
-		const line = provider.createPolyline('encoded', { color: '#b02a37', casing: true, weight: 5 });
-
-		expect(line._casing).toBeTruthy();
-		expect(line._casing.options.color).toBe('#ffffff');
-		expect(line._casing.options.weight).toBeGreaterThan(line.options.weight);
-	});
-
-	test('gives the polyline and its casing the panes it was asked for', () => {
+	test('draws a wider, darker casing in the pane under the colored stroke', () => {
 		const provider = makeProvider();
 		const line = provider.createPolyline('encoded', {
 			color: '#b02a37',
-			casing: true,
-			pane: 'obaRoute',
-			casingPane: 'obaRouteCasing'
+			lane: true,
+			weight: 6,
+			pane: 'obaRoute'
 		});
 
+		expect(line._casing.options.color).not.toBe(line.options.color);
+		expect(line._casing.options.weight).toBeGreaterThan(line.options.weight);
 		expect(line.options.pane).toBe('obaRoute');
 		expect(line._casing.options.pane).toBe('obaRouteCasing');
 	});
 
-	// Without this the arrow decorator builds its polyline in overlayPane (400),
-	// below the casings at 402, and every arrow vanishes under a white stroke.
-	test('draws the arrow decorator in the same pane as its polyline', () => {
+	// In the line's own pane, bringToFront() lifts the line over its arrows and
+	// only their tips show.
+	test('draws the arrows in the pane above their polyline', () => {
 		const provider = makeProvider();
 		provider.createPolyline('encoded', { color: '#b02a37', pane: 'obaRoute' });
 
 		const decoratorOptions = provider.L.polylineDecorator.mock.calls[0][1];
 		expect(decoratorOptions.patterns[0].symbol).toBeDefined();
-		expect(provider.L.Symbol.arrowHead.mock.calls[0][0].pathOptions.pane).toBe('obaRoute');
+		expect(provider.L.Symbol.arrowHead.mock.calls[0][0].pathOptions.pane).toBe('obaRouteArrows');
+	});
+
+	describe('in a lane', () => {
+		const path = [
+			{ lat: 47.6, lng: -122.3 },
+			{ lat: 47.61, lng: -122.3 }
+		];
+		function makeLane() {
+			const provider = makeProvider();
+			const line = provider.createPolyline('_p~iF~ps|U_ulLnnqC', {
+				color: '#b02a37',
+				lane: true,
+				weight: 6,
+				pane: 'obaRoute'
+			});
+			for (const part of [line, line._casing]) {
+				part.setLatLngs = vi.fn();
+				part.setStyle = vi.fn((style) => Object.assign(part.options, style));
+			}
+			return { provider, line };
+		}
+
+		test('moves the line and its casing over, but vehicles keep to the true path', () => {
+			const { provider, line } = makeLane();
+			const [truePath] = provider._getRoutePaths();
+
+			provider.setLane(line, { path: [...path].reverse(), weight: 9, opacity: 0.32 });
+
+			expect(line.setLatLngs).toHaveBeenCalledWith([...path].reverse());
+			expect(line._casing.setLatLngs).toHaveBeenCalledWith([...path].reverse());
+			expect(line.options).toMatchObject({ weight: 9, opacity: 0.32 });
+			expect(line._casing.options).toMatchObject({ weight: 11, opacity: 0.32 });
+			expect(provider._getRoutePaths()).toEqual([truePath]);
+		});
+
+		test('drops the chevrons when the line is too thin for them, and brings them back', () => {
+			const { provider, line } = makeLane();
+			expect(line.arrowDecorator).toBeTruthy();
+			const first = line.arrowDecorator;
+
+			provider.setLane(line, { path, weight: 3, opacity: 1 });
+			expect(first.remove).toHaveBeenCalled();
+			expect(line.arrowDecorator).toBeNull();
+
+			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			expect(line.arrowDecorator).toBeTruthy();
+		});
+
+		test('never puts a cleared line, or its arrows, back', () => {
+			const { provider, line } = makeLane();
+			provider.clearAllPolylines();
+			line.addTo.mockClear();
+			provider.L.polylineDecorator.mockClear();
+
+			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			provider.setPolylineLayer(line, 'obaRoutePromoted');
+			expect(line.addTo).not.toHaveBeenCalled();
+			expect(provider.L.polylineDecorator).not.toHaveBeenCalled();
+		});
+
+		// The decorator draws the first one at its offset even past the end of the line.
+		test('keeps the first chevron on a line shorter than the usual offset', () => {
+			const { provider, line } = makeLane();
+			const offset = () => provider.L.polylineDecorator.mock.lastCall[1].patterns[0].offset;
+			expect(offset()).toBe(50);
+
+			provider.map.project = ({ lat }) => ({ x: 0, y: lat * -2000 });
+			line.getLatLngs.mockReturnValue(path);
+			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			expect(offset()).toBeCloseTo(10);
+		});
+
+		test('draws an upright chevron, centered, for a line heading north', () => {
+			const { provider } = makeLane();
+			const { patterns } = provider.L.polylineDecorator.mock.lastCall[1];
+			const map = {
+				project: () => ({ x: 100, y: 100 }),
+				unproject: ([x, y]) => ({ x, y })
+			};
+			patterns[0].symbol.buildSymbol({ latLng: path[0], heading: 0 }, path, map);
+
+			const [points, style] = provider.L.Polyline.mock.lastCall;
+			const [left, tip, right] = points;
+			expect(tip.x).toBeCloseTo(100);
+			expect(tip.y).toBeLessThan(100);
+			expect(left.x + right.x).toBeCloseTo(200);
+			expect(left.y).toBeGreaterThan(100);
+			expect(style).toMatchObject({ color: '#ffffff', pane: 'obaRouteArrows' });
+		});
+
+		test('recolors the casing with the line', () => {
+			const { provider, line } = makeLane();
+			line.arrowDecorator.setPatterns = vi.fn();
+			const before = line._casing.options.color;
+			provider.setPolylineColor(line, '#1565c0');
+			expect(line._casing.options.color).not.toBe(before);
+			expect(line._casing.options.color).not.toBe('#ffffff');
+		});
+
+		test('stacks lines in the order given', () => {
+			const { provider } = makeLane();
+			const raised = [];
+			const lines = ['a', 'b'].map((id) => ({ bringToFront: () => raised.push(id) }));
+			provider.stackPolylines(lines);
+			expect(raised).toEqual(['a', 'b']);
+		});
 	});
 
 	// The casing must stay out of this.polylines or fitToPolylines,
 	// getPolylinesCount, and _getRoutePaths all double-count it.
 	test('does not track the casing in this.polylines', () => {
 		const provider = makeProvider();
-		provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		expect(provider.getPolylinesCount()).toBe(1);
 	});
 
 	test('removes the casing with its polyline', () => {
 		const provider = makeProvider();
-		const line = provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		const line = provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		const casing = line._casing;
 		provider.removePolyline(line);
 		expect(casing.remove).toHaveBeenCalled();
@@ -849,7 +958,7 @@ describe('createPolyline casing', () => {
 
 	test('clearAllPolylines removes casings too', () => {
 		const provider = makeProvider();
-		const line = provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		const line = provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		const casing = line._casing;
 		provider.clearAllPolylines();
 		expect(casing.remove).toHaveBeenCalled();
@@ -860,7 +969,11 @@ describe('setPolylineLayer', () => {
 	function makeProvider() {
 		const provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
-		provider.map = { hasLayer: () => true, removeLayer: vi.fn() };
+		provider.map = {
+			hasLayer: () => true,
+			removeLayer: vi.fn(),
+			project: ([lat, lng]) => ({ x: lng * 100_000, y: lat * -100_000 })
+		};
 		return provider;
 	}
 
@@ -908,7 +1021,7 @@ describe('setPolylineLayer', () => {
 		expect(originalDecorator.remove).toHaveBeenCalledOnce();
 		expect(line.arrowDecorator).not.toBe(originalDecorator);
 		const lastPathOptions = provider.L.Symbol.arrowHead.mock.calls.at(-1)[0].pathOptions;
-		expect(lastPathOptions.pane).toBe('obaRoutePromoted');
+		expect(lastPathOptions.pane).toBe('obaRoutePromotedArrows');
 	});
 
 	// Must use layer.remove(), not provider.removePolyline() — that helper also
@@ -928,9 +1041,8 @@ describe('setPolylineLayer', () => {
 		const provider = makeProvider();
 		const line = provider.createPolyline('encoded', {
 			color: '#b02a37',
-			casing: true,
-			pane: 'obaRoute',
-			casingPane: 'obaRouteCasing'
+			lane: true,
+			pane: 'obaRoute'
 		});
 
 		provider.setPolylineLayer(line, 'obaRoutePromoted');
@@ -1201,5 +1313,27 @@ describe('polygons', () => {
 			{ a: [38.8, -77.1], b: [38.9, -77.0] },
 			expect.objectContaining({ padding: [40, 40] })
 		);
+	});
+});
+
+describe('marker stacking', () => {
+	test('keeps the open stop above ordinary vehicles and below the chosen one', () => {
+		// Leaflet adds the marker's y position, so the gaps must outlast a tall screen.
+		const tallScreen = 4000;
+		const { STOP, VEHICLE: BUS, SELECTED_STOP, HIGHLIGHTED_VEHICLE } = MARKER_Z_INDEX;
+		expect(BUS - STOP).toBeGreaterThan(tallScreen);
+		expect(SELECTED_STOP - BUS).toBeGreaterThan(tallScreen);
+		expect(HIGHLIGHTED_VEHICLE - SELECTED_STOP).toBeGreaterThan(tallScreen);
+	});
+
+	test('raises a stop while it is open and lowers it again after', () => {
+		const provider = new OpenStreetMapProvider(vi.fn());
+		const marker = { ...makeFakeMarker(), props: {} };
+		provider.markersMap.set('stop_1', marker);
+
+		provider.highlightMarker('stop_1');
+		expect(marker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.SELECTED_STOP);
+		provider.unHighlightMarker('stop_1');
+		expect(marker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.STOP);
 	});
 });

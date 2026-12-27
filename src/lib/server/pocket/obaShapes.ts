@@ -518,12 +518,17 @@ export function obaArrival(index: RegionIndex, arrival: ArrivalItem, context: Ar
 		tripId,
 		tripStatus: hasStatus
 			? obaTripStatus({
-					activeTripId: tripId,
+					// The vehicle can still be finishing an earlier trip.
+					activeTripId:
+						vehicle && vehicle.trip_id !== arrival.trip_id
+							? scopeId(regionId, vehicle.trip_id)
+							: tripId,
 					serviceDate,
 					canceled,
 					nextStop: vehicle?.next_place_id ? scopeId(regionId, vehicle.next_place_id) : '',
 					occupancy: arrival.occupancy,
-					predicted,
+					// A vehicle that is placed is live, even with no prediction for this stop.
+					predicted: predicted || vehicle !== null,
 					scheduleDeviation: deviation,
 					situationIds: context.situationIds,
 					vehicle,

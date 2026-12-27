@@ -34,6 +34,7 @@ vi.mock('$lib/routeNotifications', () => ({
 
 vi.mock('$lib/vehicleUtils', () => ({
 	clearVehicleMarkersMap: vi.fn(),
+	removePolledVehicleMarkers: vi.fn(),
 	fetchAndUpdateVehicles: vi.fn().mockResolvedValue('interval-id-123')
 }));
 
@@ -118,6 +119,7 @@ describe('SearchPane', () => {
 			addStopRouteMarker: vi.fn(),
 			clearVehicleMarkers: vi.fn(),
 			clearAllPolylines: vi.fn(),
+			removePolyline: vi.fn(),
 			removeStopMarkers: vi.fn(),
 			addMarker: vi.fn()
 		};
@@ -248,6 +250,25 @@ describe('SearchPane', () => {
 			expect(global.dispatchEvent).toHaveBeenCalledWith(
 				expect.objectContaining({ type: 'tabSwitched' })
 			);
+		});
+
+		test('a search that finds nothing says so, until the results are cleared', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ query: 'zzqqxx', routes: [], stops: [], location: null })
+			});
+			render(SearchPane, { props: mockProps });
+			expect(screen.queryByText('search.no_results')).not.toBeInTheDocument();
+
+			await user.type(screen.getByPlaceholderText('Enter search term...'), 'zzqqxx{Enter}');
+
+			const message = await screen.findByText('search.no_results');
+			expect(message.closest('[aria-live="polite"]')).toBeInTheDocument();
+			expect(screen.getByText('search.no_results_hint')).toBeInTheDocument();
+
+			await user.click(screen.getByRole('button', { name: 'Clear Results' }));
+			expect(screen.queryByText('search.no_results')).not.toBeInTheDocument();
 		});
 
 		test('openStopsTab event switches to Stops tab and clears trip params', async () => {
@@ -825,10 +846,15 @@ describe('SearchPane', () => {
 			await user.click(screen.getByRole('button', { name: /search/i }));
 			await screen.findByRole('button', { name: /clear results/i });
 			expect(routeSignal.aborted).toBe(false);
+			mockMapProvider.clearAllPolylines.mockClear();
+			mockMapProvider.clearVehicleMarkers.mockClear();
 
 			await user.click(screen.getByRole('button', { name: /clear results/i }));
 
 			expect(routeSignal.aborted).toBe(true);
+			// A stop open beside the pane has lines and vehicles of its own.
+			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
+			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
 		});
 
 		test('unmounting the pane aborts the route load in flight', async () => {

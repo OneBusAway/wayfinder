@@ -329,6 +329,20 @@ describe('TripPlan autocomplete dismissal', () => {
 		unmount();
 	});
 
+	it('drops a pending lookup when it closes', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn();
+		const { container, unmount } = render(TripPlan, { props });
+		const input = (id) => container.querySelector(id);
+		await fireEvent.input(input('#from-location-input'), { target: { value: 'Capitol' } });
+		await fireEvent.input(input('#to-location-input'), { target: { value: 'Pine' } });
+
+		unmount();
+		await vi.advanceTimersByTimeAsync(500);
+
+		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
 	it('does not strand a loading field when the other field is typed during its debounce', async () => {
 		vi.useFakeTimers();
 		const resolveSuggestions = [];
@@ -1394,6 +1408,31 @@ describe('TripPlan pending location selection', () => {
 		unmount();
 	});
 
+	it('uses the location a suggestion comes with instead of looking it up', async () => {
+		vi.useFakeTimers();
+		const location = { lat: 47.6, lng: -122.3 };
+		global.fetch = vi.fn(() =>
+			Promise.resolve({
+				ok: true,
+				json: () =>
+					Promise.resolve({
+						suggestions: [{ displayText: 'Capitol Hill', name: 'Capitol Hill', location }]
+					})
+			})
+		);
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
+
+		expect(props.mapProvider.addPinMarker).toHaveBeenCalledWith(location, 'trip-planner.from');
+		expect(fromInput).toHaveValue('Capitol Hill');
+		expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining('geocode-location'));
+		unmount();
+	});
+
 	it('shows no matches when autocomplete returns no results', async () => {
 		vi.useFakeTimers();
 		global.fetch = vi.fn(() =>
@@ -1408,6 +1447,29 @@ describe('TripPlan pending location selection', () => {
 
 		expect(screen.getByText('trip-planner.no_matches')).toBeInTheDocument();
 		expect(screen.queryByText('trip-planner.select_location_from_results')).not.toBeInTheDocument();
+		unmount();
+	});
+
+	it('says that a lookup failed instead of offering suggestions for the earlier text', async () => {
+		vi.useFakeTimers();
+		consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const suggestions = [{ displayText: 'Pike St', name: 'Pike St' }];
+		global.fetch = vi
+			.fn()
+			.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ suggestions }) })
+			.mockResolvedValue({ ok: false, status: 500 });
+		const { unmount } = render(TripPlan, { props });
+		const [fromInput] = screen.getAllByRole('combobox');
+
+		await fireEvent.input(fromInput, { target: { value: 'Pike' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(await screen.findByRole('option', { name: 'Pike St' })).toBeInTheDocument();
+		await fireEvent.input(fromInput, { target: { value: 'Union' } });
+		await vi.advanceTimersByTimeAsync(500);
+		await tick();
+
+		expect(screen.queryByRole('option')).not.toBeInTheDocument();
+		expect(screen.getByRole('alert')).toHaveTextContent('notifications.search_failed');
 		unmount();
 	});
 

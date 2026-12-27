@@ -12,3 +12,7 @@ yarn.lock
 src/tests/fixtures/flex-booking-vectors.json
 # Historical design docs — class order is intentional, do not rewrite
 docs/superpowers/
+# Impeccable design skill (third-party, installed by `npx impeccable`)
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.impeccable/

@@ -59,6 +59,8 @@
  * @property {string} name - Query passed to the selected geocoder.
  * @property {string} displayText - Human-readable suggestion label.
  * @property {string} [placeId] - Provider identifier, when available.
+ * @property {{ lat: number, lng: number }} [location] - Where it is, when the provider says so.
+ *   Without it, selecting the suggestion looks `name` up.
  */
 
 /** @typedef {{ north: number, south: number, east: number, west: number }} GeoBounds */

@@ -66,7 +66,15 @@ export default [
 		languageOptions: { parserOptions: { parser: tseslint.parser } }
 	},
 	{
-		ignores: ['build/', '.svelte-kit/', 'dist/', 'src/lib/googleMaps.js', 'coverage']
+		ignores: [
+			'build/',
+			'.svelte-kit/',
+			'dist/',
+			'src/lib/googleMaps.js',
+			'coverage',
+			// Third-party, installed by `npx impeccable`.
+			'.claude/skills/impeccable/'
+		]
 	}
 ];
 

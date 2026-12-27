@@ -6,6 +6,7 @@ import { getAgencyFilter, filterRoutes, filterStops } from '$lib/agencyFilter.js
 
 import { isHttpError } from '@sveltejs/kit';
 import { serverSetting } from '$lib/pocket/mode';
+import { findsOnlyStops, obaGeocode, usesObaGeocoder } from '$lib/server/obaGeocoder';
 import { isPocketMode } from '$lib/server/pocket/config';
 
 import * as privateEnv from '$env/static/private';
@@ -25,13 +26,34 @@ async function routeSearch(query) {
 	return oba.routesForLocation.list(params);
 }
 
-async function stopSearch(query) {
+// stops-for-location matches the query against stop codes only.
+async function stopCodeSearch(query) {
 	const params = {
 		lat: serverSetting('PUBLIC_OBA_REGION_CENTER_LAT'),
 		lon: serverSetting('PUBLIC_OBA_REGION_CENTER_LNG'),
 		query
 	};
 	return oba.stopsForLocation.list(params);
+}
+
+async function stopNameSearch(query) {
+	// Pocket regions match names in the search above and have no search/stop.
+	if (isPocketMode()) return null;
+	try {
+		return await oba.searchForStop.list({ input: query });
+	} catch (error) {
+		// The Java server answers 404 when no stop name matches.
+		if (error?.status === 404) return null;
+		throw error;
+	}
+}
+
+function mergeStops(codeMatches, nameMatches) {
+	const stops = new Map();
+	for (const stop of [...(codeMatches ?? []), ...(nameMatches ?? [])]) {
+		if (!stops.has(stop.id)) stops.set(stop.id, stop);
+	}
+	return [...stops.values()];
 }
 
 /** Where a place may be: what the OneBusAway server covers, or the region being looked at. */
@@ -42,6 +64,16 @@ async function searchBounds() {
 }
 
 async function locationSearch(query, bounds) {
+	if (usesObaGeocoder) {
+		if (findsOnlyStops()) return null;
+		try {
+			return await obaGeocode(query);
+		} catch (error) {
+			// The stops and routes found are still worth showing.
+			console.error('Geocoder failure:', error);
+			return null;
+		}
+	}
 	// A geocoder is optional in Pocket mode: the stops found say where they are.
 	if (isPocketMode() && !geocoderApiKey) return null;
 	if (geocoderProvider === 'google') {
@@ -69,15 +101,19 @@ export async function GET({ url }) {
 	try {
 		const bounds = await searchBounds();
 
-		const [routeResponse, stopResponse, locationResponse] = await Promise.all([
+		const [routeResponse, codeResponse, nameResponse, locationResponse] = await Promise.all([
 			routeSearch(searchInput),
-			stopSearch(searchInput),
+			stopCodeSearch(searchInput),
+			stopNameSearch(searchInput),
 			locationSearch(searchInput, bounds)
 		]);
 
 		const agencyFilter = getAgencyFilter();
 		const routes = filterRoutes(routeResponse?.data?.list, agencyFilter);
-		const stops = filterStops(stopResponse?.data?.list, agencyFilter);
+		const stops = filterStops(
+			mergeStops(codeResponse?.data?.list, nameResponse?.data?.list),
+			agencyFilter
+		);
 
 		return new Response(
 			JSON.stringify({

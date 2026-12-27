@@ -13,6 +13,10 @@
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
 	import OnDemandZonesLayer from './OnDemandZonesLayer.svelte';
+	import { Button } from '$components/ui/button';
+	import { ZoomIn } from '@lucide/svelte';
+	import { t } from 'svelte-i18n';
+	import { notifications } from '$stores/notificationStore';
 
 	import { isMapLoaded } from '$src/stores/mapStore';
 	import { userLocation } from '$src/stores/userLocationStore';
@@ -33,10 +37,12 @@
 	 * @property {{ lat: number, lng: number } | null} [initialCoords] - Optional initial coordinates from URL params
 	 * @property {ActiveRoute[]} [activeRoutes]
 	 * @property {Map<string, RouteColors>} [routeColors]
+	 * @property {import('$lib/stopVehicles').StopVehicle[]} [stopVehicles]
 	 * @property {boolean} [startInTripPlanMode] - Seeds the map's starting mode as trip-plan (not just the initial
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
 	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
+	 * @property {() => void} [onMapReady] - Called once the map can be moved, or has failed to start.
 	 */
 	/**
 	 * @type {Props}
@@ -52,21 +58,25 @@
 		initialCoords = null,
 		activeRoutes = [],
 		routeColors = new Map(),
+		stopVehicles = [],
 		startInTripPlanMode = false,
-		followRegion = true
+		followRegion = true,
+		onMapReady = () => {}
 	} = $props();
 
 	const region = useCurrentRegion();
 
-	// Highlight the vehicle by the trip it is actually running, not the trip of
-	// the expanded row. For a laid-over bus the list shows only the next trip's
-	// row (see collapseLayovers), while the vehicle feed keeps reporting the
-	// finishing trip as active until the bus pulls out. A headway row with no
-	// vehicle highlights nothing: the buses on its trip are other runs.
+	// A headway row with no vehicle highlights nothing: the buses on its trip are
+	// other runs.
 	let highlightedTripId = $derived(
-		selectedTrip?.frequency && !selectedTrip.vehicleId
-			? null
-			: (selectedTrip?.tripStatus?.activeTripId ?? selectedTrip?.tripId ?? null)
+		selectedTrip?.frequency && !selectedTrip.vehicleId ? null : (selectedTrip?.tripId ?? null)
+	);
+
+	// Only headway runs share a trip, so only they need the vehicle to tell them
+	// apart. Any other trip's vehicle can change while its arrival is open, and the
+	// one making the trip now is the one to highlight.
+	let highlightedVehicleId = $derived(
+		selectedTrip?.frequency ? (selectedTrip.vehicleId ?? null) : null
 	);
 
 	let routeStopIds = $state(new Map());
@@ -132,10 +142,44 @@
 	/** @type {ReturnType<typeof debounce> | null} */
 	let debouncedLoadMarkers = null;
 	let isDestroyed = false;
+	/** @type {Set<string>} Stops opened, and pinned, before their routes were known */
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	let pinsWithoutRoutes = new Set();
+
+	// Whether the server left stops out of the latest answer because there were too many.
+	let stopsLimited = $state(false);
+	// Failed stop loads since the last one that worked, so each failure is reported.
+	let failedStopLoads = $state(0);
+	// Only the newest load may change the two above.
+	let latestStopLoad = 0;
+
+	// False while an open stop, route or trip has the rider's attention.
+	let isBrowsingMap = $derived(followRegion && mapMode === Modes.NORMAL);
+
+	$effect(() => {
+		if (failedStopLoads === 0 || !isBrowsingMap) return;
+		const id = untrack(() => {
+			// Any toast still up here is someone else's: ours is dismissed before this
+			// runs again. Don't take away the only way to retry a failed route or search.
+			// Moving the map reloads the stops anyway.
+			if ($notifications?.onRetry) return null;
+			return notifications.show({
+				message: $t('notifications.stops_load_failed'),
+				variant: 'error',
+				onRetry: refreshStops
+			});
+		});
+		return () => {
+			if (id !== null) notifications.dismiss(id);
+		};
+	});
 
 	$effect(() => {
 		let newMode;
-		if (isTripPlanModeActive) {
+		if (isTripPlanModeActive && !stop) {
+			// A favorite can be opened from the Plan tab, and its pin is only drawn in
+			// NORMAL mode. Closing it goes back to the trip plan.
 			newMode = Modes.TRIP_PLAN;
 			// A selected stop owns the map: expanding one of its arrival rows sets
 			// selectedTrip/isRouteSelected/showRouteMap, and without this guard that
@@ -178,12 +222,9 @@
 				// The refresh corrects this once the current viewport's stops land.
 				batchAddMarkers(stops);
 
-				const center = mapInstance.getCenter();
-				if (!center) return;
-				const zoomLevel = mapInstance.getZoom();
-				loadStopsAndAddMarkers(center.lat, center.lng, false, zoomLevel)
-					.then(() => batchAddMarkers(allStops))
-					.catch((error) => console.error('Error refreshing stops on return to map:', error));
+				// The refresh replaces any load that failed before the rider left.
+				failedStopLoads = 0;
+				refreshStops();
 			} else {
 				batchAddMarkers(stops);
 			}
@@ -222,7 +263,9 @@
 	 * @param {{ north: number, south: number, east: number, west: number }} boundingBox
 	 */
 	function cacheKey(zoomLevel, boundingBox) {
-		const multiplier = 100; // 2 decimal places
+		// 5 decimal places, about a meter: an answer covers only the area asked for, so a
+		// coarser key would reuse it after a short pan and leave out the stops there.
+		const multiplier = 100000;
 		const north = Math.round(boundingBox.north * multiplier);
 		const south = Math.round(boundingBox.south * multiplier);
 		const east = Math.round(boundingBox.east * multiplier);
@@ -245,12 +288,13 @@
 	 * @param {number} lat
 	 * @param {number} lng
 	 * @param {number} zoomLevel
-	 * @param {boolean} [firstCall]
+	 * @param {boolean} [firstCall] - Ask for the stops around the point if the map has no extent yet
 	 * @returns {Promise<import('onebusaway-sdk/resources/stops-for-location').StopsForLocationListResponse | null>}
 	 */
 	async function loadStopsForLocation(lat, lng, zoomLevel, firstCall = false) {
 		const normalizedLng = (((lng % 360) + 540) % 360) - 180;
-		if (firstCall) {
+		const boundingBox = getBoundingBox();
+		if (!boundingBox && firstCall) {
 			const response = await fetch(
 				`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&radius=2500`
 			);
@@ -260,7 +304,6 @@
 			return await response.json();
 		}
 
-		const boundingBox = getBoundingBox();
 		if (!boundingBox) {
 			// A provider can briefly have no valid extent while initializing or
 			// tearing down. Never turn that into a Null Island stop request.
@@ -280,8 +323,10 @@
 			console.debug('Stop cache miss: ', key);
 		}
 
+		// No radius: OBA servers use it instead of the spans, so zooming in would keep
+		// returning the same crowded circle and never the stops left out of it.
 		const response = await fetch(
-			`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&latSpan=${latSpan}&lngSpan=${lngSpan}&radius=1500`
+			`/api/oba/stops-for-location?lat=${lat}&lng=${normalizedLng}&latSpan=${latSpan}&lngSpan=${lngSpan}`
 		);
 
 		if (!response.ok) {
@@ -314,6 +359,7 @@
 			}
 
 			mapInstance = mapProvider;
+			onMapReady();
 
 			// `initialCoords` only says where to center the map — it's a deep-linked
 			// stop or ?lat/?lng, never a geolocation fix. Don't drop a "you are here"
@@ -327,27 +373,23 @@
 					return;
 				}
 
-				const center = mapInstance.getCenter();
-				if (!center) return;
-				const zoomLevel = mapInstance.getZoom();
+				if (!mapInstance.getCenter()) return;
 				viewportTick += 1;
-				await loadStopsAndAddMarkers(center.lat, center.lng, false, zoomLevel);
+				await refreshStops();
 			}, 300);
 
-			// With many regions the first stops can take a while, and the rider can go to
-			// another region meanwhile: that move must not be missed.
-			if (region.pocketMode) mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
+			// Before the first stops load, which can take a while: a move made meanwhile,
+			// to a shared stop or another region, must not be missed.
+			mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
 
 			// Shared trip links enter trip-plan mode immediately; loading region-center
 			// stops here would race with the itinerary and leave stray markers on the map.
 			if (!startInTripPlanMode) {
-				await loadStopsAndAddMarkers(mapCenterLat, mapCenterLng, true);
+				await loadStopsAndAddMarkers(mapCenterLat, mapCenterLng, true, mapInstance.getZoom());
 				viewportTick += 1;
 			}
 
 			if (isDestroyed) return;
-
-			if (!region.pocketMode) mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
 
 			if (tripPlannerEnabled()) {
 				mapProvider.enableContextMenu();
@@ -358,10 +400,20 @@
 			}
 		} catch (error) {
 			console.error('Error initializing map:', error);
+			if (!isDestroyed && !mapInstance) onMapReady();
 		}
 	}
 
+	/** Loads the stops in the current view. */
+	async function refreshStops() {
+		const center = mapInstance?.getCenter();
+		if (!center) return;
+		await loadStopsAndAddMarkers(center.lat, center.lng, false, mapInstance?.getZoom());
+	}
+
 	/**
+	 * Never rejects: a failed load is reported to the rider, and must not stop the
+	 * rest of the map from being set up.
 	 * @param {number} lat
 	 * @param {number} lng
 	 * @param {boolean} [firstCall]
@@ -369,8 +421,20 @@
 	 * @returns {Promise<void>}
 	 */
 	async function loadStopsAndAddMarkers(lat, lng, firstCall = false, zoomLevel = 15) {
-		const stopsData = await loadStopsForLocation(lat, lng, zoomLevel, firstCall);
+		const thisLoad = ++latestStopLoad;
+		let stopsData;
+		try {
+			stopsData = await loadStopsForLocation(lat, lng, zoomLevel, firstCall);
+		} catch (error) {
+			console.error('Error loading stops:', error);
+			if (!isDestroyed && thisLoad === latestStopLoad) failedStopLoads += 1;
+			return;
+		}
 		if (isDestroyed || !stopsData) return;
+		if (thisLoad === latestStopLoad) {
+			failedStopLoads = 0;
+			stopsLimited = !!stopsData.data.limitExceeded;
+		}
 		const newStops = stopsData.data.list;
 		const routeReference = stopsData.data.references.routes || [];
 
@@ -412,7 +476,20 @@
 		const activeMap = mapInstance;
 		if (!activeMap) return;
 
-		const stopsToAdd = stops.filter((s) => !activeMap.hasMarker(s.id));
+		// The open stop always gets a pin, even when the server left it out of a
+		// crowded area's stops or a shared link opened it before they loaded.
+		const wanted = stop && !allStopsMap.has(stop.id) ? [...stops, stop] : stops;
+
+		// A saved favorite opens before its routes are known. Redraw its pin once they
+		// are, since they pick its icon. The stop may have been closed by then.
+		for (const id of pinsWithoutRoutes) {
+			const known = allStopsMap.get(id) ?? (stop?.id === id ? stop : null);
+			if (known?.routes?.length) {
+				activeMap.removeMarker(activeMap.getMarker(id));
+				pinsWithoutRoutes.delete(id);
+			}
+		}
+		const stopsToAdd = wanted.filter((s) => !activeMap.hasMarker(s.id));
 
 		if (stopsToAdd.length === 0) {
 			return;
@@ -454,6 +531,8 @@
 			? (emphasisByStopId.get(s.id) ?? { emphasis: 'muted', dotColor: null })
 			: null;
 
+		if (shouldHighlight && !s.routes?.length) pinsWithoutRoutes.add(s.id);
+
 		const markerObj = mapInstance.addMarker({
 			position: { lat: s.lat, lng: s.lon },
 			stop: s,
@@ -470,6 +549,14 @@
 		});
 
 		return markerObj;
+	}
+
+	// Zooms at least this far, so one tap is useful from a wide view.
+	const STOPS_ZOOM = 14;
+
+	function zoomToShowStops() {
+		if (!mapInstance) return;
+		mapInstance.zoomBy(Math.max(1, STOPS_ZOOM - mapInstance.getZoom()));
 	}
 
 	/** @param {Event} event */
@@ -576,9 +663,10 @@
 			mapProvider={mapInstance}
 			{activeRoutes}
 			{routeColors}
+			vehicles={stopVehicles}
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
-			highlightedVehicleId={selectedTrip?.vehicleId ?? null}
+			{highlightedVehicleId}
 			bind:routeStopIds
 		/>
 	{/if}
@@ -592,6 +680,23 @@
 </div>
 
 <div class="controls">
+	{#if stopsLimited && isBrowsingMap}
+		<!-- Leaves room for the zoom buttons on a phone: long translations wrap. -->
+		<div
+			class="absolute bottom-6 left-1/2 z-5 w-max max-w-[calc(100%-7.5rem)] -translate-x-1/2 rounded-lg bg-background"
+		>
+			<Button
+				class="h-auto min-h-8 py-1 whitespace-normal"
+				onclick={zoomToShowStops}
+				size="sm"
+				variant="outline"
+			>
+				<ZoomIn />
+				{$t('map.zoom_in_for_all_stops')}
+			</Button>
+		</div>
+	{/if}
+
 	<!-- Google and ArcGIS place the zoom buttons higher, above their attribution bars. -->
 	<LocationButton
 		class={PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||

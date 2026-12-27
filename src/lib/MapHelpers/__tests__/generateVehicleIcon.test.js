@@ -66,6 +66,17 @@ describe('createVehicleIconSvg', () => {
 		expect(createVehicleIconSvg(90)).toContain('transform="rotate(0)"');
 	});
 
+	it.each([91, 100, 112])(
+		'points the arrow north when orientation is %s, just west of north',
+		(orientation) => {
+			expect(createVehicleIconSvg(orientation)).toContain('transform="rotate(0)"');
+		}
+	);
+
+	it('points the arrow northwest when orientation is 113', () => {
+		expect(createVehicleIconSvg(113)).toContain('transform="rotate(315)"');
+	});
+
 	it('points the arrow east when orientation is 0 (OBA 0° = east)', () => {
 		expect(createVehicleIconSvg(0)).toContain('transform="rotate(90)"');
 	});
@@ -146,4 +157,21 @@ describe('createVehicleIconSvg', () => {
 			expect(ring.nextElementSibling.tagName).toBe('svg');
 		}
 	);
+
+	it('drops the heading of a stale vehicle and fades it over a solid backing', () => {
+		const parse = (stale) =>
+			new DOMParser().parseFromString(
+				createVehicleIconSvg(90, '#003366', 3, false, false, stale),
+				'image/svg+xml'
+			);
+		const live = parse(false);
+		const stale = parse(true);
+
+		expect(live.querySelectorAll('polygon').length).toBeGreaterThan(0);
+		expect(stale.querySelectorAll('polygon')).toHaveLength(0);
+		expect(live.querySelector('g').hasAttribute('opacity')).toBe(false);
+		expect(Number(stale.querySelector('g').getAttribute('opacity'))).toBeLessThan(1);
+		// The backing sits outside the faded group, so no route line shows through.
+		expect(stale.querySelector('circle[r="16"]').closest('[opacity]')).toBeNull();
+	});
 });

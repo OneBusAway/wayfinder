@@ -6,6 +6,7 @@ import { render } from '@testing-library/svelte';
 // mock captures the props MapExperience passes it (incl. handleStopMarkerSelect)
 // so the DataCloneError regression test below can invoke the handler directly.
 let capturedMapContainerProps = null;
+let mapStartsReady = true;
 vi.mock('$components/MapContainer.svelte', () => ({
 	default: function MapContainer(anchor, props) {
 		capturedMapContainerProps = props;
@@ -25,6 +26,7 @@ vi.mock('$components/MapContainer.svelte', () => ({
 			clearAllPolylines: vi.fn(),
 			removeStopMarkers: vi.fn()
 		};
+		if (mapStartsReady) props.onMapReady();
 		return {};
 	}
 }));
@@ -490,12 +492,13 @@ test('selecting a route from an open stop sheet survives the resulting stop-clos
 	expect(capturedMapContainerProps.selectedRoute).toEqual(route);
 });
 
-test('clearing the selection empties the module-level vehicle marker map', async () => {
+// A route picked from search can still be loading its vehicles when the stop closes.
+test('closing a stop leaves the polled vehicles alone', async () => {
 	setPage(pageWithStop());
 	render(MapExperience);
 
 	// The framing effect needs a provider before it will run its teardown.
-	capturedMapContainerProps.mapProvider = {
+	const provider = {
 		flyTo: vi.fn(),
 		highlightMarker: vi.fn(),
 		unHighlightMarker: vi.fn(),
@@ -504,10 +507,16 @@ test('clearing the selection empties the module-level vehicle marker map', async
 		cleanupInfoWindow: vi.fn(),
 		clearVehicleMarkers: vi.fn()
 	};
+	capturedMapContainerProps.mapProvider = provider;
+	await tick();
+	provider.clearVehicleMarkers.mockClear();
+	clearVehicleMarkersMap.mockClear();
 
 	setPage(pageWithoutStop());
 
-	await vi.waitFor(() => expect(clearVehicleMarkersMap).toHaveBeenCalled());
+	await vi.waitFor(() => expect(provider.unHighlightMarker).toHaveBeenCalled());
+	expect(provider.clearVehicleMarkers).not.toHaveBeenCalled();
+	expect(clearVehicleMarkersMap).not.toHaveBeenCalled();
 });
 
 async function renderWithOpenRoute() {
@@ -586,6 +595,89 @@ test('activeRoutes and routeColors reach MapContainer once a matching arrivals r
 		expect(routeColor.line).toMatch(/^#/);
 		expect(routeColor.badgeBg).toBe(routeColor.line.slice(1));
 	}
+});
+
+// A busy stop has more routes than the map can show legibly.
+test('the map draws the six soonest routes, plus the one the rider opens', async () => {
+	setPage(pageWithStop());
+	render(MapExperience);
+
+	const routes = Array.from({ length: 9 }, (_, i) => ({
+		id: `route_${i}`,
+		shortName: `${i}`,
+		etaMin: 5 + i
+	}));
+	const payload = arrivalsPayload(STOP.id, routes);
+	for (const arrival of payload.data.entry.arrivalsAndDepartures) {
+		arrival.tripStatus = {
+			vehicleId: `bus_${arrival.routeId}`,
+			activeTripId: arrival.tripId,
+			position: { lat: 47.6, lon: -122.3 },
+			predicted: true,
+			lastUpdateTime: Date.now()
+		};
+	}
+	capturedSheetProps.arrivalsAndDeparturesResponse = payload;
+
+	const soonest = routes.slice(0, 6).map((r) => r.id);
+	const drawn = () => capturedMapContainerProps.activeRoutes.map((r) => r.id);
+	const withBuses = () => capturedMapContainerProps.stopVehicles.map((v) => v.routeId);
+	await vi.waitFor(() => expect(drawn()).toEqual(soonest));
+	expect(withBuses()).toEqual(soonest);
+	expect(capturedSheetProps.mapRouteCount).toEqual({ shown: 6, total: 9 });
+	const colorsBefore = new Map(capturedMapContainerProps.routeColors);
+
+	const opened = payload.data.entry.arrivalsAndDepartures[8];
+	capturedSheetProps.tripSelected({ detail: opened });
+	await tick();
+
+	expect(drawn()).toEqual([...soonest, 'route_8']);
+	expect(withBuses()).toEqual([...soonest, 'route_8']);
+	expect(capturedSheetProps.mapRouteCount).toEqual({ shown: 7, total: 9 });
+	expect(new Map(capturedMapContainerProps.routeColors)).toEqual(colorsBefore);
+});
+
+test('a line keeps its color when a refresh swaps another route onto the map', async () => {
+	setPage(pageWithStop());
+	render(MapExperience);
+
+	// The three off the map have the lower ids, so each would claim the shared
+	// agency color on its way in.
+	const ids = [200, 201, 202, 203, 204, 205, 100, 101, 102];
+	const payload = (order) =>
+		arrivalsPayload(
+			STOP.id,
+			order.map((id, i) => ({ id: `1_${id}`, shortName: `${id}`, etaMin: 5 + i, color: 'fdb71a' }))
+		);
+	const swaps = [6, 7, 8];
+	capturedSheetProps.arrivalsAndDeparturesResponse = payload(ids);
+	await vi.waitFor(() => expect(capturedMapContainerProps.activeRoutes.length).toBe(6));
+	const before = new Map(capturedMapContainerProps.routeColors);
+
+	for (const later of swaps) {
+		const order = [...ids];
+		[order[5], order[later]] = [order[later], order[5]];
+		capturedSheetProps.arrivalsAndDeparturesResponse = payload(order);
+		await vi.waitFor(() =>
+			expect(capturedMapContainerProps.activeRoutes[5].id).toBe(`1_${ids[later]}`)
+		);
+		for (const id of ids.slice(0, 5)) {
+			expect(capturedMapContainerProps.routeColors.get(`1_${id}`)).toEqual(before.get(`1_${id}`));
+		}
+	}
+});
+
+test('the sheet gets no route count when the map draws every route', async () => {
+	setPage(pageWithStop());
+	render(MapExperience);
+
+	capturedSheetProps.arrivalsAndDeparturesResponse = arrivalsPayload(
+		STOP.id,
+		Array.from({ length: 6 }, (_, i) => ({ id: `route_${i}`, shortName: `${i}`, etaMin: 5 + i }))
+	);
+
+	await vi.waitFor(() => expect(capturedMapContainerProps.activeRoutes.length).toBe(6));
+	expect(capturedSheetProps.mapRouteCount).toBeNull();
 });
 
 test('activeRoutes stays empty when the arrivals payload belongs to a different stop', async () => {
@@ -1029,4 +1121,67 @@ test('a slow stop load does not replace a stop the rider has since switched to',
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
 
 	expect(replaceState).not.toHaveBeenCalledWith('/map/stops/1_75403', expect.anything());
+});
+
+test('a shared stop link is framed only once the map can move', async () => {
+	mapStartsReady = false;
+	try {
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		const provider = capturedMapContainerProps.mapProvider;
+		expect(provider.flyTo).not.toHaveBeenCalled();
+
+		capturedMapContainerProps.onMapReady();
+
+		await vi.waitFor(() => expect(provider.flyTo).toHaveBeenCalledOnce());
+		expect(provider.flyTo.mock.calls[0][3]).toMatchObject({ animate: false });
+	} finally {
+		mapStartsReady = true;
+	}
+});
+
+test('closing a shared stop before the map is ready clears its expanded arrival', async () => {
+	mapStartsReady = false;
+	try {
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		capturedSheetProps.tripSelected({
+			detail: { tripId: '1_trip', routeId: '1_100', routeShortName: '10' }
+		});
+		capturedSheetProps.handleUpdateRouteMap({ detail: { show: true } });
+		await tick();
+		expect(capturedMapContainerProps.showRouteMap).toBe(true);
+
+		setPage(emptyMapPage());
+		await tick();
+		capturedMapContainerProps.onMapReady();
+		await tick();
+
+		expect(capturedMapContainerProps.selectedTrip).toBeNull();
+		expect(capturedMapContainerProps.selectedRoute).toBeNull();
+		expect(capturedMapContainerProps.isRouteSelected).toBe(false);
+		expect(capturedMapContainerProps.showRouteMap).toBe(false);
+		expect(capturedMapContainerProps.mapProvider.flyTo).not.toHaveBeenCalled();
+	} finally {
+		mapStartsReady = true;
+	}
+});
+
+test('a stop opened after the map is remounted waits for the new map', async () => {
+	setPage(emptyMapPage());
+	render(MapExperience);
+	await tick();
+
+	const newProvider = { ...capturedMapContainerProps.mapProvider, flyTo: vi.fn() };
+	capturedMapContainerProps.mapProvider = newProvider;
+	await tick();
+	setPage(pageWithStop());
+	await tick();
+	expect(newProvider.flyTo).not.toHaveBeenCalled();
+
+	capturedMapContainerProps.onMapReady();
+
+	await vi.waitFor(() => expect(newProvider.flyTo).toHaveBeenCalledOnce());
 });

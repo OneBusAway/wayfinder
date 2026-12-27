@@ -211,6 +211,39 @@ describe('ArcGISMapProvider', () => {
 		expect(within(element).queryByRole('button', { name: 'map.zoom_in' })).toBeNull();
 	});
 
+	test('flyTo centers south of the target by offsetY of the map height', async () => {
+		const provider = await initializedProvider();
+		Object.assign(provider.view, { height: 800, resolution: 4, zoom: 14 });
+
+		provider.flyTo(0, -122.3, 16, { offsetY: 0.25, animate: false });
+
+		// 200px at 1 meter per pixel, two levels in. At the equator that is 200m of latitude.
+		const [{ center, zoom }, options] = provider.view.goTo.mock.lastCall;
+		expect(center[0]).toBe(-122.3);
+		expect(center[1]).toBeCloseTo(-200 / 111319.49, 6);
+		expect(zoom).toBe(16);
+		expect(options).toEqual({ animate: false });
+
+		provider.flyTo(47.6, -122.3, 16);
+		expect(provider.view.goTo.mock.lastCall[0].center).toEqual([-122.3, 47.6]);
+	});
+
+	test('flyTo converts offsetY for a basemap measured in feet', async () => {
+		const provider = await initializedProvider();
+		Object.assign(provider.view, {
+			height: 800,
+			resolution: 1 / 0.3048,
+			zoom: 16,
+			spatialReference: { isWebMercator: false, metersPerUnit: 0.3048 }
+		});
+
+		provider.flyTo(0, -122.3, 16, { offsetY: 0.25 });
+
+		// 200px at 1 meter per pixel.
+		const [{ center }] = provider.view.goTo.mock.lastCall;
+		expect(center[1]).toBeCloseTo(-200 / 111319.49, 6);
+	});
+
 	test('repeat zooms build on the level already being animated to', async () => {
 		const provider = await initializedProvider();
 		let finishAnimation;
@@ -318,6 +351,36 @@ describe('ArcGISMapProvider', () => {
 		expect(basemap.baseLayers[0].opacity).toBe(0.6);
 		provider.setBasemapDimmed(false);
 		expect(basemap.baseLayers[0].opacity).toBe(1);
+	});
+
+	test('fades a dimmed basemap toward the theme, not always toward white', async () => {
+		const provider = await initializedProvider();
+		expect(provider.view.background).toEqual({ color: '#ffffff' });
+		provider.setTheme('dark');
+		expect(provider.view.background).toEqual({ color: '#000000' });
+	});
+
+	test('redraws vehicle icons for the new theme, keeping each one stale or live', async () => {
+		const provider = await initializedProvider();
+		const vehicle = (vehicleId, lastUpdateTime) =>
+			provider.addVehicleMarker(
+				{ vehicleId, lastUpdateTime, position: { lat: 47.6, lon: -122.3 }, predicted: true },
+				{ tripHeadsign: 'Downtown' },
+				3,
+				false,
+				'#ffb74d'
+			);
+		const icon = (marker) => decodeURIComponent(marker.graphic.symbol.url);
+		const live = vehicle('live', Date.now());
+		const stale = vehicle('stale', 1);
+		const backing = (fill) => `r="16" fill="${fill}"`;
+		expect(icon(live)).toContain(backing('#000000'));
+
+		provider.setTheme('dark');
+
+		for (const marker of [live, stale]) expect(icon(marker)).toContain(backing('#ffffff'));
+		expect(icon(live)).not.toContain('opacity=');
+		expect(icon(stale)).toContain('opacity=');
 	});
 
 	test('loads a portal item link as a portal item so its style is applied', async () => {
@@ -625,39 +688,43 @@ describe('ArcGISMapProvider', () => {
 		const plain = provider.createPolyline(SHAPE, {
 			color: '#123456',
 			opacity,
-			withArrow: false,
-			casing: true
+			withArrow: false
 		});
 		expect(plain.symbol.color.toRgba()).toEqual([18, 52, 86, opacity]);
-		expect(plain._casing.symbol.color.a).toBe(0.95);
 	});
 
-	test('creates synchronous, WGS84-converted polylines with opacity, casing, and arrows', async () => {
+	test('creates synchronous, WGS84-converted polylines with opacity and arrows', async () => {
 		const provider = await initializedProvider();
 		const polyline = provider.createPolyline(SHAPE, {
 			color: '#112233',
 			opacity: 0.5,
-			weight: 7,
-			casing: true
+			weight: 7
 		});
 		expect(polyline).not.toBeInstanceOf(Promise);
 		expect(polyline.geometry.paths[0][0]).toEqual([-120.2, 38.5]);
 		expect(polyline.symbol.data.symbol.symbolLayers).toHaveLength(2);
-		expect(polyline._casing).toBeTruthy();
 		provider.removePolyline(polyline);
 		expect(provider.getPolylinesCount()).toBe(0);
-		expect(provider.routeCasingLayer.graphics).toHaveLength(0);
 	});
 
-	test('recolors CIM polylines in place while preserving style, casing, geometry, and layer', async () => {
+	test('removes the casing with its lane, and never puts a cleared lane back', async () => {
+		const provider = await initializedProvider();
+		const line = provider.createPolyline(SHAPE, { lane: true, color: '#b02a37' });
+		expect(provider.routeCasingLayer.graphics).toHaveLength(1);
+		provider.clearAllPolylines();
+		expect(provider.routeCasingLayer.graphics).toHaveLength(0);
+		provider.setPolylineLayer(line, 'obaRoutePromoted');
+		expect(provider.routePromotedLayer.graphics).toHaveLength(0);
+	});
+
+	test('recolors CIM polylines in place while preserving style, geometry, and layer', async () => {
 		const provider = await initializedProvider();
 		const polyline = provider.createPolyline(SHAPE, {
 			color: '#112233',
 			weight: 6,
 			opacity: 0.5,
 			withArrow: true,
-			dashArray: '8, 12',
-			casing: true
+			dashArray: '8, 12'
 		});
 		const expected = provider.createPolyline(SHAPE, {
 			color: '#ff5500',
@@ -668,7 +735,6 @@ describe('ArcGISMapProvider', () => {
 		});
 		const symbolBefore = polyline.symbol;
 		const geometryBefore = polyline.geometry;
-		const casingBefore = polyline._casing;
 		const layerBefore = polyline._layer;
 
 		provider.setPolylineColor(polyline, '#ff5500');
@@ -688,8 +754,73 @@ describe('ArcGISMapProvider', () => {
 				.enable
 		).toBe(true);
 		expect(polyline.geometry).toBe(geometryBefore);
-		expect(polyline._casing).toBe(casingBefore);
 		expect(polyline._layer).toBe(layerBefore);
+	});
+
+	test('moves, widens, fades and recolors a lane, but vehicles keep to the true path', async () => {
+		const provider = await initializedProvider();
+		const line = provider.createPolyline(SHAPE, {
+			color: '#b02a37',
+			lane: true,
+			weight: 6
+		});
+		const [truePath] = provider._getRoutePaths();
+		const layers = () => line.symbol.data.symbol.symbolLayers;
+		expect(layers()[0].enable).toBe(true);
+		// Points, not pixels: lanes a set number of pixels apart must not overlap.
+		expect(layers()[1].width).toBe(4.5);
+
+		const path = [...truePath].reverse();
+		provider.setLane(line, { path, weight: 8, opacity: 0.5 });
+		expect(line.geometry.paths[0]).toEqual(path.map(({ lat, lng }) => [lng, lat]));
+		expect(line._casing.geometry).toBe(line.geometry);
+		expect(layers()[1]).toMatchObject({ width: 6, color: [176, 42, 55, 127.5] });
+		expect(line._casing.symbol.width).toBe(7.5);
+		expect(provider._getRoutePaths()).toEqual([truePath]);
+
+		const { symbol } = line;
+		provider.setLane(line, { path: truePath, weight: 8, opacity: 0.5 });
+		expect(line.geometry.paths[0]).toEqual(truePath.map(({ lat, lng }) => [lng, lat]));
+		expect(line.symbol).toBe(symbol);
+
+		provider.setPolylineColor(line, '#1565c0');
+		expect(layers()[1]).toMatchObject({ width: 6, color: [21, 101, 192, 127.5] });
+
+		provider.setLane(line, { path, weight: 3, opacity: 1 });
+		expect(layers()[0].enable).toBe(false);
+	});
+
+	test('stacks lines in the order given', async () => {
+		const provider = await initializedProvider();
+		const lines = [1, 2].map(() =>
+			provider.createPolyline(SHAPE, { lane: true, color: '#b02a37' })
+		);
+		const reorder = vi.fn();
+		provider.routeLineLayer.graphics.reorder = reorder;
+		provider.stackPolylines([lines[1], lines[0]]);
+		expect(reorder.mock.calls).toEqual([
+			[lines[1], 1],
+			[lines[0], 1]
+		]);
+	});
+
+	test('gives its zoom on the scale the other maps use', async () => {
+		const provider = await initializedProvider();
+		provider.view.zoom = 16;
+		provider.view.resolution = 156_543.034 / 2 ** 17;
+		provider.view.spatialReference = { isWebMercator: true };
+		expect(provider.getScaleZoom()).toBeCloseTo(17);
+
+		// A state plane basemap, in feet, with level numbers of its own.
+		provider.view.zoom = 5;
+		provider.view.center = { x: 1_270_000, y: 230_000 };
+		provider.view.spatialReference = { isWebMercator: false, metersPerUnit: 0.3048 };
+		provider.view.resolution = ((156_543.034 / 2 ** 17) * Math.cos((60 * Math.PI) / 180)) / 0.3048;
+		provider.projection = { project: vi.fn(() => ({ latitude: 60 })) };
+		expect(provider.getScaleZoom()).toBeCloseTo(17);
+
+		provider.view.resolution = undefined;
+		expect(provider.getScaleZoom()).toBe(5);
 	});
 
 	test('recolors plain polylines in place and falls back to default color when falsy', async () => {

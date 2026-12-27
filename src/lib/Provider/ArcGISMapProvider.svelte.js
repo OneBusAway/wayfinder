@@ -15,11 +15,26 @@ import {
 } from '$config/routeConfig';
 import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
-import { createVehicleIconSvg, iconHeight, iconWidth } from '$lib/MapHelpers/generateVehicleIcon';
+import {
+	iconHeight,
+	iconWidth,
+	vehicleIconOptions,
+	vehicleIconUrl
+} from '$lib/MapHelpers/generateVehicleIcon';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
 import PolylineUtil from 'polyline-encoded';
+import {
+	CHEVRON,
+	CHEVRON_SPACING,
+	CHEVRON_STROKE,
+	LANE_CASING_EXTRA,
+	METERS_PER_PIXEL_AT_ZOOM_0,
+	chevronColor,
+	hasChevrons,
+	laneCasingColor
+} from '$lib/routeLanes';
 import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
 import { resolveCustomBasemap } from '$lib/arcgisBasemap';
 import { mount, unmount } from 'svelte';
@@ -56,6 +71,10 @@ function toArcGISPadding(padding) {
 		left: padding.left ?? 50
 	};
 }
+
+// The SDK sizes lines in points. Lanes are a set number of pixels apart, so theirs
+// must be exact.
+const POINTS_PER_PIXEL = 0.75;
 
 /** ArcGIS Maps SDK implementation of Wayfinder's map-provider contract. */
 export default class ArcGISMapProvider {
@@ -197,6 +216,7 @@ export default class ArcGISMapProvider {
 			this.view = new this.MapView({
 				container: element,
 				map: this.map,
+				background: this._viewBackground(),
 				center: [options.lng, options.lat],
 				zoom: 14,
 				ui: { components: ['attribution'] },
@@ -584,19 +604,14 @@ export default class ArcGISMapProvider {
 
 	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
 		if (!this.vehicleLayer) return null;
-		const color = vehicle.predicted ? routeColor : COLORS.VEHICLE_REAL_TIME_OFF;
-		const icon = createVehicleIconSvg(vehicle.orientation, color, routeType, isHighlighted);
+		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
 		const graphic = new this.Graphic({
 			geometry: new this.Point({ longitude: vehicle.position.lon, latitude: vehicle.position.lat }),
-			symbol: new this.PictureMarkerSymbol({
-				url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(icon)}`,
-				width: `${iconWidth}px`,
-				height: `${iconHeight}px`
-			}),
+			symbol: this._vehicleSymbol(iconOptions),
 			attributes: { kind: 'vehicle', vehicleId: vehicle.vehicleId }
 		});
 		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
-		const marker = { graphic, vehicleData };
+		const marker = { graphic, vehicleData, vehicleIconOptions: iconOptions };
 		this.vehicleLayer.add(graphic);
 		this.vehicleMarkers.push(marker);
 		return marker;
@@ -633,16 +648,31 @@ export default class ArcGISMapProvider {
 			},
 			{ routePaths: this._getRoutePaths() }
 		);
-		const color = vehicleStatus.predicted ? routeColor : COLORS.VEHICLE_REAL_TIME_OFF;
-		marker.graphic.symbol = new this.PictureMarkerSymbol({
-			url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(createVehicleIconSvg(vehicleStatus.orientation, color, routeType, isHighlighted))}`,
-			width: `${iconWidth}px`,
-			height: `${iconHeight}px`
-		});
+		marker.vehicleIconOptions = vehicleIconOptions(
+			vehicleStatus,
+			routeType,
+			isHighlighted,
+			routeColor
+		);
+		marker.graphic.symbol = this._vehicleSymbol(marker.vehicleIconOptions);
 		Object.assign(
 			marker.vehicleData,
 			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
 		);
+	}
+
+	_vehicleSymbol(iconOptions) {
+		return new this.PictureMarkerSymbol({
+			url: vehicleIconUrl(iconOptions, this._darkTheme),
+			width: `${iconWidth}px`,
+			height: `${iconHeight}px`
+		});
+	}
+
+	_refreshVehicleMarkerIcons() {
+		for (const marker of this.vehicleMarkers) {
+			marker.graphic.symbol = this._vehicleSymbol(marker.vehicleIconOptions);
+		}
 	}
 
 	removeVehicleMarker(marker) {
@@ -652,15 +682,28 @@ export default class ArcGISMapProvider {
 		this.vehicleMarkers = this.vehicleMarkers.filter((item) => item !== marker);
 	}
 
+	/** Whether a line is still on the map; clearAllPolylines drops everyone's. */
+	hasPolyline(polyline) {
+		return this.polylines.includes(polyline);
+	}
+
+	/** Whether a vehicle marker is still on the map; clearVehicleMarkers drops everyone's. */
+	hasVehicleMarker(marker) {
+		return this.vehicleMarkers.includes(marker);
+	}
+
 	clearVehicleMarkers() {
 		for (const marker of [...this.vehicleMarkers]) this.removeVehicleMarker(marker);
 	}
 
 	_getRoutePaths() {
 		return this.polylines
-			.map((polyline) => polyline.geometry?.paths?.[0] ?? [])
-			.filter((path) => path.length >= 2)
-			.map((path) => path.map(([lng, lat]) => ({ lat, lng })));
+			.map(
+				(polyline) =>
+					polyline._routePath ??
+					(polyline.geometry?.paths?.[0] ?? []).map(([lng, lat]) => ({ lat, lng }))
+			)
+			.filter((path) => path.length >= 2);
 	}
 
 	addUserLocationMarker(latLng) {
@@ -701,6 +744,25 @@ export default class ArcGISMapProvider {
 
 	getZoom() {
 		return this.view?.zoom ?? 0;
+	}
+
+	/**
+	 * The zoom at which the world is 256 * 2^zoom pixels wide. Other maps number their
+	 * levels otherwise, so anything measured in pixels needs this one.
+	 */
+	getScaleZoom() {
+		// Esri's own basemaps are a level ahead, and a custom one in another projection
+		// can number its levels any way at all, so this goes by resolution instead.
+		const { resolution, spatialReference, center } = this.view ?? {};
+		let mercatorMetersPerUnit = 1;
+		if (spatialReference && !spatialReference.isWebMercator) {
+			// As in flyTo: Web Mercator's meters cover less ground away from the equator.
+			const latitude = center && this.projection.project(center, { wkid: 4326 })?.latitude;
+			mercatorMetersPerUnit = spatialReference.metersPerUnit / Math.cos((latitude * Math.PI) / 180);
+		}
+		const metersPerPixel = resolution * mercatorMetersPerUnit;
+		if (!spatialReference || !(metersPerPixel > 0)) return this.getZoom();
+		return Math.log2(METERS_PER_PIXEL_AT_ZOOM_0 / metersPerPixel);
 	}
 
 	// ArcGIS reports -1 for a limit when the basemap defines no zoom levels.
@@ -746,6 +808,8 @@ export default class ArcGISMapProvider {
 		if (dark === this._darkTheme) return;
 		this._darkTheme = dark;
 		if (!this.map) return;
+		if (this.view) this.view.background = this._viewBackground();
+		this._refreshVehicleMarkerIcons();
 
 		const custom = this.customBasemap;
 		if (custom && !custom.dark) {
@@ -783,6 +847,14 @@ export default class ArcGISMapProvider {
 			return new this.Basemap({ baseLayers: [this._createCustomLayer()] });
 		}
 		return this._darkTheme ? DARK_BASEMAP : DEFAULT_BASEMAP;
+	}
+
+	/**
+	 * What a dimmed basemap fades into. The view's default is white, which would
+	 * lighten a dark map and wash out the route lines drawn over it.
+	 */
+	_viewBackground() {
+		return { color: this._darkTheme ? '#000000' : '#ffffff' };
 	}
 
 	setBasemapDimmed(dimmed) {
@@ -896,6 +968,108 @@ export default class ArcGISMapProvider {
 		});
 	}
 
+	/** A route's line when it is drawn in a lane, with room for its chevrons or without. */
+	_createLaneSymbol(color, weight, opacity) {
+		const cimColor = (value) => this._colorWithOpacity(value, opacity, true);
+		const ys = CHEVRON.map(([, y]) => y);
+		const [ymin, ymax] = [Math.min(...ys), Math.max(...ys)];
+		return new this.CIMSymbol({
+			data: {
+				type: 'CIMSymbolReference',
+				symbol: {
+					type: 'CIMLineSymbol',
+					// First on top, as in _createRouteSymbol.
+					symbolLayers: [
+						{
+							type: 'CIMVectorMarker',
+							enable: hasChevrons(weight),
+							size: (ymax - ymin) * POINTS_PER_PIXEL,
+							frame: { xmin: ymin, ymin, xmax: ymax, ymax },
+							markerPlacement: {
+								type: 'CIMMarkerPlacementAlongLineSameSize',
+								placementTemplate: [CHEVRON_SPACING * POINTS_PER_PIXEL],
+								angleToLine: true,
+								endings: 'WithHalfGap'
+							},
+							markerGraphics: [
+								{
+									type: 'CIMMarkerGraphic',
+									geometry: { paths: [CHEVRON.map((point) => [...point])] },
+									symbol: {
+										type: 'CIMLineSymbol',
+										symbolLayers: [
+											{
+												type: 'CIMSolidStroke',
+												enable: true,
+												capStyle: 'Round',
+												joinStyle: 'Round',
+												width: CHEVRON_STROKE * POINTS_PER_PIXEL,
+												color: cimColor(chevronColor(color))
+											}
+										]
+									}
+								}
+							]
+						},
+						{
+							type: 'CIMSolidStroke',
+							enable: true,
+							capStyle: 'Round',
+							joinStyle: 'Round',
+							width: weight * POINTS_PER_PIXEL,
+							color: cimColor(color)
+						}
+					]
+				}
+			}
+		});
+	}
+
+	_createLaneCasingSymbol(color, weight, opacity) {
+		return new this.SimpleLineSymbol({
+			color: this._colorWithOpacity(laneCasingColor(color), opacity),
+			width: (weight + LANE_CASING_EXTRA) * POINTS_PER_PIXEL,
+			style: 'solid',
+			cap: 'round',
+			join: 'round'
+		});
+	}
+
+	/**
+	 * Redraws a line created with `lane: true`: moved to its place beside the routes
+	 * it shares streets with, and as wide and as faint as asked. Its chevrons come and
+	 * go with the room for them. The true path is kept for vehicles to follow.
+	 *
+	 * @param {Object} polyline
+	 * @param {{ path: import('$lib/routeLanes').LatLng[], weight: number, opacity: number }} lane
+	 */
+	setLane(polyline, { path, weight, opacity }) {
+		if (!polyline || !this.Polyline) return;
+		const previous = polyline._lane;
+		polyline._lane = { ...previous, weight, opacity };
+		polyline.geometry = new this.Polyline({
+			paths: [path.map(({ lat, lng }) => [lng, lat])],
+			spatialReference: { wkid: 4326 }
+		});
+		polyline._casing.geometry = polyline.geometry;
+		// Most zooms only move the lanes, and new symbols cost the SDK more work.
+		if (weight !== previous.weight || opacity !== previous.opacity) this._styleLane(polyline);
+	}
+
+	_styleLane(polyline) {
+		const { color, weight, opacity } = polyline._lane;
+		polyline.symbol = this._createLaneSymbol(color, weight, opacity);
+		polyline._casing.symbol = this._createLaneCasingSymbol(color, weight, opacity);
+	}
+
+	/** Puts these lines, which share a layer, in order: the last one on top. */
+	stackPolylines(polylines) {
+		for (const polyline of polylines) {
+			const graphics = polyline._layer?.graphics;
+			graphics?.reorder(polyline, graphics.length - 1);
+		}
+	}
+
 	createPolyline(shape, options = {}) {
 		if (!this.routeLineLayer) return null;
 		if (typeof options === 'boolean') options = { withArrow: options };
@@ -915,22 +1089,23 @@ export default class ArcGISMapProvider {
 		const withArrow = options.withArrow ?? true;
 		const graphic = new this.Graphic({
 			geometry,
-			symbol: this._createRouteSymbol(color, weight, opacity, withArrow, options.dashArray)
+			symbol: options.lane
+				? this._createLaneSymbol(color, weight, opacity)
+				: this._createRouteSymbol(color, weight, opacity, withArrow, options.dashArray)
 		});
-		if (options.casing) {
+		if (options.lane) {
+			graphic._lane = { color, weight, opacity };
+			graphic._routePath = decoded.map(([lat, lng]) => ({ lat, lng }));
 			graphic._casing = new this.Graphic({
 				geometry,
-				symbol: new this.SimpleLineSymbol({
-					color: this._colorWithOpacity('#ffffff', 0.95),
-					width: weight + 5,
-					style: 'solid'
-				})
+				symbol: this._createLaneCasingSymbol(color, weight, opacity)
 			});
 			this.routeCasingLayer.add(graphic._casing);
+		} else {
+			graphic._routeStyle = { weight, opacity, withArrow, dashArray: options.dashArray };
 		}
 		graphic._layer =
 			options.pane === ROUTE_PANE.PROMOTED ? this.routePromotedLayer : this.routeLineLayer;
-		graphic._routeStyle = { weight, opacity, withArrow, dashArray: options.dashArray };
 		graphic._layer.add(graphic);
 		this.polylines.push(graphic);
 		return graphic;
@@ -939,6 +1114,11 @@ export default class ArcGISMapProvider {
 	// Recolor in place so a theme switch preserves geometry, casing, and route styling.
 	setPolylineColor(polyline, color) {
 		if (!polyline || !this.Color) return;
+		if (polyline._lane) {
+			polyline._lane.color = color;
+			this._styleLane(polyline);
+			return;
+		}
 		const style = polyline._routeStyle || {};
 		polyline.symbol = this._createRouteSymbol(
 			color || COLORS.POLYLINE,
@@ -950,7 +1130,8 @@ export default class ArcGISMapProvider {
 	}
 
 	setPolylineLayer(polyline, pane) {
-		if (!polyline) return;
+		// Not a line cleared off the map: this would put it back.
+		if (!this.hasPolyline(polyline)) return;
 		const target = pane === ROUTE_PANE.PROMOTED ? this.routePromotedLayer : this.routeLineLayer;
 		if (!target || polyline._layer === target) return;
 		polyline._layer?.remove(polyline);
@@ -1062,8 +1243,26 @@ export default class ArcGISMapProvider {
 
 	flyTo(lat, lng, zoom = 15, options = {}) {
 		if (!this.view) return;
+		// `offsetY` (fraction of the map height) moves the center south of the target,
+		// so the marker rises that far above center, clearing the mobile bottom sheet.
+		let centerLat = lat;
+		if (options.offsetY) {
+			// Scaled from the current view: what a zoom level means depends on the basemap.
+			// Resolution is in the basemap's own units. Web Mercator's meters, which the
+			// offset is applied in, cover less ground than real ones away from the equator.
+			const { spatialReference } = this.view;
+			const mercatorMetersPerUnit =
+				!spatialReference || spatialReference.isWebMercator
+					? 1
+					: spatialReference.metersPerUnit / Math.cos((lat * Math.PI) / 180);
+			const metersPerPixel =
+				this.view.resolution * mercatorMetersPerUnit * 2 ** (this.view.zoom - zoom);
+			const offsetMeters = this.view.height * options.offsetY * metersPerPixel;
+			const [x, y] = this.webMercatorUtils.lngLatToXY(lng, lat);
+			[, centerLat] = this.webMercatorUtils.xyToLngLat(x, y - offsetMeters);
+		}
 		this.view
-			.goTo({ center: [lng, lat], zoom }, { animate: options.animate ?? true })
+			.goTo({ center: [lng, centerLat], zoom }, { animate: options.animate ?? true })
 			.catch(() => {});
 	}
 

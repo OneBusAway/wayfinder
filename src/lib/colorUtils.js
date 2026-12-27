@@ -184,6 +184,20 @@ export function getBrightness(rgb) {
 }
 
 /**
+ * Straight-line distance between two colors in RGB, from 0 to about 441.
+ *
+ * @param {string} hexA - First hex color, with or without leading '#'
+ * @param {string} hexB - Second hex color, with or without leading '#'
+ * @returns {number} Infinity if either color fails to parse.
+ */
+export function colorDistance(hexA, hexB) {
+	const a = hexToRgb(hexA);
+	const b = hexToRgb(hexB);
+	if (!a || !b) return Infinity;
+	return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+}
+
+/**
  * Computes the WCAG 2.x contrast ratio between two colors, per the W3C
  * formula (https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio): each channel is
  * gamma-corrected into linear light, combined into a relative luminance, and

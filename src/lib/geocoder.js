@@ -232,13 +232,9 @@ function createSuggestion(placeId, name, displayText) {
 }
 
 /**
- *
- * @param {location{lat,lng}} geometry
- * @param {string} formatted_address
- * @param {string} name
- * @returns
+ * @param {{ geometry: { location: { lat: number, lng: number } }, formatted_address: string, name?: string }} place
  */
-function createGeocodingResult({ geometry, formatted_address, name }) {
+export function createGeocodingResult({ geometry, formatted_address, name }) {
 	return {
 		name: name || formatted_address,
 		formatted_address: formatted_address,

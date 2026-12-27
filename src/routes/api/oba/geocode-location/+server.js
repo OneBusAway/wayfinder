@@ -6,6 +6,7 @@ import * as privateEnv from '$env/static/private';
 import { error, json } from '@sveltejs/kit';
 
 import { env } from '$env/dynamic/private';
+import { findsOnlyStops, obaGeocode, usesObaGeocoder } from '$lib/server/obaGeocoder';
 import { isPocketMode } from '$lib/server/pocket/config';
 
 const geocoderProvider = privateEnv.PRIVATE_OBA_GEOCODER_PROVIDER;
@@ -29,10 +30,14 @@ export async function GET({ url }) {
 		});
 	}
 
+	if (usesObaGeocoder && !findsOnlyStops()) {
+		return json({ location: await obaGeocode(searchInput) });
+	}
+
 	let bounds = getBoundsCache();
 	if (isPocketMode()) {
 		const { contextBounds, geocodeStop } = await import('$lib/server/pocket/places');
-		if (!geocoderProvider || !geocoderApiKey) {
+		if (usesObaGeocoder || !geocoderProvider || !geocoderApiKey) {
 			return json({ location: await geocodeStop(searchInput) });
 		}
 		bounds = await contextBounds();

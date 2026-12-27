@@ -60,7 +60,10 @@ const provider = {
 vi.mock('$components/MapContainer.svelte', () => ({
 	default: (_anchor: unknown, props: Record<string, unknown>) => {
 		mapProps = props;
-		if (isMapMade) props.mapProvider = provider;
+		if (isMapMade) {
+			props.mapProvider = provider;
+			(props.onMapReady as () => void)();
+		}
 		return {};
 	}
 }));

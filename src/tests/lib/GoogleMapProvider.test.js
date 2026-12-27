@@ -2,7 +2,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import GoogleMapProvider from '$lib/Provider/GoogleMapProvider.svelte.js';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { createVehicleIconSvg } from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconUrl } from '$lib/MapHelpers/generateVehicleIcon';
 import { createMap, nightModeStyles } from '$lib/googleMaps';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { isClockwise } from '$lib/MapHelpers/zoneGeometry.js';
@@ -15,11 +15,10 @@ vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
-vi.mock('$lib/MapHelpers/generateVehicleIcon', () => ({
-	createVehicleIconSvg: vi.fn(() => '<svg></svg>'),
-	iconHeight: 40,
-	iconWidth: 40
-}));
+vi.mock('$lib/MapHelpers/generateVehicleIcon', async (importOriginal) => {
+	const actual = await importOriginal();
+	return { ...actual, vehicleIconUrl: vi.fn(actual.vehicleIconUrl) };
+});
 vi.mock('$lib/MapHelpers/animateMarker', () => ({
 	animateMarkerTo: vi.fn(),
 	cancelMarkerAnimation: vi.fn()
@@ -203,8 +202,10 @@ describe('removeVehicleMarker — marker tracking', () => {
 		const mounted = marker.popupComponent;
 		expect(mounted).not.toBeNull();
 
+		expect(provider.hasVehicleMarker(marker)).toBe(true);
 		remove(provider, marker);
 
+		expect(provider.hasVehicleMarker(marker)).toBe(false);
 		expect(unmount).toHaveBeenCalledWith(mounted);
 		expect(marker.popupComponent).toBeNull();
 		expect(marker.infoWindow.close).toHaveBeenCalled();
@@ -228,7 +229,7 @@ describe('addVehicleMarker — route color', () => {
 		setupGoogleMaps(makeGoogleMarkerMock());
 		provider = new GoogleMapProvider('test-key', vi.fn());
 		provider.map = {};
-		createVehicleIconSvg.mockClear();
+		vehicleIconUrl.mockClear();
 	});
 
 	test('passes the route color to the icon for a predicted vehicle', () => {
@@ -239,7 +240,10 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#0a4ea2', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#0a4ea2', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('gray override still wins for a non-predicted vehicle', () => {
@@ -250,7 +254,10 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			'#0a4ea2'
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, '#808080', 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: '#808080', routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('null route color falls back to the icon default (no null paint)', () => {
@@ -261,7 +268,10 @@ describe('addVehicleMarker — route color', () => {
 			false,
 			null
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, false);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			false
+		);
 	});
 
 	test('passes the current dark-map state to the icon', () => {
@@ -271,7 +281,10 @@ describe('addVehicleMarker — route color', () => {
 			{ tripHeadsign: 'Northgate' },
 			3
 		);
-		expect(createVehicleIconSvg).toHaveBeenCalledWith(90, undefined, 3, false, true);
+		expect(vehicleIconUrl).toHaveBeenCalledWith(
+			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			true
+		);
 	});
 });
 
@@ -298,6 +311,10 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 
 		expect(provider.map.setCenter).toHaveBeenCalledWith({ lat: 47.6, lng: -122.3 });
 		expect(provider.map.panBy).not.toHaveBeenCalled();
+	});
+
+	test('does nothing when the map failed to start', () => {
+		expect(() => provider.flyTo(47.6, -122.3, 16)).not.toThrow();
 	});
 
 	test('offsetY pans the map down by a fraction of the map height', () => {
@@ -550,6 +567,19 @@ describe('setBasemapDimmed / setTheme composition', () => {
 		expect(lastStyles.at(-1).stylers.some((v) => 'saturation' in v)).toBe(true);
 	});
 
+	test('dims toward the theme: lighter on a light map, darker on a dark one', () => {
+		const provider = makeProvider();
+		const setOptions = vi.fn();
+		provider.map = { setOptions };
+		const dimLightness = () =>
+			setOptions.mock.lastCall[0].styles.at(-1).stylers.find((v) => 'lightness' in v).lightness;
+
+		provider.setBasemapDimmed(true);
+		expect(dimLightness()).toBeGreaterThan(0);
+		provider.setTheme('dark');
+		expect(dimLightness()).toBeLessThan(0);
+	});
+
 	test('refreshes the rendered vehicle SVG in both theme directions', async () => {
 		const provider = makeProvider();
 		provider.map = { setOptions: vi.fn() };
@@ -565,24 +595,18 @@ describe('setBasemapDimmed / setTheme composition', () => {
 		};
 		provider.vehicleMarkers = [marker];
 
-		const actual = await vi.importActual('$lib/MapHelpers/generateVehicleIcon');
-		createVehicleIconSvg.mockImplementation(actual.createVehicleIconSvg);
-		try {
-			for (const theme of ['dark', 'light']) {
-				provider.setTheme(theme);
-				const url = marker.setIcon.mock.calls.at(-1)[0].url;
-				const svg = new DOMParser().parseFromString(
-					decodeURIComponent(url.split(',')[1]),
-					'image/svg+xml'
-				);
-				expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
-				expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
-					theme === 'dark' ? '#ffffff' : '#000000'
-				);
-				expect(svg.querySelector('filter')).not.toBeNull();
-			}
-		} finally {
-			createVehicleIconSvg.mockImplementation(() => '<svg></svg>');
+		for (const theme of ['dark', 'light']) {
+			provider.setTheme(theme);
+			const url = marker.setIcon.mock.calls.at(-1)[0].url;
+			const svg = new DOMParser().parseFromString(
+				decodeURIComponent(url.split(',')[1]),
+				'image/svg+xml'
+			);
+			expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
+			expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
+				theme === 'dark' ? '#ffffff' : '#000000'
+			);
+			expect(svg.querySelector('filter')).not.toBeNull();
 		}
 	});
 });
@@ -595,6 +619,7 @@ function setupGoogleMapsForPolylines() {
 		this.options = options;
 		this.setMap = vi.fn();
 		this.setOptions = vi.fn((nextOptions) => Object.assign(this.options, nextOptions));
+		this.get = (key) => this.options[key];
 	});
 	global.google = {
 		maps: {
@@ -724,66 +749,21 @@ describe('createPolyline casing', () => {
 		return provider;
 	}
 
-	test('draws a wider white casing under the colored stroke', async () => {
+	test('draws a wider, darker casing under the colored stroke, below every line', () => {
 		setupGoogleMapsForPolylines();
 		const provider = makeProvider();
 
-		const line = await provider.createPolyline('encoded', {
+		const line = provider.createPolyline('encoded', {
 			color: '#b02a37',
-			casing: true,
-			weight: 5
+			lane: true,
+			weight: 6,
+			pane: 'obaRoute'
 		});
 
-		expect(line._casing).toBeTruthy();
-		expect(line._casing.options.strokeColor).toBe('#ffffff');
+		expect(line._casing.options.strokeColor).not.toBe(line.options.strokeColor);
 		expect(line._casing.options.strokeWeight).toBeGreaterThan(line.options.strokeWeight);
-	});
-
-	test('gives the polyline and its casing the zIndex layer it was asked for', async () => {
-		setupGoogleMapsForPolylines();
-		const provider = makeProvider();
-
-		const line = await provider.createPolyline('encoded', {
-			color: '#b02a37',
-			casing: true,
-			pane: 'obaRoute',
-			casingPane: 'obaRouteCasing'
-		});
-
-		expect(line.options.zIndex).toBe(20);
-		expect(line._casing.options.zIndex).toBe(10);
-	});
-
-	// A casing always gets an explicit zIndex, even with no pane (falls back to
-	// ROUTE_LAYER_Z_INDEX[CASING]). Without a matching explicit zIndex on the
-	// line, Google has no documented default for PolylineOptions.zIndex, so the
-	// casing's explicit 10 would beat the line's unset zIndex and paint the
-	// white casing on top of the colored route.
-	test('keeps the colored line above its casing when no pane is given', async () => {
-		setupGoogleMapsForPolylines();
-		const provider = makeProvider();
-
-		const line = await provider.createPolyline('encoded', {
-			color: '#b02a37',
-			casing: true
-		});
-
-		expect(line.options.zIndex).not.toBeUndefined();
-		expect(line.options.zIndex).toBeGreaterThan(line._casing.options.zIndex);
-	});
-
-	test('keeps the colored line above its casing when an explicit pane is given', async () => {
-		setupGoogleMapsForPolylines();
-		const provider = makeProvider();
-
-		const line = await provider.createPolyline('encoded', {
-			color: '#b02a37',
-			casing: true,
-			pane: 'obaRoute',
-			casingPane: 'obaRouteCasing'
-		});
-
-		expect(line.options.zIndex).toBeGreaterThan(line._casing.options.zIndex);
+		expect(line.options.zIndex).toBe(200);
+		expect(line._casing.options.zIndex).toBe(100);
 	});
 
 	// The casing must stay out of this.polylines or fitToPolylines,
@@ -792,16 +772,79 @@ describe('createPolyline casing', () => {
 		setupGoogleMapsForPolylines();
 		const provider = makeProvider();
 
-		await provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		await provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 
 		expect(provider.getPolylinesCount()).toBe(1);
+	});
+
+	test('moves, widens, fades and recolors a lane, but vehicles keep to the true path', async () => {
+		setupGoogleMapsForPolylines();
+		const provider = new GoogleMapProvider('test-key', vi.fn());
+		provider.map = {};
+		const line = provider.createPolyline('encoded', {
+			color: '#b02a37',
+			lane: true,
+			weight: 6
+		});
+		const truePath = [
+			{ lat: 47.6, lng: -122.3 },
+			{ lat: 47.61, lng: -122.31 }
+		];
+		expect(line.options.icons).toHaveLength(1);
+
+		const path = [...truePath].reverse();
+		provider.setLane(line, { path, weight: 9, opacity: 0.32 });
+		expect(line.options).toMatchObject({ path, strokeWeight: 9, strokeOpacity: 0.32 });
+		expect(line.options.icons[0].icon.strokeOpacity).toBe(0.32);
+		expect(line._casing.options).toMatchObject({ path, strokeWeight: 11, strokeOpacity: 0.32 });
+		expect(provider._getRoutePaths()).toEqual([truePath]);
+
+		const casingBefore = line._casing.options.strokeColor;
+		provider.setPolylineColor(line, '#ffee58');
+		expect(line.options.strokeColor).toBe('#ffee58');
+		expect(line.options.icons[0].icon.strokeColor).toBe('#1c1c1e');
+		expect(line._casing.options.strokeColor).not.toBe(casingBefore);
+
+		provider.setLane(line, { path, weight: 3, opacity: 1 });
+		expect(line.options.icons).toEqual([]);
+	});
+
+	test('leaves a lane alone once it is cleared off the map', () => {
+		setupGoogleMapsForPolylines();
+		const provider = makeProvider();
+		const line = provider.createPolyline('encoded', { color: '#b02a37', lane: true });
+		provider.clearAllPolylines();
+
+		expect(() => provider.setLane(line, { path: [], weight: 6, opacity: 1 })).not.toThrow();
+		expect(line.setOptions).not.toHaveBeenCalled();
+	});
+
+	test('stacks lines in the order given, below the promoted layer', () => {
+		setupGoogleMapsForPolylines();
+		const provider = new GoogleMapProvider('test-key', vi.fn());
+		const lines = Array.from({ length: 14 }, () => ({ setOptions: vi.fn() }));
+		provider.stackPolylines(lines);
+		const order = lines.map((line) => line.setOptions.mock.lastCall[0].zIndex);
+		expect(order[1]).toBeGreaterThan(order[0]);
+		expect(order).toEqual([...order].sort((a, b) => a - b));
+		expect(new Set(order).size).toBe(lines.length);
+		expect(order.at(-1)).toBeLessThan(300);
+	});
+
+	test('keeps any number of lines under the opened route', () => {
+		setupGoogleMapsForPolylines();
+		const provider = new GoogleMapProvider('test-key', vi.fn());
+		const lines = Array.from({ length: 150 }, () => ({ setOptions: vi.fn() }));
+		provider.stackPolylines(lines);
+		const order = lines.map((line) => line.setOptions.mock.lastCall[0].zIndex);
+		expect(Math.max(...order)).toBeLessThan(300);
 	});
 
 	test('removes the casing with its polyline', async () => {
 		setupGoogleMapsForPolylines();
 		const provider = makeProvider();
 
-		const line = await provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		const line = await provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		const casing = line._casing;
 
 		await provider.removePolyline(line);
@@ -813,7 +856,7 @@ describe('createPolyline casing', () => {
 		setupGoogleMapsForPolylines();
 		const provider = makeProvider();
 
-		const line = await provider.createPolyline('encoded', { color: '#b02a37', casing: true });
+		const line = await provider.createPolyline('encoded', { color: '#b02a37', lane: true });
 		const casing = line._casing;
 
 		provider.clearAllPolylines();
@@ -841,8 +884,8 @@ describe('setPolylineLayer', () => {
 
 		provider.setPolylineLayer(line, 'obaRoutePromoted');
 
-		expect(line.setOptions).toHaveBeenCalledWith({ zIndex: 30 });
-		expect(line.options.zIndex).toBe(30);
+		expect(line.setOptions).toHaveBeenCalledWith({ zIndex: 300 });
+		expect(line.options.zIndex).toBe(300);
 	});
 
 	test('is a no-op with no map', async () => {
@@ -936,7 +979,7 @@ describe('polygons', () => {
 		expect(paths).toHaveLength(2);
 		const clockwise = (path) => isClockwise(path.map(({ lat, lng }) => [lng, lat]));
 		expect(clockwise(paths[0])).not.toBe(clockwise(paths[1]));
-		expect(zIndex).toBeLessThan(10);
+		expect(zIndex).toBeLessThan(100);
 		expect(clickable).toBe(false);
 	});
 

@@ -149,6 +149,14 @@
 		} catch (error) {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
 				console.error('Error fetching location results:', error);
+				// The suggestions still held are for the earlier text.
+				if (isFrom) {
+					fromResults = [];
+					fromLocationError = $t('notifications.search_failed');
+				} else {
+					toResults = [];
+					toLocationError = $t('notifications.search_failed');
+				}
 			}
 		} finally {
 			if (isCurrentAutocompleteRequest(isFrom, requestId)) {
@@ -289,7 +297,8 @@
 		}
 
 		try {
-			const response = await geocodeLocation(suggestion.name);
+			const location =
+				suggestion.location ?? (await geocodeLocation(suggestion.name)).location.geometry.location;
 
 			const isStale = isFrom
 				? currentRequestId !== fromRequestId
@@ -303,7 +312,7 @@
 				if (fromMarker) {
 					mapProvider.removePinMarker(fromMarker);
 				}
-				selectedFrom = response.location.geometry.location;
+				selectedFrom = location;
 				linkOptions = null;
 				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
 				fromPlace = fromQuery = suggestion.name;
@@ -311,7 +320,7 @@
 				if (toMarker) {
 					mapProvider.removePinMarker(toMarker);
 				}
-				selectedTo = response.location.geometry.location;
+				selectedTo = location;
 				linkOptions = null;
 				toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
 				toPlace = toQuery = suggestion.name;
@@ -713,6 +722,8 @@
 	});
 
 	onDestroy(() => {
+		fetchFromLocationResults.cancel();
+		fetchToLocationResults.cancel();
 		// Safety when the plan tab unmounts before tabSwitched runs.
 		if (mapProvider && (fromMarker || toMarker)) {
 			const result = clearTripPlanPins({ fromMarker, toMarker, mapProvider });

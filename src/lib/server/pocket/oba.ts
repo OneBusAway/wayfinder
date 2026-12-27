@@ -420,6 +420,24 @@ async function continuations(index: RegionIndex, arrivals: ArrivalItem[], now: n
 		first.is_arrival && previousTrips.get(second) === first.trip_id;
 }
 
+/**
+ * The vehicle making an arrival's trip, or the one named for it that is still
+ * on an earlier trip.
+ */
+function vehicleOf(item: ArrivalItem, vehicles: VehicleItem[]): VehicleItem | null {
+	const key = vehicleKey(item);
+	// A headway trip runs many times a day, and nothing says which run a bus
+	// without an ID is making.
+	if (item.vehicle_id === null && item.run_start_time !== null) return null;
+	const onTrip = vehicles.find(
+		(vehicle) =>
+			vehicle.vehicle_id === item.vehicle_id &&
+			vehicle.trip_id === item.trip_id &&
+			vehicle.service_date === item.service_date
+	);
+	return onTrip ?? vehicles.find((vehicle) => key !== null && vehicle.id === key) ?? null;
+}
+
 async function arrivals(
 	stopId: string,
 	query: { minutesBefore?: number; minutesAfter?: number } = {}
@@ -438,14 +456,14 @@ async function arrivals(
 		})
 	]);
 	const items = found.arrivals;
-	const liveRoutes = [
-		...new Set(items.filter((item) => item.vehicle_id).map((item) => item.route_id))
-	];
+	// Every route, not only those whose arrivals name a vehicle: a feed can place
+	// a bus without giving it an ID.
+	const routeIds = [...new Set(items.map((item) => item.route_id))];
 	const [situations, vehicles, continues, calls] = await Promise.all([
 		situationsOf(index, found.alerts),
-		liveRoutes.length > 0
+		routeIds.length > 0
 			? pocket.callLive<VehicleItem[]>(regionId, 'vehicles_for_routes', {
-					route_ids: liveRoutes,
+					route_ids: routeIds,
 					now
 				})
 			: [],
@@ -457,8 +475,18 @@ async function arrivals(
 		)
 	]);
 	const sequences = blockTripSequences(items, continues);
+	const placed = items.map((item) => vehicleOf(item, vehicles));
 
 	const references = new ReferenceList().stop(index, record);
+	// The buses' statuses name their next stops, which the map's popups show.
+	const nextStops = await Promise.all(
+		[...new Set(placed.map((vehicle) => vehicle?.next_place_id))].map((placeId) =>
+			placeId ? pocket.call<StopSummary | null>(regionId, 'stop', { stop_id: placeId }) : null
+		)
+	);
+	for (const nextStop of nextStops) {
+		if (nextStop) references.stop(index, nextStop);
+	}
 	for (const situation of situations.situations) references.situation(situation);
 	const scopedStopId = scopeId(regionId, id);
 	const arrivalsAndDepartures = items.map((item, i) => {
@@ -470,13 +498,7 @@ async function arrivals(
 		return obaArrival(index, item, {
 			stopId: scopedStopId,
 			call: calls[i],
-			vehicle:
-				vehicles.find(
-					(vehicle) =>
-						vehicle.vehicle_id === item.vehicle_id &&
-						vehicle.trip_id === item.trip_id &&
-						vehicle.service_date === item.service_date
-				) ?? null,
+			vehicle: placed[i],
 			situationIds: situations.forRoute(item.route_id),
 			blockTripSequence: sequences.get(item) ?? 0
 		});

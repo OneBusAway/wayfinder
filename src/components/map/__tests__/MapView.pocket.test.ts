@@ -127,7 +127,7 @@ test('a region picked while the first stops load is kept, and its stops load', a
 	const { promise: firstLoad, resolve: finishFirstLoad } = Promise.withResolvers<void>();
 	const answer = fetchMock.getMockImplementation()!;
 	fetchMock.mockImplementation(async (url: string) => {
-		if (isStops(url) && url.includes('radius=2500')) {
+		if (isStops(url) && url.includes(`lat=${SEATTLE.center.lat}&`)) {
 			await firstLoad;
 		}
 		return answer(url);

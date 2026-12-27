@@ -40,6 +40,7 @@ const provider = {
 	addVehicleMarker: vi.fn(() => VEHICLE),
 	clearAllPolylines: vi.fn(),
 	clearVehicleMarkers: vi.fn(),
+	removePolyline: vi.fn(),
 	createPolyline: vi.fn(async () => ({})),
 	fitToPolylines: vi.fn(async () => true),
 	removeStopMarkers: vi.fn(),
@@ -91,21 +92,22 @@ test('picking a region drops a route that is still loading', async () => {
 	await fireEvent.click(screen.getByRole('button', { name: 'search.search' }));
 	await fireEvent.click(await screen.findByRole('button', { name: /route 7/i }));
 	await waitFor(() => expect(answerVehicles).toBeDefined());
-	provider.clearAllPolylines.mockClear();
 	provider.removeStopMarkers.mockClear();
 
 	window.dispatchEvent(
 		new CustomEvent('regionChosen', { cancelable: true, detail: { region: TAMPA } })
 	);
 	// What the route had drawn so far goes with it.
-	expect(provider.clearAllPolylines).toHaveBeenCalled();
+	expect(provider.removePolyline).toHaveBeenCalledTimes(1);
 	expect(provider.removeStopMarkers).toHaveBeenCalled();
 
 	const status = { activeTripId: 'wa-seattle_t1', vehicleId: 'wa-seattle_v1' };
 	const trips = [{ id: 'wa-seattle_t1', routeId: ROUTE.id }];
 	answerVehicles(json({ data: { list: [{ status }], references: { trips } } }));
 
-	await waitFor(() => expect(provider.removeVehicleMarker).toHaveBeenCalledWith(VEHICLE));
+	// Long enough for the answer to be read: its buses must not be drawn now.
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(provider.addVehicleMarker).not.toHaveBeenCalled();
 	expect(handleRouteSelected).not.toHaveBeenCalled();
 });
 
