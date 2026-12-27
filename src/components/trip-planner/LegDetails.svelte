@@ -74,7 +74,7 @@
 			<p class="font-medium">{instruction}</p>
 			<p class="text-sm text-muted-foreground">{distanceText(leg.distance)}</p>
 		{:else}
-			<LegBadge {leg} {isDark} />
+			<LegBadge {leg} {isDark} writesLongName />
 			{#if leg.headsign}
 				<p class="mt-0.5 font-medium">
 					{$t('trip-planner.toward', { values: { headsign: isolate(leg.headsign) } })}

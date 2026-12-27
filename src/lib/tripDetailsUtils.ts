@@ -123,9 +123,15 @@ export function vehicleProgress(
 
 	const nextIndex = stopTimes?.findIndex(({ stopId }) => stopId === nextStop) ?? -1;
 	const riderIndex = resolveRiderStopIndex(stopTimes, riderStopId, stopSequence, nextIndex);
+	// A loop can serve the next stop twice on the way to the rider's, and nothing
+	// says which visit is next.
+	const isAmbiguous = stopTimes?.some(
+		({ stopId }, i) => i > nextIndex && i <= riderIndex && stopId === nextStop
+	);
 	return {
 		nearStopId: isNear ? closestStop : null,
 		nextStopId: nextStop || null,
-		stopsAway: nextIndex >= 0 && riderIndex >= nextIndex ? riderIndex - nextIndex : null
+		stopsAway:
+			nextIndex >= 0 && riderIndex >= nextIndex && !isAmbiguous ? riderIndex - nextIndex : null
 	};
 }

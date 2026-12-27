@@ -9,6 +9,7 @@
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Button } from '$components/ui/button';
 	import { formatLastUpdated } from '$lib/dateTimeFormat';
+	import { isLongRouteName } from '$lib/routeUtils';
 	import { isStaleVehicle } from '$lib/vehicleFreshness';
 	import { delayInMinutes, delayTextClass, minutesUntil } from '$lib/arrivalTimes';
 	import '$lib/i18n';
@@ -101,9 +102,15 @@
 >
 	<div class="flex items-start gap-3">
 		<RouteBadge shortName={routeShortName} {color} {routeType} />
-		<h3 class="min-w-0 flex-1 pt-1.5 text-base leading-snug font-semibold text-balance">
-			{nextDestination ?? routeShortName}
-		</h3>
+		<div class="min-w-0 flex-1 pt-1.5">
+			<h3 class="text-base leading-snug font-semibold text-balance">
+				{nextDestination ?? routeShortName}
+			</h3>
+			{#if nextDestination && isLongRouteName(routeShortName)}
+				<!-- The badge has only an icon for it. -->
+				<p class="text-muted-foreground">{routeShortName}</p>
+			{/if}
+		</div>
 		{#if onClose}
 			<Button
 				aria-label={$t('sheet.close')}

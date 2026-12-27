@@ -133,7 +133,8 @@
 	let isContextMenuTrigger = false;
 
 	$effect(() => {
-		isShowingResults = !!query;
+		// A hidden pane shows none on a wide screen, so the panel it's hidden for stays.
+		isShowingResults = !!query && mode !== 'hidden';
 	});
 
 	/** Asked for from the map: opens the field and puts the cursor in it. */

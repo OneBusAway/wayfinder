@@ -12,9 +12,11 @@
 		/** Not a walk, which has no route. */
 		leg: ItineraryLeg;
 		isDark?: boolean;
+		/** Writes a name too long for the badge beside it. */
+		writesLongName?: boolean;
 	}
 
-	let { leg, isDark = false }: Props = $props();
+	let { leg, isDark = false, writesLongName = false }: Props = $props();
 
 	const colors = $derived(legColors(leg, isDark));
 </script>
@@ -24,4 +26,5 @@
 	color={colors.badgeBg}
 	textColor={colors.badgeFg}
 	icon={getLegModeIcon(leg.mode)}
+	{writesLongName}
 />

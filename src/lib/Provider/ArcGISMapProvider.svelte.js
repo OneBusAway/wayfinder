@@ -288,7 +288,7 @@ export default class ArcGISMapProvider {
 			})
 		);
 		this._trackHandle(this.view.on('pointer-move', (event) => this._handlePointerMove(event)));
-		this._trackHandle(this.view.on('pointer-leave', () => this._setPointedVehicle(null)));
+		this._trackHandle(this.view.on('pointer-leave', () => this._handlePointerLeave()));
 	}
 
 	_trackHandle(handle) {
@@ -668,21 +668,36 @@ export default class ArcGISMapProvider {
 		if (marker && this._cardMarker === marker) this.cleanupInfoWindow();
 	}
 
-	/** The map only says where the pointer is, so what's under it has to be looked up. */
+	/**
+	 * The map only says where the pointer is, so what's under it has to be looked up.
+	 * Tests one place at a time, and always ends on the last one moved to.
+	 */
 	async _handlePointerMove(event) {
-		if (this._isHitTesting || !this.vehicleMarkers.length) return;
+		this._pointerEvent = event;
+		if (this._isHitTesting) return;
 		this._isHitTesting = true;
 		try {
-			const response = await this.view?.hitTest(event, { include: [this.vehicleLayer] });
-			const graphic = response?.results?.[0]?.graphic;
-			this._setPointedVehicle(
-				this.vehicleMarkers.find((marker) => marker.graphic === graphic) ?? null
-			);
+			while (this._pointerEvent && this.vehicleMarkers.length) {
+				const tested = this._pointerEvent;
+				const response = await this.view?.hitTest(tested, { include: [this.vehicleLayer] });
+				// The pointer left the map meanwhile.
+				if (!this._pointerEvent) return;
+				if (this._pointerEvent === tested) this._pointerEvent = null;
+				const graphic = response?.results?.[0]?.graphic;
+				this._setPointedVehicle(
+					this.vehicleMarkers.find((marker) => marker.graphic === graphic) ?? null
+				);
+			}
 		} catch (error) {
 			if (this.view && !this._destroyed) console.warn('ArcGIS hitTest failed', error);
 		} finally {
 			this._isHitTesting = false;
 		}
+	}
+
+	_handlePointerLeave() {
+		this._pointerEvent = null;
+		this._setPointedVehicle(null);
 	}
 
 	_setPointedVehicle(marker) {

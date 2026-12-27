@@ -22,6 +22,7 @@
 		isPending?: boolean;
 		results?: PlaceSuggestion[] | null;
 		value?: string;
+		onFocus?: () => void;
 		onInput: (value: string) => void;
 		onClear: () => void;
 		onSelect: (suggestion: PlaceSuggestion) => void;
@@ -36,6 +37,7 @@
 		isPending = false,
 		results = [],
 		value = $bindable(''),
+		onFocus,
 		onInput,
 		onClear,
 		onSelect,
@@ -129,6 +131,7 @@
 		bind:value
 		class="h-12 rounded-none border-0 px-0 text-ellipsis focus-visible:ring-0 md:text-base dark:bg-transparent"
 		id={inputId}
+		onfocus={onFocus}
 		oninput={handleInput}
 		onkeydown={handleKeydown}
 		placeholder={$t('trip-planner.search_for_a_place')}

@@ -133,6 +133,18 @@ describe('BottomSheet', () => {
 		expect(sheet.style.transition).not.toBe('none');
 	});
 
+	test('pointerdown on a search field in the header does not start a drag', async () => {
+		const header = createRawSnippet(() => ({
+			render: () => '<div data-slot="input-group"><input aria-label="Search" /><i>icon</i></div>'
+		}));
+		render(BottomSheet, { props: { ...defaultProps, header } });
+
+		await fireEvent.pointerDown(screen.getByRole('textbox', { name: 'Search' }));
+		await fireEvent.pointerDown(screen.getByText('icon'));
+
+		expect(screen.getByTestId('bottom-sheet').style.transition).not.toBe('none');
+	});
+
 	test('pointerdown on a header control does not start a drag', async () => {
 		render(BottomSheet, { props: defaultProps });
 

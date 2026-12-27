@@ -202,4 +202,10 @@ describe('vehicleProgress', () => {
 		expect(vehicleProgress({ nextStop: 'b' }, loop, 'x', 3).stopsAway).toBe(1);
 		expect(vehicleProgress({ nextStop: 'b' }, loop, 'x').stopsAway).toBe(1);
 	});
+
+	it('gives no count when the next stop could be either visit on a loop', () => {
+		const loop = ['x', 'a', 'b', 'x'].map((stopId) => ({ stopId }));
+		expect(vehicleProgress({ nextStop: 'x' }, loop, 'x', 3).stopsAway).toBeNull();
+		expect(vehicleProgress({ nextStop: 'x' }, loop, 'a', 1).stopsAway).toBe(1);
+	});
 });

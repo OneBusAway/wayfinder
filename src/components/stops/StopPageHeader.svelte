@@ -108,6 +108,7 @@
 							color={route.color}
 							textColor={route.textColor}
 							routeType={route.type}
+							writesLongName
 						/>
 					</li>
 				{/each}

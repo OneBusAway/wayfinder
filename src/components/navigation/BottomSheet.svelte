@@ -50,8 +50,9 @@
 
 	function handlePointerDown(event) {
 		// Let taps on the header's own controls (close, view details, ...) behave
-		// as clicks; capturing the pointer here would swallow them.
-		if (event.target.closest('a, button')) return;
+		// as clicks; capturing the pointer here would swallow them. A search field in
+		// the header needs its presses too, to place the cursor and select text.
+		if (event.target.closest('a, button, input, [data-slot="input-group"]')) return;
 
 		event.currentTarget.setPointerCapture?.(event.pointerId);
 		drag = { y: event.clientY, startHeight: sheetHeight, height: sheetHeight };

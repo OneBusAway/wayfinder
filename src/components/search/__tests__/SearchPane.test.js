@@ -247,6 +247,30 @@ describe('SearchPane', () => {
 			document.body.removeEventListener('keydown', onKeydown);
 		});
 
+		test('over another panel, leaves that panel in place on a wider screen', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ query: 'a', stops: [{ id: '1_1', name: 'Pine St', lat: 1, lon: 1 }] })
+			});
+			let isShowingResults = false;
+			const props = {
+				...mockProps,
+				get isShowingResults() {
+					return isShowingResults;
+				},
+				set isShowingResults(value) {
+					isShowingResults = value;
+				}
+			};
+			const { rerender } = render(SearchPane, { props: Object.assign(props, { mode: 'beside' }) });
+			await user.type(screen.getByRole('textbox'), 'a{Enter}');
+			await screen.findByRole('button', { name: /Pine St/ });
+			expect(isShowingResults).toBe(true);
+			await rerender({ mode: 'hidden' });
+			expect(isShowingResults).toBe(false);
+		});
+
 		test('ends when a result is picked', async () => {
 			const user = userEvent.setup();
 			mockFetch.mockResolvedValue({

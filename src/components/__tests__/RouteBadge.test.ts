@@ -44,6 +44,12 @@ describe('RouteBadge', () => {
 		expect(screen.getByText('First Hill Streetcar')).toHaveClass('sr-only');
 	});
 
+	test('writes a name too long to fit beside it, once, when asked to', () => {
+		render(RouteBadge, { props: { shortName: 'First Hill Streetcar', writesLongName: true } });
+		expect(screen.getByText('First Hill Streetcar')).not.toHaveClass('sr-only');
+		expect(badge()).not.toHaveTextContent('First Hill Streetcar');
+	});
+
 	test.each(['', '  ', undefined])(
 		'shows the kind of vehicle for a route named %o',
 		(shortName) => {

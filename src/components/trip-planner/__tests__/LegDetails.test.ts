@@ -33,6 +33,11 @@ describe('LegDetails', () => {
 		expect(text).toContain('Ride 17 min to Alaska Junction');
 	});
 
+	test('writes out a route name too long for the badge', () => {
+		renderLeg({ routeLongName: 'Seattle - Bainbridge Island' });
+		expect(screen.getByText('Seattle - Bainbridge Island')).not.toHaveClass('sr-only');
+	});
+
 	test('says how long and how far to walk, and to where', () => {
 		const text = renderLeg({ mode: 'WALK', duration: 700 });
 		expect(text).toContain('Walk 12 min to Alaska Junction');

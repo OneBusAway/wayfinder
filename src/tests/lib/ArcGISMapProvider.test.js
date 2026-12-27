@@ -991,6 +991,40 @@ describe('ArcGISMapProvider', () => {
 		await vi.waitFor(() => expect(onPoint.mock.calls).toEqual([[true], [false]]));
 	});
 
+	test('ends on the last place pointed at, however slow the hit tests are', async () => {
+		const provider = await initializedProvider();
+		const onPoint = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onPoint }
+		);
+		const listener = (event) => provider.view.on.mock.calls.find(([name]) => name === event)[1];
+		const onVehicle = { results: [{ graphic: marker.graphic }] };
+		const pending = [];
+		provider.view.hitTest.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
+
+		// Off the vehicle before the first test is done.
+		listener('pointer-move')({ x: 1 });
+		listener('pointer-move')({ x: 2 });
+		pending[0](onVehicle);
+		await vi.waitFor(() => expect(pending).toHaveLength(2));
+		pending[1]({ results: [] });
+		await vi.waitFor(() => expect(onPoint.mock.calls).toEqual([[true], [false]]));
+
+		// Off the map before the test is done.
+		onPoint.mockClear();
+		listener('pointer-move')({ x: 3 });
+		await vi.waitFor(() => expect(pending).toHaveLength(3));
+		listener('pointer-leave')();
+		pending[2](onVehicle);
+		await vi.waitFor(() => expect(provider._isHitTesting).toBe(false));
+		expect(onPoint).not.toHaveBeenCalled();
+	});
+
 	test('says when a vehicle card closes', async () => {
 		const provider = await initializedProvider();
 		const marker = provider.addVehicleMarker(

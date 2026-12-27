@@ -36,6 +36,11 @@ describe('VehicleCard', () => {
 		expect(screen.getByRole('heading', { name: 'Othello Station' })).toBeInTheDocument();
 	});
 
+	test('writes out a route name too long for the badge', () => {
+		renderCard({ routeShortName: 'Swift Blue' });
+		expect(screen.getByText('Swift Blue', { selector: 'p' })).toBeInTheDocument();
+	});
+
 	test('says how far off and how late it is for the open stop', () => {
 		renderCard(arrival);
 		expect(screen.getByText('vehicle.minutes_away')).toBeInTheDocument();

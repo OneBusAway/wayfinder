@@ -219,7 +219,11 @@ describe('TripPlan autocomplete dismissal', () => {
 		await vi.advanceTimersByTimeAsync(500);
 
 		expect(global.fetch).toHaveBeenCalledTimes(2);
-		expect(screen.getAllByRole('status')).toHaveLength(2);
+		// Only the field the rider is in says so, since both say it in the same place.
+		expect(screen.getAllByRole('status')).toHaveLength(1);
+		await fireEvent.focus(fromInput);
+		expect(screen.getAllByRole('status')).toHaveLength(1);
+		await fireEvent.focus(toInput);
 
 		resolveSuggestions[0]();
 		await vi.advanceTimersByTimeAsync(0);
@@ -340,6 +344,36 @@ describe('TripPlan autocomplete dismissal', () => {
 		await vi.advanceTimersByTimeAsync(500);
 
 		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
+	it('lists the matches of only the field the rider is in', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn((url) => {
+			const name = `${new URL(url, 'http://localhost').searchParams.get('query')} match`;
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ suggestions: [{ name, displayText: name }] })
+			});
+		});
+		const { container, unmount } = render(TripPlan, { props });
+		const fromInput = container.querySelector('#from-location-input');
+		const toInput = container.querySelector('#to-location-input');
+		const matches = () =>
+			screen.queryAllByRole('option').map((option) => option.textContent.trim());
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(matches()).toEqual(['Capitol match']);
+
+		await fireEvent.input(toInput, { target: { value: 'Union' } });
+		expect(matches()).toEqual([]);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(matches()).toEqual(['Union match']);
+
+		// The other field's are still there to go back to.
+		await fireEvent.focus(fromInput);
+		expect(matches()).toEqual(['Capitol match']);
+		unmount();
 	});
 
 	it('does not strand a loading field when the other field is typed during its debounce', async () => {

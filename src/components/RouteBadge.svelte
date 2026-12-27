@@ -19,9 +19,18 @@
 		routeType?: number;
 		/** That icon itself, when the route has no GTFS type. */
 		icon?: IconDefinition;
+		/** Writes a name too long to fit beside the badge, where nothing else gives it. */
+		writesLongName?: boolean;
 	}
 
-	let { shortName, color = null, textColor = null, routeType, icon }: Props = $props();
+	let {
+		shortName,
+		color = null,
+		textColor = null,
+		routeType,
+		icon,
+		writesLongName = false
+	}: Props = $props();
 
 	const MIN_CONTRAST = 4.5;
 	const hex = (value: string) => `#${value.replace(/^#/, '')}`;
@@ -36,23 +45,34 @@
 	);
 </script>
 
-<span
-	data-testid="route-badge"
-	class="flex h-8 w-14 flex-none items-center justify-center rounded-md px-1 leading-none font-bold whitespace-nowrap dark:ring-1 dark:ring-white/15 dark:ring-inset {name.length >
-	6
-		? 'text-xs'
-		: name.length > 4
-			? 'text-[13px]'
-			: 'text-[15px]'}"
-	style="background-color: {background}; color: {foreground};"
->
-	{#if showsIcon}
-		<FontAwesomeIcon
-			icon={icon ?? prioritizedRouteTypeForDisplay(routeType as number)}
-			class="size-4"
-		/>
-		<span class="sr-only">{name}</span>
-	{:else}
-		{name}
-	{/if}
-</span>
+{#snippet badge(hasNameBeside: boolean)}
+	<span
+		data-testid="route-badge"
+		class="flex h-8 w-14 flex-none items-center justify-center rounded-md px-1 leading-none font-bold whitespace-nowrap dark:ring-1 dark:ring-white/15 dark:ring-inset {name.length >
+		6
+			? 'text-xs'
+			: name.length > 4
+				? 'text-[13px]'
+				: 'text-[15px]'}"
+		style="background-color: {background}; color: {foreground};"
+	>
+		{#if showsIcon}
+			<FontAwesomeIcon
+				icon={icon ?? prioritizedRouteTypeForDisplay(routeType as number)}
+				class="size-4"
+			/>
+			{#if !hasNameBeside}<span class="sr-only">{name}</span>{/if}
+		{:else}
+			{name}
+		{/if}
+	</span>
+{/snippet}
+
+{#if writesLongName && isLongRouteName(name)}
+	<span class="flex min-w-0 items-center gap-2">
+		{@render badge(true)}
+		<span class="min-w-0 text-sm leading-snug font-medium">{name}</span>
+	</span>
+{:else}
+	{@render badge(false)}
+{/if}

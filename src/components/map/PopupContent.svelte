@@ -37,6 +37,7 @@
 						color={route.color}
 						textColor={route.textColor}
 						routeType={route.type}
+						writesLongName
 					/>
 				{/each}
 				{#if remainingRoutes > 0}

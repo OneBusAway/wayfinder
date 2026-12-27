@@ -97,14 +97,16 @@
 		].filter(Boolean)
 	);
 
+	// Both ends list their matches in the same place, so only the end the rider is
+	// in shows its own. The other keeps its matches, and its lookup, for their return.
+	/** @type {'from' | 'to'} */
+	let activeField = $state('from');
+
 	// Everything under the two places makes room for the matches while one is typed.
 	const isFinding = $derived(
-		isLookupPendingFrom ||
-			isLookupPendingTo ||
-			isLoadingFrom ||
-			isLoadingTo ||
-			fromResults.length > 0 ||
-			toResults.length > 0
+		activeField === 'from'
+			? isLookupPendingFrom || isLoadingFrom || fromResults.length > 0
+			: isLookupPendingTo || isLoadingTo || toResults.length > 0
 	);
 
 	let fromMarker;
@@ -807,11 +809,15 @@
 				<TripPlanSearchField
 					label={$t('trip-planner.from')}
 					inputId="from-location-input"
-					isLoading={isLoadingFrom}
+					isLoading={activeField === 'from' && isLoadingFrom}
 					isPending={isLookupPendingFrom}
-					results={fromResults}
+					results={activeField === 'from' ? fromResults : []}
 					bind:value={fromQuery}
-					onInput={(query) => handleSearchInput(query, true)}
+					onFocus={() => (activeField = 'from')}
+					onInput={(query) => {
+						activeField = 'from';
+						handleSearchInput(query, true);
+					}}
 					onClear={() => clearInput(true)}
 					onSelect={(location) => selectLocation(location, true)}
 					onDismiss={() => dismissSearchResults(true)}
@@ -821,11 +827,15 @@
 					label={$t('trip-planner.to')}
 					inputId="to-location-input"
 					isDestination
-					isLoading={isLoadingTo}
+					isLoading={activeField === 'to' && isLoadingTo}
 					isPending={isLookupPendingTo}
-					results={toResults}
+					results={activeField === 'to' ? toResults : []}
 					bind:value={toQuery}
-					onInput={(query) => handleSearchInput(query, false)}
+					onFocus={() => (activeField = 'to')}
+					onInput={(query) => {
+						activeField = 'to';
+						handleSearchInput(query, false);
+					}}
 					onClear={() => clearInput(false)}
 					onSelect={(location) => selectLocation(location, false)}
 					onDismiss={() => dismissSearchResults(false)}
@@ -841,18 +851,21 @@
 				<ArrowDownUp class="size-4.5" />
 			</Button>
 		</div>
-		{@render note(
-			fromLocationError,
-			isFromEdited && !isLookupPendingFrom && !isLoadingFrom && !isGeocodingFrom,
-			fromResultsDismissed,
-			fromNoResults
-		)}
-		{@render note(
-			toLocationError,
-			isToEdited && !isLookupPendingTo && !isLoadingTo && !isGeocodingTo,
-			toResultsDismissed,
-			toNoResults
-		)}
+		<!-- The matches hang over these. -->
+		<div hidden={isFinding}>
+			{@render note(
+				fromLocationError,
+				isFromEdited && !isLookupPendingFrom && !isLoadingFrom && !isGeocodingFrom,
+				fromResultsDismissed,
+				fromNoResults
+			)}
+			{@render note(
+				toLocationError,
+				isToEdited && !isLookupPendingTo && !isLoadingTo && !isGeocodingTo,
+				toResultsDismissed,
+				toNoResults
+			)}
+		</div>
 
 		<div hidden={isFinding}>
 			{#if changedOptions.length > 0}
