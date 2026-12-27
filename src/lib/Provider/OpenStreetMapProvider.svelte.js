@@ -57,6 +57,11 @@ const DARK_STYLES = ['dark', 'fiord'];
 const BASEMAP_ATTRIBUTION =
 	'<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
 
+/** Leaflet reads a string as HTML, and names from a feed are only text. */
+function textNode(text) {
+	return document.createTextNode(text);
+}
+
 function styleUrl(name) {
 	return `https://tiles.openfreemap.org/styles/${name}`;
 }
@@ -568,7 +573,7 @@ export default class OpenStreetMapProvider {
 			onActivate: select,
 			context: 'vehicle marker'
 		});
-		marker.bindTooltip(names.tooltip, {
+		marker.bindTooltip(textNode(names.tooltip), {
 			direction: 'top',
 			offset: [0, -28],
 			className: 'vehicle-tooltip'
@@ -661,7 +666,7 @@ export default class OpenStreetMapProvider {
 		);
 		// The headsign can change mid-trip.
 		const names = this._vehicleNames(vehicleStatus, activeTrip, routeType, marker.vehicleData);
-		marker.setTooltipContent(names.tooltip);
+		marker.setTooltipContent(textNode(names.tooltip));
 		marker.getElement()?.setAttribute('aria-label', names.label);
 	}
 

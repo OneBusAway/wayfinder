@@ -101,3 +101,34 @@ test('closes when the rider moves on to another stop', async () => {
 	await rerender({ serviceAlerts: alerts, stopId: '1_other' });
 	await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
+
+describe('alerts refreshed while the dialog is open', () => {
+	test('leave the only alert in place when another comes in', async () => {
+		const { rerender } = show([detour]);
+		await userEvent.click(screen.getByRole('button'));
+		await screen.findByRole('dialog', { name: 'Route 10 Detour' });
+
+		await rerender({ serviceAlerts: [detour, tunnel], ...here });
+		const dialog = screen.getByRole('dialog', { name: 'Route 10 Detour' });
+		await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+		expect(within(dialog).getByRole('button', { name: /Tunnel Closed/ })).toBeInTheDocument();
+	});
+
+	test('leave the alert being read in place when it expires', async () => {
+		const { rerender } = show([detour]);
+		await userEvent.click(screen.getByRole('button'));
+		await screen.findByRole('dialog', { name: 'Route 10 Detour' });
+
+		await rerender({ serviceAlerts: [], ...here });
+		expect(screen.getByRole('dialog', { name: 'Route 10 Detour' })).toBeInTheDocument();
+	});
+
+	test('close the list when none are left', async () => {
+		const { rerender } = show(alerts);
+		await userEvent.click(screen.getByRole('button'));
+		await screen.findByRole('dialog');
+
+		await rerender({ serviceAlerts: [], ...here });
+		await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+	});
+});

@@ -35,10 +35,11 @@ vi.mock('$components/MapContainer.svelte', () => ({
 // Captures the props MapExperience passes down (incl. handleRouteSelected) so the
 // route-flag-reset regression test below can invoke it the way the app does.
 let capturedSearchPaneProps = null;
+const searchPaneInstance = { cancelRouteLoad: vi.fn() };
 vi.mock('$components/search/SearchPane.svelte', () => ({
 	default: function SearchPane(anchor, props) {
 		capturedSearchPaneProps = props;
-		return {};
+		return searchPaneInstance;
 	}
 }));
 
@@ -928,6 +929,34 @@ describe('the panels', () => {
 		expect(opened).toHaveBeenCalledOnce();
 		expect(capturedSearchPaneProps.mode).toBe('home');
 		expect(capturedMapContainerProps.mapProvider.clearAllPolylines).toHaveBeenCalled();
+	});
+
+	test('a stop opened over a trip leaves no news of trips not found', async () => {
+		render(MapExperience);
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		await tick();
+		capturedTripPlanModalProps.handleTripPlan({
+			data: { plan: { itineraries: [{ duration: 600 }] }, error: null }
+		});
+		await tick();
+		const home = get(pageStore);
+		setPage(pageWithStop());
+		await tick();
+		setPage(home);
+		await tick();
+		expect(capturedTripPlanModalProps.itineraries).toHaveLength(0);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
+	});
+
+	test('a stop opened while a route loads is not replaced by it', async () => {
+		render(MapExperience);
+		capturedSearchPaneProps.handleViewFavorites();
+		await tick();
+		capturedFavoritesProps.onRouteClick({ type: 'route', ...route });
+		expect(searchPaneInstance.cancelRouteLoad).not.toHaveBeenCalled();
+		setPage(pageWithStop());
+		await tick();
+		expect(searchPaneInstance.cancelRouteLoad).toHaveBeenCalled();
 	});
 
 	test('a phone can search from the map while a panel is open', async () => {

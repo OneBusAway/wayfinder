@@ -410,30 +410,49 @@
 	}
 
 	/**
-	 * Cancels the route load in flight, if any. The token bump makes every await
+	 * Stops the route load in flight, if any. The token bump makes every await
 	 * in that load bail, and the abort stops the response from arriving at all.
-	 * Anything that takes the map over from a route calls this: a stop or
-	 * location pick, opening or leaving another panel, clearing the results, a
-	 * region pick, and unmount.
 	 */
-	export function cancelRouteLoad() {
+	function abortRouteLoad() {
 		routeLoadToken += 1;
 		routeAbortController?.abort();
 		routeAbortController = null;
 	}
 
+	/**
+	 * Cancels the route load in flight, if any, and takes what it had drawn so far
+	 * off the map: no panel knows about that route yet, so nothing else would.
+	 * Anything that takes the map over from a route calls this: a stop or
+	 * location pick, opening or leaving another panel, clearing the results, and
+	 * a region pick.
+	 */
+	export function cancelRouteLoad() {
+		const wasLoading = routeAbortController !== null;
+		abortRouteLoad();
+		if (!wasLoading) return;
+		clearDrawnRoute();
+		mapProvider.removeStopMarkers();
+	}
+
 	// Only what this pane drew: a stop open beside it keeps its lines and vehicles.
-	function clearResults() {
+	function clearDrawnRoute() {
 		for (const polyline of polylines) mapProvider.removePolyline(polyline);
 		polylines = [];
+		removePolledVehicleMarkers(mapProvider);
+		clearInterval(currentIntervalId ?? undefined);
+		currentIntervalId = null;
+	}
+
+	function clearResults() {
+		clearDrawnRoute();
+		emptyResults();
+	}
+
+	function emptyResults() {
 		routes = null;
 		stops = null;
 		location = null;
 		query = null;
-
-		removePolledVehicleMarkers(mapProvider);
-		clearInterval(currentIntervalId ?? undefined);
-		currentIntervalId = null;
 	}
 
 	/**
@@ -443,7 +462,10 @@
 	 */
 	function handleClearResults() {
 		cancelRouteLoad();
-		clearResults();
+		// On a phone, a rider can search over an open route and go back to it. What's
+		// drawn is then that panel's.
+		if (mode !== 'hidden') clearDrawnRoute();
+		emptyResults();
 	}
 
 	/**
@@ -460,7 +482,6 @@
 		if (!routeAbortController) return;
 		cancelRouteLoad();
 		clearResults();
-		mapProvider.removeStopMarkers();
 	}
 
 	// Results are for the region they were searched in, so they go when it changes.
@@ -468,10 +489,7 @@
 	$effect(() => {
 		if (region.id === resultsRegionId) return;
 		resultsRegionId = region.id;
-		routes = null;
-		stops = null;
-		location = null;
-		query = null;
+		emptyResults();
 	});
 
 	function enterTripPlanner() {
@@ -574,7 +592,7 @@
 	});
 
 	onDestroy(() => {
-		cancelRouteLoad();
+		abortRouteLoad();
 		notifications.dismiss(notificationId);
 		if (unsubscribeMapLoaded) {
 			unsubscribeMapLoaded();

@@ -17,6 +17,7 @@ export interface StopVehicleTrip {
 	nextStopName?: string;
 	/** When the vehicle reaches the stop, in ms. */
 	arrivalTime?: number;
+	/** When it was due, if `arrivalTime` is live. Otherwise the two can't be compared. */
 	scheduledArrivalTime?: number;
 }
 
@@ -93,7 +94,7 @@ export function stopVehiclesFromArrivals(
 		}
 
 		const route = routes.get(arrival.routeId);
-		const { displayTime, scheduled } = getArrivalTimes(arrival);
+		const { displayTime, scheduled, isPredicted } = getArrivalTimes(arrival);
 		vehicles.set(key, {
 			key,
 			routeId: arrival.routeId,
@@ -107,7 +108,7 @@ export function stopVehiclesFromArrivals(
 				route,
 				nextStopName: stops.get(status.nextStop ?? '')?.name,
 				arrivalTime: displayTime,
-				scheduledArrivalTime: scheduled
+				scheduledArrivalTime: isPredicted ? scheduled : undefined
 			},
 			tripIds: [arrival.tripId]
 		});

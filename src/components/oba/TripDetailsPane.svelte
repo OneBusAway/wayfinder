@@ -55,6 +55,7 @@
 	let details = $state.raw<TripDetails | null>(null);
 	let failed = $state(false);
 	let attempt = $state(0);
+	let now = $state(Date.now());
 
 	// A vehicle can be assigned while the row is open. Only the next request needs it.
 	let currentVehicleId: string | null = null;
@@ -93,6 +94,8 @@
 				console.error('Error fetching trip details:', error);
 				failed = true;
 			}
+			// After a failure too: what's still shown is that much older.
+			now = Date.now();
 			timer = setTimeout(load, POLL_MS);
 		}
 
@@ -116,7 +119,7 @@
 		vehicleProgress(entry?.status, entry?.schedule?.stopTimes, stop.id, stopSequence)
 	);
 	// The clock only has to move with the polls.
-	const isQuiet = $derived(isStaleVehicle(entry?.status ?? {}));
+	const isQuiet = $derived(isStaleVehicle(entry?.status ?? {}, now));
 
 	const stopName = (id: string) =>
 		details?.references?.stops?.find((candidate) => candidate.id === id)?.name;
@@ -134,7 +137,7 @@
 			values: {
 				time: $t('trip_details.minutes_ago', {
 					values: {
-						n: Math.floor((Date.now() - (entry?.status?.lastUpdateTime ?? 0)) / MS_IN_MINUTE)
+						n: Math.floor((now - (entry?.status?.lastUpdateTime ?? 0)) / MS_IN_MINUTE)
 					}
 				})
 			}

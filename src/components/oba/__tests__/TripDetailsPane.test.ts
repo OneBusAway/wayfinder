@@ -268,6 +268,15 @@ describe('TripDetailsPane', () => {
 			expect(screen.queryByText('trip_details.load_failed')).not.toBeInTheDocument();
 		});
 
+		test("don't leave an old position called live", async () => {
+			renderPane();
+			await screen.findByText('trip_details.live');
+			fetchMock.mockResolvedValue({ ok: false });
+			await vi.advanceTimersByTimeAsync(150_000);
+			expect(screen.queryByText('trip_details.live')).not.toBeInTheDocument();
+			expect(screen.getByText('vehicle.last_seen trip_details.minutes_ago 2')).toBeInTheDocument();
+		});
+
 		test.each([
 			['trip', { tripId: '1_wrong' }],
 			['service date', { serviceDate: 1 }]

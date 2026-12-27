@@ -22,12 +22,13 @@
 	const { serviceAlerts = [], stopId = null, routeIds = [] }: Props = $props();
 
 	let isOpen = $state(false);
-	let picked = $state.raw<ServiceAlert | null>(null);
+	/** The alert being read, or null for the list. Alerts refreshed meanwhile don't change it. */
+	let shown = $state.raw<ServiceAlert | null>(null);
 
 	const relevance = $derived(orderAlertsByRelevance(serviceAlerts, { stopId, routeIds }));
 	const alerts = $derived(relevance.ordered);
 	const isSingle = $derived(alerts.length === 1);
-	const shown = $derived(isSingle ? alerts[0] : picked);
+	const canGoBack = $derived(shown !== null && alerts.length > 1);
 	const groups = $derived.by(() => {
 		const relevant = alerts.slice(0, relevance.relevantCount);
 		const others = alerts.slice(relevance.relevantCount);
@@ -43,11 +44,16 @@
 		isOpen = false;
 	});
 
+	// Every alert on the list can expire while it's open.
+	$effect.pre(() => {
+		if (!alerts.length && !shown) isOpen = false;
+	});
+
 	const headline = (alert: ServiceAlert) =>
 		alert.summary?.value || alert.description?.value || $t('service_alerts.service_alert');
 
 	function open() {
-		picked = null;
+		shown = isSingle ? alerts[0] : null;
 		isOpen = true;
 	}
 </script>
@@ -66,15 +72,15 @@
 <Dialog.Root bind:open={isOpen}>
 	<Dialog.Content class="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
 		<Dialog.Header
-			class="mx-0 flex-row items-start gap-1 py-4 pe-12 {shown && !isSingle
+			class="mx-0 flex-row items-start gap-1 py-4 pe-12 {canGoBack
 				? 'ps-2'
 				: 'ps-(--panel-padding)'}"
 		>
-			{#if shown && !isSingle}
+			{#if canGoBack}
 				<Button
 					aria-label={$t('sheet.back')}
 					class="-my-2.5"
-					onclick={() => (picked = null)}
+					onclick={() => (shown = null)}
 					size="icon-lg"
 					variant="ghost"
 				>
@@ -102,7 +108,7 @@
 							{alert}
 							compact
 							title={headline(alert)}
-							onclick={() => (picked = alert)}
+							onclick={() => (shown = alert)}
 						/>
 					{/each}
 				{/each}

@@ -70,6 +70,15 @@ describe('stopVehiclesFromArrivals', () => {
 		});
 	});
 
+	// A bus can report its position with no prediction for this stop. Its scheduled
+	// time isn't evidence that it's on time.
+	test('has no due time to compare with when the arrival is not predicted', () => {
+		const unpredicted = arrival('a', 5, { predicted: false, predictedArrivalTime: 0 });
+		const { trip } = vehiclesFor([unpredicted])[0];
+		expect(trip.arrivalTime).toBe(NOW + 5 * MINUTE);
+		expect(trip.scheduledArrivalTime).toBeUndefined();
+	});
+
 	test('gives an arrival the same key as its vehicle', () => {
 		const listed = arrival('a', 3);
 		expect(arrivalVehicleKey(listed as never)).toBe(vehiclesFor([listed])[0].key);

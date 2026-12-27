@@ -432,6 +432,8 @@
 	// which draw no overlays) so no modal reappears when the sheet that superseded
 	// it closes. Shared by the stop and on-demand sheets.
 	function supersedeRouteAndTripSelection(provider) {
+		// A route still loading would replace the sheet once it's ready.
+		searchPane?.cancelRouteLoad?.();
 		if (
 			currentModal === Modal.ROUTE ||
 			currentModal === Modal.TRIP_PLANNER ||
@@ -450,6 +452,8 @@
 			selectedTrip = null;
 			tripItineraries = [];
 			tripPlanError = null;
+			// Or the planner would come back saying that it found no trips.
+			tripPlanAttempted = false;
 		}
 		currentModal = null;
 		// The sheet now owns the map, so any route/trip toast still on screen is

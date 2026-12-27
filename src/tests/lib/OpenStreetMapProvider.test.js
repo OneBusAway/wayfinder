@@ -293,6 +293,18 @@ describe('addVehicleMarker — accessible label', () => {
 		expect(fakeMarker._el.getAttribute('aria-label')).toBe('Bus v1 toward Downtown');
 	});
 
+	test('shows a name from the feed as text, never as HTML', () => {
+		const vehicle = { ...VEHICLE, vehicleId: '1_<i>' };
+		provider.addVehicleMarker(vehicle, {}, 3);
+		provider.updateVehicleMarker(fakeMarker, vehicle, {}, 3);
+
+		for (const { mock } of [fakeMarker.bindTooltip, fakeMarker.setTooltipContent]) {
+			const [content] = mock.calls[0];
+			expect(content.nodeType).toBe(Node.TEXT_NODE);
+			expect(content.textContent).toContain('<i>');
+		}
+	});
+
 	test('leaves an icon that looks the same alone, so its pulse does not start over', () => {
 		provider.addVehicleMarker(VEHICLE, {}, 3, 'selected');
 		provider.updateVehicleMarker(fakeMarker, VEHICLE, {}, 3, 'selected');

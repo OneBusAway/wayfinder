@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { createMockStore } from '../../../tests/helpers/test-utils.js';
 import { notifyRouteLoadFailed } from '$lib/routeNotifications';
+import { removePolledVehicleMarkers } from '$lib/vehicleUtils';
 import { favorites } from '$stores/favoritesStore';
 import * as navigation from '$app/navigation';
 import SearchPane from '../SearchPane.svelte';
@@ -792,6 +793,41 @@ describe('SearchPane', () => {
 			// A stop open beside the pane has lines and vehicles of its own.
 			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
 			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
+		});
+
+		test('cancelling a load takes what it had drawn off the map', async () => {
+			const user = userEvent.setup();
+			mockMapProvider.fitToPolylines = vi.fn(() => new Promise(() => {}));
+			const { settle, view } = await startRouteLoad(user, { rejectOnAbort: false });
+			settle.resolve({ ok: true, json: () => Promise.resolve(routeBody) });
+			await vi.waitFor(() => expect(mockMapProvider.fitToPolylines).toHaveBeenCalled());
+			mockMapProvider.removePolyline.mockClear();
+			mockMapProvider.removeStopMarkers.mockClear();
+
+			view.component.cancelRouteLoad();
+
+			expect(mockMapProvider.removePolyline).toHaveBeenCalledWith('polyline-mock');
+			expect(mockMapProvider.removeStopMarkers).toHaveBeenCalledOnce();
+
+			// With nothing loading, whatever is on the map is someone else's.
+			view.component.cancelRouteLoad();
+			expect(mockMapProvider.removeStopMarkers).toHaveBeenCalledOnce();
+		});
+
+		test('going back from a search over an open route leaves the route on the map', async () => {
+			const user = userEvent.setup();
+			const { settle, view } = await startRouteLoad(user);
+			settle.resolve({ ok: true, json: async () => routeBody });
+			await vi.waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalled());
+
+			await view.rerender({ mode: 'hidden' });
+			mockMapProvider.removePolyline.mockClear();
+			vi.mocked(removePolledVehicleMarkers).mockClear();
+			await view.component.startSearch();
+			await user.click(screen.getByRole('button', { name: 'Collapse search' }));
+
+			expect(mockMapProvider.removePolyline).not.toHaveBeenCalled();
+			expect(removePolledVehicleMarkers).not.toHaveBeenCalled();
 		});
 
 		test('unmounting the pane aborts the route load in flight', async () => {
