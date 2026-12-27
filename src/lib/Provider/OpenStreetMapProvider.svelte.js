@@ -360,8 +360,8 @@ export default class OpenStreetMapProvider {
 	 * selection or the drawn route set changes.
 	 *
 	 * @param {Map<string, {emphasis: string, dotColor: string|null}>} byStopId
-	 * @param {'full'|'muted'} defaultEmphasis - for stops not in byStopId
-	 * @param {string|null} selectedStopId - always rendered as the full pin
+	 * @param {'full'|'hidden'} defaultEmphasis - for stops not in byStopId
+	 * @param {string|null} selectedStopId - always drawn
 	 */
 	setStopEmphasis(byStopId, defaultEmphasis = 'full', selectedStopId = null) {
 		for (const [stopId, marker] of this.markersMap) {

@@ -424,13 +424,13 @@ describe('stop emphasis', () => {
 
 		provider.setStopEmphasis(
 			new Map([['stop_a', { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			null
 		);
 
 		expect(a.props.emphasis).toBe('routeDot');
 		expect(a.props.dotColor).toBe('#b02a37');
-		expect(b.props.emphasis).toBe('muted');
+		expect(b.props.emphasis).toBe('hidden');
 		expect(b.props.dotColor).toBeNull();
 	});
 
@@ -443,7 +443,7 @@ describe('stop emphasis', () => {
 
 		provider.setStopEmphasis(
 			new Map([['stop_sel', { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			'stop_sel'
 		);
 
@@ -454,11 +454,11 @@ describe('stop emphasis', () => {
 	// props object; skip gracefully rather than throw if that ever changes.
 	test('skips markers with no props', () => {
 		const provider = providerWithMarkers([['stop_a', { noProps: true }]]);
-		expect(() => provider.setStopEmphasis(new Map(), 'muted', null)).not.toThrow();
+		expect(() => provider.setStopEmphasis(new Map(), 'hidden', null)).not.toThrow();
 	});
 
 	test('resetStopEmphasis returns every marker to full', () => {
-		const a = { props: { emphasis: 'muted', dotColor: '#b02a37' } };
+		const a = { props: { emphasis: 'hidden', dotColor: '#b02a37' } };
 		const provider = providerWithMarkers([['stop_a', a]]);
 		provider.resetStopEmphasis();
 		expect(a.props.emphasis).toBe('full');
@@ -504,7 +504,7 @@ describe('addStopRouteMarker — does not clobber an existing stop-emphasis hand
 
 		provider.setStopEmphasis(
 			new Map([[STOP.id, { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			null
 		);
 
@@ -815,7 +815,7 @@ describe('createPolyline casing', () => {
 		const line = provider.createPolyline('encoded', {
 			color: '#b02a37',
 			lane: true,
-			weight: 6
+			weight: 8
 		});
 		const truePath = [
 			{ lat: 47.6, lng: -122.3 },

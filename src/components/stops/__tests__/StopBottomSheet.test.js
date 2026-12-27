@@ -12,11 +12,7 @@ import {
 vi.mock('svelte-i18n', () => ({
 	t: {
 		subscribe: vi.fn((fn) => {
-			// Echoes keys, except direction_bound, which mirrors its real en.json
-			// template so the assertion below can observe what {direction} resolved to.
-			fn((key, options) =>
-				key === 'direction_bound' ? `${options?.values?.direction} bound` : key
-			);
+			fn((key, options) => [key, ...Object.values(options?.values ?? {})].join(' '));
 			return { unsubscribe: () => {} };
 		})
 	},
@@ -52,15 +48,50 @@ describe('StopBottomSheet', () => {
 		});
 	});
 
-	test('renders the condensed stop header with stop number, direction and routes', async () => {
+	test('names the stop in a heading, with its number and direction', () => {
 		render(StopBottomSheet, { props: defaultProps });
 
-		expect(screen.getByText(mockStopData.name)).toBeInTheDocument();
+		expect(screen.getByRole('heading', { level: 2, name: mockStopData.name })).toBeInTheDocument();
+		expect(
+			screen.getByText('stop_subtitle.code_direction 75403 stop_subtitle.N')
+		).toBeInTheDocument();
+	});
 
-		await waitFor(() => {
-			// "direction.N", not "N" -- the raw compass code must not reach the sentence.
-			expect(screen.getByText('stop #75403 · direction.N bound · 10, 11')).toBeInTheDocument();
-		});
+	test('says when the arrivals were last updated', async () => {
+		render(StopBottomSheet, { props: defaultProps });
+
+		const refresh = screen.getByRole('button', { name: /^arrivals\.updat/ });
+		await waitFor(() => expect(refresh).toHaveAccessibleName(/^arrivals\.updated .*\d:\d\d/));
+		const calls = global.fetch.mock.calls.length;
+		await fireEvent.click(refresh);
+		expect(global.fetch.mock.calls.length).toBeGreaterThan(calls);
+	});
+
+	test('Escape steps back one thing at a time: the arrival, then the stop', async () => {
+		const { container } = render(StopBottomSheet, { props: defaultProps });
+		await waitFor(() =>
+			expect(container.querySelector('[data-arrival-row] button')).not.toBeNull()
+		);
+		const row = container.querySelector('[data-arrival-row] button');
+		await fireEvent.click(row);
+		expect(row).toHaveAttribute('aria-expanded', 'true');
+
+		await fireEvent.keyDown(window, { code: 'Escape' });
+		expect(defaultProps.closePane).not.toHaveBeenCalled();
+		await waitFor(() => expect(row).toHaveAttribute('aria-expanded', 'false'));
+
+		await fireEvent.keyDown(window, { code: 'Escape' });
+		expect(defaultProps.closePane).toHaveBeenCalledTimes(1);
+	});
+
+	test('Escape first closes what is open on the map', async () => {
+		const onEscape = vi.fn(() => true);
+		render(StopBottomSheet, { props: { ...defaultProps, onEscape } });
+
+		await fireEvent.keyDown(window, { code: 'Escape' });
+
+		expect(onEscape).toHaveBeenCalled();
+		expect(defaultProps.closePane).not.toHaveBeenCalled();
 	});
 
 	test('renders a Stop Info link to the standalone stop page', () => {

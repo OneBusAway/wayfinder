@@ -86,7 +86,7 @@
 				lat={stopLat}
 				lon={stopLon}
 				{routeIds}
-				class="h-9 w-9 shrink-0"
+				class="-m-1"
 			/>
 		</div>
 

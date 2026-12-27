@@ -32,10 +32,17 @@ describe('StopMarker emphasis', () => {
 		expect(container.querySelector('.bus-icon')).not.toBeInTheDocument();
 	});
 
-	test('renders a quiet gray dot for muted', () => {
-		const { container } = renderMarker({ emphasis: 'muted' });
-		expect(container.querySelector('.emphasis-dot.muted-dot')).toBeInTheDocument();
-		expect(container.querySelector('.bus-icon')).not.toBeInTheDocument();
+	test('draws nothing, and offers nothing to press, for hidden', () => {
+		const { container } = renderMarker({ emphasis: 'hidden' });
+		expect(container.querySelector('button, .emphasis-dot, .bus-icon')).toBeNull();
+	});
+
+	// A bus icon here would say a bus is at the stop.
+	test('the selected stop is a ringed dot with its name, not a vehicle', () => {
+		const { container } = renderMarker({ isHighlighted: true });
+		expect(container.querySelector('.selected-dot')).toBeInTheDocument();
+		expect(container.querySelector('.selected-label')).toHaveTextContent(stop.name);
+		expect(container.querySelector('.bus-icon')).toBeNull();
 	});
 
 	// The selected stop is always in the ring-dot set (those are the trips that
@@ -47,37 +54,17 @@ describe('StopMarker emphasis', () => {
 			dotColor: '#b02a37',
 			isHighlighted: true
 		});
-		expect(container.querySelector('.custom-marker.highlight')).toBeInTheDocument();
+		expect(container.querySelector('.selected-dot')).toBeInTheDocument();
 		expect(container.querySelector('.emphasis-dot')).not.toBeInTheDocument();
 	});
 
-	// jsdom doesn't load component <style> blocks (no `css: true` in the vitest
-	// config), so @apply-generated Tailwind utilities never resolve here and a
-	// getComputedStyle assertion would be meaningless either way. What actually
-	// makes `:global(.dark) .highlight .direction-arrow { @apply text-brand; }`
-	// win is the caret's <svg> staying classless: an element's own directly
-	// matching class (e.g. a `dark:text-white` class landing on
-	// the rendered <svg>) always beats a rule inherited from an ancestor,
-	// regardless of the ancestor's specificity. Lock down that markup contract.
-	test('highlighted caret svg has no color class of its own, so it inherits from .direction-arrow', () => {
-		const { container } = renderMarker({ isHighlighted: true });
-		const directionArrow = container.querySelector('.direction-arrow');
-		expect(directionArrow).toHaveClass('dark:text-white');
-		const caretSvg = directionArrow.querySelector('svg');
-		expect(caretSvg).not.toHaveClass('dark:text-white');
-		expect(caretSvg.getAttribute('class') ?? '').not.toMatch(/text-/);
+	test.each(['full', 'routeDot'])('keeps an accessible 32px button in the %s tier', (emphasis) => {
+		renderMarker({ emphasis, dotColor: '#b02a37' });
+		const button = screen.getByRole('button', { name: stop.name });
+		expect(button).toHaveClass('marker-hit-area', 'h-8', 'w-8');
 	});
 
-	test.each(['full', 'routeDot', 'muted'])(
-		'keeps an accessible 32px button in the %s tier',
-		(emphasis) => {
-			renderMarker({ emphasis, dotColor: '#b02a37' });
-			const button = screen.getByRole('button', { name: stop.name });
-			expect(button).toHaveClass('marker-hit-area', 'h-8', 'w-8');
-		}
-	);
-
-	test.each(['routeDot', 'muted'])('hides the routes label in the %s tier', (emphasis) => {
+	test.each(['routeDot', 'hidden'])('hides the routes label in the %s tier', (emphasis) => {
 		const withRoutes = { ...stop, routes: [{ shortName: 'C' }, { shortName: '22' }] };
 		render(StopMarker, {
 			props: { stop: withRoutes, icon: faBus, onClick: vi.fn(), showRoutesLabel: true, emphasis }

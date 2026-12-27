@@ -444,7 +444,7 @@ export default class ArcGISMapProvider {
 
 	/**
 	 * @param {Map<string, { emphasis: string, dotColor: string | null }>} byStopId
-	 * @param {'full' | 'muted'} [defaultEmphasis]
+	 * @param {'full' | 'hidden'} [defaultEmphasis]
 	 * @param {string | null} [selectedStopId]
 	 */
 	setStopEmphasis(byStopId, defaultEmphasis = 'full', selectedStopId = null) {

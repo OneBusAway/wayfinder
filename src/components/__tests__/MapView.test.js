@@ -499,7 +499,7 @@ describe('stop selection layer', () => {
 		});
 	});
 
-	test('tiers markers when routes are drawn: route stops ring, everything else muted', async () => {
+	test('tiers markers when routes are drawn: route stops ring, everything else hidden', async () => {
 		const mapProvider = makeProvider();
 		render(MapView, {
 			props: {
@@ -513,7 +513,7 @@ describe('stop selection layer', () => {
 
 		await vi.waitFor(() => expect(mapProvider.setStopEmphasis).toHaveBeenCalled());
 		const [, defaultEmphasis, selectedStopId] = mapProvider.setStopEmphasis.mock.calls.at(-1);
-		expect(defaultEmphasis).toBe('muted');
+		expect(defaultEmphasis).toBe('hidden');
 		expect(selectedStopId).toBe('stop_sel');
 	});
 
@@ -670,7 +670,7 @@ describe('addMarker emphasis seeding', () => {
 		capturedStopRoutesLayerProps = null;
 	});
 
-	test('seeds routeDot, muted, and full emphasis onto newly created markers', async () => {
+	test('seeds routeDot, hidden, and full emphasis onto newly created markers', async () => {
 		const mapProvider = makeProvider();
 		let resolveFetch;
 		global.fetch = vi.fn(
@@ -728,7 +728,7 @@ describe('addMarker emphasis seeding', () => {
 		expect(ring.emphasis).toBe('routeDot');
 		expect(ring.dotColor).toBe('#b02a37');
 
-		expect(other.emphasis).toBe('muted');
+		expect(other.emphasis).toBe('hidden');
 		expect(other.dotColor).toBeNull();
 
 		expect(selected.emphasis).toBe('full');

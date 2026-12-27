@@ -12,6 +12,7 @@
 	import AlertsModal from '$components/navigation/AlertsModal.svelte';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { openOnDemandService } from '$lib/onDemand/navigation.js';
+	import FarVehicleNote from '$components/map/FarVehicleNote.svelte';
 	import StopBottomSheet from '$components/stops/StopBottomSheet.svelte';
 	import OnDemandServiceSheet from '$components/ondemand/OnDemandServiceSheet.svelte';
 	import CollapsedSearchField from '$components/search/CollapsedSearchField.svelte';
@@ -47,7 +48,9 @@
 		assignRouteColors,
 		MAX_DRAWN_ROUTES
 	} from '$lib/activeRoutes.js';
-	import { stopVehiclesFromArrivals } from '$lib/stopVehicles';
+	import { arrivalVehicleKey, stopVehiclesFromArrivals } from '$lib/stopVehicles';
+	import { frameWithVehicle } from '$lib/vehicleFraming';
+	import { panelFitPadding } from '$lib/mapFitPadding';
 	import { msToPlainTime } from '$lib/dateTimeFormat';
 
 	const region = useCurrentRegion();
@@ -393,6 +396,9 @@
 			}
 			selectedTrip = null;
 			stopArrivals = null;
+			pointedVehicleKey = null;
+			cardVehicleKey = null;
+			farVehicle = null;
 			// Restore the map-context survey now that no stop is open; closing uses
 			// shallow pushState so onMount does not re-run.
 			loadSurveys(null, getUserId());
@@ -532,7 +538,75 @@
 		snapBeforeSearchExpand = null;
 	}
 
+	/** @type {ReturnType<typeof StopBottomSheet> | null} */
+	let stopSheet = $state(null);
+	/** @type {HTMLElement | null} */
+	let stopSheetElement = $state(null);
+	// Vehicles are known by key (see stopVehicles.ts), which their arrivals share.
+	let pointedVehicleKey = $state(null);
+	let cardVehicleKey = $state(null);
+	// The opened arrival's vehicle, when it's too far from the stop to show both.
+	let farVehicle = $state.raw(null);
+	let isFarVehicleShown = $state(false);
+	let isHoldingMap = false;
+
+	function getStopSheetPadding() {
+		return panelFitPadding(stopSheetElement?.getBoundingClientRect(), {
+			width: window.innerWidth,
+			height: window.innerHeight
+		});
+	}
+
+	// The rider is looking right at the vehicle, so the map mustn't move under it.
+	function handleVehicleSelect(vehicle) {
+		isHoldingMap = true;
+		stopSheet?.openArrivalOf(vehicle.key);
+		isHoldingMap = false;
+		// On a phone the opened arrival says all a card would, in the same space.
+		if (!isNarrowViewport) cardVehicleKey = vehicle.key;
+		else if (sheetSnap === 'peek') sheetSnap = 'half';
+	}
+
+	function closeVehicleCard() {
+		if (!cardVehicleKey) return false;
+		cardVehicleKey = null;
+		return true;
+	}
+
+	/** Shows an opened arrival's vehicle along with the stop, or offers to if it's far. */
+	function frameArrival(arrival) {
+		farVehicle = null;
+		isFarVehicleShown = false;
+		if (!arrival || isHoldingMap) return;
+		const vehicle = stopVehicles.find(({ key }) => key === arrivalVehicleKey(arrival));
+		const frame = frameWithVehicle(selectedStopData, vehicle?.status.position);
+		if (!frame) return;
+		if (frame.isFar) farVehicle = vehicle;
+		else mapProvider?.fitToBounds(frame.bounds, { padding: getStopSheetPadding() });
+	}
+
+	// Follows the vehicle as it comes, and says nothing once it's near.
+	let farVehicleFrame = $derived.by(() => {
+		if (!farVehicle || !selectedStopData) return null;
+		const vehicle = stopVehicles.find(({ key }) => key === farVehicle.key) ?? farVehicle;
+		const frame = frameWithVehicle(selectedStopData, vehicle.status.position);
+		return frame?.isFar || isFarVehicleShown ? frame : null;
+	});
+
+	function showFarVehicle() {
+		isFarVehicleShown = true;
+		mapProvider?.fitToBounds(farVehicleFrame.bounds, { padding: getStopSheetPadding() });
+	}
+
+	function backToStop() {
+		isFarVehicleShown = false;
+		if (mapProvider && selectedStopData) frameStop(mapProvider, selectedStopData, true);
+	}
+
 	function tripSelected(event) {
+		if (cardVehicleKey && (!event.detail || arrivalVehicleKey(event.detail) !== cardVehicleKey)) {
+			cardVehicleKey = null;
+		}
 		if (event.detail) {
 			selectedTrip = event.detail;
 			isRouteSelected = true;
@@ -557,6 +631,7 @@
 				mapProvider.updatePopupContent(selectedStopData, null);
 			}
 		}
+		frameArrival(event.detail);
 	}
 
 	function handleUpdateRouteMap(event) {
@@ -897,6 +972,11 @@
 			<div class="relative mt-2 flex-1 md:mt-4">
 				{#if stopSheetOpen}
 					<StopBottomSheet
+						bind:this={stopSheet}
+						bind:element={stopSheetElement}
+						{pointedVehicleKey}
+						onArrivalPoint={(key) => (pointedVehicleKey = key)}
+						onEscape={closeVehicleCard}
 						stop={selectedStopData}
 						{closePane}
 						{tripSelected}
@@ -945,6 +1025,21 @@
 		</div>
 	</div>
 
+	{#if farVehicleFrame}
+		<div
+			class="pointer-events-none absolute inset-x-2 top-16 z-40 flex justify-center md:top-4 md:ms-[400px]"
+		>
+			<FarVehicleNote
+				meters={farVehicleFrame.meters}
+				routeType={farVehicle.routeType}
+				vehicleId={farVehicle.status.vehicleId}
+				isShown={isFarVehicleShown}
+				onShow={showFarVehicle}
+				onBack={backToStop}
+			/>
+		</div>
+	{/if}
+
 	<SurveyModal bind:open={$showSurveyModal} />
 
 	<TripOptionsModal bind:open={$showTripOptionsModal} />
@@ -963,6 +1058,12 @@
 		{activeRoutes}
 		{routeColors}
 		{stopVehicles}
+		{pointedVehicleKey}
+		{cardVehicleKey}
+		onVehicleSelect={handleVehicleSelect}
+		onVehiclePoint={(key) => (pointedVehicleKey = key)}
+		onCardClose={closeVehicleCard}
+		getCardPadding={getStopSheetPadding}
 		{stopSheetOpen}
 		onMapReady={() => (readyProvider = mapProvider)}
 		bind:mapProvider

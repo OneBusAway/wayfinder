@@ -69,10 +69,10 @@ const MAX_SEGMENT_METERS = 100_000;
 
 /** A line's casing is this much wider than the line. */
 export const LANE_CASING_EXTRA = 2;
-/** A thinner line has no room for a chevron. */
-const MIN_CHEVRON_WEIGHT = 6;
+/** A thinner line has no room for a chevron. Only the opened route is ever this wide. */
+const MIN_CHEVRON_WEIGHT = 7;
 /** The opened route, over the others. */
-export const OPENED_EXTRA_WEIGHT = 3;
+export const OPENED_EXTRA_WEIGHT = 1.5;
 export const FADED_OPACITY = 0.32;
 
 /** An open chevron pointing along +x and centered on the line, in pixels. */
@@ -82,7 +82,7 @@ export const CHEVRON: readonly (readonly [number, number])[] = [
 	[-2.2, 3.2]
 ];
 export const CHEVRON_STROKE = 2;
-export const CHEVRON_SPACING = 100;
+export const CHEVRON_SPACING = 180;
 
 export function hasChevrons(weight: number): boolean {
 	return weight >= MIN_CHEVRON_WEIGHT;

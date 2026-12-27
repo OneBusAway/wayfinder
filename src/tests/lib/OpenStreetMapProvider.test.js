@@ -796,13 +796,13 @@ describe('stop emphasis', () => {
 
 		provider.setStopEmphasis(
 			new Map([['stop_a', { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			null
 		);
 
 		expect(a.props.emphasis).toBe('routeDot');
 		expect(a.props.dotColor).toBe('#b02a37');
-		expect(b.props.emphasis).toBe('muted');
+		expect(b.props.emphasis).toBe('hidden');
 		expect(b.props.dotColor).toBeNull();
 	});
 
@@ -815,7 +815,7 @@ describe('stop emphasis', () => {
 
 		provider.setStopEmphasis(
 			new Map([['stop_sel', { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			'stop_sel'
 		);
 
@@ -826,11 +826,11 @@ describe('stop emphasis', () => {
 	// into markersMap; those have no reactive props to mutate.
 	test('skips markers with no props', () => {
 		const provider = providerWithMarkers([['stop_a', { noProps: true }]]);
-		expect(() => provider.setStopEmphasis(new Map(), 'muted', null)).not.toThrow();
+		expect(() => provider.setStopEmphasis(new Map(), 'hidden', null)).not.toThrow();
 	});
 
 	test('resetStopEmphasis returns every marker to full', () => {
-		const a = { props: { emphasis: 'muted', dotColor: '#b02a37' } };
+		const a = { props: { emphasis: 'hidden', dotColor: '#b02a37' } };
 		const provider = providerWithMarkers([['stop_a', a]]);
 		provider.resetStopEmphasis();
 		expect(a.props.emphasis).toBe('full');
@@ -900,7 +900,7 @@ describe('createPolyline casing', () => {
 			const line = provider.createPolyline('_p~iF~ps|U_ulLnnqC', {
 				color: '#b02a37',
 				lane: true,
-				weight: 6,
+				weight: 8,
 				pane: 'obaRoute'
 			});
 			for (const part of [line, line._casing]) {
@@ -932,7 +932,7 @@ describe('createPolyline casing', () => {
 			expect(first.remove).toHaveBeenCalled();
 			expect(line.arrowDecorator).toBeNull();
 
-			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			provider.setLane(line, { path, weight: 8, opacity: 1 });
 			expect(line.arrowDecorator).toBeTruthy();
 		});
 
@@ -942,7 +942,7 @@ describe('createPolyline casing', () => {
 			line.addTo.mockClear();
 			provider.L.polylineDecorator.mockClear();
 
-			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			provider.setLane(line, { path, weight: 8, opacity: 1 });
 			provider.setPolylineLayer(line, 'obaRoutePromoted');
 			expect(line.addTo).not.toHaveBeenCalled();
 			expect(provider.L.polylineDecorator).not.toHaveBeenCalled();
@@ -952,11 +952,11 @@ describe('createPolyline casing', () => {
 		test('keeps the first chevron on a line shorter than the usual offset', () => {
 			const { provider, line } = makeLane();
 			const offset = () => provider.L.polylineDecorator.mock.lastCall[1].patterns[0].offset;
-			expect(offset()).toBe(50);
+			expect(offset()).toBe(90);
 
 			provider.map.project = ({ lat }) => ({ x: 0, y: lat * -2000 });
 			line.getLatLngs.mockReturnValue(path);
-			provider.setLane(line, { path, weight: 6, opacity: 1 });
+			provider.setLane(line, { path, weight: 8, opacity: 1 });
 			expect(offset()).toBeCloseTo(10);
 		});
 

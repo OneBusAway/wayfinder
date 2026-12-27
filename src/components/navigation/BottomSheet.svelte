@@ -1,8 +1,9 @@
 <!-- eslint-disable svelte/block-lang -->
 <!--
     @component
-    A draggable bottom sheet anchored to the bottom edge of its nearest positioned
-    ancestor, with three snap points (peek / half / full). Content behind it stays
+    A phone's draggable bottom sheet, anchored to the bottom edge of its nearest
+    positioned ancestor, with three snap points (peek / half / full). From md up it
+    fills that ancestor instead, as part of the side panel. Content behind it stays
     visible and interactive. Drag the handle row (including the header) to resize;
     on the grab handle, arrow keys step between snap points and Home/End jump to
     the extremes.
@@ -91,14 +92,14 @@
 <div class="pointer-events-none absolute inset-0" bind:clientHeight={containerHeight}>
 	<div
 		bind:this={element}
-		class="pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-[14px] border border-b-0 border-gray-400 bg-surface/95 shadow-[0_-8px_24px_rgba(0,0,0,.18)] backdrop-blur dark:border-gray-600 dark:bg-surface-dark/95 dark:text-surface-foreground-dark"
-		style:height="{sheetHeight}px"
+		class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-(--sheet-height) flex-col overflow-hidden rounded-t-2xl bg-background text-foreground shadow-[0_-8px_24px_rgba(0,0,0,.18)] md:h-full md:rounded-none md:shadow-none"
+		style:--sheet-height="{sheetHeight}px"
 		style:transition={dragging ? 'none' : 'height .28s cubic-bezier(0,0,.2,1)'}
 		data-testid="bottom-sheet"
 	>
 		<div
 			role="presentation"
-			class="flex-none cursor-grab touch-none px-3.5 pt-2 pb-1.5"
+			class="flex-none cursor-grab touch-none pt-2 md:cursor-auto md:touch-auto"
 			onpointerdown={handlePointerDown}
 			onpointermove={handlePointerMove}
 			onpointerup={handlePointerUp}
@@ -114,7 +115,7 @@
 				aria-valuenow={SNAP_ORDER.indexOf(snap)}
 				aria-valuetext={$t(`sheet.snap_${snap}`)}
 				onkeydown={handleKeydown}
-				class="mx-auto mb-2 block h-1 w-10 rounded-full bg-gray-300 dark:bg-gray-600"
+				class="mx-auto mb-2 block h-1 w-10 rounded-full bg-input md:hidden"
 			></div>
 
 			{@render header?.()}

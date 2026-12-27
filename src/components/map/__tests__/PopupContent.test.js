@@ -25,8 +25,7 @@ describe('PopupContent', () => {
 		renderPopup();
 
 		expect(screen.getByRole('heading', { name: STOP.name })).toBeInTheDocument();
-		// The $t mock echoes keys, so directionLabel and the code label resolve to ids.
-		expect(screen.getByText('direction.SW · favorites.stop_code: 3470')).toBeInTheDocument();
+		expect(screen.getByText('stop_subtitle.code_direction')).toBeInTheDocument();
 	});
 
 	test('shows a pill for each route serving the stop', () => {

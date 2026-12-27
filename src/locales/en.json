@@ -121,7 +121,6 @@
 		"open_panel": "Open favorites",
 		"close_panel": "Close favorites",
 		"empty": "No favorites yet. Tap the star on a stop or route to save it here.",
-		"stop_code": "Code",
 		"open_item": "Open {name}",
 		"remove_item": "Remove {name} from favorites"
 	},
@@ -205,7 +204,9 @@
 		"update_failed": "Couldn't update arrivals.",
 		"may_be_outdated": "These times may be out of date.",
 		"last_updated": "Last updated {time}.",
-		"map_route_limit": "The map shows {shown} of {total} routes. Open an arrival to see its route."
+		"map_route_limit": "The map shows {shown} of {total} routes. Open an arrival to see its route.",
+		"updated": "Updated {time}",
+		"updating": "Updating"
 	},
 	"arrivals_and_departures": "Arrivals and departures",
 	"show_more": "Show more",
@@ -217,7 +218,6 @@
 	"no_more_arrivals_in_next_minutes": "No more arrivals in the next {minutes} minutes",
 	"no_more_arrivals_in_next_hours": "No more arrivals in the next {hours, plural, one {# hour} other {# hours}}",
 	"stop": "Stop",
-	"direction_bound": "{direction} bound",
 	"routes": "Routes",
 	"route": "route",
 	"route_modal_title": "Route {name}",
@@ -377,7 +377,10 @@
 		"find_my_location": "Find My Location",
 		"zoom_in": "Zoom In",
 		"zoom_out": "Zoom Out",
-		"zoom_in_for_all_stops": "Zoom in to see all stops"
+		"zoom_in_for_all_stops": "Zoom in to see all stops",
+		"vehicle_distance": "{vehicle} is {distance} away",
+		"show_on_map": "Show on Map",
+		"back_to_stop": "Back to Stop"
 	},
 	"context-menu": {
 		"start_here": "Start Here",
@@ -457,5 +460,17 @@
 		"tomorrow_at": "tomorrow at {time}",
 		"yesterday_at": "yesterday at {time}"
 	},
-	"skip_to_main_content": "Skip to main content"
+	"skip_to_main_content": "Skip to main content",
+	"stop_subtitle": {
+		"code": "Stop {code}",
+		"code_direction": "Stop {code}, {direction}",
+		"N": "northbound",
+		"NE": "northeastbound",
+		"E": "eastbound",
+		"SE": "southeastbound",
+		"S": "southbound",
+		"SW": "southwestbound",
+		"W": "westbound",
+		"NW": "northwestbound"
+	}
 }

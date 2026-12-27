@@ -16,8 +16,8 @@
 	 * @property {IconDefinition} icon - Font Awesome icon for the route type
 	 * @property {boolean} [isHighlighted]
 	 * @property {boolean} [showRoutesLabel]
-	 * @property {'full'|'routeDot'|'muted'} [emphasis] - Marker prominence, decided by the map
-	 *     layer from the current selection. `full` is today's pin.
+	 * @property {'full'|'routeDot'|'hidden'} [emphasis] - Marker prominence, decided by the map
+	 *     layer from the current selection. `full` is the pin used for browsing.
 	 * @property {string|null} [dotColor] - Ring color for the `routeDot` tier.
 	 */
 
@@ -60,7 +60,7 @@
 	// `emphasis: 'routeDot'` and `isHighlighted` collide by construction. Highlight
 	// wins: the stop the rider picked must never be the quietest thing on screen.
 	const resolvedEmphasis = $derived(isHighlighted ? 'full' : emphasis);
-	const isFullPin = $derived(resolvedEmphasis === 'full');
+	const isFullPin = $derived(!isHighlighted && resolvedEmphasis === 'full');
 
 	const labelPosition = $derived(
 		(() => {
@@ -105,44 +105,48 @@
 </script>
 
 <div class="marker-container">
-	<!-- The button keeps its 32px box in every tier. Collapsing the *icon* to a
-	     dot is the whole point, but collapsing the hit target with it would put
-	     the control under the WCAG 2.5.8 minimum and make it unusable on touch. -->
-	<button
-		class="marker-hit-area h-8 w-8"
-		onclick={onClick}
-		aria-label={stop.name}
-		disabled={!interactive}
-	>
-		{#if isFullPin}
-			<span class="custom-marker dark:border-[#5a2c2c] {isHighlighted ? 'highlight' : ''}">
-				<span class="bus-icon dark:text-white">
-					<FontAwesomeIcon {icon} class="text-black" />
-					{#if stop.direction}
-						<span class="direction-arrow {stop.direction.toLowerCase()} dark:text-white">
-							<!-- 12.5x20 matches the old faCaretUp element box (0.625em x 1em at
-							     the .direction-arrow font-size: 20px), so the eight positional
-							     offsets below stay correct without retuning them. -->
-							<svg
-								width="12.5"
-								height="20"
-								viewBox="0 0 24 24"
-								fill="currentColor"
-								aria-hidden="true"
-							>
-								<polygon points="12,4 22,20 2,20" />
-							</svg>
-						</span>
-					{/if}
+	{#if resolvedEmphasis !== 'hidden'}
+		<!-- The button keeps its 32px box in every tier. Collapsing the *icon* to a
+		     dot is the whole point, but collapsing the hit target with it would put
+		     the control under the WCAG 2.5.8 minimum and make it unusable on touch. -->
+		<button
+			class="marker-hit-area h-8 w-8"
+			onclick={onClick}
+			aria-label={stop.name}
+			disabled={!interactive}
+		>
+			{#if isHighlighted}
+				<!-- Not an icon: the bus is what a rider looks for on the map, and this isn't one. -->
+				<span class="selected-dot"></span>
+				<span class="selected-label" aria-hidden="true">{stop.name}</span>
+			{:else if isFullPin}
+				<span class="custom-marker border-border">
+					<span class="bus-icon">
+						<FontAwesomeIcon {icon} />
+						{#if stop.direction}
+							<span class="direction-arrow {stop.direction.toLowerCase()}">
+								<!-- 12.5x20 matches the old faCaretUp element box (0.625em x 1em at
+								     the .direction-arrow font-size: 20px), so the eight positional
+								     offsets below stay correct without retuning them. -->
+								<svg
+									width="12.5"
+									height="20"
+									viewBox="0 0 24 24"
+									fill="currentColor"
+									aria-hidden="true"
+								>
+									<polygon points="12,4 22,20 2,20" />
+								</svg>
+							</span>
+						{/if}
+					</span>
 				</span>
-			</span>
-		{:else if resolvedEmphasis === 'routeDot'}
-			<span class="emphasis-dot route-dot" style={dotColor ? `border-color: ${dotColor};` : ''}
-			></span>
-		{:else if resolvedEmphasis === 'muted'}
-			<span class="emphasis-dot muted-dot"></span>
-		{/if}
-	</button>
+			{:else}
+				<span class="emphasis-dot route-dot" style={dotColor ? `border-color: ${dotColor};` : ''}
+				></span>
+			{/if}
+		</button>
+	{/if}
 
 	{#if isFullPin && showRoutesLabel && routesLabelText}
 		<div
@@ -186,14 +190,12 @@
 		position: relative;
 	}
 
-	.marker-hit-area:hover {
+	.marker-hit-area:not(:disabled):hover {
 		cursor: pointer;
 	}
 
 	.custom-marker {
-		@apply h-8 w-8 rounded-md;
-		@apply bg-white/80 dark:bg-neutral-200;
-		@apply border-2 border-gray-400;
+		@apply h-8 w-8 rounded-md border-2 bg-popover text-popover-foreground;
 		display: flex;
 		justify-content: center;
 		align-items: center;
@@ -217,41 +219,48 @@
 		box-shadow: 0 1px 2px rgb(0 0 0 / 0.28);
 	}
 
-	/* Present for spatial context, but recedes. The white halo keeps it legible on
-	   a dark basemap without adding visual weight. */
-	.muted-dot {
-		height: 9px;
-		width: 9px;
-		background: #8b93a1;
-		opacity: 0.6;
-		box-shadow: 0 0 0 2px rgb(255 255 255 / 0.65);
+	.selected-dot {
+		@apply bg-brand-link;
+		height: 22px;
+		width: 22px;
+		border: 3px solid #fff;
+		border-radius: 50%;
+		box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+		display: flex;
 	}
 
-	.highlight {
-		@apply scale-125 border-brand-accent drop-shadow-md;
+	.selected-dot::after {
+		content: '';
+		margin: auto;
+		height: 6px;
+		width: 6px;
+		border-radius: 50%;
+		background: #fff;
 	}
 
-	/* The caret is otherwise hard-coded black; tint it to match the selected
-	   marker's brand-accent border. The caret's <svg> must stay classless (no
-	   dark:text-white of its own) so it inherits color from this span instead
-	   of shadowing it — see StopMarker.test.js for the regression this guards. */
-	.highlight .direction-arrow {
-		@apply text-brand-accent;
-	}
-
-	:global(.dark) .highlight .direction-arrow {
-		@apply text-brand;
+	/* On a phone the name is in the sheet, and there is no room for it here. */
+	.selected-label {
+		@apply hidden text-foreground md:block;
+		position: absolute;
+		inset-inline-start: calc(100% + 4px);
+		white-space: nowrap;
+		pointer-events: none;
+		font-size: 14px;
+		line-height: 18px;
+		font-weight: 600;
+		text-shadow:
+			0 0 3px var(--background),
+			0 0 3px var(--background),
+			0 0 5px var(--background);
 	}
 
 	.bus-icon {
-		font-size: 20px;
-		color: #000;
+		font-size: 18px;
 	}
 
 	.direction-arrow {
 		position: absolute;
 		font-size: 20px;
-		color: #000;
 	}
 
 	.direction-arrow.n {

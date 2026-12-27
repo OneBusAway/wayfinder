@@ -407,12 +407,18 @@
 		}
 	}
 
-	/** A stop on several routes takes the color of the first in lane order. */
+	/**
+	 * A stop on several routes takes the color of the opened one, or else of the
+	 * first in lane order.
+	 */
 	function publishStopIds() {
 		// local to this function
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const next = new Map();
-		for (const [, { stopIds, color }] of inLaneOrder().reverse()) {
+		const routes = inLaneOrder().reverse();
+		const opened = drawnRoutes.get(currentlyPromotedRouteId);
+		if (opened) routes.push([currentlyPromotedRouteId, opened]);
+		for (const [, { stopIds, color }] of routes) {
 			for (const stopId of stopIds) next.set(stopId, color);
 		}
 		routeStopIds = next;
@@ -590,6 +596,7 @@
 			currentlyPromotedRouteId = promoted;
 			drawLanes();
 			stackLines();
+			publishStopIds();
 		});
 	});
 

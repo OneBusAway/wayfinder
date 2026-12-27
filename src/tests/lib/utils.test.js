@@ -259,20 +259,35 @@ describe('directionLabel', () => {
 
 describe('stopSubtitle', () => {
 	const translate = (id, options) =>
-		({ 'direction.S': 'South', 'favorites.stop_code': 'Code' })[id] ?? options?.default ?? id;
+		({
+			'direction.S': 'South',
+			'stop_subtitle.S': 'southbound',
+			'stop_subtitle.code': `Stop ${options?.values?.code}`,
+			'stop_subtitle.code_direction': `Stop ${options?.values?.code}, ${options?.values?.direction}`
+		})[id] ??
+		options?.default ??
+		id;
 
-	it('joins the direction and the stop code', () => {
+	it('says the stop number, then the direction', () => {
 		expect(stopSubtitle({ id: '1_75403', code: '75403', direction: 'S' }, translate)).toBe(
-			'South · Code: 75403'
+			'Stop 75403, southbound'
 		);
 	});
 
 	it('omits the direction when the stop has none', () => {
-		expect(stopSubtitle({ id: '1_75403', code: '75403' }, translate)).toBe('Code: 75403');
+		expect(stopSubtitle({ id: '1_75403', code: '75403' }, translate)).toBe('Stop 75403');
 	});
 
 	it('falls back to the id without its agency prefix when the stop has no code', () => {
-		expect(stopSubtitle({ id: '1_75403', direction: 'S' }, translate)).toBe('South · Code: 75403');
+		expect(stopSubtitle({ id: '1_75403', direction: 'S' }, translate)).toBe(
+			'Stop 75403, southbound'
+		);
+	});
+
+	it('leaves out a direction it has no words for', () => {
+		expect(stopSubtitle({ id: '1_75403', code: '75403', direction: 'NNW' }, translate)).toBe(
+			'Stop 75403'
+		);
 	});
 });
 

@@ -14,11 +14,11 @@ vi.mock('svelte-i18n', () => {
 		'favorites.title': 'Favorites',
 		'favorites.clear_all': 'Clear All',
 		'favorites.empty': 'No favorites yet',
-		'favorites.stop_code': 'Code',
+		'stop_subtitle.code_direction': 'Stop {code}, {direction}',
 		'favorites.open_item': 'Open {name}',
 		'favorites.remove_item': 'Remove {name} from favorites',
 		route: 'Route',
-		'direction.N': 'Northbound'
+		'stop_subtitle.N': 'northbound'
 	};
 	return {
 		t: {
@@ -103,7 +103,7 @@ describe('FavoritesList', () => {
 		render(FavoritesList);
 
 		expect(screen.getByText('Pine St & 3rd Ave')).toBeInTheDocument();
-		expect(screen.getByText(/Northbound/)).toBeInTheDocument();
+		expect(screen.getByText(/, northbound/)).toBeInTheDocument();
 		expect(screen.getByText('Route 10')).toBeInTheDocument();
 		expect(screen.getByText('Capitol Hill - Downtown')).toBeInTheDocument();
 		expect(screen.getByText('Clear All')).toBeInTheDocument();

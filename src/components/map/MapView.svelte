@@ -38,6 +38,12 @@
 	 * @property {ActiveRoute[]} [activeRoutes]
 	 * @property {Map<string, RouteColors>} [routeColors]
 	 * @property {import('$lib/stopVehicles').StopVehicle[]} [stopVehicles]
+	 * @property {string | null} [pointedVehicleKey] - The vehicle whose arrival the rider is pointing at
+	 * @property {string | null} [cardVehicleKey] - The vehicle whose card is open
+	 * @property {(vehicle: import('$lib/stopVehicles').StopVehicle) => void} [onVehicleSelect]
+	 * @property {(key: string | null) => void} [onVehiclePoint]
+	 * @property {() => void} [onCardClose]
+	 * @property {() => Object} [getCardPadding] - The part of the map covered by panels
 	 * @property {boolean} [startInTripPlanMode] - Seeds the map's starting mode as trip-plan (not just the initial
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
@@ -59,6 +65,12 @@
 		activeRoutes = [],
 		routeColors = new Map(),
 		stopVehicles = [],
+		pointedVehicleKey = null,
+		cardVehicleKey = null,
+		onVehicleSelect = undefined,
+		onVehiclePoint = undefined,
+		onCardClose = undefined,
+		getCardPadding = undefined,
 		startInTripPlanMode = false,
 		followRegion = true,
 		onMapReady = () => {}
@@ -100,11 +112,11 @@
 	$effect(() => {
 		if (!mapInstance) return;
 		const selectedStop = stop;
-		if (routeLayerActive && selectedStop) {
-			// Non-selected stops collapse to quiet dots so the selected stop and the
-			// drawn routes are the only loud things on the map.
-			mapInstance.setStopEmphasis(emphasisByStopId, 'muted', selectedStop.id);
-			mapInstance.setBasemapDimmed(true);
+		if (selectedStop) {
+			// Other stops can't be picked while one is open, so only those along the
+			// drawn routes stay, as beads on the line.
+			mapInstance.setStopEmphasis(emphasisByStopId, 'hidden', selectedStop.id);
+			mapInstance.setBasemapDimmed(routeLayerActive);
 		} else {
 			mapInstance.resetStopEmphasis();
 			mapInstance.setBasemapDimmed(false);
@@ -527,8 +539,8 @@
 		// Seeded here rather than patched after batchAddMarkers, which defers creation
 		// into a rAF — a later setStopEmphasis() would iterate a markersMap that doesn't
 		// hold these markers yet, and stops panned in mid-selection would stay full pins.
-		const tier = routeLayerActive
-			? (emphasisByStopId.get(s.id) ?? { emphasis: 'muted', dotColor: null })
+		const tier = stop
+			? (emphasisByStopId.get(s.id) ?? { emphasis: 'hidden', dotColor: null })
 			: null;
 
 		if (shouldHighlight && !s.routes?.length) pinsWithoutRoutes.add(s.id);
@@ -667,6 +679,12 @@
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
 			{highlightedVehicleId}
+			{pointedVehicleKey}
+			{cardVehicleKey}
+			{onVehicleSelect}
+			{onVehiclePoint}
+			{onCardClose}
+			{getCardPadding}
 			bind:routeStopIds
 		/>
 	{/if}

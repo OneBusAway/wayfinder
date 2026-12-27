@@ -772,13 +772,13 @@ describe('ArcGISMapProvider', () => {
 		const line = provider.createPolyline(SHAPE, {
 			color: '#b02a37',
 			lane: true,
-			weight: 6
+			weight: 7
 		});
 		const [truePath] = provider._getRoutePaths();
 		const layers = () => line.symbol.data.symbol.symbolLayers;
 		expect(layers()[0].enable).toBe(true);
 		// Points, not pixels: lanes a set number of pixels apart must not overlap.
-		expect(layers()[1].width).toBe(4.5);
+		expect(layers()[1].width).toBe(5.25);
 
 		const path = [...truePath].reverse();
 		provider.setLane(line, { path, weight: 8, opacity: 0.5 });

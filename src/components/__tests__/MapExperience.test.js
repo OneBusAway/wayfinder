@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
-import { test, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 
 // Stub the heavy children so MapExperience mounts in jsdom. MapContainer's
 // mock captures the props MapExperience passes it (incl. handleStopMarkerSelect)
@@ -17,6 +17,7 @@ vi.mock('$components/MapContainer.svelte', () => ({
 		// render.
 		props.mapProvider = {
 			flyTo: vi.fn(),
+			fitToBounds: vi.fn(),
 			highlightMarker: vi.fn(),
 			unHighlightMarker: vi.fn(),
 			resetStopEmphasis: vi.fn(),
@@ -76,13 +77,14 @@ vi.mock('$components/navigation/AlertsModal.svelte', () => ({
 
 // The one child whose presence we assert on.
 let capturedSheetProps = null;
+const sheetInstance = { openArrivalOf: vi.fn() };
 vi.mock('$components/stops/StopBottomSheet.svelte', () => ({
 	default: function StopBottomSheet(anchor, props) {
 		capturedSheetProps = props;
 		const el = document.createElement('div');
 		el.setAttribute('data-testid', 'stop-bottom-sheet');
 		anchor.before(el);
-		return {};
+		return sheetInstance;
 	}
 }));
 
@@ -1184,4 +1186,131 @@ test('a stop opened after the map is remounted waits for the new map', async () 
 	capturedMapContainerProps.onMapReady();
 
 	await vi.waitFor(() => expect(newProvider.flyTo).toHaveBeenCalledOnce());
+});
+
+describe('a bus and its arrival', () => {
+	const setUp = async ({ narrow = false, busAt = { lat: 47.605, lon: -122.3 } } = {}) => {
+		window.matchMedia = vi.fn(() => ({
+			matches: narrow,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn()
+		}));
+		setPage(pageWithStop());
+		render(MapExperience);
+		const payload = arrivalsPayload(STOP.id, [
+			{ id: 'route_a', shortName: 'A', etaMin: 5 },
+			{ id: 'route_b', shortName: 'B', etaMin: 9 }
+		]);
+		for (const arrival of payload.data.entry.arrivalsAndDepartures) {
+			arrival.vehicleId = `bus_${arrival.routeId}`;
+			arrival.tripStatus = {
+				vehicleId: arrival.vehicleId,
+				activeTripId: arrival.tripId,
+				position: busAt,
+				predicted: true,
+				lastUpdateTime: Date.now()
+			};
+		}
+		capturedSheetProps.arrivalsAndDeparturesResponse = payload;
+		await vi.waitFor(() => expect(capturedMapContainerProps.stopVehicles).toHaveLength(2));
+		const provider = capturedMapContainerProps.mapProvider;
+		provider.fitToBounds = vi.fn();
+		provider.flyTo.mockClear();
+		const [arrivalA, arrivalB] = payload.data.entry.arrivalsAndDepartures;
+		// What StopPane does when it's told to open an arrival.
+		sheetInstance.openArrivalOf.mockImplementation((key) =>
+			capturedSheetProps.tripSelected({
+				detail: key === arrivalA.vehicleId ? arrivalA : arrivalB
+			})
+		);
+		return { provider, arrivalA, arrivalB, vehicle: capturedMapContainerProps.stopVehicles[0] };
+	};
+	const map = () => capturedMapContainerProps;
+
+	test('picking a bus opens its arrival and its card, and holds the map still', async () => {
+		const { provider, vehicle } = await setUp();
+		map().onVehicleSelect(vehicle);
+		await tick();
+
+		expect(sheetInstance.openArrivalOf).toHaveBeenCalledWith('bus_route_a');
+		expect(map().cardVehicleKey).toBe('bus_route_a');
+		expect(provider.fitToBounds).not.toHaveBeenCalled();
+		expect(provider.flyTo).not.toHaveBeenCalled();
+	});
+
+	test('on a phone the arrival says it all, so there is no card', async () => {
+		const { vehicle } = await setUp({ narrow: true });
+		capturedSheetProps.snap = 'peek';
+		map().onVehicleSelect(vehicle);
+		await tick();
+
+		expect(sheetInstance.openArrivalOf).toHaveBeenCalledWith('bus_route_a');
+		expect(map().cardVehicleKey).toBeNull();
+		expect(capturedSheetProps.snap).toBe('half');
+	});
+
+	test('the card goes when it is closed, on Escape, or when another arrival is opened', async () => {
+		const { vehicle, arrivalB } = await setUp();
+		const open = async () => {
+			map().onVehicleSelect(vehicle);
+			await tick();
+			expect(map().cardVehicleKey).toBe('bus_route_a');
+		};
+
+		await open();
+		map().onCardClose();
+		await tick();
+		expect(map().cardVehicleKey).toBeNull();
+		expect(capturedSheetProps.onEscape()).toBe(false);
+
+		await open();
+		expect(capturedSheetProps.onEscape()).toBe(true);
+		await tick();
+		expect(map().cardVehicleKey).toBeNull();
+
+		await open();
+		capturedSheetProps.tripSelected({ detail: arrivalB });
+		await tick();
+		expect(map().cardVehicleKey).toBeNull();
+	});
+
+	test('pointing at either one marks the other', async () => {
+		await setUp();
+		capturedSheetProps.onArrivalPoint('bus_route_b');
+		await tick();
+		expect(map().pointedVehicleKey).toBe('bus_route_b');
+
+		map().onVehiclePoint('bus_route_a');
+		await tick();
+		expect(capturedSheetProps.pointedVehicleKey).toBe('bus_route_a');
+	});
+
+	test('opening an arrival shows its bus and the stop together', async () => {
+		const { provider, arrivalA } = await setUp();
+		capturedSheetProps.tripSelected({ detail: arrivalA });
+		await tick();
+
+		const [bounds] = provider.fitToBounds.mock.calls[0];
+		expect(bounds.north).toBeGreaterThanOrEqual(47.605);
+		expect(bounds.south).toBeLessThanOrEqual(STOP.lat);
+		expect(screen.queryByText(/map.vehicle_distance/)).toBeNull();
+	});
+
+	test('a bus too far away is offered, not flown to', async () => {
+		const { provider, arrivalA } = await setUp({ busAt: { lat: 47.7, lon: -122.3 } });
+		capturedSheetProps.tripSelected({ detail: arrivalA });
+		await tick();
+		expect(provider.fitToBounds).not.toHaveBeenCalled();
+		expect(screen.getByText('map.vehicle_distance')).toBeInTheDocument();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'map.show_on_map' }));
+		expect(provider.fitToBounds).toHaveBeenCalledTimes(1);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'map.back_to_stop' }));
+		expect(provider.flyTo).toHaveBeenCalledWith(STOP.lat, STOP.lon, 16, expect.anything());
+
+		capturedSheetProps.tripSelected({ detail: null });
+		await tick();
+		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
+	});
 });
