@@ -13,13 +13,7 @@
 		"tomorrow": "غداً",
 		"plan_your_trip": "خطط رحلتك",
 		"itinerary": "مسار الرحلة",
-		"duration": "المدة",
-		"start_time": "وقت البدء",
-		"end_time": "وقت الانتهاء",
 		"minutes": "دقيقة",
-		"distance": "المسافة",
-		"end": "النهاية",
-		"start": "البداية",
 		"meters": "الأمتار",
 		"no_itineraries_found": "لم يتم العثور على مسارات",
 		"loading": "جاري التحميل...",
@@ -33,7 +27,6 @@
 		"options": "خيارات",
 		"trip_options": "خيارات الرحلة",
 		"cancel": "إلغاء",
-		"done": "تم",
 		"reset_to_defaults": "استعادة الإعدادات الافتراضية",
 		"departure_time": "وقت المغادرة",
 		"departure_date": "تاريخ المغادرة",
@@ -47,7 +40,6 @@
 		"fastest_trip": "أسرع رحلة",
 		"fewest_transfers": "أقل عدد تبديلات",
 		"stay_on_board": "ابقَ على متن المركبة. تستمر هذه الرحلة كالمسار {route}.",
-		"walking_distance": "مسافة المشي",
 		"max_walking_distance": "أقصى مسافة مشي",
 		"distance_unit": "وحدة المسافة",
 		"unit_auto": "اكتشاف تلقائي",
@@ -55,57 +47,61 @@
 		"unit_imperial": "إمبراطوري (mi, ft)",
 		"swap_locations": "تبديل موقعي «من» و«إلى»",
 		"error_code": "رمز الخطأ",
-		"remove_recent_trip": "إزالة الرحلة الأخيرة",
-		"recent_trip": "استخدام الرحلة الأخيرة من {from} إلى {to}",
+		"remove_recent_trip": "إزالة الرحلة الأخيرة من {from} إلى {to}",
 		"recent_searches": "عمليات البحث الأخيرة",
-		"clear_recent_searches": "مسح عمليات البحث الأخيرة",
 		"clear_recent_searches_confirmation": "هل أنت متأكد من أنك تريد مسح جميع عمليات البحث الأخيرة؟",
-		"recents": "الأخيرة",
 		"clear_all": "مسح الكل",
 		"request_failed": "تعذّر الوصول إلى خدمة تخطيط الرحلات. يرجى المحاولة مرة أخرى.",
 		"select_location_from_results": "اختر موقعًا من نتائج البحث قبل التخطيط لرحلتك.",
 		"location_selection_failed": "تعذّر تأكيد هذا الموقع. يُرجى اختيار نتيجة بحث أخرى.",
 		"no_matches": "لم يتم العثور على نتائج. جرّب بحثًا آخر.",
-		"invalid_shared_link": "يبدو أن رابط الرحلة المشترَك غير صالح. حاول تخطيط الرحلة مرة أخرى."
+		"invalid_shared_link": "يبدو أن رابط الرحلة المشترَك غير صالح. حاول تخطيط الرحلة مرة أخرى.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "من {place}",
+		"time_range": "من {start} إلى {end}",
+		"walk_minutes": "{n} دقيقة مشيًا",
+		"walk": "امشِ {n} دقيقة",
+		"walk_to": "امشِ {n} دقيقة إلى {place}",
+		"ride": "اركب {n} دقيقة",
+		"ride_to": "اركب {n} دقيقة إلى {place}",
+		"toward": "باتجاه {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "المحطات والمواقف",
 		"plan_trip": "خطط لرحلة"
 	},
 	"favorites": {
 		"title": "المفضلة",
 		"add": "إضافة إلى المفضلة",
 		"remove": "إزالة من المفضلة",
-		"clear_all": "مسح الكل",
-		"open_panel": "فتح المفضلة",
-		"close_panel": "إغلاق المفضلة",
-		"empty": "لا توجد عناصر مفضلة بعد. اضغط على النجمة في أي محطة أو مسار لحفظه هنا.",
-		"stop_code": "الرمز",
-		"open_item": "فتح {name}",
-		"remove_item": "إزالة {name} من المفضلة"
+		"empty": "لا توجد عناصر مفضلة بعد",
+		"remove_item": "إزالة {name} من المفضلة",
+		"empty_hint": "اضغط على النجمة في أي محطة أو مسار لحفظه هنا."
 	},
 	"search": {
 		"placeholder": "ابحث عن المحطات، المسارات، والأماكن",
-		"results_for": "نتائج البحث عن",
-		"clear_results": "مسح النتائج",
 		"search": "بحث",
-		"click_here": "اضغط هنا",
-		"for_a_list_of_available_routes": "لقائمة المسارات المتاحة",
-		"search_for_routes": "ابحث عن المسارات...",
+		"search_for_routes": "ابحث عن المسارات",
 		"no_routes_found": "لم يتم العثور على مسارات",
 		"no_results": "لا توجد محطات أو مسارات أو أماكن تطابق «{query}».",
 		"no_results_hint": "تحقّق من الإملاء، أو جرّب رقم محطة أو اسم مسار أو شارع.",
 		"retry": "إعادة المحاولة",
 		"all_routes": "جميع المسارات",
 		"clear": "مسح",
-		"collapse": "طي البحث"
+		"collapse": "طي البحث",
+		"routes_load_failed": "تعذّر تحميل المسارات.",
+		"title": "ابحث عن محطتك",
+		"stops": "المحطات",
+		"places": "الأماكن",
+		"no_routes_hint": "جرّب رقم مسار أو مكانًا يمر به."
 	},
 	"sheet": {
 		"close": "إغلاق",
 		"resize_handle": "تغيير حجم اللوحة",
 		"snap_full": "ارتفاع كامل",
 		"snap_half": "نصف الارتفاع",
-		"snap_peek": "مطوي"
+		"snap_peek": "مطوي",
+		"back": "رجوع"
 	},
 	"survey": {
 		"required_question": "سؤال مطلوب",
@@ -119,7 +115,9 @@
 		"cancel": "إلغاء",
 		"skip": "تخطٍّ",
 		"submitted": "تم إرسال الاستبيان",
-		"thank_you": "شكرًا لمشاركتك في الاستبيان!"
+		"thank_you": "شكرًا لمشاركتك في الاستبيان!",
+		"new": "استبيان جديد",
+		"take": "بدء الاستبيان"
 	},
 	"header": {
 		"home": "الرئيسية",
@@ -161,7 +159,11 @@
 		"update_failed": "تعذّر تحديث الوصولات.",
 		"may_be_outdated": "قد تكون هذه الأوقات غير محدَّثة.",
 		"last_updated": "آخر تحديث: {time}.",
-		"map_route_limit": "المسارات المعروضة على الخريطة: {shown} من {total}. افتح أي وصول لعرض مساره."
+		"map_route_limit": "المسارات المعروضة على الخريطة: {shown} من {total}. افتح أي وصول لعرض مساره.",
+		"updated": "تم التحديث في {time}",
+		"updating": "جاري التحديث",
+		"check_connection": "تحقّق من اتصالك ثم حاول مرة أخرى.",
+		"check_schedule": "راجع الجدول لمعرفة الرحلات اللاحقة."
 	},
 	"arrivals_and_departures": "الوصول والمغادرة",
 	"show_more": "عرض المزيد",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "لا يوجد المزيد من الوصولات في الدقائق {minutes} القادمة",
 	"no_more_arrivals_in_next_hours": "{hours, plural, zero {لا يوجد المزيد من الوصولات في الـ # ساعة القادمة} one {لا يوجد المزيد من الوصولات في الساعة القادمة} two {لا يوجد المزيد من الوصولات في الساعتين القادمتين} few {لا يوجد المزيد من الوصولات في الـ # ساعات القادمة} many {لا يوجد المزيد من الوصولات في الـ # ساعة القادمة} other {لا يوجد المزيد من الوصولات في الـ # ساعة القادمة}}",
 	"stop": "المحطة",
-	"direction_bound": "باتجاه {direction}",
 	"routes": "المسارات",
 	"route": "المسار",
 	"route_modal_title": "مسار {name}",
@@ -197,13 +198,19 @@
 		"sec": "ثانية",
 		"secs": "ثانية",
 		"min": "دقيقة",
-		"mins": "دقيقة",
-		"minutes": "دقيقة"
+		"mins": "دقيقة"
 	},
 	"vehicle": {
-		"no_real_time_data": "لا توجد بيانات في الوقت الحقيقي لهذه المركبة الآن.",
 		"label": "المركبة",
-		"to_headsign": "مركبة متجهة إلى {headsign}"
+		"bus": "حافلة",
+		"train": "قطار",
+		"ferry": "عبّارة",
+		"bus_number": "الحافلة {number}",
+		"train_number": "القطار {number}",
+		"ferry_number": "العبّارة {number}",
+		"toward": "{vehicle} باتجاه {headsign}",
+		"minutes_away": "بعد {n} دقيقة",
+		"arriving_now": "الوصول الآن"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "الوصول والمغادرة"
@@ -243,10 +250,6 @@
 		"advice": "نصيحة",
 		"no_summary": "لا يوجد ملخص متاح لهذا التنبيه",
 		"no_description": "لا يوجد وصف تفصيلي متاح لهذا التنبيه",
-		"page": "صفحة",
-		"show": "عرض",
-		"hide": "إخفاء",
-		"open_alert": "فتح تفاصيل تنبيه الخدمة ({severity}): {summary}",
 		"affects_this_stop": "يؤثر على هذه المحطة",
 		"other_alerts": "تنبيهات أخرى",
 		"severity_severe": "خطير",
@@ -285,7 +288,8 @@
 		"effect_unknown": "تأثير غير معروف",
 		"effect_stop_moved": "تم نقل المحطة",
 		"effect_no_effect": "لا يوجد تأثير",
-		"effect_accessibility": "مشكلة في إمكانية الوصول"
+		"effect_accessibility": "مشكلة في إمكانية الوصول",
+		"count": "{count, plural, zero {لا توجد تنبيهات للخدمة} one {تنبيه واحد للخدمة} two {تنبيهان للخدمة} few {# تنبيهات للخدمة} many {# تنبيهًا للخدمة} other {# تنبيه للخدمة}}"
 	},
 	"view_stop_information": "عرض معلومات المحطة",
 	"stop_details": {
@@ -300,7 +304,11 @@
 		"find_my_location": "تحديد موقعي",
 		"zoom_in": "تكبير",
 		"zoom_out": "تصغير",
-		"zoom_in_for_all_stops": "كبّر لرؤية كل المحطات"
+		"zoom_in_for_all_stops": "كبّر لرؤية كل المحطات",
+		"vehicle_distance": "{vehicle} على بُعد {distance}",
+		"show_on_map": "عرض على الخريطة",
+		"back_to_stop": "العودة إلى المحطة",
+		"location_failed": "تعذّر تحديد موقعك."
 	},
 	"context-menu": {
 		"start_here": "ابدأ من هنا",
@@ -327,11 +335,39 @@
 		"go_back": "العودة"
 	},
 	"trip_details": {
-		"route": "المسار",
-		"no_stops": "لا توجد أوقات محطات متاحة لهذه الرحلة.",
 		"loading": "جاري تحميل تفاصيل الرحلة...",
-		"live_vehicle": "مباشر · المركبة {vehicleId}",
-		"collapsed_stops": "{count, plural, zero {# محطة} one {# محطة} two {# محطتان} few {# محطات} many {# محطة} other {# محطة}}"
+		"collapsed_stops": "{count, plural, zero {# محطة} one {# محطة} two {# محطتان} few {# محطات} many {# محطة} other {# محطة}}",
+		"load_failed": "تعذّر العثور على مركبة هذه الرحلة.",
+		"live": "مباشر",
+		"near": "بالقرب من {stop}",
+		"next_stop": "المحطة التالية: {stop}",
+		"stops_away": "{count, plural, zero {على بُعد # محطة} one {على بُعد محطة واحدة} two {على بُعد محطتين} few {على بُعد # محطات} many {على بُعد # محطة} other {على بُعد # محطة}}",
+		"on_its_way": "في الطريق",
+		"previous_trip": "جاري إنهاء رحلة سابقة",
+		"no_live_location": "لا يتوفر موقع مباشر",
+		"from_schedule": "هذا الوقت مأخوذ من الجدول",
+		"arrives_here": "الوصول إلى هنا في {time}",
+		"departs_here": "المغادرة من هنا في {time}",
+		"scheduled_time": "حسب الجدول: {time}",
+		"minutes_ago": "منذ {n} دقيقة"
 	},
-	"skip_to_main_content": "انتقل إلى المحتوى الرئيسي"
+	"skip_to_main_content": "انتقل إلى المحتوى الرئيسي",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "المحطة {code}",
+		"code_direction": "المحطة {code}، {direction}",
+		"N": "باتجاه الشمال",
+		"NE": "باتجاه الشمال الشرقي",
+		"E": "باتجاه الشرق",
+		"SE": "باتجاه الجنوب الشرقي",
+		"S": "باتجاه الجنوب",
+		"SW": "باتجاه الجنوب الغربي",
+		"W": "باتجاه الغرب",
+		"NW": "باتجاه الشمال الغربي"
+	},
+	"route_view": {
+		"direction": "الاتجاه",
+		"see_arrivals": "عرض الوصولات"
+	}
 }

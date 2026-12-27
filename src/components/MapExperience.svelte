@@ -27,6 +27,7 @@
 	import { userLocation } from '$src/stores/userLocationStore';
 	import { analyticsDistanceToStop } from '$lib/Insights/insightsUtils';
 	import SurveyLauncher from '$components/surveys/SurveyLauncher.svelte';
+	import { clearOfPanel } from '$lib/clearOfPanel';
 	import { parseCoordinates, parseInitialCoordinates, cleanUrlParams } from '$lib/urlParams';
 	import { hasTripParams } from '$lib/urlState';
 	import { notifications } from '$stores/notificationStore';
@@ -123,11 +124,6 @@
 		FAVORITES: 'favorites',
 		TRIP_PLANNER: 'tripPlanner'
 	};
-
-	// Fraction of map height to lift a selected stop above center so the mobile
-	// bottom sheet (half detent, ~55% tall) doesn't cover it — lands it ~25% down.
-	const MOBILE_STOP_MAP_OFFSET_Y = 0.25;
-	const DESKTOP_MIN_WIDTH_PX = 768;
 
 	// The open stop is driven by page.state.stopData. A marker tap sets it via shallow
 	// pushState; a cold load / share seeds it from the server load's page.data in
@@ -418,9 +414,7 @@
 	});
 
 	function frameStop(provider, stopData, animate) {
-		const offsetY =
-			browser && window.innerWidth < DESKTOP_MIN_WIDTH_PX ? MOBILE_STOP_MAP_OFFSET_Y : 0;
-		provider.flyTo(stopData.lat, stopData.lon, 16, { offsetY, animate });
+		provider.flyTo(stopData.lat, stopData.lon, 16, { ...clearOfPanel(), animate });
 	}
 
 	/**

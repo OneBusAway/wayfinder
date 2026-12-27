@@ -13,13 +13,7 @@
 		"tomorrow": "ਕੱਲ੍ਹ",
 		"plan_your_trip": "ਆਪਣੀ ਯਾਤਰਾ ਦੀ ਯੋਜਨਾ ਬਣਾਓ",
 		"itinerary": "ਯਾਤਰਾ ਸੂਚੀ",
-		"duration": "ਸਮਾਂ",
-		"start_time": "ਸ਼ੁਰੂਆਤੀ ਸਮਾਂ",
-		"end_time": "ਸਮਾਪਤੀ ਸਮਾਂ",
 		"minutes": "ਮਿੰਟ",
-		"distance": "ਦੂਰੀ:",
-		"end": "ਅੰਤ",
-		"start": "ਸ਼ੁਰੂ",
 		"meters": "ਮੀਟਰ",
 		"no_itineraries_found": "ਕੋਈ ਯਾਤਰਾ ਸੂਚੀ ਨਹੀਂ ਮਿਲੀ",
 		"loading": "ਲੋਡ ਹੋ ਰਿਹਾ ਹੈ",
@@ -33,7 +27,6 @@
 		"options": "ਵਿਕਲਪ",
 		"trip_options": "ਯਾਤਰਾ ਵਿਕਲਪ",
 		"cancel": "ਰੱਦ ਕਰੋ",
-		"done": "ਹੋ ਗਿਆ",
 		"reset_to_defaults": "ਡਿਫੌਲਟ 'ਤੇ ਰੀਸੈੱਟ ਕਰੋ",
 		"departure_time": "ਰਵਾਨਗੀ ਦਾ ਸਮਾਂ",
 		"departure_date": "ਰਵਾਨਗੀ ਦੀ ਤਾਰੀਖ",
@@ -47,7 +40,6 @@
 		"fastest_trip": "ਸਭ ਤੋਂ ਤੇਜ਼ ਯਾਤਰਾ",
 		"fewest_transfers": "ਸਭ ਤੋਂ ਘੱਟ ਟ੍ਰਾਂਸਫਰ",
 		"stay_on_board": "ਗੱਡੀ ਵਿੱਚ ਹੀ ਰਹੋ। ਇਹ ਯਾਤਰਾ ਰੂਟ {route} ਵਜੋਂ ਜਾਰੀ ਰਹਿੰਦੀ ਹੈ।",
-		"walking_distance": "ਪੈਦਲ ਦੂਰੀ",
 		"max_walking_distance": "ਵੱਧ ਤੋਂ ਵੱਧ ਪੈਦਲ ਦੂਰੀ",
 		"distance_unit": "ਦੂਰੀ ਦੀ ਇਕਾਈ",
 		"unit_auto": "ਆਟੋ-ਖੋਜ",
@@ -55,57 +47,61 @@
 		"unit_imperial": "ਇੰਪੀਰੀਅਲ (mi, ft)",
 		"swap_locations": "'ਤੋਂ' ਅਤੇ 'ਤੱਕ' ਥਾਵਾਂ ਅਦਲਾ-ਬਦਲੀ ਕਰੋ",
 		"error_code": "ਗਲਤੀ ਕੋਡ",
-		"remove_recent_trip": "ਹਾਲੀਆ ਯਾਤਰਾ ਹਟਾਓ",
-		"recent_trip": "{from} ਤੋਂ {to} ਤੱਕ ਦੀ ਹਾਲੀਆ ਯਾਤਰਾ ਵਰਤੋ",
+		"remove_recent_trip": "{from} ਤੋਂ {to} ਤੱਕ ਦੀ ਹਾਲੀਆ ਯਾਤਰਾ ਹਟਾਓ",
 		"recent_searches": "ਹਾਲੀਆ ਖੋਜਾਂ",
-		"clear_recent_searches": "ਹਾਲੀਆ ਖੋਜਾਂ ਸਾਫ਼ ਕਰੋ",
 		"clear_recent_searches_confirmation": "ਕੀ ਤੁਸੀਂ ਸਾਰੀਆਂ ਹਾਲੀਆ ਖੋਜਾਂ ਸਾਫ਼ ਕਰਨਾ ਚਾਹੁੰਦੇ ਹੋ?",
-		"recents": "ਹਾਲੀਆ",
 		"clear_all": "ਸਭ ਸਾਫ਼ ਕਰੋ",
 		"request_failed": "ਅਸੀਂ ਯਾਤਰਾ ਯੋਜਨਾ ਸੇਵਾ ਤੱਕ ਨਹੀਂ ਪਹੁੰਚ ਸਕੇ। ਕਿਰਪਾ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
 		"select_location_from_results": "ਆਪਣੀ ਯਾਤਰਾ ਦੀ ਯੋਜਨਾ ਬਣਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਖੋਜ ਨਤੀਜਿਆਂ ਵਿੱਚੋਂ ਇੱਕ ਥਾਂ ਚੁਣੋ।",
 		"location_selection_failed": "ਅਸੀਂ ਉਸ ਥਾਂ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਕਰ ਸਕੇ। ਕਿਰਪਾ ਕਰਕੇ ਖੋਜ ਦਾ ਕੋਈ ਹੋਰ ਨਤੀਜਾ ਚੁਣੋ।",
 		"no_matches": "ਕੋਈ ਮੇਲ ਨਹੀਂ ਮਿਲਿਆ। ਕੋਈ ਹੋਰ ਖੋਜ ਅਜ਼ਮਾਓ।",
-		"invalid_shared_link": "ਇਹ ਸਾਂਝਾ ਕੀਤਾ ਯਾਤਰਾ ਲਿੰਕ ਟੁੱਟਿਆ ਹੋਇਆ ਲੱਗਦਾ ਹੈ। ਯਾਤਰਾ ਦੀ ਯੋਜਨਾ ਦੁਬਾਰਾ ਬਣਾਉਣ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
+		"invalid_shared_link": "ਇਹ ਸਾਂਝਾ ਕੀਤਾ ਯਾਤਰਾ ਲਿੰਕ ਟੁੱਟਿਆ ਹੋਇਆ ਲੱਗਦਾ ਹੈ। ਯਾਤਰਾ ਦੀ ਯੋਜਨਾ ਦੁਬਾਰਾ ਬਣਾਉਣ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "{place} ਤੋਂ",
+		"time_range": "{start} ਤੋਂ {end} ਤੱਕ",
+		"walk_minutes": "{n} ਮਿੰਟ ਪੈਦਲ",
+		"walk": "{n} ਮਿੰਟ ਪੈਦਲ ਚੱਲੋ",
+		"walk_to": "{place} ਤੱਕ {n} ਮਿੰਟ ਪੈਦਲ ਚੱਲੋ",
+		"ride": "{n} ਮਿੰਟ ਸਫ਼ਰ ਕਰੋ",
+		"ride_to": "{place} ਤੱਕ {n} ਮਿੰਟ ਸਫ਼ਰ ਕਰੋ",
+		"toward": "{headsign} ਵੱਲ"
 	},
 	"tabs": {
-		"stops-and-stations": "ਸਟਾਪ ਅਤੇ ਸਟੇਸ਼ਨ",
 		"plan_trip": "ਯਾਤਰਾ ਦੀ ਯੋਜਨਾ ਬਣਾਓ"
 	},
 	"favorites": {
 		"title": "ਮਨਪਸੰਦ",
 		"add": "ਮਨਪਸੰਦ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰੋ",
 		"remove": "ਮਨਪਸੰਦ ਵਿੱਚੋਂ ਹਟਾਓ",
-		"clear_all": "ਸਭ ਸਾਫ਼ ਕਰੋ",
-		"open_panel": "ਮਨਪਸੰਦ ਖੋਲ੍ਹੋ",
-		"close_panel": "ਮਨਪਸੰਦ ਬੰਦ ਕਰੋ",
-		"empty": "ਅਜੇ ਕੋਈ ਮਨਪਸੰਦ ਨਹੀਂ। ਇਸਨੂੰ ਇੱਥੇ ਸੰਭਾਲਣ ਲਈ ਕਿਸੇ ਸਟਾਪ ਜਾਂ ਰੂਟ 'ਤੇ ਤਾਰੇ ਨੂੰ ਟੈਪ ਕਰੋ।",
-		"stop_code": "ਕੋਡ",
-		"open_item": "{name} ਖੋਲ੍ਹੋ",
-		"remove_item": "{name} ਨੂੰ ਮਨਪਸੰਦ ਵਿੱਚੋਂ ਹਟਾਓ"
+		"empty": "ਅਜੇ ਕੋਈ ਮਨਪਸੰਦ ਨਹੀਂ",
+		"remove_item": "{name} ਨੂੰ ਮਨਪਸੰਦ ਵਿੱਚੋਂ ਹਟਾਓ",
+		"empty_hint": "ਕਿਸੇ ਸਟਾਪ ਜਾਂ ਰੂਟ ਨੂੰ ਇੱਥੇ ਸੰਭਾਲਣ ਲਈ ਉਸਦੇ ਤਾਰੇ ਨੂੰ ਟੈਪ ਕਰੋ।"
 	},
 	"search": {
 		"placeholder": "ਸਟਾਪ, ਰੂਟ ਅਤੇ ਥਾਵਾਂ ਖੋਜੋ",
-		"results_for": "ਖੋਜ ਨਤੀਜੇ",
-		"clear_results": "ਨਤੀਜੇ ਸਾਫ਼ ਕਰੋ",
 		"search": "ਖੋਜੋ",
-		"click_here": "ਇੱਥੇ ਕਲਿੱਕ ਕਰੋ",
-		"for_a_list_of_available_routes": "ਉਪਲਬਧ ਰੂਟਾਂ ਦੀ ਸੂਚੀ ਲਈ",
-		"search_for_routes": "ਰੂਟ ਖੋਜੋ...",
+		"search_for_routes": "ਰੂਟ ਖੋਜੋ",
 		"no_routes_found": "ਕੋਈ ਰੂਟ ਨਹੀਂ ਮਿਲੇ",
 		"no_results": "\"{query}\" ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਕੋਈ ਸਟਾਪ, ਰੂਟ ਜਾਂ ਥਾਂ ਨਹੀਂ ਮਿਲੀ।",
 		"no_results_hint": "ਸਪੈਲਿੰਗ ਜਾਂਚੋ, ਜਾਂ ਕੋਈ ਸਟਾਪ ਨੰਬਰ, ਰੂਟ ਜਾਂ ਸੜਕ ਦਾ ਨਾਮ ਅਜ਼ਮਾਓ।",
 		"retry": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
 		"all_routes": "ਸਾਰੇ ਰੂਟ",
 		"clear": "ਸਾਫ਼ ਕਰੋ",
-		"collapse": "ਖੋਜ ਸਮੇਟੋ"
+		"collapse": "ਖੋਜ ਸਮੇਟੋ",
+		"routes_load_failed": "ਰੂਟ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ।",
+		"title": "ਆਪਣਾ ਸਟਾਪ ਲੱਭੋ",
+		"stops": "ਸਟਾਪ",
+		"places": "ਥਾਵਾਂ",
+		"no_routes_hint": "ਕੋਈ ਰੂਟ ਨੰਬਰ ਜਾਂ ਉਹ ਥਾਂ ਅਜ਼ਮਾਓ ਜਿੱਥੇ ਰੂਟ ਜਾਂਦਾ ਹੈ।"
 	},
 	"sheet": {
 		"close": "ਬੰਦ ਕਰੋ",
 		"resize_handle": "ਪੈਨਲ ਦਾ ਆਕਾਰ ਬਦਲੋ",
 		"snap_full": "ਪੂਰੀ ਉਚਾਈ",
 		"snap_half": "ਅੱਧੀ ਉਚਾਈ",
-		"snap_peek": "ਸਮੇਟਿਆ ਹੋਇਆ"
+		"snap_peek": "ਸਮੇਟਿਆ ਹੋਇਆ",
+		"back": "ਵਾਪਸ"
 	},
 	"survey": {
 		"required_question": "ਲਾਜ਼ਮੀ ਸਵਾਲ",
@@ -119,7 +115,9 @@
 		"cancel": "ਰੱਦ ਕਰੋ",
 		"skip": "ਛੱਡੋ",
 		"submitted": "ਸਰਵੇਖਣ ਜਮ੍ਹਾਂ ਹੋ ਗਿਆ",
-		"thank_you": "ਸਰਵੇਖਣ ਵਿੱਚ ਹਿੱਸਾ ਲੈਣ ਲਈ ਧੰਨਵਾਦ!"
+		"thank_you": "ਸਰਵੇਖਣ ਵਿੱਚ ਹਿੱਸਾ ਲੈਣ ਲਈ ਧੰਨਵਾਦ!",
+		"new": "ਨਵਾਂ ਸਰਵੇਖਣ",
+		"take": "ਸਰਵੇਖਣ ਭਰੋ"
 	},
 	"header": {
 		"home": "ਮੁੱਖ ਪੰਨਾ",
@@ -161,7 +159,11 @@
 		"update_failed": "ਆਗਮਨ ਅੱਪਡੇਟ ਨਹੀਂ ਹੋ ਸਕੇ।",
 		"may_be_outdated": "ਹੋ ਸਕਦਾ ਹੈ ਕਿ ਇਹ ਸਮੇਂ ਪੁਰਾਣੇ ਹੋਣ।",
 		"last_updated": "ਆਖਰੀ ਅੱਪਡੇਟ: {time}।",
-		"map_route_limit": "ਨਕਸ਼ਾ {total} ਵਿੱਚੋਂ {shown} ਰੂਟ ਦਿਖਾਉਂਦਾ ਹੈ। ਕਿਸੇ ਆਗਮਨ ਦਾ ਰੂਟ ਦੇਖਣ ਲਈ ਉਸਨੂੰ ਖੋਲ੍ਹੋ।"
+		"map_route_limit": "ਨਕਸ਼ਾ {total} ਵਿੱਚੋਂ {shown} ਰੂਟ ਦਿਖਾਉਂਦਾ ਹੈ। ਕਿਸੇ ਆਗਮਨ ਦਾ ਰੂਟ ਦੇਖਣ ਲਈ ਉਸਨੂੰ ਖੋਲ੍ਹੋ।",
+		"updated": "ਅੱਪਡੇਟ {time}",
+		"updating": "ਅੱਪਡੇਟ ਹੋ ਰਿਹਾ ਹੈ",
+		"check_connection": "ਆਪਣਾ ਇੰਟਰਨੈੱਟ ਕਨੈਕਸ਼ਨ ਜਾਂਚੋ, ਫਿਰ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+		"check_schedule": "ਬਾਅਦ ਦੀ ਸੇਵਾ ਲਈ ਸਮਾਂ-ਸਾਰਣੀ ਦੇਖੋ।"
 	},
 	"arrivals_and_departures": "ਆਗਮਨ ਅਤੇ ਰਵਾਨਗੀਆਂ",
 	"show_more": "ਹੋਰ ਦਿਖਾਓ",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "ਅਗਲੇ {minutes} ਮਿੰਟਾਂ ਵਿੱਚ ਹੋਰ ਕੋਈ ਆਗਮਨ ਨਹੀਂ",
 	"no_more_arrivals_in_next_hours": "ਅਗਲੇ {hours, plural, one {# ਘੰਟੇ} other {# ਘੰਟਿਆਂ}} ਵਿੱਚ ਹੋਰ ਕੋਈ ਆਗਮਨ ਨਹੀਂ",
 	"stop": "ਸਟਾਪ",
-	"direction_bound": "{direction} ਵੱਲ",
 	"routes": "ਰੂਟ",
 	"route": "ਰੂਟ",
 	"route_modal_title": "ਰੂਟ {name}",
@@ -197,13 +198,19 @@
 		"sec": "ਸਕਿੰਟ",
 		"secs": "ਸਕਿੰਟ",
 		"min": "ਮਿੰਟ",
-		"mins": "ਮਿੰਟ",
-		"minutes": "ਮਿੰਟ"
+		"mins": "ਮਿੰਟ"
 	},
 	"vehicle": {
-		"no_real_time_data": "ਸਾਡੇ ਕੋਲ ਇਸ ਸਮੇਂ ਇਸ ਵਾਹਨ ਲਈ ਅਸਲ-ਸਮੇਂ ਦਾ ਡਾਟਾ ਨਹੀਂ ਹੈ।",
 		"label": "ਵਾਹਨ",
-		"to_headsign": "{headsign} ਵੱਲ ਜਾਣ ਵਾਲਾ ਵਾਹਨ"
+		"bus": "ਬੱਸ",
+		"train": "ਰੇਲਗੱਡੀ",
+		"ferry": "ਫੈਰੀ",
+		"bus_number": "ਬੱਸ {number}",
+		"train_number": "ਰੇਲਗੱਡੀ {number}",
+		"ferry_number": "ਫੈਰੀ {number}",
+		"toward": "{vehicle}, {headsign} ਵੱਲ",
+		"minutes_away": "{n} ਮਿੰਟ ਦੂਰ",
+		"arriving_now": "ਹੁਣੇ ਪਹੁੰਚ ਰਹੀ ਹੈ"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "ਆਗਮਨ ਅਤੇ ਰਵਾਨਗੀਆਂ"
@@ -243,10 +250,6 @@
 		"advice": "ਸਲਾਹ",
 		"no_summary": "ਇਸ ਚੇਤਾਵਨੀ ਲਈ ਕੋਈ ਸਾਰ ਉਪਲਬਧ ਨਹੀਂ",
 		"no_description": "ਇਸ ਚੇਤਾਵਨੀ ਲਈ ਕੋਈ ਵਿਸਤ੍ਰਿਤ ਵੇਰਵਾ ਉਪਲਬਧ ਨਹੀਂ",
-		"page": "ਪੰਨਾ",
-		"show": "ਦਿਖਾਓ",
-		"hide": "ਲੁਕਾਓ",
-		"open_alert": "ਸੇਵਾ ਚੇਤਾਵਨੀ ਦੇ ਵੇਰਵੇ ਖੋਲ੍ਹੋ, ਪੱਧਰ {severity}: {summary}",
 		"affects_this_stop": "ਇਸ ਸਟਾਪ 'ਤੇ ਪ੍ਰਭਾਵ",
 		"other_alerts": "ਹੋਰ ਚੇਤਾਵਨੀਆਂ",
 		"severity_severe": "ਗੰਭੀਰ",
@@ -285,7 +288,8 @@
 		"effect_unknown": "ਅਣਜਾਣ ਪ੍ਰਭਾਵ",
 		"effect_stop_moved": "ਸਟਾਪ ਦੀ ਥਾਂ ਬਦਲੀ ਗਈ",
 		"effect_no_effect": "ਕੋਈ ਪ੍ਰਭਾਵ ਨਹੀਂ",
-		"effect_accessibility": "ਪਹੁੰਚਯੋਗਤਾ ਸੰਬੰਧੀ ਸਮੱਸਿਆ"
+		"effect_accessibility": "ਪਹੁੰਚਯੋਗਤਾ ਸੰਬੰਧੀ ਸਮੱਸਿਆ",
+		"count": "{count, plural, one {# ਸੇਵਾ ਚੇਤਾਵਨੀ} other {# ਸੇਵਾ ਚੇਤਾਵਨੀਆਂ}}"
 	},
 	"view_stop_information": "ਸਟਾਪ ਜਾਣਕਾਰੀ ਦੇਖੋ",
 	"stop_details": {
@@ -300,7 +304,11 @@
 		"find_my_location": "ਮੇਰੀ ਸਥਿਤੀ ਲੱਭੋ",
 		"zoom_in": "ਜ਼ੂਮ ਇਨ ਕਰੋ",
 		"zoom_out": "ਜ਼ੂਮ ਆਉਟ ਕਰੋ",
-		"zoom_in_for_all_stops": "ਸਾਰੇ ਸਟਾਪ ਦੇਖਣ ਲਈ ਜ਼ੂਮ ਇਨ ਕਰੋ"
+		"zoom_in_for_all_stops": "ਸਾਰੇ ਸਟਾਪ ਦੇਖਣ ਲਈ ਜ਼ੂਮ ਇਨ ਕਰੋ",
+		"vehicle_distance": "{vehicle} {distance} ਦੂਰ ਹੈ",
+		"show_on_map": "ਨਕਸ਼ੇ 'ਤੇ ਦਿਖਾਓ",
+		"back_to_stop": "ਸਟਾਪ 'ਤੇ ਵਾਪਸ ਜਾਓ",
+		"location_failed": "ਤੁਹਾਡੀ ਸਥਿਤੀ ਨਹੀਂ ਲੱਭੀ ਜਾ ਸਕੀ।"
 	},
 	"context-menu": {
 		"start_here": "ਇੱਥੋਂ ਸ਼ੁਰੂ ਕਰੋ",
@@ -327,11 +335,39 @@
 		"go_back": "ਵਾਪਸ ਜਾਓ"
 	},
 	"trip_details": {
-		"route": "ਰੂਟ",
-		"no_stops": "ਇਸ ਯਾਤਰਾ ਲਈ ਕੋਈ ਸਟਾਪ ਸਮੇਂ ਉਪਲਬਧ ਨਹੀਂ ਹਨ।",
 		"loading": "ਯਾਤਰਾ ਦੇ ਵੇਰਵੇ ਲੋਡ ਹੋ ਰਹੇ ਹਨ...",
-		"live_vehicle": "ਲਾਈਵ · ਵਾਹਨ {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# ਸਟਾਪ} other {# ਸਟਾਪ}}"
+		"collapsed_stops": "{count, plural, one {# ਸਟਾਪ} other {# ਸਟਾਪ}}",
+		"load_failed": "ਇਸ ਯਾਤਰਾ ਦਾ ਵਾਹਨ ਨਹੀਂ ਲੱਭਿਆ ਜਾ ਸਕਿਆ।",
+		"live": "ਲਾਈਵ",
+		"near": "{stop} ਦੇ ਨੇੜੇ",
+		"next_stop": "ਅਗਲਾ ਸਟਾਪ: {stop}",
+		"stops_away": "{count, plural, one {# ਸਟਾਪ ਦੂਰ} other {# ਸਟਾਪ ਦੂਰ}}",
+		"on_its_way": "ਰਸਤੇ ਵਿੱਚ ਹੈ",
+		"previous_trip": "ਪਿਛਲੀ ਯਾਤਰਾ ਪੂਰੀ ਕਰ ਰਹੀ ਹੈ",
+		"no_live_location": "ਲਾਈਵ ਸਥਿਤੀ ਉਪਲਬਧ ਨਹੀਂ",
+		"from_schedule": "ਇਹ ਸਮਾਂ ਸਮਾਂ-ਸਾਰਣੀ ਤੋਂ ਹੈ",
+		"arrives_here": "ਇੱਥੇ ਆਗਮਨ {time}",
+		"departs_here": "ਇੱਥੋਂ ਰਵਾਨਗੀ {time}",
+		"scheduled_time": "ਨਿਰਧਾਰਿਤ {time}",
+		"minutes_ago": "{n} ਮਿੰਟ ਪਹਿਲਾਂ"
 	},
-	"skip_to_main_content": "ਮੁੱਖ ਸਮੱਗਰੀ ਤੇ ਜਾਓ"
+	"skip_to_main_content": "ਮੁੱਖ ਸਮੱਗਰੀ ਤੇ ਜਾਓ",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "ਸਟਾਪ {code}",
+		"code_direction": "ਸਟਾਪ {code}, {direction}",
+		"N": "ਉੱਤਰ ਵੱਲ",
+		"NE": "ਉੱਤਰ-ਪੂਰਬ ਵੱਲ",
+		"E": "ਪੂਰਬ ਵੱਲ",
+		"SE": "ਦੱਖਣ-ਪੂਰਬ ਵੱਲ",
+		"S": "ਦੱਖਣ ਵੱਲ",
+		"SW": "ਦੱਖਣ-ਪੱਛਮ ਵੱਲ",
+		"W": "ਪੱਛਮ ਵੱਲ",
+		"NW": "ਉੱਤਰ-ਪੱਛਮ ਵੱਲ"
+	},
+	"route_view": {
+		"direction": "ਦਿਸ਼ਾ",
+		"see_arrivals": "ਆਗਮਨ ਦੇਖੋ"
+	}
 }

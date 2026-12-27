@@ -13,13 +13,7 @@
 		"tomorrow": "कल",
 		"plan_your_trip": "अपनी यात्रा की योजना बनाएं",
 		"itinerary": "यात्रा कार्यक्रम",
-		"duration": "अवधि",
-		"start_time": "प्रारंभ समय",
-		"end_time": "समाप्ति समय",
 		"minutes": "मिनट",
-		"distance": "दूरी:",
-		"end": "समाप्त",
-		"start": "शुरू",
 		"meters": "मीटर",
 		"no_itineraries_found": "कोई यात्रा कार्यक्रम नहीं मिला",
 		"loading": "लोड हो रहा है",
@@ -69,7 +63,6 @@
 		"options": "विकल्प",
 		"trip_options": "यात्रा विकल्प",
 		"cancel": "रद्द करें",
-		"done": "हो गया",
 		"reset_to_defaults": "डिफ़ॉल्ट पर रीसेट करें",
 		"departure_time": "प्रस्थान समय",
 		"departure_date": "प्रस्थान तिथि",
@@ -83,7 +76,6 @@
 		"fastest_trip": "सबसे तेज़ यात्रा",
 		"fewest_transfers": "सबसे कम बदलाव",
 		"stay_on_board": "इसी वाहन में रहें। यह यात्रा मार्ग {route} के रूप में जारी रहेगी।",
-		"walking_distance": "पैदल दूरी",
 		"max_walking_distance": "अधिकतम पैदल दूरी",
 		"distance_unit": "दूरी की इकाई",
 		"unit_auto": "स्वतः पता लगाएं",
@@ -91,12 +83,9 @@
 		"unit_imperial": "इम्पिरियल (mi, ft)",
 		"swap_locations": "प्रारंभ और गंतव्य स्थान आपस में बदलें",
 		"error_code": "त्रुटि कोड",
-		"remove_recent_trip": "हाल की यात्रा हटाएं",
-		"recent_trip": "{from} से {to} तक की हाल की यात्रा उपयोग करें",
+		"remove_recent_trip": "{from} से {to} तक की हाल की यात्रा हटाएं",
 		"recent_searches": "हाल की खोजें",
-		"clear_recent_searches": "हाल की खोजें साफ़ करें",
 		"clear_recent_searches_confirmation": "क्या आप वाकई सभी हाल की खोजें साफ़ करना चाहते हैं?",
-		"recents": "हाल की यात्राएं",
 		"clear_all": "सभी साफ़ करें",
 		"request_failed": "हम यात्रा योजना सेवा तक नहीं पहुंच सके। कृपया पुनः प्रयास करें।",
 		"select_location_from_results": "यात्रा की योजना बनाने से पहले खोज परिणामों में से कोई स्थान चुनें।",
@@ -105,49 +94,51 @@
 		"invalid_shared_link": "यह साझा यात्रा लिंक टूटा हुआ लगता है। कृपया यात्रा की योजना फिर से बनाएं।",
 		"pinned_trips": "पिन की गई यात्राएँ",
 		"pin_trip": "{from} से {to} तक की यात्रा पिन करें",
-		"remove_pinned_trip": "पिन की गई यात्रा हटाएँ",
-		"pinned_trip": "{from} से {to} तक की पिन की गई यात्रा का उपयोग करें",
-		"pin_limit_reached": "आप अधिकतम 20 यात्राएँ पिन कर सकते हैं। कृपया पहले कोई यात्रा अनपिन करें।"
+		"pin_limit_reached": "आप अधिकतम 20 यात्राएँ पिन कर सकते हैं। कृपया पहले कोई यात्रा अनपिन करें।",
+		"from_place": "{place} से",
+		"time_range": "{start} से {end} तक",
+		"walk_minutes": "{n} मिनट पैदल",
+		"walk": "{n} मिनट पैदल चलें",
+		"walk_to": "{place} तक {n} मिनट पैदल चलें",
+		"ride": "{n} मिनट सवारी करें",
+		"ride_to": "{place} तक {n} मिनट सवारी करें",
+		"toward": "{headsign} की ओर"
 	},
 	"tabs": {
-		"stops-and-stations": "स्टॉप और स्टेशन",
 		"plan_trip": "यात्रा की योजना बनाएं"
 	},
 	"favorites": {
 		"title": "पसंदीदा",
 		"add": "पसंदीदा में जोड़ें",
 		"remove": "पसंदीदा से हटाएं",
-		"clear_all": "सभी साफ़ करें",
-		"open_panel": "पसंदीदा खोलें",
-		"close_panel": "पसंदीदा बंद करें",
-		"empty": "अभी कोई पसंदीदा नहीं। किसी स्टॉप या मार्ग पर तारे को टैप करके उसे यहां सहेजें।",
-		"stop_code": "कोड",
-		"open_item": "{name} खोलें",
-		"remove_item": "{name} को पसंदीदा से हटाएं"
+		"empty": "अभी कोई पसंदीदा नहीं",
+		"remove_item": "{name} को पसंदीदा से हटाएं",
+		"empty_hint": "किसी स्टॉप या मार्ग पर तारे को टैप करके उसे यहां सहेजें।"
 	},
 	"search": {
 		"placeholder": "स्टॉप, मार्ग और स्थान खोजें",
-		"results_for": "खोज परिणाम",
-		"clear_results": "परिणाम साफ़ करें",
 		"search": "खोजें",
-		"click_here": "यहां क्लिक करें",
-		"for_a_list_of_available_routes": "उपलब्ध मार्गों की सूची के लिए",
-		"search_for_routes": "मार्ग खोजें...",
+		"search_for_routes": "मार्ग खोजें",
 		"no_routes_found": "कोई मार्ग नहीं मिला",
 		"no_results": "\"{query}\" से मेल खाता कोई स्टॉप, मार्ग या स्थान नहीं मिला।",
 		"no_results_hint": "वर्तनी जाँचें, या कोई स्टॉप नंबर, मार्ग या सड़क का नाम आज़माएँ।",
-		"routes_load_failed": "मार्ग लोड नहीं हो सके। कृपया फिर से कोशिश करें।",
+		"routes_load_failed": "मार्ग लोड नहीं हो सके।",
 		"retry": "फिर से कोशिश करें",
 		"all_routes": "सभी मार्ग",
 		"clear": "साफ़ करें",
-		"collapse": "खोज छिपाएं"
+		"collapse": "खोज छिपाएं",
+		"title": "अपना स्टॉप खोजें",
+		"stops": "स्टॉप",
+		"places": "स्थान",
+		"no_routes_hint": "मार्ग संख्या या उस पर पड़ने वाला कोई स्थान आज़माएं।"
 	},
 	"sheet": {
 		"close": "बंद करें",
 		"resize_handle": "पैनल का आकार बदलें",
 		"snap_full": "पूरी ऊंचाई",
 		"snap_half": "आधी ऊंचाई",
-		"snap_peek": "न्यूनतम ऊंचाई"
+		"snap_peek": "न्यूनतम ऊंचाई",
+		"back": "वापस"
 	},
 	"survey": {
 		"required_question": "आवश्यक प्रश्न",
@@ -161,7 +152,9 @@
 		"cancel": "रद्द करें",
 		"skip": "छोड़ें",
 		"submitted": "सर्वेक्षण सबमिट हो गया",
-		"thank_you": "सर्वेक्षण में भाग लेने के लिए धन्यवाद!"
+		"thank_you": "सर्वेक्षण में भाग लेने के लिए धन्यवाद!",
+		"new": "नया सर्वेक्षण",
+		"take": "सर्वेक्षण में भाग लें"
 	},
 	"header": {
 		"home": "होम",
@@ -205,7 +198,11 @@
 		"update_failed": "आगमन अपडेट नहीं हो सके।",
 		"may_be_outdated": "हो सकता है कि ये समय पुराने हों।",
 		"last_updated": "पिछला अपडेट: {time}।",
-		"map_route_limit": "मानचित्र पर {total} में से {shown} मार्ग दिखाए गए हैं। किसी आगमन का मार्ग देखने के लिए उसे खोलें।"
+		"map_route_limit": "मानचित्र पर {total} में से {shown} मार्ग दिखाए गए हैं। किसी आगमन का मार्ग देखने के लिए उसे खोलें।",
+		"updated": "{time} पर अपडेट किया गया",
+		"updating": "अपडेट हो रहा है",
+		"check_connection": "अपना कनेक्शन जांचें, फिर पुनः प्रयास करें।",
+		"check_schedule": "बाद की सेवा के लिए समय सारणी देखें।"
 	},
 	"arrivals_and_departures": "आगमन और प्रस्थान",
 	"show_more": "और दिखाएं",
@@ -217,7 +214,6 @@
 	"no_more_arrivals_in_next_minutes": "अगले {minutes} मिनट में कोई और आगमन नहीं",
 	"no_more_arrivals_in_next_hours": "अगले {hours, plural, one {# घंटे} other {# घंटों}} में कोई और आगमन नहीं",
 	"stop": "स्टॉप",
-	"direction_bound": "{direction} की ओर",
 	"routes": "मार्ग",
 	"route": "मार्ग",
 	"route_modal_title": "मार्ग {name}",
@@ -241,23 +237,26 @@
 		"sec": "सेकंड",
 		"secs": "सेकंड",
 		"min": "मिनट",
-		"mins": "मिनट",
-		"minutes": "मिनट"
+		"mins": "मिनट"
 	},
 	"vehicle": {
-		"no_real_time_data": "इस वाहन के लिए वास्तविक समय डेटा उपलब्ध नहीं है।",
 		"next_stop_label": "अगला स्टॉप",
-		"towards": "की ओर",
-		"live": "लाइव",
 		"on_time": "समय पर",
 		"min_late": "{n} मिनट देरी से",
 		"min_early": "{n} मिनट जल्दी",
 		"last_seen": "अंतिम बार {time} पर देखा गया",
 		"scheduled": "निर्धारित",
-		"arriving": "अभी",
 		"id": "वाहन {id}",
 		"label": "वाहन",
-		"to_headsign": "{headsign} की ओर जाने वाला वाहन"
+		"bus": "बस",
+		"train": "ट्रेन",
+		"ferry": "फ़ेरी",
+		"bus_number": "बस {number}",
+		"train_number": "ट्रेन {number}",
+		"ferry_number": "फ़ेरी {number}",
+		"toward": "{vehicle}, {headsign} की ओर",
+		"minutes_away": "{n} मिनट में",
+		"arriving_now": "अभी पहुंच रही है"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "आगमन और प्रस्थान"
@@ -305,12 +304,6 @@
 		"advice": "सलाह",
 		"no_summary": "इस सूचना के लिए कोई सारांश उपलब्ध नहीं",
 		"no_description": "इस सूचना के लिए कोई विस्तृत विवरण उपलब्ध नहीं",
-		"page": "पृष्ठ",
-		"previous_page": "पिछला पृष्ठ",
-		"next_page": "अगला पृष्ठ",
-		"show": "दिखाएं",
-		"hide": "छुपाएं",
-		"open_alert": "सेवा सूचना ({severity}) का विवरण खोलें: {summary}",
 		"affects_this_stop": "इस स्टॉप पर प्रभाव",
 		"other_alerts": "अन्य सूचनाएं",
 		"severity_severe": "गंभीर",
@@ -349,7 +342,8 @@
 		"effect_unknown": "अज्ञात प्रभाव",
 		"effect_stop_moved": "स्टॉप स्थानांतरित",
 		"effect_no_effect": "कोई प्रभाव नहीं",
-		"effect_accessibility": "सुलभता संबंधी समस्या"
+		"effect_accessibility": "सुलभता संबंधी समस्या",
+		"count": "{count, plural, one {# सेवा सूचना} other {# सेवा सूचनाएं}}"
 	},
 	"arrives_at": "{time} पर पहुंचेगा",
 	"view_stop_information": "स्टॉप जानकारी देखें",
@@ -365,7 +359,11 @@
 		"find_my_location": "मेरा स्थान खोजें",
 		"zoom_in": "ज़ूम इन करें",
 		"zoom_out": "ज़ूम आउट करें",
-		"zoom_in_for_all_stops": "सभी स्टॉप देखने के लिए ज़ूम इन करें"
+		"zoom_in_for_all_stops": "सभी स्टॉप देखने के लिए ज़ूम इन करें",
+		"vehicle_distance": "{vehicle} {distance} दूर है",
+		"show_on_map": "मानचित्र पर दिखाएं",
+		"back_to_stop": "स्टॉप पर वापस जाएं",
+		"location_failed": "आपका स्थान नहीं मिल सका।"
 	},
 	"context-menu": {
 		"start_here": "यहाँ से शुरू करें",
@@ -392,12 +390,21 @@
 		"go_back": "वापस जाएँ"
 	},
 	"trip_details": {
-		"route": "मार्ग",
-		"no_stops": "इस यात्रा के लिए कोई स्टॉप समय उपलब्ध नहीं है।",
 		"loading": "यात्रा विवरण लोड हो रहा है...",
-		"live_vehicle": "लाइव · वाहन {vehicleId}",
-		"previous_trip": "वाहन अपनी पिछली यात्रा पूरी कर रहा है",
-		"collapsed_stops": "{count, plural, one {# स्टॉप} other {# स्टॉप}}"
+		"previous_trip": "पिछली यात्रा पूरी हो रही है",
+		"collapsed_stops": "{count, plural, one {# स्टॉप} other {# स्टॉप}}",
+		"load_failed": "इस यात्रा का वाहन नहीं मिल सका।",
+		"live": "लाइव",
+		"near": "{stop} के पास",
+		"next_stop": "अगला स्टॉप: {stop}",
+		"stops_away": "{count, plural, one {# स्टॉप दूर} other {# स्टॉप दूर}}",
+		"on_its_way": "रास्ते में",
+		"no_live_location": "लाइव स्थान उपलब्ध नहीं",
+		"from_schedule": "यह समय, समय सारणी के अनुसार है",
+		"arrives_here": "यहां आगमन: {time}",
+		"departs_here": "यहां से प्रस्थान: {time}",
+		"scheduled_time": "निर्धारित समय: {time}",
+		"minutes_ago": "{n} मिनट पहले"
 	},
 	"ondemand": {
 		"card_title": "ऑन-डिमांड सेवा",
@@ -437,5 +444,22 @@
 		"tomorrow_at": "कल {time} पर",
 		"yesterday_at": "बीते कल {time} पर"
 	},
-	"skip_to_main_content": "मुख्य सामग्री पर जाएं"
+	"skip_to_main_content": "मुख्य सामग्री पर जाएं",
+	"regions": {},
+	"stop_subtitle": {
+		"code": "स्टॉप {code}",
+		"code_direction": "स्टॉप {code}, {direction}",
+		"N": "उत्तर की ओर",
+		"NE": "उत्तर-पूर्व की ओर",
+		"E": "पूर्व की ओर",
+		"SE": "दक्षिण-पूर्व की ओर",
+		"S": "दक्षिण की ओर",
+		"SW": "दक्षिण-पश्चिम की ओर",
+		"W": "पश्चिम की ओर",
+		"NW": "उत्तर-पश्चिम की ओर"
+	},
+	"route_view": {
+		"direction": "दिशा",
+		"see_arrivals": "आगमन देखें"
+	}
 }

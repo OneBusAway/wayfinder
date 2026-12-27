@@ -13,13 +13,7 @@
 		"tomorrow": "Bukas",
 		"plan_your_trip": "Planuhin ang iyong biyahe",
 		"itinerary": "Itineraryo",
-		"duration": "Tagal",
-		"start_time": "Oras ng pagsisimula",
-		"end_time": "Oras ng pagtatapos",
 		"minutes": "minuto",
-		"distance": "Distansya",
-		"end": "Wakas",
-		"start": "Simula",
 		"meters": "metro",
 		"no_itineraries_found": "Walang nahanap na itineraryo",
 		"loading": "Naglo-load...",
@@ -33,7 +27,6 @@
 		"options": "Mga Opsyon",
 		"trip_options": "Mga Opsyon sa Biyahe",
 		"cancel": "Kanselahin",
-		"done": "Tapos na",
 		"reset_to_defaults": "I-reset sa mga default",
 		"departure_time": "Oras ng Pag-alis",
 		"departure_date": "Petsa ng pag-alis",
@@ -47,7 +40,6 @@
 		"fastest_trip": "Pinakamabilis na Biyahe",
 		"fewest_transfers": "Pinakakaunting Paglipat",
 		"stay_on_board": "Manatili sa sasakyan. Magpapatuloy ang biyaheng ito bilang Ruta {route}.",
-		"walking_distance": "Distansya ng Paglalakad",
 		"max_walking_distance": "Pinakamalayong distansya ng paglalakad",
 		"distance_unit": "Yunit ng Distansya",
 		"unit_auto": "Awtomatikong tukuyin",
@@ -55,57 +47,61 @@
 		"unit_imperial": "Imperyal (mi, ft)",
 		"swap_locations": "Ipagpalit ang mga lokasyong Mula sa at Patungo sa",
 		"error_code": "Code ng error",
-		"remove_recent_trip": "Alisin ang kamakailang biyahe",
-		"recent_trip": "Gamitin ang kamakailang biyahe mula sa {from} papuntang {to}",
+		"remove_recent_trip": "Alisin ang kamakailang biyahe mula sa {from} patungo sa {to}",
 		"recent_searches": "Mga Kamakailang Paghahanap",
-		"clear_recent_searches": "I-clear ang mga kamakailang paghahanap",
 		"clear_recent_searches_confirmation": "Sigurado ka bang gusto mong i-clear ang lahat ng kamakailang paghahanap?",
-		"recents": "Kamakailan",
 		"clear_all": "I-clear Lahat",
 		"request_failed": "Hindi namin maabot ang serbisyo sa pagpaplano ng biyahe. Pakisubukang muli.",
 		"select_location_from_results": "Pumili ng lokasyon mula sa mga resulta ng paghahanap bago planuhin ang iyong biyahe.",
 		"location_selection_failed": "Hindi namin makumpirma ang lokasyong iyon. Pumili ng ibang resulta ng paghahanap.",
 		"no_matches": "Walang nahanap na tugma. Subukan ang ibang paghahanap.",
-		"invalid_shared_link": "Mukhang sira ang na-share na link ng biyaheng ito. Subukang planuhin muli ang biyahe."
+		"invalid_shared_link": "Mukhang sira ang na-share na link ng biyaheng ito. Subukang planuhin muli ang biyahe.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "Mula sa {place}",
+		"time_range": "{start} hanggang {end}",
+		"walk_minutes": "{n} min na lakad",
+		"walk": "Maglakad nang {n} min",
+		"walk_to": "Maglakad nang {n} min papunta sa {place}",
+		"ride": "Sumakay nang {n} min",
+		"ride_to": "Sumakay nang {n} min papunta sa {place}",
+		"toward": "Patungo sa {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "Mga hintuan at estasyon",
 		"plan_trip": "Planuhin ang biyahe"
 	},
 	"favorites": {
 		"title": "Mga Paborito",
 		"add": "Idagdag sa mga paborito",
 		"remove": "Alisin sa mga paborito",
-		"clear_all": "I-clear Lahat",
-		"open_panel": "Buksan ang mga paborito",
-		"close_panel": "Isara ang mga paborito",
-		"empty": "Wala pang paborito. I-tap ang bituin sa isang hintuan o ruta para i-save ito rito.",
-		"stop_code": "Code",
-		"open_item": "Buksan ang {name}",
-		"remove_item": "Alisin ang {name} sa mga paborito"
+		"empty": "Wala pang paborito",
+		"remove_item": "Alisin ang {name} sa mga paborito",
+		"empty_hint": "I-tap ang bituin sa isang hintuan o ruta para i-save ito rito."
 	},
 	"search": {
-		"placeholder": "Maghanap ng mga hintuan, ruta, at lugar",
-		"results_for": "Mga resulta ng paghahanap para sa",
-		"clear_results": "I-clear ang mga resulta",
+		"placeholder": "Maghanap ng hintuan, ruta, lugar",
 		"search": "Maghanap",
-		"click_here": "I-click dito",
-		"for_a_list_of_available_routes": "para sa listahan ng mga magagamit na ruta",
-		"search_for_routes": "Maghanap ng mga ruta...",
+		"search_for_routes": "Maghanap ng mga ruta",
 		"no_routes_found": "Walang nahanap na ruta",
 		"no_results": "Walang hintuan, ruta, o lugar na tumutugma sa \"{query}\".",
 		"no_results_hint": "Tingnan kung tama ang spelling, o subukan ang numero ng hintuan, ruta, o pangalan ng kalye.",
 		"retry": "Subukang muli",
 		"all_routes": "Lahat ng ruta",
 		"clear": "I-clear",
-		"collapse": "I-collapse ang paghahanap"
+		"collapse": "I-collapse ang paghahanap",
+		"routes_load_failed": "Hindi ma-load ang mga ruta.",
+		"title": "Hanapin ang iyong hintuan",
+		"stops": "Mga hintuan",
+		"places": "Mga lugar",
+		"no_routes_hint": "Subukan ang numero ng ruta o isang lugar na dinaraanan nito."
 	},
 	"sheet": {
 		"close": "Isara",
 		"resize_handle": "Baguhin ang laki ng panel",
 		"snap_full": "Buong taas",
 		"snap_half": "Kalahating taas",
-		"snap_peek": "Naka-collapse"
+		"snap_peek": "Naka-collapse",
+		"back": "Bumalik"
 	},
 	"survey": {
 		"required_question": "Kinakailangang tanong",
@@ -119,7 +115,9 @@
 		"cancel": "Kanselahin",
 		"skip": "Laktawan",
 		"submitted": "Naisumite ang survey",
-		"thank_you": "Salamat sa pagsagot sa survey!"
+		"thank_you": "Salamat sa pagsagot sa survey!",
+		"new": "Bagong survey",
+		"take": "Sagutan ang survey"
 	},
 	"header": {
 		"home": "Home",
@@ -161,7 +159,11 @@
 		"update_failed": "Hindi ma-update ang mga pagdating.",
 		"may_be_outdated": "Maaaring luma na ang mga oras na ito.",
 		"last_updated": "Huling na-update: {time}.",
-		"map_route_limit": "Ipinapakita ng mapa ang {shown} sa {total} ruta. Magbukas ng pagdating para makita ang ruta nito."
+		"map_route_limit": "Ipinapakita ng mapa ang {shown} sa {total} ruta. Magbukas ng pagdating para makita ang ruta nito.",
+		"updated": "Na-update: {time}",
+		"updating": "Ina-update",
+		"check_connection": "Tingnan ang iyong koneksyon, saka subukang muli.",
+		"check_schedule": "Tingnan ang iskedyul para sa mga susunod na biyahe."
 	},
 	"arrivals_and_departures": "Mga pagdating at pag-alis",
 	"show_more": "Ipakita pa",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "Wala nang karagdagang pagdating sa susunod na {minutes} minuto",
 	"no_more_arrivals_in_next_hours": "Wala nang karagdagang pagdating sa susunod na {hours, plural, one {# oras} other {# oras}}",
 	"stop": "Hintuan",
-	"direction_bound": "Papuntang {direction}",
 	"routes": "Mga ruta",
 	"route": "Ruta",
 	"route_modal_title": "Ruta {name}",
@@ -197,13 +198,19 @@
 		"sec": "seg",
 		"secs": "seg",
 		"min": "min",
-		"mins": "min",
-		"minutes": "minuto"
+		"mins": "min"
 	},
 	"vehicle": {
-		"no_real_time_data": "Wala kaming real-time na data para sa sasakyang ito ngayon.",
 		"label": "Sasakyan",
-		"to_headsign": "Sasakyang papuntang {headsign}"
+		"bus": "Bus",
+		"train": "Tren",
+		"ferry": "Ferry",
+		"bus_number": "Bus {number}",
+		"train_number": "Tren {number}",
+		"ferry_number": "Ferry {number}",
+		"toward": "{vehicle} patungo sa {headsign}",
+		"minutes_away": "Darating sa loob ng {n} min",
+		"arriving_now": "Dumarating na"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Mga Pagdating at Pag-alis"
@@ -243,10 +250,6 @@
 		"advice": "Payo",
 		"no_summary": "Walang buod na available para sa abisong ito",
 		"no_description": "Walang detalyadong paglalarawan na available para sa abisong ito",
-		"page": "Pahina",
-		"show": "Ipakita",
-		"hide": "Itago",
-		"open_alert": "Buksan ang mga detalye ng abiso ng serbisyo ({severity}): {summary}",
 		"affects_this_stop": "Nakakaapekto sa hintuang ito",
 		"other_alerts": "Iba pang abiso",
 		"severity_severe": "Malubha",
@@ -285,7 +288,8 @@
 		"effect_unknown": "Hindi alam na epekto",
 		"effect_stop_moved": "Inilipat ang hintuan",
 		"effect_no_effect": "Walang epekto",
-		"effect_accessibility": "Isyu sa accessibility"
+		"effect_accessibility": "Isyu sa accessibility",
+		"count": "{count, plural, one {# abiso ng serbisyo} other {# na abiso ng serbisyo}}"
 	},
 	"view_stop_information": "Tingnan ang impormasyon ng hintuan",
 	"stop_details": {
@@ -300,7 +304,11 @@
 		"find_my_location": "Hanapin ang Aking Lokasyon",
 		"zoom_in": "Mag-zoom in",
 		"zoom_out": "Mag-zoom out",
-		"zoom_in_for_all_stops": "Mag-zoom in para makita ang lahat ng hintuan"
+		"zoom_in_for_all_stops": "Mag-zoom in para makita ang lahat ng hintuan",
+		"vehicle_distance": "{distance} ang layo ng {vehicle}",
+		"show_on_map": "Ipakita sa Mapa",
+		"back_to_stop": "Bumalik sa Hintuan",
+		"location_failed": "Hindi mahanap ang iyong lokasyon."
 	},
 	"context-menu": {
 		"start_here": "Magsimula dito",
@@ -327,11 +335,39 @@
 		"go_back": "Bumalik"
 	},
 	"trip_details": {
-		"route": "Ruta",
-		"no_stops": "Walang magagamit na oras ng hintuan para sa biyaheng ito.",
 		"loading": "Naglo-load ng mga detalye ng biyahe...",
-		"live_vehicle": "Live · sasakyan {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# hintuan} other {# na hintuan}}"
+		"collapsed_stops": "{count, plural, one {# hintuan} other {# na hintuan}}",
+		"load_failed": "Hindi mahanap ang sasakyan para sa biyaheng ito.",
+		"live": "Real-time",
+		"near": "Malapit sa {stop}",
+		"next_stop": "Susunod na hintuan: {stop}",
+		"stops_away": "{count, plural, one {# hintuan ang layo} other {# na hintuan ang layo}}",
+		"on_its_way": "Parating na",
+		"previous_trip": "Tinatapos ang naunang biyahe",
+		"no_live_location": "Walang real-time na lokasyon",
+		"from_schedule": "Galing sa iskedyul ang oras na ito",
+		"arrives_here": "Dating dito: {time}",
+		"departs_here": "Alis dito: {time}",
+		"scheduled_time": "Naka-iskedyul: {time}",
+		"minutes_ago": "{n} min ang nakaraan"
 	},
-	"skip_to_main_content": "Lumipat sa pangunahing nilalaman"
+	"skip_to_main_content": "Lumipat sa pangunahing nilalaman",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "Hintuan {code}",
+		"code_direction": "Hintuan {code}, {direction}",
+		"N": "pahilaga",
+		"NE": "pahilagang-silangan",
+		"E": "pasilangan",
+		"SE": "patimog-silangan",
+		"S": "patimog",
+		"SW": "patimog-kanluran",
+		"W": "pakanluran",
+		"NW": "pahilagang-kanluran"
+	},
+	"route_view": {
+		"direction": "Direksyon",
+		"see_arrivals": "Tingnan ang mga pagdating"
+	}
 }

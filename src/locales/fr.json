@@ -13,13 +13,7 @@
 		"tomorrow": "Demain",
 		"plan_your_trip": "Planifiez votre trajet",
 		"itinerary": "Itinéraire",
-		"duration": "Durée",
-		"start_time": "Heure de départ",
-		"end_time": "Heure d'arrivée",
 		"minutes": "min",
-		"distance": "Distance :",
-		"end": "Arrivée",
-		"start": "Départ",
 		"meters": "mètres",
 		"no_itineraries_found": "Aucun itinéraire trouvé",
 		"loading": "Chargement",
@@ -33,7 +27,6 @@
 		"options": "Options",
 		"trip_options": "Options du trajet",
 		"cancel": "Annuler",
-		"done": "Terminé",
 		"reset_to_defaults": "Rétablir les valeurs par défaut",
 		"departure_time": "Heure de départ",
 		"departure_date": "Date de départ",
@@ -47,7 +40,6 @@
 		"fastest_trip": "Trajet le plus rapide",
 		"fewest_transfers": "Moins de correspondances",
 		"stay_on_board": "Restez à bord. Ce trajet se poursuit sur la ligne {route}.",
-		"walking_distance": "Distance de marche",
 		"max_walking_distance": "Distance de marche maximale",
 		"distance_unit": "Unité de distance",
 		"unit_auto": "Détection automatique",
@@ -55,57 +47,61 @@
 		"unit_imperial": "Impérial (mi, ft)",
 		"swap_locations": "Intervertir les points de départ et d'arrivée",
 		"error_code": "Code d'erreur",
-		"remove_recent_trip": "Supprimer le trajet récent",
-		"recent_trip": "Utiliser le trajet récent de {from} à {to}",
+		"remove_recent_trip": "Supprimer le trajet récent de {from} à {to}",
 		"recent_searches": "Recherches récentes",
-		"clear_recent_searches": "Effacer les recherches récentes",
 		"clear_recent_searches_confirmation": "Voulez-vous vraiment effacer toutes les recherches récentes ?",
-		"recents": "Récents",
 		"clear_all": "Tout effacer",
 		"request_failed": "Impossible de contacter le service de planification de trajets. Veuillez réessayer.",
 		"select_location_from_results": "Choisissez un lieu dans les résultats de recherche avant de planifier votre trajet.",
 		"location_selection_failed": "Nous n’avons pas pu confirmer ce lieu. Veuillez choisir un autre résultat de recherche.",
 		"no_matches": "Aucun résultat. Essayez une autre recherche.",
-		"invalid_shared_link": "Ce lien de trajet partagé semble invalide. Essayez de planifier à nouveau le trajet."
+		"invalid_shared_link": "Ce lien de trajet partagé semble invalide. Essayez de planifier à nouveau le trajet.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "Depuis {place}",
+		"time_range": "De {start} à {end}",
+		"walk_minutes": "{n} min à pied",
+		"walk": "Marchez {n} min",
+		"walk_to": "Marchez {n} min jusqu'à {place}",
+		"ride": "Trajet de {n} min",
+		"ride_to": "Trajet de {n} min jusqu'à {place}",
+		"toward": "Direction {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "Arrêts et stations",
 		"plan_trip": "Planifier un trajet"
 	},
 	"favorites": {
 		"title": "Favoris",
 		"add": "Ajouter aux favoris",
 		"remove": "Retirer des favoris",
-		"clear_all": "Tout effacer",
-		"open_panel": "Ouvrir les favoris",
-		"close_panel": "Fermer les favoris",
-		"empty": "Aucun favori pour le moment. Appuyez sur l'étoile d'un arrêt ou d'une ligne pour l'enregistrer ici.",
-		"stop_code": "Code",
-		"open_item": "Ouvrir {name}",
-		"remove_item": "Retirer {name} des favoris"
+		"empty": "Aucun favori pour le moment",
+		"remove_item": "Retirer {name} des favoris",
+		"empty_hint": "Appuyez sur l'étoile d'un arrêt ou d'une ligne pour l'enregistrer ici."
 	},
 	"search": {
-		"placeholder": "Rechercher des arrêts, lignes et lieux",
-		"results_for": "Résultats de recherche pour",
-		"clear_results": "Effacer les résultats",
+		"placeholder": "Rechercher arrêts, lignes, lieux",
 		"search": "Rechercher",
-		"click_here": "Cliquez ici",
-		"for_a_list_of_available_routes": "pour la liste des lignes disponibles",
-		"search_for_routes": "Rechercher des lignes...",
+		"search_for_routes": "Rechercher des lignes",
 		"no_routes_found": "Aucune ligne trouvée",
 		"no_results": "Aucun arrêt, ligne ou lieu ne correspond à « {query} ».",
 		"no_results_hint": "Vérifiez l'orthographe ou essayez un numéro d'arrêt, une ligne ou un nom de rue.",
 		"retry": "Réessayer",
 		"all_routes": "Toutes les lignes",
 		"clear": "Effacer",
-		"collapse": "Réduire la recherche"
+		"collapse": "Réduire la recherche",
+		"routes_load_failed": "Impossible de charger les lignes.",
+		"title": "Trouvez votre arrêt",
+		"stops": "Arrêts",
+		"places": "Lieux",
+		"no_routes_hint": "Essayez un numéro de ligne ou un lieu desservi."
 	},
 	"sheet": {
 		"close": "Fermer",
 		"resize_handle": "Redimensionner le panneau",
 		"snap_full": "Pleine hauteur",
 		"snap_half": "Demi-hauteur",
-		"snap_peek": "Réduit"
+		"snap_peek": "Réduit",
+		"back": "Retour"
 	},
 	"survey": {
 		"required_question": "Question obligatoire",
@@ -119,7 +115,9 @@
 		"cancel": "Annuler",
 		"skip": "Passer",
 		"submitted": "Sondage envoyé",
-		"thank_you": "Merci d'avoir répondu au sondage !"
+		"thank_you": "Merci d'avoir répondu au sondage !",
+		"new": "Nouveau sondage",
+		"take": "Répondre au sondage"
 	},
 	"header": {
 		"home": "Accueil",
@@ -161,7 +159,11 @@
 		"update_failed": "Impossible d'actualiser les arrivées.",
 		"may_be_outdated": "Ces horaires ne sont peut-être plus à jour.",
 		"last_updated": "Dernière mise à jour : {time}.",
-		"map_route_limit": "La carte affiche {shown} lignes sur {total}. Ouvrez une arrivée pour voir sa ligne."
+		"map_route_limit": "La carte affiche {shown} lignes sur {total}. Ouvrez une arrivée pour voir sa ligne.",
+		"updated": "Actualisé à {time}",
+		"updating": "Actualisation",
+		"check_connection": "Vérifiez votre connexion, puis réessayez.",
+		"check_schedule": "Consultez les horaires pour voir les passages suivants."
 	},
 	"arrivals_and_departures": "Arrivées et départs",
 	"show_more": "Afficher plus",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "Aucune autre arrivée dans les {minutes} prochaines minutes",
 	"no_more_arrivals_in_next_hours": "Aucune autre arrivée dans {hours, plural, one {la prochaine heure} other {les # prochaines heures}}",
 	"stop": "Arrêt",
-	"direction_bound": "direction {direction}",
 	"routes": "Lignes",
 	"route": "ligne",
 	"route_modal_title": "Ligne {name}",
@@ -197,13 +198,19 @@
 		"sec": "sec",
 		"secs": "sec",
 		"min": "min",
-		"mins": "min",
-		"minutes": "minutes"
+		"mins": "min"
 	},
 	"vehicle": {
-		"no_real_time_data": "Nous n'avons pas de données en temps réel pour ce véhicule actuellement.",
 		"label": "Véhicule",
-		"to_headsign": "Véhicule vers {headsign}"
+		"bus": "Bus",
+		"train": "Train",
+		"ferry": "Ferry",
+		"bus_number": "Bus {number}",
+		"train_number": "Train {number}",
+		"ferry_number": "Ferry {number}",
+		"toward": "{vehicle} direction {headsign}",
+		"minutes_away": "Arrive dans {n} min",
+		"arriving_now": "À l'approche"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Arrivées et départs"
@@ -243,10 +250,6 @@
 		"advice": "Conseil",
 		"no_summary": "Aucun résumé disponible pour cette alerte",
 		"no_description": "Aucune description détaillée disponible pour cette alerte",
-		"page": "Page",
-		"show": "Afficher",
-		"hide": "Masquer",
-		"open_alert": "Ouvrir les détails de l'alerte de service ({severity}) : {summary}",
 		"affects_this_stop": "Concerne cet arrêt",
 		"other_alerts": "Autres alertes",
 		"severity_severe": "Grave",
@@ -285,7 +288,8 @@
 		"effect_unknown": "Effet inconnu",
 		"effect_stop_moved": "Arrêt déplacé",
 		"effect_no_effect": "Aucun effet",
-		"effect_accessibility": "Problème d'accessibilité"
+		"effect_accessibility": "Problème d'accessibilité",
+		"count": "{count, plural, one {# alerte de service} other {# alertes de service}}"
 	},
 	"view_stop_information": "Voir les informations de l'arrêt",
 	"stop_details": {
@@ -300,7 +304,11 @@
 		"find_my_location": "Trouver ma position",
 		"zoom_in": "Zoom avant",
 		"zoom_out": "Zoom arrière",
-		"zoom_in_for_all_stops": "Zoomer pour voir tous les arrêts"
+		"zoom_in_for_all_stops": "Zoomer pour voir tous les arrêts",
+		"vehicle_distance": "{vehicle} est à {distance}",
+		"show_on_map": "Afficher sur la carte",
+		"back_to_stop": "Retour à l'arrêt",
+		"location_failed": "Impossible de trouver votre position."
 	},
 	"context-menu": {
 		"start_here": "Partir d'ici",
@@ -327,11 +335,39 @@
 		"go_back": "Retour"
 	},
 	"trip_details": {
-		"route": "Ligne",
-		"no_stops": "Aucun horaire d'arrêt disponible pour ce trajet.",
 		"loading": "Chargement des détails du trajet...",
-		"live_vehicle": "Temps réel · véhicule {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# arrêt} other {# arrêts}}"
+		"collapsed_stops": "{count, plural, one {# arrêt} other {# arrêts}}",
+		"load_failed": "Impossible de trouver le véhicule de ce trajet.",
+		"live": "En temps réel",
+		"near": "Près de {stop}",
+		"next_stop": "Prochain arrêt : {stop}",
+		"stops_away": "{count, plural, one {À # arrêt} other {À # arrêts}}",
+		"on_its_way": "En route",
+		"previous_trip": "Termine un trajet précédent",
+		"no_live_location": "Pas de position en temps réel",
+		"from_schedule": "Il s'agit de l'heure prévue",
+		"arrives_here": "Arrive ici à {time}",
+		"departs_here": "Part d'ici à {time}",
+		"scheduled_time": "Prévu à {time}",
+		"minutes_ago": "Il y a {n} min"
 	},
-	"skip_to_main_content": "Aller au contenu principal"
+	"skip_to_main_content": "Aller au contenu principal",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "Arrêt {code}",
+		"code_direction": "Arrêt {code}, {direction}",
+		"N": "direction nord",
+		"NE": "direction nord-est",
+		"E": "direction est",
+		"SE": "direction sud-est",
+		"S": "direction sud",
+		"SW": "direction sud-ouest",
+		"W": "direction ouest",
+		"NW": "direction nord-ouest"
+	},
+	"route_view": {
+		"direction": "Direction",
+		"see_arrivals": "Voir les arrivées"
+	}
 }

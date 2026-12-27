@@ -13,13 +13,7 @@
 		"tomorrow": "明天",
 		"plan_your_trip": "规划您的行程",
 		"itinerary": "行程方案",
-		"duration": "时长",
-		"start_time": "出发时间",
-		"end_time": "到达时间",
 		"minutes": "分钟",
-		"distance": "距离：",
-		"end": "终点",
-		"start": "起点",
 		"meters": "米",
 		"no_itineraries_found": "未找到行程方案",
 		"loading": "加载中",
@@ -33,7 +27,6 @@
 		"options": "选项",
 		"trip_options": "行程选项",
 		"cancel": "取消",
-		"done": "完成",
 		"reset_to_defaults": "恢复默认设置",
 		"departure_time": "出发时间",
 		"departure_date": "出发日期",
@@ -47,7 +40,6 @@
 		"fastest_trip": "最快行程",
 		"fewest_transfers": "最少换乘",
 		"stay_on_board": "请留在车上。本次行程将以 {route} 线路继续运行。",
-		"walking_distance": "步行距离",
 		"max_walking_distance": "最大步行距离",
 		"distance_unit": "距离单位",
 		"unit_auto": "自动检测",
@@ -55,57 +47,61 @@
 		"unit_imperial": "英制 (mi, ft)",
 		"swap_locations": "交换起点和终点",
 		"error_code": "错误代码",
-		"remove_recent_trip": "删除最近行程",
-		"recent_trip": "使用从 {from} 到 {to} 的最近行程",
+		"remove_recent_trip": "删除从 {from} 到 {to} 的最近行程",
 		"recent_searches": "最近搜索",
-		"clear_recent_searches": "清除最近搜索",
 		"clear_recent_searches_confirmation": "确定要清除所有最近搜索吗？",
-		"recents": "最近",
 		"clear_all": "全部清除",
 		"request_failed": "无法连接行程规划服务，请稍后重试。",
 		"select_location_from_results": "规划行程前，请从搜索结果中选择一个地点。",
 		"location_selection_failed": "无法确认该地点，请选择其他搜索结果。",
 		"no_matches": "未找到匹配项，请尝试其他搜索。",
-		"invalid_shared_link": "此行程分享链接似乎已失效，请重新规划行程。"
+		"invalid_shared_link": "此行程分享链接似乎已失效，请重新规划行程。",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "从 {place} 出发",
+		"time_range": "{start} 至 {end}",
+		"walk_minutes": "步行 {n} 分钟",
+		"walk": "步行 {n} 分钟",
+		"walk_to": "步行 {n} 分钟到 {place}",
+		"ride": "乘坐 {n} 分钟",
+		"ride_to": "乘坐 {n} 分钟到 {place}",
+		"toward": "开往 {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "站点",
 		"plan_trip": "规划行程"
 	},
 	"favorites": {
 		"title": "收藏",
 		"add": "添加到收藏",
 		"remove": "从收藏中移除",
-		"clear_all": "全部清除",
-		"open_panel": "打开收藏",
-		"close_panel": "关闭收藏",
-		"empty": "暂无收藏。点击站点或线路上的星标即可保存到此处。",
-		"stop_code": "编号",
-		"open_item": "打开 {name}",
-		"remove_item": "将 {name} 从收藏中移除"
+		"empty": "暂无收藏",
+		"remove_item": "将 {name} 从收藏中移除",
+		"empty_hint": "点击站点或线路上的星标即可保存到此处。"
 	},
 	"search": {
 		"placeholder": "搜索站点、线路和地点",
-		"results_for": "搜索结果",
-		"clear_results": "清除结果",
 		"search": "搜索",
-		"click_here": "点击此处",
-		"for_a_list_of_available_routes": "查看可用线路列表",
-		"search_for_routes": "搜索线路...",
+		"search_for_routes": "搜索线路",
 		"no_routes_found": "未找到线路",
 		"no_results": "没有与“{query}”匹配的站点、线路或地点。",
 		"no_results_hint": "请检查拼写，或尝试输入站点编号、线路或街道名称。",
 		"retry": "重试",
 		"all_routes": "所有线路",
 		"clear": "清除",
-		"collapse": "收起搜索"
+		"collapse": "收起搜索",
+		"routes_load_failed": "无法加载线路。",
+		"title": "查找站点",
+		"stops": "站点",
+		"places": "地点",
+		"no_routes_hint": "请尝试输入线路编号或沿线地点。"
 	},
 	"sheet": {
 		"close": "关闭",
 		"resize_handle": "调整面板大小",
 		"snap_full": "完整高度",
 		"snap_half": "半屏高度",
-		"snap_peek": "最小高度"
+		"snap_peek": "最小高度",
+		"back": "返回"
 	},
 	"survey": {
 		"required_question": "必答题",
@@ -119,7 +115,9 @@
 		"cancel": "取消",
 		"skip": "跳过",
 		"submitted": "问卷已提交",
-		"thank_you": "感谢您参与问卷调查！"
+		"thank_you": "感谢您参与问卷调查！",
+		"new": "新问卷",
+		"take": "填写问卷"
 	},
 	"header": {
 		"home": "首页",
@@ -161,7 +159,11 @@
 		"update_failed": "无法更新到站信息。",
 		"may_be_outdated": "这些时间可能不是最新的。",
 		"last_updated": "上次更新：{time}。",
-		"map_route_limit": "地图显示 {total} 条线路中的 {shown} 条。展开到站信息即可查看其线路。"
+		"map_route_limit": "地图显示 {total} 条线路中的 {shown} 条。展开到站信息即可查看其线路。",
+		"updated": "{time} 更新",
+		"updating": "正在更新",
+		"check_connection": "请检查网络连接，然后重试。",
+		"check_schedule": "请查看时刻表了解后续班次。"
 	},
 	"arrivals_and_departures": "到站与发车",
 	"show_more": "显示更多",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "未来{minutes}分钟内无更多到站信息",
 	"no_more_arrivals_in_next_hours": "未来{hours, plural, other {#小时}}内无更多到站信息",
 	"stop": "站点",
-	"direction_bound": "{direction} 方向",
 	"routes": "线路",
 	"route": "线路",
 	"route_modal_title": "{name} 线路",
@@ -197,13 +198,19 @@
 		"sec": "秒",
 		"secs": "秒",
 		"min": "分钟",
-		"mins": "分钟",
-		"minutes": "分钟"
+		"mins": "分钟"
 	},
 	"vehicle": {
-		"no_real_time_data": "暂无该车辆的实时数据。",
 		"label": "车辆",
-		"to_headsign": "开往 {headsign} 的车辆"
+		"bus": "公交车",
+		"train": "列车",
+		"ferry": "渡轮",
+		"bus_number": "公交车 {number}",
+		"train_number": "列车 {number}",
+		"ferry_number": "渡轮 {number}",
+		"toward": "开往 {headsign} 的{vehicle}",
+		"minutes_away": "{n} 分钟后到站",
+		"arriving_now": "即将到站"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "到站与发车"
@@ -243,10 +250,6 @@
 		"advice": "建议",
 		"no_summary": "该通知暂无摘要",
 		"no_description": "该通知暂无详细描述",
-		"page": "页",
-		"show": "显示",
-		"hide": "隐藏",
-		"open_alert": "打开{severity}服务通知详情：{summary}",
 		"affects_this_stop": "影响此站点",
 		"other_alerts": "其他通知",
 		"severity_severe": "严重",
@@ -285,7 +288,8 @@
 		"effect_unknown": "未知影响",
 		"effect_stop_moved": "站点迁移",
 		"effect_no_effect": "无影响",
-		"effect_accessibility": "无障碍问题"
+		"effect_accessibility": "无障碍问题",
+		"count": "{count, plural, other {# 条服务通知}}"
 	},
 	"view_stop_information": "查看站点信息",
 	"stop_details": {
@@ -300,7 +304,11 @@
 		"find_my_location": "查找我的位置",
 		"zoom_in": "放大",
 		"zoom_out": "缩小",
-		"zoom_in_for_all_stops": "放大以查看所有站点"
+		"zoom_in_for_all_stops": "放大以查看所有站点",
+		"vehicle_distance": "{vehicle}距本站 {distance}",
+		"show_on_map": "在地图上显示",
+		"back_to_stop": "返回站点",
+		"location_failed": "无法找到您的位置。"
 	},
 	"context-menu": {
 		"start_here": "从这里出发",
@@ -327,11 +335,39 @@
 		"go_back": "返回"
 	},
 	"trip_details": {
-		"route": "线路",
-		"no_stops": "本次行程暂无站点时刻信息。",
 		"loading": "正在加载行程详情...",
-		"live_vehicle": "实时 · 车辆 {vehicleId}",
-		"collapsed_stops": "{count, plural, other {# 个站点}}"
+		"collapsed_stops": "{count, plural, other {# 个站点}}",
+		"load_failed": "找不到本次行程的车辆。",
+		"live": "实时",
+		"near": "在 {stop} 附近",
+		"next_stop": "下一站：{stop}",
+		"stops_away": "{count, plural, other {还有 # 站}}",
+		"on_its_way": "正在驶来",
+		"previous_trip": "正在完成上一班次",
+		"no_live_location": "暂无实时位置",
+		"from_schedule": "此时间来自时刻表",
+		"arrives_here": "{time} 到达本站",
+		"departs_here": "{time} 从本站发车",
+		"scheduled_time": "计划 {time}",
+		"minutes_ago": "{n} 分钟前"
 	},
-	"skip_to_main_content": "跳转至主要内容"
+	"skip_to_main_content": "跳转至主要内容",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "站点 {code}",
+		"code_direction": "站点 {code}，{direction}",
+		"N": "往北",
+		"NE": "往东北",
+		"E": "往东",
+		"SE": "往东南",
+		"S": "往南",
+		"SW": "往西南",
+		"W": "往西",
+		"NW": "往西北"
+	},
+	"route_view": {
+		"direction": "方向",
+		"see_arrivals": "查看到站信息"
+	}
 }

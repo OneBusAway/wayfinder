@@ -621,7 +621,7 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 		const project = vi.fn(() => point);
 		const unproject = vi.fn(() => shiftedCenter);
 		const flyTo = vi.fn();
-		provider.map = { flyTo, getSize: vi.fn(() => ({ y: 800 })), project, unproject };
+		provider.map = { flyTo, getSize: vi.fn(() => ({ x: 1000, y: 800 })), project, unproject };
 
 		provider.flyTo(47.6, -122.3, 16, { offsetY: 0.25 });
 
@@ -629,6 +629,21 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 		expect(point.y).toBe(500);
 		expect(unproject).toHaveBeenCalledWith(point, 16);
 		expect(flyTo).toHaveBeenCalledWith(shiftedCenter, 16, { animate: true });
+	});
+
+	test('offsetX shifts the target right by a fraction of the map width', () => {
+		const point = { x: 100, y: 300 };
+		const unproject = vi.fn();
+		provider.map = {
+			flyTo: vi.fn(),
+			getSize: vi.fn(() => ({ x: 1000, y: 800 })),
+			project: vi.fn(() => point),
+			unproject
+		};
+
+		provider.flyTo(47.6, -122.3, 16, { offsetX: 0.2 });
+
+		expect(unproject).toHaveBeenCalledWith({ x: -100, y: 300 }, 16);
 	});
 });
 
@@ -1382,7 +1397,9 @@ describe('marker stacking', () => {
 
 		provider.highlightMarker('stop_1');
 		expect(marker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.SELECTED_STOP);
+		expect(marker.props.isHighlighted).toBe(true);
 		provider.unHighlightMarker('stop_1');
+		expect(marker.props.isHighlighted).toBe(false);
 		expect(marker.setZIndexOffset).toHaveBeenLastCalledWith(MARKER_Z_INDEX.STOP);
 	});
 });

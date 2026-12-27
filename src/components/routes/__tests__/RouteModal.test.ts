@@ -81,7 +81,10 @@ describe('RouteModal', () => {
 		renderRoute();
 		expect(screen.queryByRole('button', { name: 'See Arrivals' })).not.toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: 'Stop 2' }));
-		expect(mapProvider.flyTo).toHaveBeenCalledWith(47.6, -122.3, 18, { animate: false });
+		expect(mapProvider.flyTo).toHaveBeenCalledWith(47.6, -122.3, 18, {
+			animate: false,
+			offsetX: expect.any(Number)
+		});
 		expect(mapProvider.openStopMarker).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }));
 		expect(onStopSelect).not.toHaveBeenCalled();
 		await user.click(screen.getByRole('button', { name: 'See Arrivals' }));

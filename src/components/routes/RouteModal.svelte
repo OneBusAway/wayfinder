@@ -12,6 +12,7 @@
 	import SegmentedControl from '$components/SegmentedControl.svelte';
 	import StopItem from '$components/StopItem.svelte';
 	import type { RouteColors } from '$lib/activeRoutes';
+	import { clearOfPanel } from '$lib/clearOfPanel';
 	import { type ListedRoute, routeHeading } from '$lib/routeHeading';
 	import type { MapProvider, RouteDirection, Stop } from '$lib/types';
 
@@ -39,10 +40,6 @@
 		snap = $bindable('half')
 	}: Props = $props();
 
-	const DESKTOP_MIN_WIDTH_PX = 768;
-	// Lifts the stop above the sheet, where its popup wouldn't fit.
-	const PHONE_MAP_OFFSET_Y = 0.25;
-
 	const heading = $derived(selectedRoute ? routeHeading(selectedRoute, $t) : null);
 	const description = $derived(
 		selectedRoute?.longName?.trim() ? selectedRoute.description?.trim() : null
@@ -65,12 +62,10 @@
 		selectedStopId = stop.id;
 		// Without a zoom animation, so the route stays glued to the basemap instead of
 		// flickering during the move (OSM/MapLibre GL).
-		if (window.innerWidth < DESKTOP_MIN_WIDTH_PX) {
-			mapProvider.flyTo(stop.lat, stop.lon, 18, { animate: false, offsetY: PHONE_MAP_OFFSET_Y });
-			return;
-		}
-		mapProvider.flyTo(stop.lat, stop.lon, 18, { animate: false });
-		mapProvider.openStopMarker(stop);
+		const offset = clearOfPanel();
+		mapProvider.flyTo(stop.lat, stop.lon, 18, { animate: false, ...offset });
+		// Its popup wouldn't fit above the sheet.
+		if (!('offsetY' in offset)) mapProvider.openStopMarker(stop);
 	}
 </script>
 

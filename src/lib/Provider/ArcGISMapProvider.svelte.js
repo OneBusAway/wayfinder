@@ -439,7 +439,7 @@ export default class ArcGISMapProvider {
 
 	unHighlightMarker(stopId) {
 		const marker = this.markersMap.get(stopId);
-		if (marker) marker.props.emphasis = 'normal';
+		if (marker) marker.props.isHighlighted = false;
 	}
 
 	/**
@@ -1311,10 +1311,11 @@ export default class ArcGISMapProvider {
 
 	flyTo(lat, lng, zoom = 15, options = {}) {
 		if (!this.view) return;
-		// `offsetY` (fraction of the map height) moves the center south of the target,
-		// so the marker rises that far above center, clearing the mobile bottom sheet.
-		let centerLat = lat;
-		if (options.offsetY) {
+		// `offsetX` and `offsetY` (fractions of the map's size) settle the marker that
+		// far right of and above center, clear of the panel or sheet.
+		const { offsetX = 0, offsetY = 0 } = options;
+		let center = [lng, lat];
+		if (offsetX || offsetY) {
 			// Scaled from the current view: what a zoom level means depends on the basemap.
 			// Resolution is in the basemap's own units. Web Mercator's meters, which the
 			// offset is applied in, cover less ground than real ones away from the equator.
@@ -1325,13 +1326,13 @@ export default class ArcGISMapProvider {
 					: spatialReference.metersPerUnit / Math.cos((lat * Math.PI) / 180);
 			const metersPerPixel =
 				this.view.resolution * mercatorMetersPerUnit * 2 ** (this.view.zoom - zoom);
-			const offsetMeters = this.view.height * options.offsetY * metersPerPixel;
 			const [x, y] = this.webMercatorUtils.lngLatToXY(lng, lat);
-			[, centerLat] = this.webMercatorUtils.xyToLngLat(x, y - offsetMeters);
+			center = this.webMercatorUtils.xyToLngLat(
+				x - this.view.width * offsetX * metersPerPixel,
+				y - this.view.height * offsetY * metersPerPixel
+			);
 		}
-		this.view
-			.goTo({ center: [lng, centerLat], zoom }, { animate: options.animate ?? true })
-			.catch(() => {});
+		this.view.goTo({ center, zoom }, { animate: options.animate ?? true }).catch(() => {});
 	}
 
 	setZoom(zoom) {

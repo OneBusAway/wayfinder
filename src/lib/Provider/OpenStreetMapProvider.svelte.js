@@ -351,7 +351,7 @@ export default class OpenStreetMapProvider {
 		const marker = this.markersMap.get(stopId);
 		if (!marker) return;
 
-		marker.props.emphasis = 'normal';
+		marker.props.isHighlighted = false;
 		marker.setZIndexOffset(MARKER_Z_INDEX.STOP);
 	}
 
@@ -1242,13 +1242,14 @@ export default class OpenStreetMapProvider {
 		if (!browser || !this.map) return;
 
 		let center = [lat, lng];
-		// `offsetY` (fraction of the viewport height) pushes the map center south
-		// of the target so the marker settles that far above true center — used to
-		// clear the mobile bottom sheet. Project at the destination zoom, nudge the
-		// center point down, then unproject back to a latlng.
-		if (options.offsetY) {
+		// `offsetX` and `offsetY` (fractions of the map's size) settle the marker that
+		// far right of and above true center, clear of the panel or sheet. Project at
+		// the destination zoom, nudge the center point, then unproject to a latlng.
+		if (options.offsetX || options.offsetY) {
 			const point = this.map.project([lat, lng], zoom);
-			point.y += this.map.getSize().y * options.offsetY;
+			const size = this.map.getSize();
+			point.x -= size.x * (options.offsetX ?? 0);
+			point.y += size.y * (options.offsetY ?? 0);
 			center = this.map.unproject(point, zoom);
 		}
 

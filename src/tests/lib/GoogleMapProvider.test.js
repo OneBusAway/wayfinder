@@ -333,7 +333,7 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 			setZoom: vi.fn(),
 			setCenter: vi.fn(),
 			panBy: vi.fn(),
-			getDiv: vi.fn(() => ({ offsetHeight: 800 }))
+			getDiv: vi.fn(() => ({ offsetWidth: 1000, offsetHeight: 800 }))
 		};
 	}
 
@@ -358,6 +358,21 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 		expect(provider.map.setCenter).toHaveBeenCalledWith({ lat: 47.6, lng: -122.3 });
 		// 800px map * 0.25 = 200px southward pan → marker rises to ~25% from the top.
 		expect(provider.map.panBy).toHaveBeenCalledWith(0, 200);
+	});
+
+	test('offsetX pans the map left by a fraction of the map width', () => {
+		provider.map = makeMap();
+		provider.flyTo(47.6, -122.3, 16, { offsetX: 0.2 });
+		expect(provider.map.panBy).toHaveBeenCalledWith(-200, 0);
+	});
+
+	test('a stop no longer open loses its highlight', () => {
+		const marker = { props: {} };
+		provider.markersMap.set('stop_1', marker);
+		provider.highlightMarker('stop_1');
+		expect(marker.props.isHighlighted).toBe(true);
+		provider.unHighlightMarker('stop_1');
+		expect(marker.props.isHighlighted).toBe(false);
 	});
 });
 

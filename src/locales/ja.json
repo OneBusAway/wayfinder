@@ -13,13 +13,7 @@
 		"tomorrow": "明日",
 		"plan_your_trip": "旅程を計画する",
 		"itinerary": "旅程",
-		"duration": "所要時間",
-		"start_time": "出発時刻",
-		"end_time": "到着時刻",
 		"minutes": "分",
-		"distance": "距離:",
-		"end": "終点",
-		"start": "出発",
 		"meters": "メートル",
 		"no_itineraries_found": "旅程が見つかりませんでした",
 		"loading": "読み込み中",
@@ -33,7 +27,6 @@
 		"options": "オプション",
 		"trip_options": "旅程オプション",
 		"cancel": "キャンセル",
-		"done": "完了",
 		"reset_to_defaults": "初期設定に戻す",
 		"departure_time": "出発時刻",
 		"departure_date": "出発日",
@@ -47,7 +40,6 @@
 		"fastest_trip": "時間優先",
 		"fewest_transfers": "乗換回数優先",
 		"stay_on_board": "そのままご乗車ください。この便は{route}系統として運行を続けます。",
-		"walking_distance": "徒歩距離",
 		"max_walking_distance": "最大徒歩距離",
 		"distance_unit": "距離の単位",
 		"unit_auto": "自動検出",
@@ -55,57 +47,61 @@
 		"unit_imperial": "ヤード・ポンド法 (mi, ft)",
 		"swap_locations": "出発地と目的地を入れ替える",
 		"error_code": "エラーコード",
-		"remove_recent_trip": "最近の旅程を削除",
-		"recent_trip": "{from}から{to}までの最近の旅程を使用",
+		"remove_recent_trip": "{from}から{to}への最近の旅程を削除",
 		"recent_searches": "最近の検索",
-		"clear_recent_searches": "最近の検索をクリア",
 		"clear_recent_searches_confirmation": "最近の検索をすべてクリアしてもよろしいですか？",
-		"recents": "履歴",
 		"clear_all": "すべてクリア",
 		"request_failed": "経路検索サービスに接続できませんでした。もう一度お試しください。",
 		"select_location_from_results": "旅行を計画する前に、検索結果から場所を選択してください。",
 		"location_selection_failed": "その場所を確認できませんでした。別の検索結果を選択してください。",
 		"no_matches": "一致する結果がありません。別の検索をお試しください。",
-		"invalid_shared_link": "共有された旅程のリンクが無効なようです。もう一度旅程を計画してください。"
+		"invalid_shared_link": "共有された旅程のリンクが無効なようです。もう一度旅程を計画してください。",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "{place}から",
+		"time_range": "{start}～{end}",
+		"walk_minutes": "徒歩{n}分",
+		"walk": "徒歩{n}分",
+		"walk_to": "{place}まで徒歩{n}分",
+		"ride": "{n}分乗車",
+		"ride_to": "{place}まで{n}分乗車",
+		"toward": "{headsign}行き"
 	},
 	"tabs": {
-		"stops-and-stations": "停留所と駅",
 		"plan_trip": "旅程を計画"
 	},
 	"favorites": {
 		"title": "お気に入り",
 		"add": "お気に入りに追加",
 		"remove": "お気に入りから削除",
-		"clear_all": "すべてクリア",
-		"open_panel": "お気に入りを開く",
-		"close_panel": "お気に入りを閉じる",
-		"empty": "お気に入りはまだありません。停留所や路線の星アイコンをタップすると、ここに保存されます。",
-		"stop_code": "コード",
-		"open_item": "{name}を開く",
-		"remove_item": "{name}をお気に入りから削除"
+		"empty": "お気に入りはまだありません",
+		"remove_item": "{name}をお気に入りから削除",
+		"empty_hint": "停留所や路線の星アイコンをタップすると、ここに保存されます。"
 	},
 	"search": {
 		"placeholder": "停留所、路線、場所を検索",
-		"results_for": "検索結果:",
-		"clear_results": "検索結果をクリア",
 		"search": "検索",
-		"click_here": "こちらをクリック",
-		"for_a_list_of_available_routes": "利用可能な路線一覧を表示",
-		"search_for_routes": "路線を検索...",
+		"search_for_routes": "路線を検索",
 		"no_routes_found": "路線が見つかりませんでした",
 		"no_results": "「{query}」に一致する停留所、路線、場所はありません。",
 		"no_results_hint": "入力内容を確認するか、停留所番号、路線、通りの名前でお試しください。",
 		"retry": "再試行",
 		"all_routes": "全路線",
 		"clear": "クリア",
-		"collapse": "検索を折りたたむ"
+		"collapse": "検索を折りたたむ",
+		"routes_load_failed": "路線を読み込めませんでした。",
+		"title": "停留所を探す",
+		"stops": "停留所",
+		"places": "場所",
+		"no_routes_hint": "路線番号か、路線が通る場所の名前でお試しください。"
 	},
 	"sheet": {
 		"close": "閉じる",
 		"resize_handle": "パネルのサイズを変更",
 		"snap_full": "全画面表示",
 		"snap_half": "半分表示",
-		"snap_peek": "折りたたみ"
+		"snap_peek": "折りたたみ",
+		"back": "戻る"
 	},
 	"survey": {
 		"required_question": "必須の質問",
@@ -119,7 +115,9 @@
 		"cancel": "キャンセル",
 		"skip": "スキップ",
 		"submitted": "アンケートを送信しました",
-		"thank_you": "アンケートにご協力いただきありがとうございました！"
+		"thank_you": "アンケートにご協力いただきありがとうございました！",
+		"new": "新しいアンケート",
+		"take": "アンケートに回答"
 	},
 	"header": {
 		"home": "ホーム",
@@ -161,7 +159,11 @@
 		"update_failed": "到着情報を更新できませんでした。",
 		"may_be_outdated": "表示中の時刻は最新でない可能性があります。",
 		"last_updated": "最終更新: {time}",
-		"map_route_limit": "地図には{total}路線中{shown}路線を表示しています。到着情報を開くと、その路線が表示されます。"
+		"map_route_limit": "地図には{total}路線中{shown}路線を表示しています。到着情報を開くと、その路線が表示されます。",
+		"updated": "{time}更新",
+		"updating": "更新中",
+		"check_connection": "接続を確認して、もう一度お試しください。",
+		"check_schedule": "以降の便は時刻表でご確認ください。"
 	},
 	"arrivals_and_departures": "到着・出発",
 	"show_more": "もっと見る",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "今後{minutes}分以内にこれ以上の到着はありません",
 	"no_more_arrivals_in_next_hours": "今後{hours, plural, other {#時間}}以内にこれ以上の到着はありません",
 	"stop": "停留所",
-	"direction_bound": "{direction}方面",
 	"routes": "路線",
 	"route": "路線",
 	"route_modal_title": "{name}系統",
@@ -197,13 +198,19 @@
 		"sec": "秒",
 		"secs": "秒",
 		"min": "分",
-		"mins": "分",
-		"minutes": "分"
+		"mins": "分"
 	},
 	"vehicle": {
-		"no_real_time_data": "この車両のリアルタイムデータは現在ありません。",
 		"label": "車両",
-		"to_headsign": "{headsign}行きの車両"
+		"bus": "バス",
+		"train": "電車",
+		"ferry": "フェリー",
+		"bus_number": "バス {number}",
+		"train_number": "電車 {number}",
+		"ferry_number": "フェリー {number}",
+		"toward": "{headsign}行き {vehicle}",
+		"minutes_away": "あと{n}分",
+		"arriving_now": "まもなく到着"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "到着・出発"
@@ -243,10 +250,6 @@
 		"advice": "お知らせ",
 		"no_summary": "この通知の概要はありません",
 		"no_description": "この通知の詳細説明はありません",
-		"page": "ページ",
-		"show": "表示",
-		"hide": "非表示",
-		"open_alert": "運行情報（{severity}）の詳細を開く: {summary}",
 		"affects_this_stop": "この停留所に影響あり",
 		"other_alerts": "その他の運行情報",
 		"severity_severe": "重大",
@@ -285,7 +288,8 @@
 		"effect_unknown": "影響不明",
 		"effect_stop_moved": "停留所の移設",
 		"effect_no_effect": "影響なし",
-		"effect_accessibility": "バリアフリーに関する問題"
+		"effect_accessibility": "バリアフリーに関する問題",
+		"count": "{count, plural, other {運行情報 #件}}"
 	},
 	"view_stop_information": "停留所情報を見る",
 	"stop_details": {
@@ -300,7 +304,11 @@
 		"find_my_location": "現在地を表示",
 		"zoom_in": "拡大",
 		"zoom_out": "縮小",
-		"zoom_in_for_all_stops": "拡大してすべての停留所を表示"
+		"zoom_in_for_all_stops": "拡大してすべての停留所を表示",
+		"vehicle_distance": "{vehicle}まで{distance}",
+		"show_on_map": "地図で表示",
+		"back_to_stop": "停留所に戻る",
+		"location_failed": "現在地を取得できませんでした。"
 	},
 	"context-menu": {
 		"start_here": "ここから出発",
@@ -327,11 +335,39 @@
 		"go_back": "戻る"
 	},
 	"trip_details": {
-		"route": "路線",
-		"no_stops": "この便の停車時刻はありません。",
 		"loading": "便の詳細を読み込み中...",
-		"live_vehicle": "リアルタイム · 車両{vehicleId}",
-		"collapsed_stops": "{count, plural, other {停留所#か所}}"
+		"collapsed_stops": "{count, plural, other {停留所#か所}}",
+		"load_failed": "この便の車両が見つかりませんでした。",
+		"live": "リアルタイム",
+		"near": "{stop}付近",
+		"next_stop": "次の停留所: {stop}",
+		"stops_away": "{count, plural, other {#停留所前}}",
+		"on_its_way": "こちらに向かっています",
+		"previous_trip": "前の便を運行中",
+		"no_live_location": "リアルタイムの位置情報なし",
+		"from_schedule": "時刻表に基づく時刻です",
+		"arrives_here": "この停留所に{time}到着",
+		"departs_here": "この停留所を{time}出発",
+		"scheduled_time": "予定 {time}",
+		"minutes_ago": "{n}分前"
 	},
-	"skip_to_main_content": "メインコンテンツへスキップ"
+	"skip_to_main_content": "メインコンテンツへスキップ",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "停留所 {code}",
+		"code_direction": "停留所 {code}、{direction}",
+		"N": "北行き",
+		"NE": "北東行き",
+		"E": "東行き",
+		"SE": "南東行き",
+		"S": "南行き",
+		"SW": "南西行き",
+		"W": "西行き",
+		"NW": "北西行き"
+	},
+	"route_view": {
+		"direction": "方面",
+		"see_arrivals": "到着情報を見る"
+	}
 }

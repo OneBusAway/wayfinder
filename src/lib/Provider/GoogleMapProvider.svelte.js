@@ -361,7 +361,7 @@ export default class GoogleMapProvider {
 		const marker = this.markersMap.get(stopId);
 		if (!marker) return;
 
-		marker.props.emphasis = 'normal';
+		marker.props.isHighlighted = false;
 	}
 
 	/**
@@ -1122,11 +1122,12 @@ export default class GoogleMapProvider {
 		if (!this.map) return;
 		this.map.setZoom(zoom);
 		this.map.setCenter({ lat, lng });
-		// `offsetY` (fraction of the map height) pans the map south of the target
-		// so the marker rises that far above center, clearing the mobile bottom
-		// sheet.
-		if (options.offsetY) {
-			this.map.panBy(0, this.map.getDiv().offsetHeight * options.offsetY);
+		// `offsetX` and `offsetY` (fractions of the map's size) settle the marker that
+		// far right of and above center, clear of the panel or sheet.
+		const { offsetX = 0, offsetY = 0 } = options;
+		if (offsetX || offsetY) {
+			const { offsetWidth, offsetHeight } = this.map.getDiv();
+			this.map.panBy(-offsetWidth * offsetX || 0, offsetHeight * offsetY);
 		}
 	}
 	setZoom(zoom) {
