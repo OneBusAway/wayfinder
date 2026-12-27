@@ -11,6 +11,14 @@
 	left: 0;
 }
 
+[dir='rtl'] .leaflet-container .leaflet-bottom.leaflet-right .leaflet-control {
+	float: left;
+}
+
+[dir='rtl'] .leaflet-container .leaflet-right .leaflet-control:not(.leaflet-control-attribution) {
+	margin-left: 10px;
+}
+
 .dark .leaflet-container .leaflet-control-attribution {
 	background: color-mix(in srgb, var(--background) 80%, transparent);
 	color: var(--muted-foreground);

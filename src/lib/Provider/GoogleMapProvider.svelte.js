@@ -124,15 +124,16 @@ export default class GoogleMapProvider {
 	}
 
 	// Replaces Google's built-in zoom control (disabled in createMap) so the
-	// buttons match the ones on the other map controls.
+	// buttons match the ones on the other map controls. Not one of the map's own
+	// controls, whose places are fixed: the panel is over them in a right-to-left page.
 	addZoomControl() {
 		const container = document.createElement('div');
-		container.className = 'm-2.5';
+		container.className = 'absolute end-2.5 bottom-6 z-10';
 		this.zoomControlComponent = mount(ZoomControl, {
 			target: container,
 			props: { mapProvider: this }
 		});
-		this.map.controls[window.google.maps.ControlPosition.RIGHT_BOTTOM].push(container);
+		this.map.getDiv().appendChild(container);
 	}
 
 	removeZoomControl() {

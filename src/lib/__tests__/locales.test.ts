@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import en from '../../locales/en.json';
 
-interface Messages { [key: string]: string | Messages }
+interface Messages {
+	[key: string]: string | Messages;
+}
 
 const locales = import.meta.glob<Messages>('../../locales/*.json', {
 	eager: true,

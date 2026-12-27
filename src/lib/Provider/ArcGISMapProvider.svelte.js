@@ -1373,10 +1373,18 @@ export default class ArcGISMapProvider {
 		} finally {
 			// Fit padding is temporary; preserve the viewport used for subsequent stop loads.
 			if (this._activeFit === fit) {
-				if (this.view === view && !this._destroyed) view.padding = fit.padding;
+				if (this.view === view && !this._destroyed) this._swapPadding(fit.padding);
 				this._activeFit = null;
 			}
 		}
+	}
+
+	/** Changes the padding without the map moving to its new center. */
+	_swapPadding(padding) {
+		const { view } = this;
+		const middle = view.toMap?.({ x: view.width / 2, y: view.height / 2 });
+		view.padding = padding;
+		if (middle) view.center = middle;
 	}
 
 	revealPolylines() {}

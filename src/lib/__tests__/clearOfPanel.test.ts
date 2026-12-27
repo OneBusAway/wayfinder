@@ -3,7 +3,7 @@ import { clearOfPanel } from '../clearOfPanel';
 
 afterEach(() => {
 	vi.unstubAllGlobals();
-	document.documentElement.classList.remove('rtl');
+	document.documentElement.removeAttribute('dir');
 });
 
 test('lifts a place above the sheet on a phone', () => {
@@ -18,6 +18,6 @@ test('centers a place in the map beside the panel on a wide screen', () => {
 
 test('moves it the other way when the panel is on the right', () => {
 	vi.stubGlobal('innerWidth', 1000);
-	document.documentElement.classList.add('rtl');
+	document.documentElement.dir = 'rtl';
 	expect(clearOfPanel()).toEqual({ offsetX: -0.2 });
 });

@@ -643,6 +643,18 @@ describe('ArcGISMapProvider', () => {
 		expect(layers.find((layer) => layer.type === 'CIMVectorMarker').enable).toBe(withArrow);
 	});
 
+	test('keeps what was fitted in place when the padding goes', async () => {
+		const provider = await initializedProvider();
+		const middle = { longitude: -122.4, latitude: 47.6 };
+		Object.assign(provider.view, { width: 1000, height: 800, toMap: vi.fn(() => middle) });
+		provider.polylines = [{}];
+
+		await provider.fitToPolylines({ padding: { top: 48, right: 48, bottom: 48, left: 448 } });
+
+		expect(provider.view.toMap).toHaveBeenCalledWith({ x: 500, y: 400 });
+		expect(provider.view.center).toBe(middle);
+	});
+
 	test('restores view padding when fitting fails', async () => {
 		const provider = await initializedProvider();
 		provider.polylines = [{}];

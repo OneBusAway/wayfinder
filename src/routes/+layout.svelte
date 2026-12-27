@@ -37,12 +37,9 @@
 		initSystemTheme();
 
 		locale.subscribe((lang) => {
-			let classList = document.documentElement.classList;
-			if (isRTL(lang)) {
-				classList.add('rtl');
-			} else {
-				classList.remove('rtl');
-			}
+			const root = document.documentElement;
+			root.dir = isRTL(lang) ? 'rtl' : 'ltr';
+			root.classList.toggle('rtl', isRTL(lang));
 		});
 
 		analytics.reportPageView('/');

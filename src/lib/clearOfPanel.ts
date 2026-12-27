@@ -8,5 +8,5 @@ const PHONE_OFFSET_Y = 0.25;
 export function clearOfPanel(): { offsetX: number } | { offsetY: number } {
 	if (window.innerWidth < DESKTOP_MIN_WIDTH_PX) return { offsetY: PHONE_OFFSET_Y };
 	const offsetX = PANEL_WIDTH_PX / 2 / window.innerWidth;
-	return { offsetX: document.documentElement.classList.contains('rtl') ? -offsetX : offsetX };
+	return { offsetX: document.documentElement.dir === 'rtl' ? -offsetX : offsetX };
 }

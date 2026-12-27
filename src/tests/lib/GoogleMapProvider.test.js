@@ -693,16 +693,15 @@ describe('zoom control', () => {
 	test('mounts above the attribution bar and unmounts once on destroy', () => {
 		const component = {};
 		mount.mockReturnValueOnce(component);
-		const controls = { RIGHT_BOTTOM: [] };
-		global.google = { maps: { ControlPosition: { RIGHT_BOTTOM: 'RIGHT_BOTTOM' } } };
+		const div = document.createElement('div');
 		const provider = new GoogleMapProvider('key', vi.fn());
-		provider.map = { controls };
+		provider.map = { getDiv: () => div };
 
 		provider.addZoomControl();
 
-		expect(controls.RIGHT_BOTTOM).toHaveLength(1);
+		expect(div.children).toHaveLength(1);
 		expect(mount).toHaveBeenCalledWith(ZoomControl, {
-			target: controls.RIGHT_BOTTOM[0],
+			target: div.children[0],
 			props: { mapProvider: provider }
 		});
 
@@ -745,14 +744,13 @@ describe('initMap', () => {
 	const options = { lat: 47.6, lng: -122.3 };
 
 	function makeMap() {
-		return { addListener: vi.fn(), controls: { RIGHT_BOTTOM: [] } };
+		return { addListener: vi.fn(), getDiv: () => document.createElement('div') };
 	}
 
 	beforeEach(() => {
 		vi.clearAllMocks();
 		global.google = {
 			maps: {
-				ControlPosition: { RIGHT_BOTTOM: 'RIGHT_BOTTOM' },
 				importLibrary: vi.fn(async () => {})
 			}
 		};
