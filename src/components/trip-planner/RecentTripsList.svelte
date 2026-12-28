@@ -3,7 +3,7 @@
 	import { tick } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { recentTrips } from '$stores/recentTripsStore';
-	import { pinnedTrips, isMatch } from '$stores/pinnedTripsStore';
+	import { pinnedTrips, isMatch, MAX_PINNED } from '$stores/pinnedTripsStore';
 	import { openClearRecentSearchesDialog } from '$stores/clearRecentSearchesDialogStore';
 	import { History, X, Pin } from '@lucide/svelte';
 
@@ -11,6 +11,7 @@
 	let clearAllButton = $state();
 	let listContainer = $state();
 	let pinLimitReached = $state(false);
+	let pinLimitMessage = $state();
 
 	let unpinnedRecentTrips = $derived(
 		$recentTrips.filter((tripItem) => !$pinnedTrips.some((pt) => isMatch(pt, tripItem)))
@@ -46,6 +47,9 @@
 		}
 		if (result === 'limit') {
 			pinLimitReached = true;
+			// The message sits above the pinned trips, which can be scrolled out of view.
+			await tick();
+			pinLimitMessage?.scrollIntoView?.({ block: 'nearest' });
 			return;
 		}
 		pinLimitReached = false;
@@ -68,8 +72,12 @@
 					{$t('trip-planner.pinned_trips')}
 				</h2>
 				{#if pinLimitReached}
-					<p role="alert" class="mb-2 text-xs text-red-600 dark:text-red-400">
-						{$t('trip-planner.pin_limit_reached')}
+					<p
+						bind:this={pinLimitMessage}
+						role="alert"
+						class="mb-2 text-xs text-red-600 dark:text-red-400"
+					>
+						{$t('trip-planner.pin_limit_reached', { values: { max: MAX_PINNED } })}
 					</p>
 				{/if}
 				<div class="space-y-2">

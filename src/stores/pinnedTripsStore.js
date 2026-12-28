@@ -2,7 +2,8 @@
 import { writable } from 'svelte/store';
 
 const STORAGE_KEY = 'wayfinder_pinned_trips';
-const MAX_PINNED = 20;
+// Only blocks new pins: a longer list saved under an earlier limit still loads in full.
+export const MAX_PINNED = 5;
 
 const hasStorage = () => typeof localStorage !== 'undefined';
 
