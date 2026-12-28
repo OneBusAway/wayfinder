@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import type { ItineraryLeg } from '$lib/types';
+import { legColors } from '../legColors';
 import LegDetails from '../LegDetails.svelte';
 
 vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
@@ -56,6 +57,25 @@ describe('LegDetails', () => {
 		const text = renderLeg({ routeShortName: '40', startTime: undefined, to: undefined });
 		expect(text).toContain('Ride 17 min');
 		expect(text).not.toMatch(/Toward|undefined|null|Ride 17 min to/);
+	});
+
+	test("draws a ride in its route's color, with its stops on the line", () => {
+		renderLeg(
+			{ routeShortName: '40', routeColor: '0055AA', intermediateStops: [{ name: 'Pine St' }] },
+			{ expandedSteps: { 0: true } }
+		);
+		const { line, badgeBg } = legColors(
+			{ mode: 'BUS', routeColor: '0055AA' } as ItineraryLeg,
+			false
+		);
+		expect(screen.getByTestId('leg-icon')).toHaveStyle({ backgroundColor: `#${badgeBg}` });
+		expect(screen.getByTestId('leg-line')).toHaveStyle({ backgroundColor: line });
+		expect(screen.getByTestId('leg-stop')).toHaveStyle({ borderColor: line });
+	});
+
+	test('draws a walk as a dotted line', () => {
+		renderLeg({ mode: 'WALK' });
+		expect(screen.getByTestId('leg-line')).toHaveClass('border-dotted');
 	});
 
 	test('says to stay on when the vehicle becomes another route', () => {

@@ -4,6 +4,7 @@
 	is on foot, and how long it is.
 -->
 <script lang="ts">
+	import { Footprints } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import { isolate } from '$lib/bidi';
 	import { msToTimeString } from '$lib/dateTimeFormat';
@@ -43,7 +44,8 @@
 				<LegBadge {leg} {isDark} />
 			{/each}
 			{#if walkMinutes > 0}
-				<span class="text-sm font-normal text-muted-foreground">
+				<span class="flex items-center gap-1 text-sm font-normal text-muted-foreground">
+					<Footprints aria-hidden="true" class="size-4" />
 					{$t('trip-planner.walk_minutes', { values: { n: walkMinutes } })}
 				</span>
 			{/if}

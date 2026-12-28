@@ -1,9 +1,11 @@
 <!--
 	@component
-	One leg of a trip: when it starts, what to do, and the turns or stops along it.
+	One leg of a trip: when it starts, what to do, and the turns or stops along it. Drawn
+	as on the map: rides in their route's color, walks as a dotted line.
 -->
 <script lang="ts">
-	import { ChevronDown, CircleArrowRight } from '@lucide/svelte';
+	import { ChevronDown, CircleArrowRight, Footprints } from '@lucide/svelte';
+	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
 	import { slide } from 'svelte/transition';
 	import { locale, t } from 'svelte-i18n';
 	import { Button } from '$components/ui/button';
@@ -14,7 +16,10 @@
 	import type { ItineraryLeg } from '$lib/types';
 	import { effectiveDistanceUnit } from '$stores/tripOptionsStore';
 	import LegBadge from './LegBadge.svelte';
+	import { legColors } from './legColors';
+	import { getLegModeIcon } from './legModeIcon';
 	import { walkStepHeading, walkStepInstruction } from './walkStep';
+	import { walkStepIcon } from './walkStepIcon';
 
 	interface Props {
 		leg: ItineraryLeg;
@@ -42,6 +47,7 @@
 
 	const region = useCurrentRegion();
 	const isWalking = $derived(leg.mode === 'WALK');
+	const colors = $derived(legColors(leg, isDark));
 	const isExpanded = $derived(!!expandedSteps[index]);
 	const steps = $derived(isWalking ? (leg.steps ?? []) : []);
 	const stops = $derived(isWalking ? [] : (leg.intermediateStops ?? []));
@@ -65,11 +71,39 @@
 </script>
 
 <div class="flex gap-3 text-[15px] leading-snug">
-	<span class="w-17 flex-none text-sm leading-[1.4] text-muted-foreground tabular-nums">
+	<span class="w-17 flex-none pt-1.5 text-sm leading-[1.4] text-muted-foreground tabular-nums">
 		{leg.startTime == null ? '—' : msToTimeString(leg.startTime, region.timezone)}
 	</span>
 
-	<div class="flex min-w-0 flex-1 flex-col items-start gap-1">
+	<div aria-hidden="true" class="flex w-8 flex-none flex-col items-center">
+		{#if isWalking}
+			<span
+				data-testid="leg-icon"
+				class="flex size-8 flex-none items-center justify-center rounded-full bg-secondary text-foreground"
+			>
+				<Footprints class="size-4.5" />
+			</span>
+			<span
+				data-testid="leg-line"
+				class="my-1 flex-1 border-s-4 border-dotted border-muted-foreground/70"
+			></span>
+		{:else}
+			<span
+				data-testid="leg-icon"
+				class="flex size-8 flex-none items-center justify-center rounded-full"
+				style="background-color: #{colors.badgeBg}; color: #{colors.badgeFg};"
+			>
+				<FontAwesomeIcon icon={getLegModeIcon(leg.mode)} class="size-4" />
+			</span>
+			<span
+				data-testid="leg-line"
+				class="-my-1 w-1.5 flex-1"
+				style="background-color: {colors.line};"
+			></span>
+		{/if}
+	</div>
+
+	<div class="flex min-w-0 flex-1 flex-col items-start gap-1 pb-5 {isWalking ? 'pt-[5px]' : ''}">
 		{#if isWalking}
 			<p class="font-medium">{instruction}</p>
 			<p class="text-sm text-muted-foreground">{distanceText(leg.distance)}</p>
@@ -104,20 +138,34 @@
 		{#if isExpanded && steps.length > 0}
 			<ol class="flex w-full flex-col gap-2.5 text-sm" transition:slide={{ duration: 200 }}>
 				{#each steps as step, stepIndex (stepIndex)}
-					<li>
-						<p>{walkStepInstruction(step, $t)}</p>
-						<p class="flex gap-x-3 text-muted-foreground">
-							<span>{distanceText(step.distance ?? 0)}</span>
-							<span>{walkStepHeading(step, $t)}</span>
-						</p>
+					{@const TurnIcon = walkStepIcon(step)}
+					<li class="flex gap-2.5">
+						<TurnIcon aria-hidden="true" class="mt-0.5 size-4 flex-none text-muted-foreground" />
+						<div class="min-w-0">
+							<p>{walkStepInstruction(step, $t)}</p>
+							<p class="flex gap-x-3 text-muted-foreground">
+								<span>{distanceText(step.distance ?? 0)}</span>
+								<span>{walkStepHeading(step, $t)}</span>
+							</p>
+						</div>
 					</li>
 				{/each}
 			</ol>
 		{:else if isExpanded && stops.length > 0}
-			<ol class="flex w-full flex-col gap-2 text-sm" transition:slide={{ duration: 200 }}>
+			<!-- Reaches back over the line, for the stops' dots on it. -->
+			<ol
+				class="-ms-11 flex w-[calc(100%+--spacing(11))] flex-col gap-2 text-sm"
+				transition:slide={{ duration: 200 }}
+			>
 				{#each stops as stop, stopIndex (stopIndex)}
 					{@const stopTime = stop.departure ?? stop.arrival}
-					<li class="flex items-baseline justify-between gap-3">
+					<li class="relative flex items-baseline justify-between gap-3 ps-11">
+						<span
+							aria-hidden="true"
+							data-testid="leg-stop"
+							class="absolute start-[11px] top-[5px] size-2.5 rounded-full border-2 bg-white"
+							style="border-color: {colors.line};"
+						></span>
 						<span>{stop.name ?? '—'}</span>
 						{#if stopTime != null}
 							<span class="shrink-0 text-muted-foreground tabular-nums">
