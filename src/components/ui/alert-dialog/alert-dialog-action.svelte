@@ -12,6 +12,7 @@
 		class: className,
 		variant = 'default',
 		size = 'default',
+		type = 'button',
 		...restProps
 	}: AlertDialogPrimitive.ActionProps & {
 		variant?: ButtonVariant;
@@ -22,6 +23,7 @@
 <AlertDialogPrimitive.Action
 	bind:ref
 	data-slot="alert-dialog-action"
-	class={cn(buttonVariants({ variant, size }), '', className)}
+	class={cn(buttonVariants({ variant, size }), className)}
+	{type}
 	{...restProps}
 />
