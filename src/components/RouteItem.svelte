@@ -13,14 +13,21 @@
 		route: Route;
 		onclick: (route: Route) => void;
 		action?: Snippet;
+		disabled?: boolean;
 	}
 
-	let { route, onclick, action }: Props = $props();
+	let { route, onclick, action, disabled = false }: Props = $props();
 
 	const heading = $derived(routeHeading(route, $t));
 </script>
 
-<ListRow title={heading.title} subtitle={heading.subtitle} {action} onclick={() => onclick(route)}>
+<ListRow
+	title={heading.title}
+	subtitle={heading.subtitle}
+	{action}
+	{disabled}
+	onclick={() => onclick(route)}
+>
 	{#snippet leading()}
 		<RouteBadge
 			shortName={heading.shortName}

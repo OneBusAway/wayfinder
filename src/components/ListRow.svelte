@@ -16,16 +16,27 @@
 		compact?: boolean;
 		trailing?: Snippet;
 		action?: Snippet;
+		disabled?: boolean;
 	}
 
-	let { title, subtitle, onclick, leading, compact = false, trailing, action }: Props = $props();
+	let {
+		title,
+		subtitle,
+		onclick,
+		leading,
+		compact = false,
+		trailing,
+		action,
+		disabled = false
+	}: Props = $props();
 </script>
 
 <div class="flex items-center border-t border-border {action ? 'pe-1.5 md:pe-2.5' : ''}">
 	<button
 		type="button"
+		{disabled}
 		{onclick}
-		class="flex min-w-0 flex-1 items-center gap-3.5 px-(--panel-padding) py-2 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset {compact
+		class="flex min-w-0 flex-1 items-center gap-3.5 px-(--panel-padding) py-2 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 {compact
 			? 'min-h-13'
 			: 'min-h-14'}"
 	>

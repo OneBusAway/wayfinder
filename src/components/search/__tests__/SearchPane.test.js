@@ -6,6 +6,7 @@ import { createMockStore } from '../../../tests/helpers/test-utils.js';
 import { notifyRouteLoadFailed } from '$lib/routeNotifications';
 import { fetchAndUpdateVehiclesForRoutes, removePolledVehicleMarkers } from '$lib/vehicleUtils';
 import { favorites } from '$stores/favoritesStore';
+import { isMapLoaded } from '$stores/mapStore';
 import * as navigation from '$app/navigation';
 import SearchPane from '../SearchPane.svelte';
 
@@ -194,6 +195,18 @@ describe('SearchPane', () => {
 			expect(handleFavoriteStopClick.mock.lastCall[0]).toMatchObject({ id: '1_3' });
 			await user.click(screen.getByRole('button', { name: /Capitol Hill/ }));
 			expect(handleFavoriteRouteClick.mock.lastCall[0]).toMatchObject({ id: '1_10' });
+			favorites.clearAll();
+		});
+
+		test('a saved route waits for the map it is drawn on', async () => {
+			favorites.clearAll();
+			favorites.add({ type: 'route', id: '1_10', shortName: '10', longName: 'Capitol Hill' });
+			isMapLoaded.set(false);
+			render(SearchPane, { props: mockProps });
+			const row = screen.getByRole('button', { name: /Capitol Hill/ });
+			expect(row).toBeDisabled();
+			isMapLoaded.set(true);
+			await waitFor(() => expect(row).toBeEnabled());
 			favorites.clearAll();
 		});
 

@@ -165,33 +165,32 @@ function placeGroup(spots: Spot[], group: number[], rises: Map<number, number | 
 	const order = [...group].sort(
 		(a, b) => spots[b].y - spots[a].y || (spots[a].stop.id < spots[b].stop.id ? -1 : 1)
 	);
+	const placed = new Map<number, { rise: number; boxes: Box[] }>();
 	const dots = new Set<number>();
-	for (;;) {
-		const placed = new Map<number, { rise: number; boxes: Box[] }>();
-		let dropped: number | null = null;
-		for (const i of order) {
-			if (dots.has(i)) continue;
-			const fit = fitSign(spots, i, placed);
-			if ('boxes' in fit) {
-				placed.set(i, fit);
-				continue;
-			}
-			const inTheWay = [i, ...fit.blockers];
-			const busStops = inTheWay.filter((j) => !spots[j].stop.isStation);
-			dropped = (busStops.length > 0 ? busStops : [i]).reduce((least, j) => {
-				const difference = spots[j].stop.routeCount - spots[least].stop.routeCount;
-				return difference < 0 || (difference === 0 && spots[j].stop.id < spots[least].stop.id)
-					? j
-					: least;
-			});
-			break;
+	for (let next = 0; next < order.length; next++) {
+		const i = order[next];
+		if (dots.has(i)) continue;
+		const fit = fitSign(spots, i, placed);
+		if ('boxes' in fit) {
+			placed.set(i, fit);
+			continue;
 		}
-		if (dropped === null) {
-			for (const i of group) rises.set(i, placed.get(i)?.rise ?? null);
-			return;
-		}
+		const inTheWay = [i, ...fit.blockers];
+		const busStops = inTheWay.filter((j) => !spots[j].stop.isStation);
+		const dropped = (busStops.length > 0 ? busStops : [i]).reduce((least, j) => {
+			const difference = spots[j].stop.routeCount - spots[least].stop.routeCount;
+			return difference < 0 || (difference === 0 && spots[j].stop.id < spots[least].stop.id)
+				? j
+				: least;
+		});
 		dots.add(dropped);
+		// The signs placed since then went around it, so they are placed again. Those
+		// before it stay: going through a whole city again for each dot takes seconds.
+		const start = order.indexOf(dropped);
+		for (const j of order.slice(start, next)) placed.delete(j);
+		next = start - 1;
 	}
+	for (const i of group) rises.set(i, placed.get(i)?.rise ?? null);
 }
 
 function fitSign(

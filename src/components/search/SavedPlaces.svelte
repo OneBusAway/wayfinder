@@ -43,8 +43,10 @@
 		{#if item.type === 'stop'}
 			<StopRow stop={item} {isWaiting} onclick={onStopClick} />
 		{:else}
+			<!-- A route is drawn as it opens, so without a map it would open with nothing on it. -->
 			<RouteItem
 				route={{ ...item, type: item.routeType ?? undefined }}
+				disabled={isWaiting}
 				onclick={() => onRouteClick(item)}
 			/>
 		{/if}
