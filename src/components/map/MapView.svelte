@@ -437,7 +437,10 @@
 
 	function reportView() {
 		if (!mapInstance) return;
-		const center = mapInstance.getZoom() >= MIN_NEARBY_ZOOM ? mapInstance.getCenter() : null;
+		// Not getZoom: a custom ArcGIS basemap can number its levels any way, or not at all.
+		// The bit extra is for whole levels that ArcGIS works out as a hair less.
+		const isClose = mapInstance.getScaleZoom() + 0.1 >= MIN_NEARBY_ZOOM;
+		const center = isClose ? mapInstance.getCenter() : null;
 		onViewSettled(center ? { lat: center.lat, lng: normalizeLng(center.lng) } : null);
 	}
 

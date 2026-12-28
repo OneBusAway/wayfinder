@@ -50,6 +50,7 @@ function makeProvider() {
 		getBoundingBox: vi.fn(() => ({ north: 1, south: 0, east: 1, west: 0 })),
 		getCenter: vi.fn(() => ({ lat: 0, lng: 0 })),
 		getZoom: vi.fn(() => 15),
+		getScaleZoom: vi.fn(() => 15),
 		destroy: vi.fn(),
 		map: { getZoom: () => 15 },
 		hasMarker: vi.fn(() => false),
@@ -281,6 +282,30 @@ test('says where the map is once a trip plan or route that moved it is closed', 
 	await rerender({ showRouteMap: false });
 
 	await vi.waitFor(() => expect(onViewSettled).toHaveBeenLastCalledWith({ lat: 47.6, lng: -160 }));
+});
+
+test.each([
+	['up close, on a basemap that numbers its levels otherwise', 16, { lat: 47.6, lng: -122.3 }],
+	['zoomed out', 9, null]
+])('says where the map is %s', async (_, scaleZoom, expected) => {
+	const mapProvider = makeProvider();
+	mapProvider.getZoom.mockReturnValue(-1);
+	mapProvider.getScaleZoom.mockReturnValue(scaleZoom);
+	mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: -122.3 });
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const onViewSettled = vi.fn();
+	render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider, onViewSettled } });
+	await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalled());
+	if (expected) {
+		const { lat, lng } = onViewSettled.mock.lastCall[0];
+		expect(lat).toBeCloseTo(expected.lat);
+		expect(lng).toBeCloseTo(expected.lng);
+	} else {
+		expect(onViewSettled).toHaveBeenLastCalledWith(null);
+	}
 });
 
 describe('incomplete and failed stop loads', () => {

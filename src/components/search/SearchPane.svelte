@@ -732,8 +732,8 @@
 	{/if}
 	<div
 		class="flex flex-none items-center gap-1 px-(--panel-padding) pb-3 {isSheet
-			? 'pt-1 md:pt-5'
-			: 'pt-3'}"
+			? 'pt-1'
+			: 'pt-3'} {mode === 'home' ? 'md:pt-5' : ''}"
 	>
 		{#if isExpanded}
 			<Button
