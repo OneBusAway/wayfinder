@@ -84,7 +84,10 @@ describe('createVehicleIconSvg', () => {
 		[90, 0],
 		[180, 270],
 		[45, 45],
-		[100, 350]
+		[100, 350],
+		// Just west of north.
+		[91, 359],
+		[112, 338]
 	])('points along the exact heading for orientation %s', (orientation, heading) => {
 		expect(draw({ orientation }).part('heading')!.getAttribute('transform')).toBe(
 			`rotate(${heading})`
