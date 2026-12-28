@@ -182,6 +182,8 @@
 		"route_load_failed": "Não foi possível carregar esta linha.",
 		"route_shape_failed": "Não foi possível desenhar esta linha no mapa.",
 		"route_shape_partial": "Não foi possível desenhar parte desta linha. Pode faltar um trecho no mapa.",
+		"route_line_failed": "Não foi possível desenhar a linha {route} no mapa.",
+		"route_lines_failed": "Não foi possível desenhar estas linhas no mapa: {routes}.",
 		"search_failed": "Não foi possível concluir a pesquisa.",
 		"stops_load_failed": "Não foi possível carregar as paradas no mapa.",
 		"favorite_saved": "Salvo nos favoritos.",

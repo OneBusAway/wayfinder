@@ -182,6 +182,8 @@
 		"route_load_failed": "No se pudo cargar esta ruta.",
 		"route_shape_failed": "No se pudo dibujar esta ruta en el mapa.",
 		"route_shape_partial": "No se pudo dibujar una parte de esta ruta. Es posible que falte un tramo en el mapa.",
+		"route_line_failed": "No se pudo dibujar la ruta {route} en el mapa.",
+		"route_lines_failed": "No se pudieron dibujar estas rutas en el mapa: {routes}.",
 		"search_failed": "No se pudo completar la búsqueda.",
 		"stops_load_failed": "No se pudieron cargar las paradas en el mapa.",
 		"favorite_saved": "Se guardó en favoritos.",

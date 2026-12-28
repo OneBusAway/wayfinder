@@ -182,6 +182,8 @@
 		"route_load_failed": "Không thể tải tuyến đường này.",
 		"route_shape_failed": "Không thể vẽ tuyến đường này trên bản đồ.",
 		"route_shape_partial": "Không thể vẽ một phần của tuyến đường này. Bản đồ có thể bị thiếu một đoạn.",
+		"route_line_failed": "Không thể vẽ tuyến {route} trên bản đồ.",
+		"route_lines_failed": "Không thể vẽ các tuyến này trên bản đồ: {routes}.",
 		"search_failed": "Không thể hoàn tất tìm kiếm.",
 		"stops_load_failed": "Không thể tải các trạm dừng trên bản đồ.",
 		"favorite_saved": "Đã lưu vào yêu thích.",

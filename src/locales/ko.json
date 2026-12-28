@@ -182,6 +182,8 @@
 		"route_load_failed": "이 노선을 불러오지 못했습니다.",
 		"route_shape_failed": "이 노선을 지도에 표시하지 못했습니다.",
 		"route_shape_partial": "이 노선의 일부를 지도에 표시하지 못했습니다. 일부 구간이 빠져 있을 수 있습니다.",
+		"route_line_failed": "{route} 노선을 지도에 표시하지 못했습니다.",
+		"route_lines_failed": "다음 노선을 지도에 표시하지 못했습니다: {routes}.",
 		"search_failed": "검색을 완료하지 못했습니다.",
 		"stops_load_failed": "지도에 정류장을 불러오지 못했습니다.",
 		"favorite_saved": "즐겨찾기에 추가되었습니다.",

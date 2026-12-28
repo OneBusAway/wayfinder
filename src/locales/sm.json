@@ -182,6 +182,8 @@
 		"route_load_failed": "E leʻi mafai ona utaina lenei auala.",
 		"route_shape_failed": "E leʻi mafai ona tusia lenei auala i le faʻafanua.",
 		"route_shape_partial": "E leʻi mafai ona tusia se vaega o lenei auala. Atonu o loʻo misi se vaega i le faʻafanua.",
+		"route_line_failed": "E leʻi mafai ona tusia le auala {route} i le faʻafanua.",
+		"route_lines_failed": "E leʻi mafai ona tusia auala nei i le faʻafanua: {routes}.",
 		"search_failed": "E leʻi mafai ona faʻamaeʻa le sailiga.",
 		"stops_load_failed": "E leʻi mafai ona utaina nofoaga taofi i le faʻafanua.",
 		"favorite_saved": "Ua teu i mea pele.",

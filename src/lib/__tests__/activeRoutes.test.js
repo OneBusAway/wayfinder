@@ -44,6 +44,7 @@ describe('activeRoutesFromArrivals', () => {
 		expect(result.map((r) => r.id)).toEqual(['r_c', 'r_22']);
 		expect(result[0]).toEqual({
 			id: 'r_c',
+			name: 'C Line',
 			type: 3,
 			tripId: 't_a',
 			tripCandidates: [{ id: 't_a' }],

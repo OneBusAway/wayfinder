@@ -229,6 +229,8 @@
 		"route_load_failed": "Couldn't load this route.",
 		"route_shape_failed": "Couldn't draw this route on the map.",
 		"route_shape_partial": "Part of this route couldn't be drawn. The map may be missing a segment.",
+		"route_line_failed": "Couldn't draw route {route} on the map.",
+		"route_lines_failed": "Couldn't draw these routes on the map: {routes}.",
 		"search_failed": "Couldn't complete your search.",
 		"stops_load_failed": "Couldn't load stops on the map.",
 		"favorite_saved": "Saved to favorites.",

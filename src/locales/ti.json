@@ -182,6 +182,8 @@
 		"route_load_failed": "እዚ መስመር ክጽዓን ኣይከኣለን።",
 		"route_shape_failed": "እዚ መስመር ኣብ ካርታ ክስኣል ኣይከኣለን።",
 		"route_shape_partial": "ክፋል እዚ መስመር ክስኣል ኣይከኣለን። ኣብ ካርታ ሓደ ክፋል ጎዲሉ ክኸውን ይኽእል።",
+		"route_line_failed": "መስመር {route} ኣብ ካርታ ክስኣል ኣይከኣለን።",
+		"route_lines_failed": "እዞም መስመራት ኣብ ካርታ ክስኣሉ ኣይከኣሉን፦ {routes}።",
 		"search_failed": "እቲ ምድላይ ክዛዘም ኣይከኣለን።",
 		"stops_load_failed": "መዕረፊታት ኣብ ካርታ ክጽዓን ኣይከኣለን።",
 		"favorite_saved": "ናብ ተፈተውቲ ተቐሚጡ።",

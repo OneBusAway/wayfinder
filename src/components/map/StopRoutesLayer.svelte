@@ -42,7 +42,7 @@
 		laneStyle,
 		layOutLanes
 	} from '$lib/routeLanes';
-	import { notifyPartialRouteShape } from '$lib/routeNotifications';
+	import { notifyRouteLinesFailed } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
 
 	let {
@@ -71,6 +71,12 @@
 	// indefinitely and failures briefly, so redraws do not repeat healthy requests
 	// or hammer an unhealthy upstream forever.
 	const SHAPE_FAILURE_CACHE_MS = 30_000;
+	// A failed route gets one more try, once its failures have left the cache.
+	const RETRY_DELAY_MS = SHAPE_FAILURE_CACHE_MS;
+	// OneBusAway servers turn away an app that asks for much at once.
+	const MAX_ROUTES_AT_ONCE = 2;
+	// What our API answers when the OneBusAway server refuses it or is down.
+	const UPSTREAM_REFUSED = 502;
 
 	// How often markers are redrawn between arrivals updates, so a vehicle that
 	// goes quiet fades even when the arrivals themselves stop loading.
@@ -107,6 +113,10 @@
 	// The zoom the lanes were last drawn at.
 	let lanesZoom = null;
 
+	/** An error that remembers the response's status. */
+	const responseError = (what, { status }) =>
+		Object.assign(new Error(`${what}: ${status}`), { status });
+
 	function cachedShapeRequest(cache, key, load) {
 		const cached = cache.get(key);
 		if (cached && cached.expiresAt > Date.now()) return cached.promise;
@@ -134,7 +144,7 @@
 				`/api/oba/trip-details/${encodeURIComponent(candidate.id)}?${query}`
 			);
 			if (!tripResponse.ok) {
-				throw new Error(`trip-details ${tripResponse.status} for trip ${candidate.id}`);
+				throw responseError(`trip-details for trip ${candidate.id}`, tripResponse);
 			}
 			const tripData = await tripResponse.json();
 
@@ -149,7 +159,7 @@
 
 			const shapeResponse = await fetch(`/api/oba/shape/${encodeURIComponent(shapeId)}`);
 			if (!shapeResponse.ok) {
-				throw new Error(`shape ${shapeResponse.status} for shape ${shapeId}`);
+				throw responseError(`shape ${shapeId}`, shapeResponse);
 			}
 			const shapeData = await shapeResponse.json();
 			const points = shapeData?.data?.entry?.points;
@@ -167,7 +177,7 @@
 		return cachedShapeRequest(routeShapeCache, route.id, async () => {
 			const response = await fetch(`/api/oba/stops-for-route/${encodeURIComponent(route.id)}`);
 			if (!response.ok) {
-				throw new Error(`stops-for-route ${response.status} for route ${route.id}`);
+				throw responseError(`stops-for-route for route ${route.id}`, response);
 			}
 			const data = await response.json();
 			const stopIds = (data?.data?.references?.stops ?? []).map((stop) => stop.id).filter(Boolean);
@@ -190,7 +200,7 @@
 		});
 	}
 
-	async function fetchRouteShapes(route) {
+	async function fetchRouteShapes(route, isRetry) {
 		const candidates = (
 			route.tripCandidates?.length
 				? route.tripCandidates
@@ -219,6 +229,9 @@
 				}
 				return [shape];
 			} catch (error) {
+				// Asking a struggling server for more only makes it refuse more. The retry
+				// does go on, in case it's only this trip that the server can't answer.
+				if (error.status === UPSTREAM_REFUSED && !isRetry) throw error;
 				failures.push(error);
 			}
 		}
@@ -242,6 +255,7 @@
 	}
 
 	let notificationId = null;
+	let retryTimer;
 
 	/**
 	 * Brings the map in line with `routes`, touching only the ones that changed.
@@ -250,6 +264,8 @@
 	 */
 	async function syncRoutes(routes, colors) {
 		notifications.dismiss(notificationId);
+		// Those that failed are drawn again below.
+		clearTimeout(retryTimer);
 
 		const wanted = new Map(routes.map((route) => [route.id, colors.get(route.id)?.line]));
 		let removed = false;
@@ -282,21 +298,50 @@
 				drawnRoutes.set(route.id, drawn);
 				return { route, drawn };
 			});
-		await Promise.all(added.map(({ route, drawn }) => drawRoute(route, drawn)));
-
-		// Only for routes still wanted: a stop closed meanwhile has nothing to report.
-		if (added.some(({ route, drawn }) => drawn.failed && drawnRoutes.get(route.id) === drawn)) {
-			notificationId = notifyPartialRouteShape();
+		const failed = await drawRoutes(added);
+		if (failed.length > 0) {
+			clearTimeout(retryTimer);
+			retryTimer = setTimeout(retryFailedRoutes, RETRY_DELAY_MS);
 		}
 	}
 
-	async function drawRoute(route, drawn) {
-		// False once the route has been removed, or removed and drawn again.
-		const isCurrent = () => drawnRoutes.get(route.id) === drawn;
+	/** The rider hears of a missing line only if this doesn't bring it back. */
+	async function retryFailedRoutes() {
+		const retried = activeRoutes
+			.map((route) => ({ route, drawn: drawnRoutes.get(route.id) }))
+			.filter(({ drawn }) => drawn?.failed);
+		for (const { drawn } of retried) drawn.failed = false;
 
+		const failed = await drawRoutes(retried, { isRetry: true });
+		if (failed.length > 0) {
+			notificationId = notifyRouteLinesFailed(failed.map(({ route }) => route.name));
+		}
+	}
+
+	/**
+	 * Draws a few routes at a time, in the order given.
+	 * @returns {Promise<{ route: Object, drawn: DrawnRoute }[]>} those that failed
+	 */
+	async function drawRoutes(entries, { isRetry = false } = {}) {
+		const waiting = [...entries];
+		async function drawWaiting() {
+			while (waiting.length > 0) {
+				const { route, drawn } = waiting.shift();
+				if (isCurrent(route, drawn)) await drawRoute(route, drawn, isRetry);
+			}
+		}
+		await Promise.all(Array.from({ length: MAX_ROUTES_AT_ONCE }, drawWaiting));
+		// Only routes still wanted: a stop closed meanwhile has nothing to report.
+		return entries.filter(({ route, drawn }) => drawn.failed && isCurrent(route, drawn));
+	}
+
+	/** False once the route has been removed, or removed and drawn again. */
+	const isCurrent = (route, drawn) => drawnRoutes.get(route.id) === drawn;
+
+	async function drawRoute(route, drawn, isRetry) {
 		let shapes;
 		try {
-			shapes = await fetchRouteShapes(route);
+			shapes = await fetchRouteShapes(route, isRetry);
 		} catch (error) {
 			// Exhausting every trip plus the route-level fallback degrades only
 			// this route; neighboring routes still draw.
@@ -304,7 +349,7 @@
 			drawn.failed = true;
 			return;
 		}
-		if (!isCurrent()) return;
+		if (!isCurrent(route, drawn)) return;
 
 		const isPromoted = promotedRouteId != null && route.id === promotedRouteId;
 		const color = drawn.color;
@@ -324,7 +369,7 @@
 				continue;
 			}
 
-			if (!isCurrent()) {
+			if (!isCurrent(route, drawn)) {
 				// Google creates polylines asynchronously. If the route was dropped
 				// meanwhile, remove every segment this call attached before returning.
 				if (polyline) mapProvider.removePolyline(polyline);
@@ -436,6 +481,7 @@
 	// handleRouteSelected, which closes the sheet — and therefore unmounts this
 	// layer — *after* SearchPane has already drawn the newly selected route).
 	function teardown() {
+		clearTimeout(retryTimer);
 		notifications.dismiss(notificationId);
 		// mapProvider can be null: a cold deep-link whose arrivals land before
 		// initMap() resolves mounts this layer with no provider yet.

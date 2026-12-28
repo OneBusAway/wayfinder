@@ -182,6 +182,8 @@
 		"route_load_failed": "Nie udało się wczytać tej trasy.",
 		"route_shape_failed": "Nie udało się narysować tej trasy na mapie.",
 		"route_shape_partial": "Nie udało się narysować części tej trasy. Na mapie może brakować odcinka.",
+		"route_line_failed": "Nie udało się narysować trasy {route} na mapie.",
+		"route_lines_failed": "Nie udało się narysować tych tras na mapie: {routes}.",
 		"search_failed": "Nie udało się wykonać wyszukiwania.",
 		"stops_load_failed": "Nie udało się wczytać przystanków na mapie.",
 		"favorite_saved": "Zapisano w ulubionych.",

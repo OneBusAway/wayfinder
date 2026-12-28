@@ -182,6 +182,8 @@
 		"route_load_failed": "Waddadan lama soo rari karin.",
 		"route_shape_failed": "Waddadan laguma sawiri karin khariidadda.",
 		"route_shape_partial": "Qayb ka mid ah waddadan lama sawiri karin. Khariidadda waxaa laga yaabaa inay qayb ka maqan tahay.",
+		"route_line_failed": "Waddada {route} laguma sawiri karin khariidadda.",
+		"route_lines_failed": "Waddooyinkan laguma sawiri karin khariidadda: {routes}.",
 		"search_failed": "Raadinta lama dhammaystiri karin.",
 		"stops_load_failed": "Joogsiyada laguma soo rari karin khariidadda.",
 		"favorite_saved": "Waxaa lagu kaydiyay kuwa aad jeceshahay.",

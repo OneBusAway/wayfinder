@@ -182,6 +182,8 @@
 		"route_load_failed": "この路線を読み込めませんでした。",
 		"route_shape_failed": "この路線を地図上に表示できませんでした。",
 		"route_shape_partial": "この路線の一部を地図上に表示できませんでした。表示されていない区間がある可能性があります。",
+		"route_line_failed": "路線 {route} を地図上に表示できませんでした。",
+		"route_lines_failed": "次の路線を地図上に表示できませんでした：{routes}。",
 		"search_failed": "検索を完了できませんでした。",
 		"stops_load_failed": "地図に停留所を読み込めませんでした。",
 		"favorite_saved": "お気に入りに保存しました。",

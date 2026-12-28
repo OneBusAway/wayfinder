@@ -7,11 +7,11 @@ import { ROUTE_PANE } from '$lib/mapPanes.js';
 import { FADED_OPACITY, OPENED_EXTRA_WEIGHT, laneStyle } from '$lib/routeLanes';
 
 vi.mock('$lib/routeNotifications', () => ({
-	notifyPartialRouteShape: vi.fn(() => 'toast-id')
+	notifyRouteLinesFailed: vi.fn(() => 'toast-id')
 }));
 
 import { createLayerBindings } from './support/layerBindings.svelte.js';
-import { notifyPartialRouteShape } from '$lib/routeNotifications';
+import { notifyRouteLinesFailed } from '$lib/routeNotifications';
 
 // One downtown street, which every mocked route runs along.
 const STREET = [
@@ -64,8 +64,8 @@ function flush(ms = 0) {
 }
 
 const routes = [
-	{ id: 'r_c', shortName: 'C Line', type: 3, tripId: 't_c', gtfsColor: 'b02a37' },
-	{ id: 'r_22', shortName: '22', type: 3, tripId: 't_22', gtfsColor: 'e0a021' }
+	{ id: 'r_c', name: 'C Line', type: 3, tripId: 't_c', gtfsColor: 'b02a37' },
+	{ id: 'r_22', name: '22', type: 3, tripId: 't_22', gtfsColor: 'e0a021' }
 ];
 const colors = new Map([
 	['r_c', { line: '#b02a37', badgeBg: 'b02a37', badgeFg: 'ffffff' }],
@@ -169,7 +169,7 @@ describe('StopRoutesLayer', () => {
 				failedTripIds: ['t_stale']
 			})
 		);
-		expect(notifyPartialRouteShape).not.toHaveBeenCalled();
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 		consoleWarnSpy.mockRestore();
 	});
 
@@ -227,7 +227,7 @@ describe('StopRoutesLayer', () => {
 				tripIds: ['t_bad_1', 't_bad_2', 't_bad_3']
 			})
 		);
-		expect(notifyPartialRouteShape).not.toHaveBeenCalled();
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 		consoleWarnSpy.mockRestore();
 	});
 
@@ -404,10 +404,94 @@ describe('StopRoutesLayer', () => {
 			'r_22',
 			expect.any(Error)
 		);
-		expect(notifyPartialRouteShape).toHaveBeenCalledTimes(1);
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 
 		unmount();
 		consoleErrorSpy.mockRestore();
+	});
+
+	describe('when the server is struggling', () => {
+		const RETRY_MS = 30_000;
+		const requests = (part) => global.fetch.mock.calls.filter(([url]) => url.includes(part));
+		const failingFetch = (status) => vi.fn(async () => ({ ok: false, status }));
+		const renderLayer = (mapProvider, activeRoutes = routes) =>
+			render(StopRoutesLayer, { props: { mapProvider, activeRoutes, routeColors: colors } });
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		});
+
+		test('asks for two routes at a time, soonest arrival first', async () => {
+			const answers = [];
+			global.fetch = vi.fn(() => new Promise((resolve) => answers.push(resolve)));
+			const many = ['a', 'b', 'c', 'd'].map((id) => ({
+				id: `r_${id}`,
+				name: id,
+				tripId: `t_${id}`
+			}));
+			renderLayer(makeProvider(), many);
+			await vi.advanceTimersByTimeAsync(0);
+			const asked = () => requests('/trip-details/').map(([url]) => url.match(/t_\w/)[0]);
+			expect(asked()).toEqual(['t_a', 't_b']);
+
+			answers[0]({ ok: false, status: 502 });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(asked()).toEqual(['t_a', 't_b', 't_c']);
+		});
+
+		test('asks for nothing more about a route the server refused, until the retry', async () => {
+			global.fetch = failingFetch(502);
+			const tripCandidates = [{ id: 't_1' }, { id: 't_2' }];
+			renderLayer(makeProvider(), [{ ...routes[0], tripCandidates }]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS - 1);
+			expect(global.fetch).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(1);
+			expect(requests('/trip-details/')).toHaveLength(3);
+			expect(requests('/stops-for-route/')).toHaveLength(1);
+		});
+
+		test('quietly draws a failed route on the retry', async () => {
+			global.fetch = failingFetch(502);
+			const mapProvider = makeProvider();
+			renderLayer(mapProvider);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(mapProvider.createPolyline).not.toHaveBeenCalled();
+
+			mockShapeFetches();
+			await vi.advanceTimersByTimeAsync(RETRY_MS);
+			expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+		});
+
+		test('names the routes still missing after the retry, once', async () => {
+			mockShapeFetches({ failRouteId: 'r_22' });
+			renderLayer(makeProvider());
+			await vi.advanceTimersByTimeAsync(0);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+
+			global.fetch = failingFetch(502);
+			await vi.advanceTimersByTimeAsync(RETRY_MS);
+			expect(notifyRouteLinesFailed.mock.calls).toEqual([[['22']]]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+			expect(notifyRouteLinesFailed).toHaveBeenCalledOnce();
+		});
+
+		test('forgets the retry once the stop is closed', async () => {
+			global.fetch = failingFetch(502);
+			const { unmount } = renderLayer(makeProvider());
+			await vi.advanceTimersByTimeAsync(0);
+			unmount();
+			await vi.advanceTimersByTimeAsync(RETRY_MS);
+			expect(global.fetch).toHaveBeenCalledTimes(2);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+		});
 	});
 
 	test('tears down its own polylines and vehicles on destroy', async () => {
@@ -697,7 +781,7 @@ describe('StopRoutesLayer', () => {
 		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalled());
 		await flush(20);
 
-		expect(notifyPartialRouteShape).toHaveBeenCalledTimes(1);
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 
 		expect(consoleErrorSpy).toHaveBeenCalledWith(
 			'StopRoutesLayer: could not create polyline',

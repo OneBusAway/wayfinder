@@ -182,6 +182,8 @@
 		"route_load_failed": "ይህን መንገድ መጫን አልተቻለም።",
 		"route_shape_failed": "ይህን መንገድ በካርታው ላይ መሳል አልተቻለም።",
 		"route_shape_partial": "የዚህ መንገድ ከፊሉ ሊሳል አልቻለም። ካርታው አንድ ክፍል ሊጎድለው ይችላል።",
+		"route_line_failed": "መንገድ {route}ን በካርታው ላይ መሳል አልተቻለም።",
+		"route_lines_failed": "እነዚህን መንገዶች በካርታው ላይ መሳል አልተቻለም፦ {routes}።",
 		"search_failed": "ፍለጋውን ማጠናቀቅ አልተቻለም።",
 		"stops_load_failed": "ማቆሚያዎችን በካርታው ላይ መጫን አልተቻለም።",
 		"favorite_saved": "ወደ ተወዳጆች ተቀምጧል።",

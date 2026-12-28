@@ -182,6 +182,8 @@
 		"route_load_failed": "Hindi ma-load ang rutang ito.",
 		"route_shape_failed": "Hindi maiguhit ang rutang ito sa mapa.",
 		"route_shape_partial": "May bahagi ng rutang ito na hindi naiguhit. Maaaring may kulang na segment sa mapa.",
+		"route_line_failed": "Hindi maiguhit ang rutang {route} sa mapa.",
+		"route_lines_failed": "Hindi maiguhit ang mga rutang ito sa mapa: {routes}.",
 		"search_failed": "Hindi makumpleto ang paghahanap.",
 		"stops_load_failed": "Hindi ma-load ang mga hintuan sa mapa.",
 		"favorite_saved": "Na-save sa mga paborito.",

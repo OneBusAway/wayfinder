@@ -3,6 +3,7 @@ import { visibleArrivals } from '$lib/arrivalFiltering.js';
 import { getArrivalTimes } from '$lib/arrivalTimes';
 import { mapContrastColor, colorDistance, readableOn } from '$lib/colorUtils.js';
 import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
+import { removeAgencyPrefix } from '$lib/routeUtils';
 
 /**
  * Derives the set of routes a rider can actually board from a stop, from that
@@ -17,6 +18,7 @@ import { ROUTE_FALLBACK_PALETTE } from '$lib/colors.js';
 /**
  * @typedef {Object} ActiveRoute
  * @property {string} id
+ * @property {string} name - what riders call it
  * @property {number} type
  * @property {string|null} tripId
  * @property {{id: string, serviceDate?: number}[]} tripCandidates
@@ -76,6 +78,11 @@ export function activeRoutesFromArrivals(response, { now } = {}) {
 				});
 			return {
 				id: routeId,
+				name:
+					candidates[0].arrival.routeShortName ||
+					ref?.shortName ||
+					ref?.longName ||
+					removeAgencyPrefix(routeId),
 				type: ref?.type ?? 3,
 				tripId: tripCandidates[0]?.id ?? null,
 				tripCandidates,

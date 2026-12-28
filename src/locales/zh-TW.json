@@ -182,6 +182,8 @@
 		"route_load_failed": "無法載入此路線。",
 		"route_shape_failed": "無法在地圖上繪製此路線。",
 		"route_shape_partial": "此路線有部分無法繪製，地圖上可能缺少部分路段。",
+		"route_line_failed": "無法在地圖上繪製路線 {route}。",
+		"route_lines_failed": "無法在地圖上繪製以下路線：{routes}。",
 		"search_failed": "無法完成搜尋。",
 		"stops_load_failed": "無法在地圖上載入站牌。",
 		"favorite_saved": "已加入我的最愛。",

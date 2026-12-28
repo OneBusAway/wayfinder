@@ -182,6 +182,8 @@
 		"route_load_failed": "无法加载该线路。",
 		"route_shape_failed": "无法在地图上绘制该线路。",
 		"route_shape_partial": "该线路部分路段无法绘制，地图上可能缺少一段。",
+		"route_line_failed": "无法在地图上绘制线路 {route}。",
+		"route_lines_failed": "无法在地图上绘制以下线路：{routes}。",
 		"search_failed": "无法完成搜索。",
 		"stops_load_failed": "无法在地图上加载站点。",
 		"favorite_saved": "已添加到收藏。",

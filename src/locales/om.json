@@ -182,6 +182,8 @@
 		"route_load_failed": "Sarara kana fe'uun hin danda'amne.",
 		"route_shape_failed": "Sarara kana kaartaa irratti agarsiisuun hin danda'amne.",
 		"route_shape_partial": "Kutaa sarara kanaa tokko agarsiisuun hin danda'amne. Kaartaa irraa kutaan tokko hir'achuu danda'a.",
+		"route_line_failed": "Sarara {route} kaartaa irratti agarsiisuun hin danda'amne.",
+		"route_lines_failed": "Sararoota kana kaartaa irratti agarsiisuun hin danda'amne: {routes}.",
 		"search_failed": "Barbaacha xumuruun hin danda'amne.",
 		"stops_load_failed": "Dhaabbiiwwan kaartaa irratti fe'uun hin danda'amne.",
 		"favorite_saved": "Jaalatamootti kaa'ame.",

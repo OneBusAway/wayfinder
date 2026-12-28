@@ -182,6 +182,8 @@
 		"route_load_failed": "تعذّر تحميل هذا المسار.",
 		"route_shape_failed": "تعذّر رسم هذا المسار على الخريطة.",
 		"route_shape_partial": "تعذّر رسم جزء من هذا المسار. قد يكون هناك مقطع ناقص على الخريطة.",
+		"route_line_failed": "تعذّر رسم المسار {route} على الخريطة.",
+		"route_lines_failed": "تعذّر رسم هذه المسارات على الخريطة: {routes}.",
 		"search_failed": "تعذّر إكمال البحث.",
 		"stops_load_failed": "تعذّر تحميل المحطات على الخريطة.",
 		"favorite_saved": "تم الحفظ في المفضلة.",
