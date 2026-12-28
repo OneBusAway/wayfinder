@@ -13,7 +13,7 @@ import { vi } from 'vitest';
  * @returns {Object} Extended render result with user event utilities
  */
 export function renderWithUtils(Component, options = {}) {
-	const { props = {}, context = {}, withUserEvent = true, ...renderOptions } = options;
+	const { props = {}, context = new Map(), withUserEvent = true, ...renderOptions } = options;
 
 	const result = render(Component, { props, context, ...renderOptions });
 

@@ -24,6 +24,12 @@ vi.mock('svelte-i18n', () => {
 				fn((key) => translations[key] || key);
 				return { unsubscribe: () => {} };
 			})
+		},
+		locale: {
+			subscribe: vi.fn((fn) => {
+				fn('en');
+				return () => {};
+			})
 		}
 	};
 });
@@ -107,6 +113,17 @@ describe('TripPlanSearchField', () => {
 
 			expect(screen.getByText('Capitol Hill, Seattle, WA, USA')).toBeInTheDocument();
 			expect(screen.getByText('University District, Seattle, WA, USA')).toBeInTheDocument();
+		});
+
+		it('renders the results outside the pane so its scroll area cannot clip them', () => {
+			const { container } = render(TripPlanSearchField, {
+				props: {
+					...defaultProps,
+					results: [{ displayText: 'Capitol Hill, Seattle', name: 'Capitol Hill' }]
+				}
+			});
+
+			expect(container).not.toContainElement(screen.getByRole('listbox'));
 		});
 
 		it('deduplicates results by place ID', () => {

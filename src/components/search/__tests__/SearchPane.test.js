@@ -97,6 +97,12 @@ vi.mock('svelte-i18n', () => {
 				fn((key) => translations[key] || key);
 				return () => {}; // Return unsubscribe function directly
 			})
+		},
+		locale: {
+			subscribe: vi.fn((fn) => {
+				fn('en');
+				return () => {};
+			})
 		}
 	};
 });
