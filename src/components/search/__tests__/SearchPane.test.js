@@ -1,5 +1,5 @@
 /* eslint-disable no-restricted-syntax */
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { createMockStore } from '../../../tests/helpers/test-utils.js';
@@ -44,6 +44,7 @@ vi.mock('$lib/vehicleUtils', () => ({
 }));
 
 vi.mock('$lib/mathUtils', () => ({
+	calcDistanceBetweenTwoPoints: () => 0,
 	calculateMidpoint: vi.fn().mockReturnValue({ lat: 47.6062, lon: -122.3321 })
 }));
 
@@ -345,6 +346,32 @@ describe('SearchPane', () => {
 			expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '1');
 			expect(mockMapProvider.flyTo).toHaveBeenCalledWith(1, 2, 17, { offsetY: 0.25 });
 			vi.unstubAllGlobals();
+		});
+
+		test('forgets a drag that something opening cut short', async () => {
+			const { rerender } = render(SearchPane, { props: mockProps });
+			const pane = screen.getByTestId('search-pane');
+			await fireEvent.pointerDown(screen.getByRole('slider'), { clientY: 400 });
+			expect(pane.style.transition).toBe('none');
+			await rerender({ ...mockProps, mode: 'hidden' });
+			await rerender({ ...mockProps, mode: 'home' });
+			expect(pane.style.transition).not.toBe('none');
+		});
+
+		test('lists a nearby stop with the same id as a saved route', async () => {
+			favorites.add({ type: 'route', id: '1_10' });
+			mockFetch.mockImplementation(async (url) => ({
+				ok: true,
+				json: async () =>
+					url.includes('stops-for-location')
+						? {
+								data: { list: [{ id: '1_10', name: 'Pine St', lat: 47, lon: -122, routeIds: [] }] }
+							}
+						: { data: null }
+			}));
+			render(SearchPane, { props: { ...mockProps, mapCenter: { lat: 47, lng: -122 } } });
+			expect(await screen.findByRole('button', { name: /Pine St/ })).toBeInTheDocument();
+			favorites.clearAll();
 		});
 
 		test('ends when a result is picked', async () => {

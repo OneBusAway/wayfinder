@@ -130,6 +130,10 @@
 
 	const MAX_SAVED = 3;
 	const savedItems = $derived(($favorites as Favorite[]).slice(0, MAX_SAVED));
+	// A route can have the same id as a stop.
+	const savedStopIds = $derived(
+		savedItems.filter(({ type }) => type === 'stop').map(({ id }) => id)
+	);
 
 	// On a phone the home panel is a sheet: just the search field, some of the lists
 	// with most of the map still in view, or all of it.
@@ -149,6 +153,11 @@
 		minHeight: PEEK_HEIGHT
 	});
 	const isSheet = $derived(mode === 'home' && !isExpanded);
+	$effect(() => {
+		// A route can open mid-drag. That takes away the handle, which then never
+		// hears the finger lift.
+		if (!isSheet) drag.cancel();
+	});
 
 	let routes = $state<RouteResult[] | null>(null);
 	let stops = $state<Stop[] | null>(null);
@@ -711,9 +720,11 @@
 	{/if}
 
 	{#if isSheet}
+		<!-- select-none: a mouse drag would select its way into the search field, and
+		     focus on that opens the search. -->
 		<div
 			role="presentation"
-			class="flex-none cursor-grab touch-none pt-2 md:hidden"
+			class="flex-none cursor-grab touch-none pt-2 select-none md:hidden"
 			{...drag.pointerHandlers}
 		>
 			<SheetHandle {snap} onkeydown={drag.onkeydown} />
@@ -821,7 +832,7 @@
 				/>
 				<NearbyStops
 					{mapCenter}
-					excludedIds={savedItems.map(({ id }) => id)}
+					excludedIds={savedStopIds}
 					onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
 				/>
 			{/if}

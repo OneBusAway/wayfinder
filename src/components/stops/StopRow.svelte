@@ -99,8 +99,11 @@
 		};
 		refresh();
 		const interval = setInterval(refresh, TICK_MS);
+		// Nothing is loaded while hidden, so what's shown is old when the rider comes back.
+		document.addEventListener('visibilitychange', refresh);
 		return () => {
 			clearInterval(interval);
+			document.removeEventListener('visibilitychange', refresh);
 			abortController.abort();
 		};
 	});

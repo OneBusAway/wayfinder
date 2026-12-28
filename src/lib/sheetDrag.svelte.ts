@@ -59,6 +59,11 @@ export class SheetDrag {
 		this.#drag = null;
 	};
 
+	/** Ends a drag where it began. */
+	cancel() {
+		this.#drag = null;
+	}
+
 	/** For the part that can be dragged. */
 	readonly pointerHandlers = {
 		onpointerdown: this.onpointerdown,

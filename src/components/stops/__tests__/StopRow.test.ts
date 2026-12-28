@@ -146,6 +146,22 @@ test('waits for a slow answer instead of asking again', async () => {
 	unmount();
 });
 
+test('catches up as soon as the rider comes back to the page', async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	answerWith({ predicted: false, scheduledArrivalTime: Date.now() + 60 * MIN });
+	render(StopRow, { props: { stop, onclick: vi.fn() } });
+	await screen.findByTestId('next-arrival');
+	const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+	await vi.advanceTimersByTimeAsync(5 * MIN);
+	expect(fetch).toHaveBeenCalledTimes(1);
+	expect(screen.queryByTestId('next-arrival')).not.toBeInTheDocument();
+	hidden.mockReturnValue(false);
+	document.dispatchEvent(new Event('visibilitychange'));
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(fetch).toHaveBeenCalledTimes(2);
+	expect(screen.getByTestId('next-arrival')).toBeInTheDocument();
+});
+
 test('drops times it can no longer refresh', async () => {
 	vi.useFakeTimers({ shouldAdvanceTime: true });
 	answerWith({
