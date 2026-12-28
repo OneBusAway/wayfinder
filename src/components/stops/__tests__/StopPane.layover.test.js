@@ -7,6 +7,7 @@ import StopPane from '../StopPane.svelte';
 import analytics from '$lib/Insights';
 import { tick } from 'svelte';
 import ArrivalDeparture from '$components/ArrivalDeparture.svelte';
+import TripDetailsPane from '$components/oba/TripDetailsPane.svelte';
 import {
 	mockStopData,
 	mockArrivalsAndDeparturesResponse
@@ -125,6 +126,42 @@ describe('StopPane arrivals list', () => {
 		await fireEvent.click(button);
 		expect(tripSelected).toHaveBeenLastCalledWith({ detail: null });
 		expect(handleUpdateRouteMap).toHaveBeenLastCalledWith({ detail: { show: false } });
+	});
+
+	test('keeps an opened row and its details on one clock between refreshes', async () => {
+		vi.useFakeTimers();
+		try {
+			vi.setSystemTime(new Date('2026-07-22T12:00:50Z'));
+			const now = Date.now();
+			const { arrival } = makeLayoverPair(now);
+			const waiting = {
+				...arrival,
+				predicted: true,
+				stopSequence: 5,
+				scheduledArrivalTime: now,
+				predictedArrivalTime: now,
+				scheduledDepartureTime: now + 180000,
+				predictedDepartureTime: now + 180000
+			};
+			global.fetch.mockImplementation(() => new Promise(() => {}));
+			const { container } = render(StopPane, {
+				props: { ...defaultProps, arrivalsAndDeparturesResponse: responseWith([waiting]) }
+			});
+			await fireEvent.click(container.querySelector('button[aria-expanded]'));
+			const row = ArrivalDeparture.mock.lastCall[1];
+			const details = TripDetailsPane.mock.lastCall[1];
+			expect(details.riderTimes.isArrival).toBe(true);
+
+			// The minute turns with no refresh: the bus is now waiting to leave.
+			await vi.advanceTimersByTimeAsync(20000);
+			expect(row.now).toBe(now + 20000);
+			expect(details.riderTimes).toMatchObject({
+				isArrival: false,
+				displayTime: waiting.predictedDepartureTime
+			});
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test('opens the arrival behind a vehicle, brings it into view and collapses it', async () => {

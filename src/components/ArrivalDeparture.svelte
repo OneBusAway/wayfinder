@@ -19,6 +19,8 @@
 
 	interface Props {
 		arrivalDeparture: ArrivalData['entry']['arrivalsAndDepartures'][number];
+		/** The list's clock, in ms. */
+		now?: number;
 		route?: Partial<ArrivalData['references']['routes'][number]> | null;
 		/** What the map draws this route in, if it's on the map. */
 		lineColor?: string | null;
@@ -26,18 +28,16 @@
 		stale?: boolean;
 	}
 
-	let { arrivalDeparture, route = null, lineColor = null, stale = false }: Props = $props();
-
-	const CLOCK_TICK_MS = 30_000;
+	let {
+		arrivalDeparture,
+		now = Date.now(),
+		route = null,
+		lineColor = null,
+		stale = false
+	}: Props = $props();
 
 	const region = useCurrentRegion();
 	const time = (ms: number) => msToLocalArrivalDepartureTimeString(ms, region.timezone);
-
-	let now = $state(Date.now());
-	$effect(() => {
-		const interval = setInterval(() => (now = Date.now()), CLOCK_TICK_MS);
-		return () => clearInterval(interval);
-	});
 
 	const times = $derived(getArrivalTimes(arrivalDeparture, now));
 	const isCanceled = $derived(arrivalDeparture.tripStatus?.status === 'CANCELED');

@@ -115,9 +115,14 @@
 			.filter(Boolean)
 			.join(' ')
 	);
-	// Moves on with every refresh, even a failed one, so an open row's details keep
-	// agreeing with the row's own countdown.
+	// One clock for the rows and the opened row's details, so they always agree. It
+	// also moves on with every refresh, even a failed one.
+	const CLOCK_TICK_MS = 10_000;
 	let now = $state(Date.now());
+	$effect(() => {
+		const clock = setInterval(() => (now = Date.now()), CLOCK_TICK_MS);
+		return () => clearInterval(clock);
+	});
 	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
 	let loadFailed = $state(false);
 	lastUpdated = arrivalsAndDeparturesResponse?.currentTime ?? null;
@@ -816,6 +821,7 @@
 									<Accordion.Trigger variant="row">
 										<ArrivalDeparture
 											arrivalDeparture={arrival}
+											{now}
 											{route}
 											lineColor={drawnRouteIds?.has(arrival.routeId) ? colors?.line : null}
 											stale={loadFailed}
