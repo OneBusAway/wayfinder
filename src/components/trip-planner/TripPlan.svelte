@@ -14,7 +14,7 @@
 		effectiveDistanceUnit,
 		DEFAULT_WALK_DISTANCE_METERS
 	} from '$stores/tripOptionsStore';
-	import { formatDepartureDisplay } from '$lib/dateTimeFormat';
+	import { formatDepartureDisplay, msToPlainDateTime } from '$lib/dateTimeFormat';
 	import { useCurrentRegion, withRegion } from '$lib/pocket/currentRegion.svelte';
 	import { createRequestFromTripOptions, buildOTPParams, validateCoordinates } from '$lib/otp';
 	import { swapTripLocations, clearTripPlanPins } from '$lib/tripPlanUtils';
@@ -36,8 +36,8 @@
 	 * @property {() => void} clearTripItineraries
 	 * @property {boolean} [tripPlanAttempted]
 	 * @property {boolean} [isShowingOptions] - The trip options are open in the form's place.
-	 * @property {import('svelte').Snippet<[string]>} [results] - What the plan came to, given the rider's
-	 *   name for the destination.
+	 * @property {import('svelte').Snippet<[string, string | undefined]>} [results] - What the plan came
+	 *   to, given the rider's name for the destination and the day they searched for (YYYY-MM-DD).
 	 */
 	/**
 	 * @type {Props}
@@ -118,6 +118,17 @@
 	let fromMarker;
 	let toMarker;
 	let loading = $state(false);
+
+	// What the trips on show were searched for, as the options can change before the next
+	// search. Without a date it's the day of the search where the trip starts, and the
+	// region only moves there once the trips are in.
+	/** @type {{ date: string | null, at: number } | null} */
+	let searched = $state.raw(null);
+	const searchDate = $derived(
+		searched
+			? searched.date || msToPlainDateTime(searched.at, regionTz).toPlainDate().toString()
+			: undefined
+	);
 
 	const canPlan = $derived(
 		!!selectedFrom && !!selectedTo && !isFromEdited && !isToEdited && !isGeocoding && !loading
@@ -569,6 +580,10 @@
 		const requestId = ++planRequestId;
 		// The link must describe this request, even if the options change before it returns.
 		const options = { ...$tripOptions, wheelchair, optimize, maxWalkDistance };
+		const search = {
+			date: options.departureType === 'now' ? null : options.departureDate,
+			at: Temporal.Now.instant().epochMilliseconds
+		};
 		loading = true;
 		// A region picked from the list is newer than this trip, which would take
 		// the rider back.
@@ -595,6 +610,7 @@
 			// recipient never lands on a blank, dead-end map.
 			const data = await fetchTripPlan(selectedFrom, selectedTo, options);
 			if (requestId !== planRequestId) return;
+			searched = search;
 			handleTripPlan({ data });
 
 			if (!data.error) {
@@ -912,7 +928,7 @@
 	</form>
 
 	<div hidden={isFinding}>
-		{@render results?.(toPlace)}
+		{@render results?.(toPlace, searchDate)}
 		<RecentTripsList onSelect={handleRecentTripSelect} />
 	</div>
 </div>
