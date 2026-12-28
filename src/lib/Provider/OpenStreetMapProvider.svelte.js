@@ -42,6 +42,8 @@ import {
 	ROUTE_ARROW_PANE,
 	ROUTE_PANE,
 	ROUTE_PANE_Z_INDEX,
+	USER_LOCATION_PANE,
+	USER_LOCATION_PANE_Z_INDEX,
 	ZONE_PANE,
 	ZONE_PANE_Z_INDEX,
 	vehicleZIndex
@@ -205,6 +207,8 @@ export default class OpenStreetMapProvider {
 		}
 		this.map.createPane(ZONE_PANE);
 		this.map.getPane(ZONE_PANE).style.zIndex = String(ZONE_PANE_Z_INDEX);
+		this.map.createPane(USER_LOCATION_PANE);
+		this.map.getPane(USER_LOCATION_PANE).style.zIndex = String(USER_LOCATION_PANE_Z_INDEX);
 	}
 
 	/** Resolves once the map can be seen, and rejects if its basemap can't be loaded. */
@@ -771,6 +775,9 @@ export default class OpenStreetMapProvider {
 		}
 
 		this.userLocationMarker = this.L.circleMarker([latLng.lat, latLng.lng], {
+			pane: USER_LOCATION_PANE,
+			// A line under it can still be tapped.
+			interactive: false,
 			radius: 8,
 			fillColor: '#007BFF',
 			fillOpacity: 1,

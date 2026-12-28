@@ -66,3 +66,10 @@ export function vehicleZIndex(emphasis) {
  */
 export const ZONE_PANE = 'obaZones';
 export const ZONE_PANE_Z_INDEX = 401;
+
+/**
+ * The rider's own location, which Leaflet draws as a shape and so would put under
+ * the route lines. Above all of those, and below the markers.
+ */
+export const USER_LOCATION_PANE = 'obaUserLocation';
+export const USER_LOCATION_PANE_Z_INDEX = 450;

@@ -8,7 +8,12 @@ import OpenStreetMapProvider, {
 import ZoomControl from '$components/map/ZoomControl.svelte';
 import { vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { polylineArrowColor } from '$lib/colorUtils';
-import { MARKER_Z_INDEX } from '$lib/mapPanes.js';
+import {
+	MARKER_Z_INDEX,
+	ROUTE_PANE_Z_INDEX,
+	USER_LOCATION_PANE,
+	USER_LOCATION_PANE_Z_INDEX
+} from '$lib/mapPanes.js';
 import { square } from '../fixtures/onDemand.js';
 
 // Minimal Svelte component stubs — only imported by the module, never called
@@ -712,6 +717,20 @@ describe('addUserLocationMarker — one marker, repositioned', () => {
 		expect(circleMarker.mock.calls[0][0]).toEqual([47.6, -122.3]);
 		expect(marker.addTo).toHaveBeenCalledWith(provider.map);
 		expect(provider.userLocationMarker).toBe(marker);
+	});
+
+	test('is drawn above every route line and below the markers', () => {
+		provider.addUserLocationMarker({ lat: 47.6, lng: -122.3 });
+
+		expect(circleMarker.mock.calls[0][1]).toMatchObject({
+			pane: USER_LOCATION_PANE,
+			interactive: false
+		});
+		expect(USER_LOCATION_PANE_Z_INDEX).toBeGreaterThan(
+			Math.max(...Object.values(ROUTE_PANE_Z_INDEX))
+		);
+		// Leaflet's own pane for markers.
+		expect(USER_LOCATION_PANE_Z_INDEX).toBeLessThan(600);
 	});
 
 	test('moves the existing marker instead of stacking a second one', () => {
