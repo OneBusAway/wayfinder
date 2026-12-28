@@ -11,17 +11,19 @@ import { prioritizedRouteTypeForDisplay, routePriorities, RouteType } from '$con
 export const SIGN_HEIGHT = 21;
 /** From the ground to the bottom of the sign, before crowding moves it. */
 export const POLE_HEIGHT = 19;
+/** The hole the pole stands in, at the stop's exact place. */
+export const HOLE_RADIUS = 3.08;
 const CORNER = 4;
-const POINT_LENGTH = 6.5;
+export const POINT_LENGTH = 6.5;
 const POINT_HALF_WIDTH = 5;
 
 const DIRECTIONS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 
 /** Which way a compass code points, as steps right and down, or null if it names none. */
 export function directionVector(direction?: string | null): { x: number; y: number } | null {
-	const index = DIRECTIONS.indexOf(direction?.toLowerCase() ?? '');
-	if (index < 0) return null;
-	const angle = (index * Math.PI) / 4;
+	const degrees = directionDegrees(direction);
+	if (degrees === null) return null;
+	const angle = (degrees * Math.PI) / 180;
 	return { x: Math.sin(angle), y: -Math.cos(angle) };
 }
 
@@ -31,8 +33,13 @@ export function directionDegrees(direction?: string | null): number | null {
 	return index < 0 ? null : index * 45;
 }
 
+/** Whether the point is at the bottom of the sign, where the pole has to clear it. */
+export const pointsDown = (direction?: string | null) => directionDegrees(direction) === 180;
+
 /** Only buses fit the narrow sign. */
 export const signWidth = (isWide: boolean) => (isWide ? 24 : 18);
+/** For a stop without room for a sign. */
+export const dotRadius = (isWide: boolean) => (isWide ? 5.75 : 4);
 
 const side = (value: number) => (value > 0.1 ? 1 : value < -0.1 ? -1 : 0);
 const round = (value: number) => Number(value.toFixed(2));

@@ -707,10 +707,7 @@
 		<div
 			role="presentation"
 			class="flex-none cursor-grab touch-none pt-2 md:hidden"
-			onpointerdown={drag.onpointerdown}
-			onpointermove={drag.onpointermove}
-			onpointerup={drag.onpointerup}
-			onpointercancel={drag.onpointerup}
+			{...drag.pointerHandlers}
 		>
 			<SheetHandle {snap} onkeydown={drag.onkeydown} />
 		</div>

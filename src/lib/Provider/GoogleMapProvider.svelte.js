@@ -18,7 +18,6 @@ import {
 	vehicleIconUrl
 } from '$lib/MapHelpers/vehicleIcon';
 import { SignLayout } from '$lib/MapHelpers/signLayout';
-import { ROOMY } from '$lib/MapHelpers/signPlacement';
 import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
@@ -173,7 +172,7 @@ export default class GoogleMapProvider {
 				showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 				emphasis: options.emphasis ?? 'full',
 				dotColor: options.dotColor ?? null,
-				placement: ROOMY
+				placement: this._signLayout.initialPlacement
 			});
 
 			const marker = mount(StopMarker, {

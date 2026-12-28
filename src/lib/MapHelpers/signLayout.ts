@@ -1,6 +1,6 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import type { Stop } from '$lib/types';
-import { placeSigns, type SignPlacement } from './signPlacement';
+import { DOT, placeSigns, ROOMY, SIGN_ZOOM, type SignPlacement } from './signPlacement';
 import { routesLabelText, stopRouteNames } from './routesLabel';
 import { isBusIcon } from './stopSign';
 
@@ -30,6 +30,11 @@ export class SignLayout {
 		private readonly getMarkers: () => Iterable<StopMarkerHandle>,
 		private readonly getZoom: () => number
 	) {}
+
+	/** For a new marker, until it's laid out: close to what it will get. */
+	get initialPlacement(): SignPlacement {
+		return layoutZoom(this.getZoom()) >= SIGN_ZOOM ? ROOMY : DOT;
+	}
 
 	/** For when markers were added. However many, it's done once, before they are painted. */
 	request() {

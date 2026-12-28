@@ -16,7 +16,6 @@ import {
 	vehicleIconUrl
 } from '$lib/MapHelpers/vehicleIcon';
 import { SignLayout } from '$lib/MapHelpers/signLayout';
-import { ROOMY } from '$lib/MapHelpers/signPlacement';
 import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
@@ -357,8 +356,6 @@ export default class ArcGISMapProvider {
 		}
 		marker.element.style.display = '';
 		marker.element.style.transform = `translate3d(${screenPoint.x}px, ${screenPoint.y}px, 0) translate(-50%, -50%)`;
-		// Signs further down the map stand in front.
-		if (marker.props) marker.element.style.zIndex = String(Math.round(screenPoint.y));
 	}
 
 	eventListeners(_mapInstance, debouncedLoadMarkers) {
@@ -379,6 +376,8 @@ export default class ArcGISMapProvider {
 		}
 		const element = document.createElement('div');
 		element.className = 'arcgis-stop-marker-overlay';
+		// Signs further down the map, which is always north up, stand in front.
+		element.style.zIndex = String(Math.round((90 - options.position.lat) * 1e5));
 		const props = $state({
 			stop: options.stop,
 			icon: options.icon ?? stopIcon(options.stop),
@@ -388,7 +387,7 @@ export default class ArcGISMapProvider {
 			showRoutesLabel: this.getZoom() >= this.showStopsRoutesAtZoom,
 			emphasis: options.emphasis ?? 'full',
 			dotColor: options.dotColor ?? null,
-			placement: ROOMY
+			placement: this._signLayout.initialPlacement
 		});
 		const component = mount(StopMarker, { target: element, props });
 		this._ensureOverlayContainer().appendChild(element);
@@ -489,9 +488,6 @@ export default class ArcGISMapProvider {
 	/** Leaves out vehicles whose cone was hit and not their disc: see vehicleHitRadius. */
 	_withoutCones(results, { x, y }) {
 		return results.filter(({ graphic }) => {
-			if (graphic?.layer !== this.vehicleLayer && graphic?.attributes?.kind !== 'vehicle') {
-				return true;
-			}
 			const marker = this.vehicleMarkers.find((item) => item.graphic === graphic);
 			const middle = marker && this.view?.toScreen(graphic.geometry);
 			if (!middle) return true;

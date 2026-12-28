@@ -395,7 +395,8 @@ function nearestOn({ start, end, direction }: Segment, point: Point): Point {
 	return { x: start.x + direction.x * clamped, y: start.y + direction.y * clamped };
 }
 
-function project({ lat, lng }: LatLng): Point {
+/** A place on the world as a square of 256 by 256 pixels, as web maps draw it at zoom 0. */
+export function project({ lat, lng }: LatLng): Point {
 	const sin = Math.sin((lat * Math.PI) / 180);
 	return {
 		x: ((lng + 180) / 360) * WORLD_SIZE,

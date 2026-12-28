@@ -52,10 +52,7 @@
 		<div
 			role="presentation"
 			class="flex-none cursor-grab touch-none pt-2 md:cursor-auto md:touch-auto"
-			onpointerdown={drag.onpointerdown}
-			onpointermove={drag.onpointermove}
-			onpointerup={drag.onpointerup}
-			onpointercancel={drag.onpointerup}
+			{...drag.pointerHandlers}
 		>
 			<SheetHandle {snap} onkeydown={drag.onkeydown} />
 

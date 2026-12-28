@@ -45,11 +45,21 @@ export function filterDeparted(arrivals, now) {
 }
 
 /**
+ * Whether a trip finishes at the stop, so there's no getting on it there.
+ *
+ * @param {{ stopSequence?: number, totalStopsInTrip?: number }} arrival
+ * @returns {boolean}
+ */
+export function endsAtStop({ stopSequence, totalStopsInTrip = 0 }) {
+	return totalStopsInTrip > 1 && stopSequence === totalStopsInTrip - 1;
+}
+
+/**
  * True when `arrival` is the row for a trip's final stop with a vehicle
  * assigned -- the only rows that can be the arrival half of a layover pair.
  */
 function endsTripHere(arrival) {
-	return arrival.stopSequence === arrival.totalStopsInTrip - 1 && Boolean(arrival.vehicleId);
+	return endsAtStop(arrival) && Boolean(arrival.vehicleId);
 }
 
 /**

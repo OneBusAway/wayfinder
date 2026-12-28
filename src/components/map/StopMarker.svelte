@@ -4,7 +4,10 @@
 	import StopSign from '$components/icons/StopSign.svelte';
 	import {
 		directionDegrees,
+		dotRadius as dotRadiusOf,
+		HOLE_RADIUS,
 		isBusIcon,
+		pointsDown,
 		SIGN_HEIGHT,
 		signCenterY,
 		signWidth
@@ -64,19 +67,15 @@
 
 	const SELECTED_SCALE = 1.5;
 	const PRESS_MARGIN = 3;
-	/** The hole the pole stands in, at the stop's exact place. */
-	const HOLE_RADIUS = 3.08;
 	const MIN_PRESS_SIZE = 24;
 
 	// Clear of the lines and vehicles around the open stop. A point at the bottom
 	// needs a little more pole.
-	const rise = $derived(
-		isHighlighted ? (stop?.direction?.toUpperCase() === 'S' ? 14 : 9) : placement.rise
-	);
-	const isSign = $derived(isHighlighted || (isFullPin && rise !== null));
+	const rise = $derived(isHighlighted ? (pointsDown(stop?.direction) ? 14 : 9) : placement.rise);
+	const isSign = $derived(resolvedEmphasis === 'full' && rise !== null);
 	const scale = $derived(isHighlighted ? SELECTED_SCALE : 1);
 	const signY = $derived(signCenterY(rise ?? 0));
-	const dotRadius = $derived(isWide ? 5.75 : 4);
+	const dotRadius = $derived(dotRadiusOf(isWide));
 
 	/** What can be pressed: the sign and its pole, or a fingertip around a dot. */
 	const press = $derived.by(() => {
@@ -135,7 +134,7 @@
 			aria-label={stop.name}
 			disabled={!interactive}
 		>
-			{#if !isHighlighted && resolvedEmphasis === 'routeDot'}
+			{#if resolvedEmphasis === 'routeDot'}
 				<span class="emphasis-dot route-dot" style={dotColor ? `border-color: ${dotColor};` : ''}
 				></span>
 			{/if}

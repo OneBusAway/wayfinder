@@ -1,4 +1,14 @@
-import { directionVector, POLE_HEIGHT, SIGN_HEIGHT, signWidth } from './stopSign';
+import { project } from '$lib/routeLanes';
+import {
+	directionVector,
+	dotRadius,
+	HOLE_RADIUS,
+	POINT_LENGTH,
+	pointsDown,
+	POLE_HEIGHT,
+	SIGN_HEIGHT,
+	signWidth
+} from './stopSign';
 
 /**
  * Keeps the stop signs of a crowded street apart. Where two would overlap, the one
@@ -30,6 +40,8 @@ export interface SignPlacement {
 
 /** For a stop with nothing around it. */
 export const ROOMY: SignPlacement = { rise: 0, label: null, hasRoutesRoom: true };
+/** For a stop without room for a sign. */
+export const DOT: SignPlacement = { rise: null, label: null, hasRoutesRoom: false };
 
 /** Closer than this there is room for signs; further out, every stop is a dot. */
 export const SIGN_ZOOM = 16;
@@ -39,12 +51,14 @@ const MAX_RISE = 26;
 const MIN_RISE = -13;
 /** A point at the bottom of the sign needs the pole to show below it. */
 const MIN_RISE_POINTING_DOWN = -6;
-/** Around the hole each pole stands in. */
-const HOLE = 3.6;
+/** Kept clear around the hole each pole stands in. */
+const HOLE = HOLE_RADIUS + 0.5;
 const OUTLINE = 2;
 /** Two stops further apart than this can't touch, whatever their poles. */
 const REACH_X = 44;
 const REACH_Y = 80;
+/** Of the grid that stops are looked up in. */
+const CELL = 80;
 
 const LABEL_HEIGHT = 16;
 const LABEL_FONT_SIZE = 12;
@@ -71,15 +85,6 @@ const RISES = Array.from({ length: MAX_RISE - MIN_RISE + 1 }, (_, i) => MIN_RISE
 	(a, b) => Math.abs(a) - Math.abs(b) || a - b
 );
 
-function project(stop: SignedStop, zoom: number) {
-	const world = 256 * 2 ** zoom;
-	const sin = Math.sin((stop.lat * Math.PI) / 180);
-	return {
-		x: ((stop.lon + 180) / 360) * world,
-		y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world
-	};
-}
-
 /** The sign and its point, on a pole this much taller. */
 function signBoxes({ stop, x, y }: Spot, rise: number): Box[] {
 	const halfWidth = signWidth(stop.isStation) / 2;
@@ -91,7 +96,7 @@ function signBoxes({ stop, x, y }: Spot, rise: number): Box[] {
 	const toward = directionVector(stop.direction);
 	if (toward) {
 		const isCorner = Math.abs(toward.x) > 0.1 && Math.abs(toward.y) > 0.1;
-		const length = isCorner ? 2.6 : 6.5;
+		const length = isCorner ? 2.6 : POINT_LENGTH;
 		const span = (component: number, low: number, high: number): [number, number] => {
 			if (component > 0.1) return [high, high + length];
 			if (component < -0.1) return [low - length, low];
@@ -104,28 +109,35 @@ function signBoxes({ stop, x, y }: Spot, rise: number): Box[] {
 	return boxes;
 }
 
-/** Fills in which stops are close enough to matter to each other. */
-function findNeighbors(spots: Spot[]) {
-	const cells = new Map<string, number[]>();
-	const cellOf = ({ x, y }: Spot) => [Math.floor(x / REACH_Y), Math.floor(y / REACH_Y)];
-	spots.forEach((spot, i) => {
-		const key = cellOf(spot).join();
-		cells.set(key, [...(cells.get(key) ?? []), i]);
-	});
-	spots.forEach((spot, i) => {
-		const [column, row] = cellOf(spot);
-		for (let c = column - 1; c <= column + 1; c++) {
-			for (let r = row - 1; r <= row + 1; r++) {
-				for (const j of cells.get(`${c},${r}`) ?? []) {
-					if (j === i) continue;
-					const other = spots[j];
-					if (Math.abs(other.x - spot.x) < REACH_X && Math.abs(other.y - spot.y) < REACH_Y) {
-						spot.near.push(j);
+/** Finds the stops around a place without going through all of them. */
+class SpotIndex {
+	private readonly cells = new Map<string, number[]>();
+
+	constructor(private readonly spots: Spot[]) {
+		spots.forEach(({ x, y }, i) => {
+			const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+			const cell = this.cells.get(key);
+			if (cell) cell.push(i);
+			else this.cells.set(key, [i]);
+		});
+	}
+
+	/** The other stops less than this far to each side, and above and below. */
+	near(i: number, reachX: number, reachY: number): number[] {
+		const { x, y } = this.spots[i];
+		const found: number[] = [];
+		for (let c = Math.floor((x - reachX) / CELL); c <= Math.floor((x + reachX) / CELL); c++) {
+			for (let r = Math.floor((y - reachY) / CELL); r <= Math.floor((y + reachY) / CELL); r++) {
+				for (const j of this.cells.get(`${c},${r}`) ?? []) {
+					const other = this.spots[j];
+					if (j !== i && Math.abs(other.x - x) < reachX && Math.abs(other.y - y) < reachY) {
+						found.push(j);
 					}
 				}
 			}
 		}
-	});
+		return found;
+	}
 }
 
 /** Stops that affect each other, directly or through others. */
@@ -188,7 +200,7 @@ function fitSign(
 	placed: Map<number, { rise: number; boxes: Box[] }>
 ): { rise: number; boxes: Box[] } | { blockers: Set<number> } {
 	const spot = spots[i];
-	const lowest = directionVector(spot.stop.direction)?.y === 1 ? MIN_RISE_POINTING_DOWN : MIN_RISE;
+	const lowest = pointsDown(spot.stop.direction) ? MIN_RISE_POINTING_DOWN : MIN_RISE;
 	const holes = spot.near.map(
 		(j): Box => [spots[j].x - HOLE, spots[j].y - HOLE, spots[j].x + HOLE, spots[j].y + HOLE]
 	);
@@ -208,7 +220,7 @@ function fitSign(
 }
 
 /** Finds room beside or above each station for its name, and below each stop for its routes. */
-function placeLabels(spots: Spot[], rises: Map<number, number | null>) {
+function placeLabels(spots: Spot[], index: SpotIndex, rises: Map<number, number | null>) {
 	const labels = new Map<number, { x: number; y: number }>();
 	const withRoutes = new Set<number>();
 	const boxesOf = (i: number): Box[] => {
@@ -220,18 +232,12 @@ function placeLabels(spots: Spot[], rises: Map<number, number | null>) {
 				[x - 4, y - POLE_HEIGHT - Math.max(rise, 0), x + 4, y + 4]
 			];
 		}
-		const radius = stop.isStation ? 7 : 5;
+		const radius = dotRadius(stop.isStation) + 1;
 		return [[x - radius, y - radius, x + radius, y + radius]];
 	};
 	/** What is drawn for the other stops within reach of a label this far to each side. */
 	const boxesNear = (i: number, reach: number) =>
-		spots.flatMap((other, j) =>
-			j !== i &&
-			Math.abs(other.x - spots[i].x) < reach + REACH_X &&
-			Math.abs(other.y - spots[i].y) < REACH_Y + LABEL_HEIGHT * 2
-				? boxesOf(j)
-				: []
-		);
+		index.near(i, reach + REACH_X, REACH_Y + LABEL_HEIGHT * 2).flatMap(boxesOf);
 	const named: { name: string; x: number; y: number; box: Box }[] = [];
 	spots.forEach(({ stop, x, y }, i) => {
 		if (!stop.isStation) return;
@@ -294,13 +300,18 @@ function placeLabels(spots: Spot[], rises: Map<number, number | null>) {
  * @returns every stop's placement, by id
  */
 export function placeSigns(stops: SignedStop[], zoom: number): Map<string, SignPlacement> {
-	const spots: Spot[] = stops.map((stop) => ({ stop, ...project(stop, zoom), near: [] }));
+	const scale = 2 ** zoom;
+	const spots: Spot[] = stops.map((stop) => {
+		const { x, y } = project({ lat: stop.lat, lng: stop.lon });
+		return { stop, x: x * scale, y: y * scale, near: [] };
+	});
+	const index = new SpotIndex(spots);
 	const rises = new Map<number, number | null>();
 	if (zoom >= SIGN_ZOOM) {
-		findNeighbors(spots);
+		spots.forEach((spot, i) => (spot.near = index.near(i, REACH_X, REACH_Y)));
 		for (const group of groups(spots)) placeGroup(spots, group, rises);
 	}
-	const room = zoom >= NAME_ZOOM ? placeLabels(spots, rises) : null;
+	const room = zoom >= NAME_ZOOM ? placeLabels(spots, index, rises) : null;
 	return new Map(
 		spots.map(({ stop }, i) => [
 			stop.id,

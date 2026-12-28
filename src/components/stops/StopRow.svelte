@@ -4,13 +4,8 @@
 	that up itself, and keeps it current while it's on screen.
 -->
 <script lang="ts" module>
-	interface ListedRoute {
-		id: string;
-		shortName?: string | null;
-		color?: string | null;
-		textColor?: string | null;
-		type?: number;
-	}
+	import type { ListedRoute } from '$lib/routeHeading';
+
 	interface ListedStop {
 		id: string;
 		name: string;
@@ -30,6 +25,7 @@
 	import { nextArrivalFrom } from '$lib/nextArrival';
 	import { fetchInTurn } from '$lib/requestQueue';
 	import { compareRoutes, removeAgencyPrefix } from '$lib/routeUtils';
+	import { routeLabel } from '$lib/stopNumber';
 	import { stopSubtitle } from '$lib/utils';
 
 	interface Props {
@@ -54,7 +50,7 @@
 	let now = $state(Date.now());
 	let element: HTMLElement | null = $state(null);
 	let isOnScreen = $state(false);
-	/** When it last asked, whatever came of it. Not reactive. */
+	/** When it asked for what it has. Not reactive. */
 	let requestedAt = 0;
 
 	$effect(() => {
@@ -74,7 +70,7 @@
 		let isLoading = false;
 
 		async function load() {
-			requestedAt = Date.now();
+			const startedAt = Date.now();
 			isLoading = true;
 			try {
 				const answer = await fetchInTurn(url, abortController.signal);
@@ -82,12 +78,11 @@
 				const body = await answer.json();
 				if (abortController.signal.aborted) return;
 				response = body;
+				requestedAt = startedAt;
 				now = loadedAt = Date.now();
 			} catch (error) {
 				// The row still opens the stop, which reports what's wrong.
 				if (!abortController.signal.aborted) {
-					// Sooner than it would be refreshed.
-					requestedAt = Date.now() - REFRESH_MS;
 					console.warn(`Could not load the next arrival at ${stop.id}:`, error);
 				}
 			} finally {
@@ -97,14 +92,12 @@
 
 		const refresh = () => {
 			now = Date.now();
-			if (!document.hidden && now - requestedAt >= REFRESH_MS) load();
+			if (!document.hidden && !isLoading && now - requestedAt >= REFRESH_MS) load();
 		};
 		refresh();
 		const interval = setInterval(refresh, TICK_MS);
 		return () => {
 			clearInterval(interval);
-			// Called off, so it's to be asked for again as soon as the row is back.
-			if (isLoading) requestedAt = 0;
 			abortController.abort();
 		};
 	});
@@ -152,7 +145,7 @@
 			<span class="flex flex-wrap items-center gap-1 pt-1">
 				{#each sortedRoutes.slice(0, MAX_BADGES) as route (route.id)}
 					<RouteBadge
-						shortName={route.shortName || removeAgencyPrefix(route.id)}
+						shortName={routeLabel(route) || removeAgencyPrefix(route.id)}
 						color={route.color}
 						textColor={route.textColor}
 						routeType={route.type}

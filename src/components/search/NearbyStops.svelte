@@ -59,6 +59,8 @@
 
 	// Not reactive: only for telling whether the next place is worth asking about.
 	let asked: { place: Place; isFromRider: boolean }[] = [];
+	/** Where the rider was when there turned out to be no stops around them. */
+	let emptyPlace: Place | null = null;
 
 	$effect(() => {
 		const { lat, lng } = $userLocation;
@@ -97,9 +99,13 @@
 		const { signal } = (abortController = new AbortController());
 		try {
 			for (const { place, isFromRider } of places) {
+				const isKnownEmpty =
+					isFromRider && emptyPlace && metersBetween(emptyPlace, place) < MIN_MOVE_METERS;
+				if (isKnownEmpty) continue;
 				const stops = await stopsAround(place, signal);
 				if (signal.aborted) return;
 				found = { stops, origin: place, isFromRider };
+				if (isFromRider) emptyPlace = stops.length === 0 ? place : null;
 				// They may be somewhere this server doesn't cover.
 				if (stops.length > 0) return;
 			}

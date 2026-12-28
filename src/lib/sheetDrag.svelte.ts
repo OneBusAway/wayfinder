@@ -59,6 +59,14 @@ export class SheetDrag {
 		this.#drag = null;
 	};
 
+	/** For the part that can be dragged. */
+	readonly pointerHandlers = {
+		onpointerdown: this.onpointerdown,
+		onpointermove: this.onpointermove,
+		onpointerup: this.onpointerup,
+		onpointercancel: this.onpointerup
+	};
+
 	onkeydown = (event: KeyboardEvent) => {
 		const index = SNAP_ORDER.indexOf(this.#options.getSnap());
 		let next: number;

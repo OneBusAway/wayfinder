@@ -1,3 +1,4 @@
+import { removeAgencyPrefix } from '$lib/routeUtils';
 import { routeLabel } from '$lib/stopNumber';
 
 const MAX_ROUTES_TO_SHOW = 3;
@@ -13,9 +14,7 @@ interface LabeledRoute {
 export function stopRouteNames(stop?: { routes?: (LabeledRoute | null)[] | null } | null) {
 	return (stop?.routes ?? []).flatMap(
 		(route) =>
-			routeLabel(route ?? {}) ||
-			route?.code ||
-			(route?.id ? String(route.id).split('_').pop()! : [])
+			routeLabel(route ?? {}) || route?.code || (route?.id ? removeAgencyPrefix(route.id) : [])
 	);
 }
 

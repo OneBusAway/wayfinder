@@ -1,15 +1,8 @@
 import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
-import { visibleArrivals } from '$lib/arrivalFiltering';
+import { endsAtStop, visibleArrivals } from '$lib/arrivalFiltering';
 import { getArrivalTimes, minutesUntil } from '$lib/arrivalTimes';
 
 type Arrival = ArrivalAndDepartureListResponse['data']['entry']['arrivalsAndDepartures'][number];
-
-/** Whether a trip finishes at the stop, so there's no getting on it there. */
-export function endsAtStop(arrival: Pick<Arrival, 'stopSequence' | 'totalStopsInTrip'>): boolean {
-	return (
-		(arrival.totalStopsInTrip ?? 0) > 1 && arrival.stopSequence === arrival.totalStopsInTrip! - 1
-	);
-}
 
 export interface NextArrival {
 	routeName: string;

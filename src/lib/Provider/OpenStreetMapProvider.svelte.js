@@ -25,7 +25,6 @@ import {
 	vehicleIconUrl
 } from '$lib/MapHelpers/vehicleIcon';
 import { SignLayout } from '$lib/MapHelpers/signLayout';
-import { ROOMY } from '$lib/MapHelpers/signPlacement';
 import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import VehicleCard from '$components/map/VehicleCard.svelte';
@@ -249,7 +248,7 @@ export default class OpenStreetMapProvider {
 			showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 			emphasis: options.emphasis ?? 'full',
 			dotColor: options.dotColor ?? null,
-			placement: ROOMY
+			placement: this._signLayout.initialPlacement
 		});
 
 		const component = mount(StopMarker, {

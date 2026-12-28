@@ -12,7 +12,7 @@
 	import { isolate } from '$lib/bidi';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
-	import { endsAtStop } from '$lib/nextArrival';
+	import { endsAtStop } from '$lib/arrivalFiltering';
 	import { isLongRouteName } from '$lib/routeUtils';
 
 	type ArrivalData = ArrivalAndDepartureListResponse['data'];
