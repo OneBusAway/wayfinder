@@ -265,6 +265,29 @@ test('pins a stop opened from the Plan tab, and hides stops again once it closes
 	await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
 });
 
+test('shows stops when the planner is closed while the map is still loading', async () => {
+	const stop = { id: '1_1', name: 'Pine St', lat: 47.6, lon: -122.3 };
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [stop], references: { routes: [] } } })
+	});
+	const mapProvider = makeProvider();
+	let finishLoading;
+	mapProvider.initMap.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+	const { rerender } = render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, startInTripPlanMode: true }
+	});
+	window.dispatchEvent(new CustomEvent('tabSwitched'));
+	await rerender({ startInTripPlanMode: false });
+	finishLoading();
+
+	await vi.waitFor(() =>
+		expect(mapProvider.addMarker).toHaveBeenCalledWith(
+			expect.objectContaining({ stop: expect.objectContaining({ id: '1_1' }) })
+		)
+	);
+});
+
 test('says where the map is once a trip plan or route that moved it is closed', async () => {
 	const mapProvider = makeProvider();
 	global.fetch = vi.fn().mockResolvedValue({

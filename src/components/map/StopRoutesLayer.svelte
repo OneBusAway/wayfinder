@@ -130,6 +130,15 @@
 		return entry.promise;
 	}
 
+	/** So that a retry asks again, even about a route that failed only just before it. */
+	function forgetFailures() {
+		for (const cache of [tripShapeCache, routeShapeCache]) {
+			for (const [key, { expiresAt }] of cache) {
+				if (Number.isFinite(expiresAt)) cache.delete(key);
+			}
+		}
+	}
+
 	function fetchTripShape(candidate) {
 		const cacheKey = `${candidate.id}@${candidate.serviceDate ?? ''}`;
 		return cachedShapeRequest(tripShapeCache, cacheKey, async () => {
@@ -313,6 +322,7 @@
 			.map((route) => ({ route, drawn: drawnRoutes.get(route.id) }))
 			.filter(({ drawn }) => drawn?.failed);
 		for (const { drawn } of retried) drawn.failed = false;
+		forgetFailures();
 
 		const failed = await drawRoutes(retried, { isRetry: true });
 		if (failed.length > 0) {

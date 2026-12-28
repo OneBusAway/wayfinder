@@ -572,7 +572,6 @@
 	let farVehicle = $state.raw(null);
 	let isFarVehicleShown = $state(false);
 	let isHoldingMap = false;
-	let routeToRedraw = null;
 
 	function getStopSheetPadding() {
 		return sheetFitPadding(stopSheetElement);
@@ -608,17 +607,12 @@
 		// A shared trip has been opened by now, and may have been closed: from here on
 		// only an open planner keeps the stops off the map.
 		startInTripPlanMode = false;
-		if (currentModal === Modal.ROUTE) routeToRedraw = selectedRoute;
 	}
 
 	function handleMapReady() {
 		readyProvider = mapProvider;
-		if (!routeToRedraw) return;
-		const route = routeToRedraw;
-		routeToRedraw = null;
-		if (currentModal === Modal.ROUTE && selectedRoute?.id === route.id) {
-			handleModalRouteClick(route);
-		}
+		// Opened on the map that failed, or while there was none: this one doesn't have it.
+		if (currentModal === Modal.ROUTE && selectedRoute) handleModalRouteClick(selectedRoute);
 	}
 
 	function handleViewSettled(center) {
@@ -855,9 +849,10 @@
 	 * @param {CustomEvent<{ region: import('$lib/pocket/types').PocketRegion }>} event
 	 */
 	function handleRegionChosen(event) {
+		// A map still to be made, or started over after failing, opens in the region
+		// and not where the address pointed.
+		initialCoords = null;
 		if (!mapProvider) {
-			// No map yet: it opens in the region, not where the address pointed.
-			initialCoords = null;
 			startInTripPlanMode = false;
 			return;
 		}

@@ -1489,6 +1489,26 @@ test('a map that is started over goes back to the open stop', async () => {
 	expect(flyTo).toHaveBeenCalledWith(STOP.lat, STOP.lon, 16, expect.anything());
 });
 
+test('a map that is started over opens in the region picked since, not at the link', async () => {
+	setPage({ ...pageWithStop(), data: { stopData: STOP } });
+	render(MapExperience);
+	await tick();
+	expect(capturedMapContainerProps.initialCoords).toEqual({ lat: STOP.lat, lng: STOP.lon });
+
+	capturedMapContainerProps.mapProvider = {
+		...capturedMapContainerProps.mapProvider,
+		getCenter: () => ({ lat: 0, lng: 0 }),
+		flyTo: vi.fn()
+	};
+	await tick();
+	window.dispatchEvent(
+		new CustomEvent('regionChosen', { detail: { region: { center: { lat: 40, lng: -74 } } } })
+	);
+	capturedMapContainerProps.onRetry();
+	await tick();
+	expect(capturedMapContainerProps.initialCoords).toBeNull();
+});
+
 test('a map that is started over after a shared trip was closed has its stops', async () => {
 	const { env } = await import('$env/dynamic/public');
 	env.PUBLIC_OTP_SERVER_URL = 'https://otp.example.com';
@@ -1505,6 +1525,25 @@ test('a map that is started over after a shared trip was closed has its stops', 
 	capturedMapContainerProps.onRetry();
 	await tick();
 	expect(capturedMapContainerProps.startInTripPlanMode).toBe(false);
+});
+
+test('a route opened before there is a map is drawn once there is', async () => {
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	const route = { id: '1_44', shortName: '44' };
+	capturedSearchPaneProps.handleRouteSelected({
+		route,
+		polylines: [],
+		stops: [],
+		currentIntervalId: null
+	});
+	await tick();
+
+	const onRedraw = vi.fn();
+	window.addEventListener('routeSelectedFromModal', onRedraw, { once: true });
+	capturedMapContainerProps.onMapReady();
+	expect(onRedraw).toHaveBeenCalledOnce();
+	expect(onRedraw.mock.calls[0][0].detail.route).toEqual(route);
 });
 
 test('a route drawn again on a map that is started over still goes back to its list', async () => {

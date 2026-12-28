@@ -654,23 +654,20 @@
 			isTripPlanModeActive = false;
 		};
 		window.addEventListener('regionChosen', regionChosenHandler);
+		// So can the planner be closed, when a map that failed is started over behind it.
+		planTripHandler = () => {
+			isTripPlanModeActive = true;
+		};
+		tabSwitchHandler = () => {
+			isTripPlanModeActive = false;
+		};
+		window.addEventListener('planTripTabClicked', planTripHandler);
+		window.addEventListener('tabSwitched', tabSwitchHandler);
 		await initMap();
 		if (isDestroyed) return;
 		isMapLoaded.set(true);
 		if (browser) {
 			const darkMode = document.documentElement.classList.contains('dark');
-
-			// Store handlers for cleanup
-			planTripHandler = () => {
-				isTripPlanModeActive = true;
-			};
-			tabSwitchHandler = () => {
-				isTripPlanModeActive = false;
-			};
-
-			window.addEventListener('planTripTabClicked', planTripHandler);
-			window.addEventListener('tabSwitched', tabSwitchHandler);
-
 			const event = new CustomEvent('themeChange', { detail: { darkMode } });
 			window.dispatchEvent(event);
 		}

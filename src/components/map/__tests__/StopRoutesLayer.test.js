@@ -501,6 +501,20 @@ describe('StopRoutesLayer', () => {
 			expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
 		});
 
+		test('asks again about a route that failed only just before the retry', async () => {
+			global.fetch = failingFetch(500);
+			const mapProvider = makeProvider();
+			const { rerender } = renderLayer(mapProvider, [routes[0]]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS - 5000);
+			await rerender({ activeRoutes: routes });
+			await vi.advanceTimersByTimeAsync(0);
+
+			mockShapeFetches();
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+		});
+
 		test('forgets the retry once the stop is closed', async () => {
 			global.fetch = failingFetch(502);
 			const { unmount } = renderLayer(makeProvider());
