@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle}까지 {distance}",
 		"show_on_map": "지도에서 보기",
 		"back_to_stop": "정류장으로 돌아가기",
-		"location_failed": "현재 위치를 찾지 못했습니다."
+		"location_failed": "현재 위치를 찾지 못했습니다.",
+		"loading_slow": "평소보다 오래 걸리고 있습니다",
+		"reload": "새로고침",
+		"load_failed": "지도를 불러오지 못했습니다",
+		"loaded": "지도를 불러왔습니다"
 	},
 	"context-menu": {
 		"start_here": "여기에서 출발",

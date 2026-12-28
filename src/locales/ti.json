@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} ኣብ ርሕቀት {distance} ኣሎ",
 		"show_on_map": "ኣብ ካርታ ኣርኢ",
 		"back_to_stop": "ናብ መዕረፊ ተመለስ",
-		"location_failed": "ዘለኻዮ ቦታ ክርከብ ኣይከኣለን።"
+		"location_failed": "ዘለኻዮ ቦታ ክርከብ ኣይከኣለን።",
+		"loading_slow": "ካብ ልሙድ ንላዕሊ ግዜ ይወስድ ኣሎ",
+		"reload": "ደጊምካ ጽዓን",
+		"load_failed": "ካርታ ክጽዓን ኣይከኣለን",
+		"loaded": "ካርታ ተጻዒኑ"
 	},
 	"context-menu": {
 		"start_here": "ካብዚ ጀምር",

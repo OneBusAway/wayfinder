@@ -18,6 +18,7 @@
 	@prop {number|null} [routeType]
 	@prop {string|null} [color] - Route color, hex (type=route)
 	@prop {string|null} [textColor]
+	@prop {boolean} [disabled]
 	@prop {string} [class] - Extra classes on the button
 -->
 <script>
@@ -42,6 +43,7 @@
 		routeType = null,
 		color = null,
 		textColor = null,
+		disabled = false,
 		class: className = ''
 	} = $props();
 
@@ -79,6 +81,7 @@
 <Button
 	aria-label={label}
 	aria-pressed={isFav}
+	{disabled}
 	class="{isFav ? 'text-link' : 'text-muted-foreground'} {className}"
 	onclick={handleClick}
 	size="icon-lg"

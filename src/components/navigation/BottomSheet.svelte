@@ -26,6 +26,7 @@
 	const HALF_FRACTION = 0.55;
 	const MIN_DRAG_HEIGHT = 120;
 
+	// Not known on the server, where the sheet is at its usual height.
 	let containerHeight = $state(0);
 
 	const drag = new SheetDrag({
@@ -45,7 +46,7 @@
 		bind:this={element}
 		use:reportSheetInset
 		class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-(--sheet-height) flex-col overflow-hidden rounded-t-2xl bg-background text-foreground shadow-[0_-8px_24px_rgba(0,0,0,.18)] md:h-full md:rounded-none md:shadow-none"
-		style:--sheet-height="{drag.height}px"
+		style:--sheet-height={containerHeight ? `${drag.height}px` : `${HALF_FRACTION * 100}%`}
 		style:transition={drag.isDragging ? 'none' : 'height .28s cubic-bezier(0,0,.2,1)'}
 		data-testid="bottom-sheet"
 	>

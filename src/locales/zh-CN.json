@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle}距本站 {distance}",
 		"show_on_map": "在地图上显示",
 		"back_to_stop": "返回站点",
-		"location_failed": "无法找到您的位置。"
+		"location_failed": "无法找到您的位置。",
+		"loading_slow": "加载时间比平时长",
+		"reload": "重新加载",
+		"load_failed": "无法加载地图",
+		"loaded": "地图已加载"
 	},
 	"context-menu": {
 		"start_here": "从这里出发",

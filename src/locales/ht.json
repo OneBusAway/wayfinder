@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} nan yon distans {distance}",
 		"show_on_map": "Montre sou Kat la",
 		"back_to_stop": "Retounen nan Arè a",
-		"location_failed": "Nou pa t ka jwenn kote ou ye."
+		"location_failed": "Nou pa t ka jwenn kote ou ye.",
+		"loading_slow": "Sa ap pran plis tan pase dabitid",
+		"reload": "Rechaje",
+		"load_failed": "Nou pa t ka chaje kat la",
+		"loaded": "Kat la chaje"
 	},
 	"context-menu": {
 		"start_here": "Kòmanse isit",

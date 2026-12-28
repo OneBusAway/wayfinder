@@ -746,7 +746,11 @@ describe('initMap', () => {
 	const options = { lat: 47.6, lng: -122.3 };
 
 	function makeMap() {
-		return { addListener: vi.fn(), getDiv: () => document.createElement('div') };
+		return {
+			addListener: vi.fn(),
+			setOptions: vi.fn(),
+			getDiv: () => document.createElement('div')
+		};
 	}
 
 	beforeEach(() => {

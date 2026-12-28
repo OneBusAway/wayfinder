@@ -821,7 +821,7 @@ describe('SearchField', () => {
 			const pendingButton = screen.getByRole('button', { name: 'Loading' });
 			expect(pendingButton).toHaveAttribute('aria-disabled', 'true');
 			expect(pendingButton).toHaveAttribute('aria-busy', 'true');
-			expect(pendingButton.querySelector('.animate-spin')).not.toBeNull();
+			expect(pendingButton.querySelector('[class*="animate-spin"]')).not.toBeNull();
 
 			request.resolve(okResponse(results));
 

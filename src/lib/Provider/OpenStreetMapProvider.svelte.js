@@ -3,6 +3,7 @@ import { browser } from '$app/environment';
 import StopMarker from '$components/map/StopMarker.svelte';
 import { SHOW_ROUTE_LABELS_AT_ZOOM } from '$config/routeConfig';
 import 'leaflet/dist/leaflet.css';
+import { mapLibreDrawn } from '$lib/MapHelpers/basemapDrawn';
 import './../../assets/styles/leaflet-map.css';
 import PolylineUtil from 'polyline-encoded';
 import {
@@ -179,7 +180,13 @@ export default class OpenStreetMapProvider {
 		this.map = this.L.map(element, { zoomControl: false }).setView([options.lat, options.lng], 14);
 
 		this.addZoomControl();
-		this._showBasemap(this.bootStyle === BASE_STYLE ? 'light' : this.bootStyle);
+		if (this.bootStyle === BASE_STYLE) {
+			// In the page's theme from the start, or a dark page would flash a light map.
+			this._darkTheme = document.documentElement.classList.contains('dark');
+			this._showBasemap(this._darkTheme ? 'dark' : 'light');
+		} else {
+			this._showBasemap(this.bootStyle);
+		}
 
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.on('zoomend', () => {
@@ -198,6 +205,16 @@ export default class OpenStreetMapProvider {
 		}
 		this.map.createPane(ZONE_PANE);
 		this.map.getPane(ZONE_PANE).style.zIndex = String(ZONE_PANE_Z_INDEX);
+	}
+
+	/** Resolves once the map can be seen, and rejects if its basemap can't be loaded. */
+	async whenDrawn() {
+		let layer;
+		// A change of theme replaces the layer, and then it's the new one that counts.
+		while (this.maplibreLayer && layer !== this.maplibreLayer) {
+			layer = this.maplibreLayer;
+			await mapLibreDrawn(layer.getMaplibreMap());
+		}
 	}
 
 	// Replaces Leaflet's built-in zoom control (disabled in initMap) so the

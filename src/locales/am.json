@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} በ{distance} ርቀት ላይ ነው",
 		"show_on_map": "በካርታ ላይ አሳይ",
 		"back_to_stop": "ወደ ማቆሚያ ተመለስ",
-		"location_failed": "ያሉበትን ቦታ ማግኘት አልተቻለም።"
+		"location_failed": "ያሉበትን ቦታ ማግኘት አልተቻለም።",
+		"loading_slow": "ከወትሮው በላይ ጊዜ እየወሰደ ነው",
+		"reload": "እንደገና ጫን",
+		"load_failed": "ካርታውን መጫን አልተቻለም",
+		"loaded": "ካርታው ተጭኗል"
 	},
 	"context-menu": {
 		"start_here": "ከዚህ ጀምር",

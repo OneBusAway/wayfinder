@@ -49,7 +49,10 @@
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
 	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
-	 * @property {() => void} [onMapReady] - Called once the map can be moved, or has failed to start.
+	 * @property {() => void} [onMapReady] - Called once the map can be moved.
+	 * @property {() => void} [onMapShown] - Called once there are streets to look at.
+	 * @property {() => void} [onMapFailed] - Called if the map can't start, or has no streets to show.
+	 * @property {boolean} [isShown] - False while something else stands in for the map.
 	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
 	 *   the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
 	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
@@ -78,6 +81,9 @@
 		startInTripPlanMode = false,
 		followRegion = true,
 		onMapReady = () => {},
+		onMapShown = () => {},
+		onMapFailed = () => {},
+		isShown = true,
 		onViewSettled = () => {},
 		isBelowSearchButton = false
 	} = $props();
@@ -177,7 +183,8 @@
 	let isBrowsingMap = $derived(followRegion && mapMode === Modes.NORMAL);
 
 	$effect(() => {
-		if (failedStopLoads === 0 || !isBrowsingMap) return;
+		// A map that isn't there has a note of its own.
+		if (failedStopLoads === 0 || !isBrowsingMap || !isShown) return;
 		const id = untrack(() => {
 			// Any toast still up here is someone else's: ours is dismissed before this
 			// runs again. Don't take away the only way to retry a failed route or search.
@@ -387,6 +394,7 @@
 
 			mapInstance = mapProvider;
 			onMapReady();
+			reportWhenDrawn(mapProvider);
 
 			// `initialCoords` only says where to center the map — it's a deep-linked
 			// stop or ?lat/?lng, never a geolocation fix. Don't drop a "you are here"
@@ -429,7 +437,19 @@
 			}
 		} catch (error) {
 			console.error('Error initializing map:', error);
-			if (!isDestroyed && !mapInstance) onMapReady();
+			if (!isDestroyed && !mapInstance) onMapFailed();
+		}
+	}
+
+	/** @param {import('$lib/types').MapProvider} provider */
+	async function reportWhenDrawn(provider) {
+		try {
+			await provider.whenDrawn();
+			if (!isDestroyed) onMapShown();
+		} catch (error) {
+			if (isDestroyed) return;
+			console.error('Error loading the basemap:', error);
+			onMapFailed();
 		}
 	}
 

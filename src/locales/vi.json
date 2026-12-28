@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} còn cách {distance}",
 		"show_on_map": "Hiện trên bản đồ",
 		"back_to_stop": "Quay lại trạm dừng",
-		"location_failed": "Không thể tìm thấy vị trí của bạn."
+		"location_failed": "Không thể tìm thấy vị trí của bạn.",
+		"loading_slow": "Mất nhiều thời gian hơn bình thường",
+		"reload": "Tải lại",
+		"load_failed": "Không thể tải bản đồ",
+		"loaded": "Đã tải bản đồ"
 	},
 	"context-menu": {
 		"start_here": "Bắt đầu từ đây",

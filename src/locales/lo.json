@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} ຢູ່ຫ່າງ {distance}",
 		"show_on_map": "ສະແດງໃນແຜນທີ່",
 		"back_to_stop": "ກັບໄປທີ່ປ້າຍ",
-		"location_failed": "ບໍ່ພົບທີ່ຕັ້ງຂອງທ່ານ."
+		"location_failed": "ບໍ່ພົບທີ່ຕັ້ງຂອງທ່ານ.",
+		"loading_slow": "ໃຊ້ເວລາດົນກວ່າປົກກະຕິ",
+		"reload": "ໂຫຼດຄືນໃໝ່",
+		"load_failed": "ບໍ່ສາມາດໂຫຼດແຜນທີ່ໄດ້",
+		"loaded": "ໂຫຼດແຜນທີ່ແລ້ວ"
 	},
 	"context-menu": {
 		"start_here": "ເລີ່ມຈາກບ່ອນນີ້",

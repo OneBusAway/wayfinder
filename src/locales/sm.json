@@ -308,7 +308,11 @@
 		"vehicle_distance": "E {distance} le mamao o le {vehicle}",
 		"show_on_map": "Faʻaali i le Faʻafanua",
 		"back_to_stop": "Toe foʻi i le Nofoaga Taofi",
-		"location_failed": "E leʻi mafai ona maua lou nofoaga."
+		"location_failed": "E leʻi mafai ona maua lou nofoaga.",
+		"loading_slow": "Ua umi atu le taimi nai lo le masani",
+		"reload": "Toe utaina",
+		"load_failed": "E leʻi mafai ona utaina le faʻafanua",
+		"loaded": "Ua utaina le faʻafanua"
 	},
 	"context-menu": {
 		"start_here": "Amata mai iinei",

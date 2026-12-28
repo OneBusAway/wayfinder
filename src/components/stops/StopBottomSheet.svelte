@@ -8,6 +8,7 @@
 
 <script>
 	// @ts-check
+	import { untrack } from 'svelte';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import StopPane from '$components/stops/StopPane.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
@@ -15,9 +16,10 @@
 	import { Button } from '$components/ui/button';
 	import { keybinding } from '$lib/keybinding';
 	import '$lib/i18n.js';
-	import { isLoading, t } from 'svelte-i18n';
+	import { t } from 'svelte-i18n';
 	import { isolate } from '$lib/bidi';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { useHydrated } from '$lib/hydrated.svelte';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { stopSubtitle } from '$lib/utils';
 
@@ -74,6 +76,19 @@
 	/** @type {number | null} */
 	let lastUpdated = $state(null);
 
+	// Told to a screen reader once per stop. The button says it too, but changes with
+	// every refresh.
+	let announcement = $state('');
+	const stopId = $derived(stop.id);
+	$effect(() => {
+		void stopId;
+		announcement = '';
+	});
+	$effect(() => {
+		if (lastUpdated && !untrack(() => announcement)) announcement = untrack(() => updated);
+	});
+
+	const hydrated = useHydrated();
 	const region = useCurrentRegion();
 	const updated = $derived(
 		lastUpdated
@@ -105,11 +120,12 @@
 			<div class="flex items-start gap-1">
 				<div class="flex min-w-0 flex-1 flex-col gap-1">
 					<h2 class="text-xl leading-6.5 font-bold text-balance">{stop.name}</h2>
-					<p class="text-sm text-muted-foreground">{$isLoading ? '' : stopSubtitle(stop, $t)}</p>
+					<p class="text-sm text-muted-foreground">{stopSubtitle(stop, $t)}</p>
 				</div>
 				<div class="-me-2.5 -mt-2 flex">
 					<FavoriteToggle
 						type="stop"
+						disabled={!hydrated.current}
 						id={stop.id}
 						name={stop.name}
 						code={stop.code}
@@ -119,8 +135,9 @@
 						routeIds={stop.routeIds}
 					/>
 					<Button
-						aria-label={$isLoading ? '' : $t('sheet.close')}
+						aria-label={$t('sheet.close')}
 						class="text-muted-foreground"
+						href={hydrated.current ? undefined : '/'}
 						onclick={closePane}
 						size="icon-lg"
 						variant="ghost"
@@ -136,11 +153,11 @@
 					class="-ms-3 px-3 font-normal text-muted-foreground"
 					onclick={() => stopPane?.refresh()}
 					size="lg"
-					title={$isLoading ? '' : $t('refresh')}
+					title={$t('refresh')}
 					variant="ghost"
 				>
 					<RefreshCw class={stopPaneLoading ? 'motion-safe:animate-spin' : ''} />
-					{$isLoading ? '' : updated}
+					{updated}
 				</Button>
 				<Button
 					class="-me-3 px-3 font-semibold text-link"
@@ -148,12 +165,13 @@
 					size="lg"
 					variant="ghost"
 				>
-					{$isLoading ? '' : $t('stop_details.stop_info')}
+					{$t('stop_details.stop_info')}
 				</Button>
 			</div>
 		</div>
 	{/snippet}
 
+	<p class="sr-only" role="status">{announcement}</p>
 	<StopPane
 		bind:this={stopPane}
 		{tripSelected}

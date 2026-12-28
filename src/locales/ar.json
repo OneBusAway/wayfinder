@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} على بُعد {distance}",
 		"show_on_map": "عرض على الخريطة",
 		"back_to_stop": "العودة إلى المحطة",
-		"location_failed": "تعذّر تحديد موقعك."
+		"location_failed": "تعذّر تحديد موقعك.",
+		"loading_slow": "يستغرق الأمر وقتًا أطول من المعتاد",
+		"reload": "إعادة تحميل",
+		"load_failed": "تعذّر تحميل الخريطة",
+		"loaded": "تم تحميل الخريطة"
 	},
 	"context-menu": {
 		"start_here": "ابدأ من هنا",

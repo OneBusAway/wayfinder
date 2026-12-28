@@ -36,6 +36,10 @@
 	--on-time: #1c6b36;
 	--late: #5b2fc4;
 	--early: #b3261e;
+	/* What stands in for the map while it loads, close to the basemap's own colors. */
+	--map-ground: #f2f3f0;
+	--map-street: #e9ebe7;
+	--map-street-major: #dfe2dc;
 }
 
 .dark {
@@ -62,6 +66,9 @@
 	--on-time: #9bdcae;
 	--late: #c9b8ff;
 	--early: #ffaaa5;
+	--map-ground: #1d2125;
+	--map-street: #262b30;
+	--map-street-major: #2f363c;
 }
 
 :root {
@@ -82,6 +89,9 @@
 	--color-on-time: var(--on-time);
 	--color-late: var(--late);
 	--color-early: var(--early);
+	--color-map-ground: var(--map-ground);
+	--color-map-street: var(--map-street);
+	--color-map-street-major: var(--map-street-major);
 	--color-ring: var(--ring);
 	--color-input: var(--input);
 	--color-border: var(--border);
@@ -174,6 +184,12 @@
 		animation: tab-pending 1.2s ease-in-out 100ms infinite backwards;
 	}
 
+	/* For what only matters when loading drags on. In CSS so that it works even if the
+	   page's code is what hasn't arrived. */
+	.shown-when-slow {
+		animation: shown-when-slow 0s 8s backwards;
+	}
+
 	.rtl {
 		@apply flex-row-reverse text-right;
 		direction: rtl;
@@ -201,6 +217,12 @@
 
 /* Keeps the pending tab's track hidden until the bar's first sweep starts. */
 @keyframes tab-pending-delay {
+	from {
+		visibility: hidden;
+	}
+}
+
+@keyframes shown-when-slow {
 	from {
 		visibility: hidden;
 	}

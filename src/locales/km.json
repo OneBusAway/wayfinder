@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} នៅចម្ងាយ {distance}",
 		"show_on_map": "បង្ហាញលើផែនទី",
 		"back_to_stop": "ត្រឡប់ទៅចំណត",
-		"location_failed": "រកមិនឃើញទីតាំងរបស់អ្នកទេ។"
+		"location_failed": "រកមិនឃើញទីតាំងរបស់អ្នកទេ។",
+		"loading_slow": "ចំណាយពេលយូរជាងធម្មតា",
+		"reload": "ផ្ទុកឡើងវិញ",
+		"load_failed": "មិនអាចផ្ទុកផែនទីបានទេ",
+		"loaded": "បានផ្ទុកផែនទី"
 	},
 	"context-menu": {
 		"start_here": "ចាប់ផ្ដើមនៅទីនេះ",

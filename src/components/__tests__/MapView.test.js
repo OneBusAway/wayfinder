@@ -45,6 +45,7 @@ vi.mock('$env/static/public', () => ({
 function makeProvider() {
 	return {
 		initMap: vi.fn().mockResolvedValue(undefined),
+		whenDrawn: vi.fn().mockResolvedValue(undefined),
 		eventListeners: vi.fn(),
 		enableContextMenu: vi.fn(),
 		getBoundingBox: vi.fn(() => ({ north: 1, south: 0, east: 1, west: 0 })),
@@ -429,17 +430,35 @@ describe('incomplete and failed stop loads', () => {
 		);
 	});
 
-	test('says when the map is ready, including when it could not start', async () => {
+	test.each([
+		['is ready and drawn', {}, { ready: 1, shown: 1, failed: 0 }],
+		[
+			'could not start',
+			{ initMap: () => Promise.reject(new Error('no map')) },
+			{ ready: 0, shown: 0, failed: 1 }
+		],
+		[
+			'has no streets to show',
+			{ whenDrawn: () => Promise.reject(new Error('no style')) },
+			{ ready: 1, shown: 0, failed: 1 }
+		]
+	])('says when the map %s', async (_description, overrides, expected) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
 		global.fetch = vi.fn().mockResolvedValue(stopsResponse({}));
-		for (const initMap of [
-			vi.fn().mockResolvedValue(undefined),
-			vi.fn().mockRejectedValue(new Error('no map'))
-		]) {
-			const onMapReady = vi.fn();
-			const mapProvider = { ...makeProvider(), initMap };
-			render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapReady } });
-			await vi.waitFor(() => expect(onMapReady).toHaveBeenCalledOnce());
-		}
+		const onMapReady = vi.fn();
+		const onMapShown = vi.fn();
+		const onMapFailed = vi.fn();
+		const mapProvider = { ...makeProvider(), ...overrides };
+		render(MapView, {
+			props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapReady, onMapShown, onMapFailed }
+		});
+		await vi.waitFor(() =>
+			expect({
+				ready: onMapReady.mock.calls.length,
+				shown: onMapShown.mock.calls.length,
+				failed: onMapFailed.mock.calls.length
+			}).toEqual(expected)
+		);
 	});
 });
 

@@ -371,7 +371,12 @@
 		"vehicle_distance": "{vehicle} is {distance} away",
 		"show_on_map": "Show on Map",
 		"back_to_stop": "Back to Stop",
-		"location_failed": "Couldn't find your location."
+		"location_failed": "Couldn't find your location.",
+		"loading_slow": "Taking longer than usual",
+		"reload": "Reload",
+		"load_failed": "Couldn't load the map",
+		"loaded": "Map loaded",
+		"needs_javascript": "Turn on JavaScript to see the map and arrivals"
 	},
 	"context-menu": {
 		"start_here": "Start Here",

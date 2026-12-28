@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} fageenya {distance} irra jira",
 		"show_on_map": "Kaartaa Irratti Agarsiisi",
 		"back_to_stop": "Gara Dhaabbiitti Deebi'i",
-		"location_failed": "Bakka ati jirtu argachuun hin danda'amne."
+		"location_failed": "Bakka ati jirtu argachuun hin danda'amne.",
+		"loading_slow": "Yeroo baratamee ol fudhachaa jira",
+		"reload": "Irra deebi'ii fe'i",
+		"load_failed": "Kaartaa fe'uun hin danda'amne",
+		"loaded": "Kaartaan fe'ameera"
 	},
 	"context-menu": {
 		"start_here": "As'itti eegali",

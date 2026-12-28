@@ -308,7 +308,11 @@
 		"vehicle_distance": "فاصله {vehicle}: {distance}",
 		"show_on_map": "نمایش روی نقشه",
 		"back_to_stop": "بازگشت به ایستگاه",
-		"location_failed": "موقعیت شما پیدا نشد."
+		"location_failed": "موقعیت شما پیدا نشد.",
+		"loading_slow": "بیش از حد معمول طول می‌کشد",
+		"reload": "بارگذاری مجدد",
+		"load_failed": "بارگذاری نقشه ممکن نشد",
+		"loaded": "نقشه بارگذاری شد"
 	},
 	"context-menu": {
 		"start_here": "شروع از اینجا",

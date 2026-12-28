@@ -321,7 +321,7 @@ describe('StopPane', () => {
 		global.fetch.mockReturnValue(new Promise(() => {}));
 		await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-		await waitFor(() => expect(alert.querySelector('.animate-spin')).toBeInTheDocument());
+		await waitFor(() => expect(alert.querySelector('[class*="animate-spin"]')).toBeInTheDocument());
 		expect(alert.textContent).toBe(text);
 	});
 

@@ -27,7 +27,10 @@ vi.mock('$components/MapContainer.svelte', () => ({
 			clearAllPolylines: vi.fn(),
 			removeStopMarkers: vi.fn()
 		};
-		if (mapStartsReady) props.onMapReady();
+		if (mapStartsReady) {
+			props.onMapReady();
+			props.isMapShown = true;
+		}
 		return {};
 	}
 }));
@@ -1438,4 +1441,50 @@ describe('a bus and its arrival', () => {
 		await tick();
 		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
 	});
+});
+
+describe('the first frame of a shared link', () => {
+	function coldLoad(data) {
+		return {
+			url: new URL('https://example.com/map/stops/1_75403'),
+			params: {},
+			route: { id: '/(map)' },
+			state: {},
+			data
+		};
+	}
+
+	test('has the panel of its stop before the history state does', async () => {
+		setPage(coldLoad({ stopData: STOP }));
+		const { queryByTestId } = render(MapExperience);
+		expect(queryByTestId('stop-bottom-sheet')).not.toBeNull();
+		expect(capturedSheetProps.stop).toEqual(STOP);
+
+		// Once that has taken over, closing the stop isn't undone by the page's data.
+		setPage({ ...coldLoad({ stopData: STOP }), state: { stopData: STOP } });
+		await tick();
+		setPage(coldLoad({ stopData: STOP }));
+		await tick();
+		expect(capturedMapContainerProps.stop).toBeNull();
+	});
+
+	test('has the panel of its on-demand service', () => {
+		setPage(coldLoad({ onDemandServiceId: 'service_1' }));
+		const { queryByTestId } = render(MapExperience);
+		expect(queryByTestId('ondemand-sheet')).not.toBeNull();
+	});
+});
+
+test('a map that is started over goes back to the open stop', async () => {
+	setPage(pageWithStop());
+	render(MapExperience);
+	await tick();
+
+	const flyTo = vi.fn();
+	capturedMapContainerProps.onRetry();
+	capturedMapContainerProps.mapProvider = { ...capturedMapContainerProps.mapProvider, flyTo };
+	capturedMapContainerProps.onMapReady();
+	await tick();
+
+	expect(flyTo).toHaveBeenCalledWith(STOP.lat, STOP.lon, 16, expect.anything());
 });

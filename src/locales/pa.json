@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} {distance} ਦੂਰ ਹੈ",
 		"show_on_map": "ਨਕਸ਼ੇ 'ਤੇ ਦਿਖਾਓ",
 		"back_to_stop": "ਸਟਾਪ 'ਤੇ ਵਾਪਸ ਜਾਓ",
-		"location_failed": "ਤੁਹਾਡੀ ਸਥਿਤੀ ਨਹੀਂ ਲੱਭੀ ਜਾ ਸਕੀ।"
+		"location_failed": "ਤੁਹਾਡੀ ਸਥਿਤੀ ਨਹੀਂ ਲੱਭੀ ਜਾ ਸਕੀ।",
+		"loading_slow": "ਆਮ ਨਾਲੋਂ ਵੱਧ ਸਮਾਂ ਲੱਗ ਰਿਹਾ ਹੈ",
+		"reload": "ਮੁੜ ਲੋਡ ਕਰੋ",
+		"load_failed": "ਨਕਸ਼ਾ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕਿਆ",
+		"loaded": "ਨਕਸ਼ਾ ਲੋਡ ਹੋ ਗਿਆ"
 	},
 	"context-menu": {
 		"start_here": "ਇੱਥੋਂ ਸ਼ੁਰੂ ਕਰੋ",

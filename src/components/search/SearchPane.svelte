@@ -28,6 +28,7 @@
 	import { reportSheetInset } from '$lib/sheetInset';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { favorites } from '$stores/favoritesStore';
+	import { useHydrated } from '$lib/hydrated.svelte';
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 	import { parseTripParams, hasTripParams, clearTripUrl } from '$lib/urlState';
@@ -101,6 +102,8 @@
 		handleFavoriteRouteClick: (favorite: RouteFavorite) => void;
 		/** Where the map is, unless it's zoomed out too far to tell. */
 		mapCenter?: { lat: number; lng: number } | null;
+		/** It isn't known yet where the map is. */
+		isFindingPlace?: boolean;
 		mapProvider: MapProvider;
 		isStopInteractive?: (stop: Stop) => boolean;
 	}
@@ -112,6 +115,7 @@
 		handleFavoriteStopClick,
 		handleFavoriteRouteClick,
 		mapCenter = null,
+		isFindingPlace = false,
 		handleStopMarkerSelect,
 		// For taps on the marker this pane drops on the map. Unlike picking a search
 		// result, a map tap must not replace an already-open stop.
@@ -127,6 +131,7 @@
 
 	const region = useCurrentRegion();
 	const canPlanTrips = tripPlannerEnabled();
+	const hydrated = useHydrated();
 
 	const MAX_SAVED = 3;
 	const savedItems = $derived(($favorites as Favorite[]).slice(0, MAX_SAVED));
@@ -141,6 +146,7 @@
 	const HALF_HEIGHT = 340;
 	const MAX_HALF_FRACTION = 0.55;
 	let snap = $state<SheetSnap>('half');
+	// Not known on the server, where the sheet is at its usual height.
 	let containerHeight = $state(0);
 	const drag = new SheetDrag({
 		heights: () => ({
@@ -712,7 +718,9 @@
 		mode === 'beside' && (query ? 'md:min-h-0 md:flex-1' : 'md:flex-none'),
 		mode === 'hidden' && 'md:hidden'
 	)}
-	style:--sheet-height="{drag.height}px"
+	style:--sheet-height={containerHeight
+		? `${drag.height}px`
+		: `min(${HALF_HEIGHT}px, ${MAX_HALF_FRACTION * 100}%)`}
 	style:transition={isSheet && !drag.isDragging ? 'height .28s cubic-bezier(0,0,.2,1)' : 'none'}
 >
 	{#if mode === 'home'}
@@ -821,10 +829,16 @@
 					{#if canPlanTrips}
 						{@render opener($t('tabs.plan_trip'), Route, openTripPlanner, !mapLoaded)}
 					{/if}
-					{@render opener($t('search.all_routes'), List, () => leaveFor(handleViewAllRoutes))}
+					{@render opener(
+						$t('search.all_routes'),
+						List,
+						() => leaveFor(handleViewAllRoutes),
+						!hydrated.current
+					)}
 				</div>
 				<SavedPlaces
 					items={savedItems}
+					isLoading={!hydrated.current}
 					isWaiting={!mapLoaded}
 					onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
 					onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
@@ -832,6 +846,7 @@
 				/>
 				<NearbyStops
 					{mapCenter}
+					{isFindingPlace}
 					excludedIds={savedStopIds}
 					onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
 				/>

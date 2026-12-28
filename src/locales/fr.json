@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} est à {distance}",
 		"show_on_map": "Afficher sur la carte",
 		"back_to_stop": "Retour à l'arrêt",
-		"location_failed": "Impossible de trouver votre position."
+		"location_failed": "Impossible de trouver votre position.",
+		"loading_slow": "Le chargement est plus long que d'habitude",
+		"reload": "Recharger",
+		"load_failed": "Impossible de charger la carte",
+		"loaded": "Carte chargée"
 	},
 	"context-menu": {
 		"start_here": "Partir d'ici",

@@ -1,4 +1,5 @@
 /* eslint-disable no-restricted-syntax */
+import { drawnOrWaited } from '$lib/MapHelpers/basemapDrawn';
 import { browser } from '$app/environment';
 import StopMarker from '$components/map/StopMarker.svelte';
 import PopupContent from '$components/map/PopupContent.svelte';
@@ -247,6 +248,11 @@ export default class ArcGISMapProvider {
 			this.destroy();
 			throw error;
 		}
+	}
+
+	/** Resolves once the map can be seen. */
+	whenDrawn() {
+		return drawnOrWaited(this.reactiveUtils.whenOnce(() => this.view?.updating === false));
 	}
 
 	_registerSharedHandles() {

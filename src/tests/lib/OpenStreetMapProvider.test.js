@@ -599,6 +599,36 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 		}
 	});
 
+	test('waits for the new layer when the theme changes before the old one is drawn', async () => {
+		function layer() {
+			const listeners = {};
+			const map = {
+				setStyle,
+				on: (type, listener) => (listeners[type] = listener),
+				off: vi.fn()
+			};
+			return {
+				addTo: vi.fn().mockReturnThis(),
+				getMaplibreMap: () => map,
+				fire: (type) => listeners[type]({})
+			};
+		}
+		const [light, dark] = [layer(), layer()];
+		provider.maplibreLayer = light;
+		provider.L.maplibreGL.mockReturnValue(dark);
+		const onDrawn = vi.fn();
+		const drawn = provider.whenDrawn().then(onDrawn);
+
+		provider.setTheme('dark');
+		light.fire('remove');
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(onDrawn).not.toHaveBeenCalled();
+
+		dark.fire('load');
+		await drawn;
+		expect(onDrawn).toHaveBeenCalledOnce();
+	});
+
 	test('bails out before the map is initialized', () => {
 		provider.map = null;
 		provider.setTheme('dark');

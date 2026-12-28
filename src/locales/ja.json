@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle}まで{distance}",
 		"show_on_map": "地図で表示",
 		"back_to_stop": "停留所に戻る",
-		"location_failed": "現在地を取得できませんでした。"
+		"location_failed": "現在地を取得できませんでした。",
+		"loading_slow": "通常より時間がかかっています",
+		"reload": "再読み込み",
+		"load_failed": "地図を読み込めませんでした",
+		"loaded": "地図を読み込みました"
 	},
 	"context-menu": {
 		"start_here": "ここから出発",

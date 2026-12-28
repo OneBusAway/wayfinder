@@ -308,7 +308,11 @@
 		"vehicle_distance": "{vehicle} wuxuu joogsiga u jiraa {distance}",
 		"show_on_map": "Ku muuji khariidadda",
 		"back_to_stop": "Ku noqo joogsiga",
-		"location_failed": "Goobtaada lama heli karin."
+		"location_failed": "Goobtaada lama heli karin.",
+		"loading_slow": "Waxay qaadanaysaa waqti ka badan sidii caadiga ahayd",
+		"reload": "Dib u rar",
+		"load_failed": "Khariidadda lama soo rari karin",
+		"loaded": "Khariidaddii waa la soo raray"
 	},
 	"context-menu": {
 		"start_here": "Halkan ka bilow",

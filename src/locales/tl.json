@@ -308,7 +308,11 @@
 		"vehicle_distance": "{distance} ang layo ng {vehicle}",
 		"show_on_map": "Ipakita sa Mapa",
 		"back_to_stop": "Bumalik sa Hintuan",
-		"location_failed": "Hindi mahanap ang iyong lokasyon."
+		"location_failed": "Hindi mahanap ang iyong lokasyon.",
+		"loading_slow": "Mas matagal kaysa karaniwan",
+		"reload": "I-reload",
+		"load_failed": "Hindi ma-load ang mapa",
+		"loaded": "Na-load na ang mapa"
 	},
 	"context-menu": {
 		"start_here": "Magsimula dito",

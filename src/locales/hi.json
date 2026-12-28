@@ -363,7 +363,11 @@
 		"vehicle_distance": "{vehicle} {distance} दूर है",
 		"show_on_map": "मानचित्र पर दिखाएं",
 		"back_to_stop": "स्टॉप पर वापस जाएं",
-		"location_failed": "आपका स्थान नहीं मिल सका।"
+		"location_failed": "आपका स्थान नहीं मिल सका।",
+		"loading_slow": "सामान्य से अधिक समय लग रहा है",
+		"reload": "फिर से लोड करें",
+		"load_failed": "मानचित्र लोड नहीं हो सका",
+		"loaded": "मानचित्र लोड हो गया"
 	},
 	"context-menu": {
 		"start_here": "यहाँ से शुरू करें",

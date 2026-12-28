@@ -161,7 +161,7 @@
 				type="submit"
 			>
 				{#if isSearching}
-					<LoaderCircle class="size-4.5 animate-spin" />
+					<LoaderCircle class="size-4.5 motion-safe:animate-spin" />
 					<span class="sr-only">{$t('loading')}</span>
 				{:else}
 					<Search class="size-4.5" />

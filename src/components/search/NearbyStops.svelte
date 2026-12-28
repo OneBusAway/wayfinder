@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { locale, t } from 'svelte-i18n';
 	import PanelHeading from '$components/PanelHeading.svelte';
+	import SkeletonRows from '$components/SkeletonRows.svelte';
 	import StopRow from '$components/stops/StopRow.svelte';
 	import { formatDistance } from '$lib/distanceUtils';
 	import { calcDistanceBetweenTwoPoints } from '$lib/mathUtils';
@@ -22,12 +23,14 @@
 
 	interface Props {
 		mapCenter: Place | null;
+		/** Set until the map has settled somewhere, or turned out not to load. */
+		isFindingPlace?: boolean;
 		/** Stops listed elsewhere in the panel. */
 		excludedIds: string[];
 		onStopClick: (stop: Stop) => void;
 	}
 
-	let { mapCenter, excludedIds, onStopClick }: Props = $props();
+	let { mapCenter, isFindingPlace = false, excludedIds, onStopClick }: Props = $props();
 
 	const MAX_STOPS = 3;
 	/** The second is for when there are none within the first. */
@@ -38,6 +41,12 @@
 	const MAX_RETRIES = 3;
 
 	let found = $state.raw<{ stops: Stop[]; origin: Place; isFromRider: boolean } | null>(null);
+
+	/** The first places asked about have been answered, or couldn't be. */
+	let hasAnswer = $state(false);
+	const isLoading = $derived(
+		!hasAnswer && (isFindingPlace || mapCenter !== null || $userLocation.lat !== null)
+	);
 
 	const metersBetween = (a: Place, b: Place) =>
 		(calcDistanceBetweenTwoPoints(a.lat, a.lng, b.lat, b.lng) ?? Infinity) * 1000;
@@ -108,17 +117,20 @@
 				const stops = await stopsAround(place, signal);
 				if (signal.aborted) return;
 				found = { stops, origin: place, isFromRider };
+				if (stops.length > 0) hasAnswer = true;
 				if (isFromRider) emptyPlace = stops.length === 0 ? place : null;
 				// They may be somewhere this server doesn't cover.
 				if (stops.length > 0) return;
 			}
 			// Nor may stops from an earlier place stay when none of these have any.
 			found = null;
+			hasAnswer = true;
 		} catch (error) {
 			if (signal.aborted) return;
 			// The map loads the same stops, and reports it when it can't.
 			console.warn('Could not load the stops nearby:', error);
 			found = null;
+			hasAnswer = true;
 			if (retriesLeft > 0) {
 				retryTimeout = setTimeout(() => load(places, retriesLeft - 1), RETRY_MS);
 			} else {
@@ -138,7 +150,12 @@
 	});
 </script>
 
-{#if nearest.length > 0}
+{#if isLoading}
+	<section>
+		<PanelHeading text={$t('search.nearby')} />
+		<SkeletonRows count={MAX_STOPS} />
+	</section>
+{:else if nearest.length > 0}
 	<section>
 		<PanelHeading text={$t('search.nearby')} />
 		{#each nearest as { stop, meters } (stop.id)}

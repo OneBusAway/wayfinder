@@ -2,6 +2,7 @@
 
 /* eslint-disable no-restricted-syntax */
 import { loadGoogleMapsLibrary, createMap, nightModeStyles } from '$lib/googleMaps';
+import { drawnOrWaited } from '$lib/MapHelpers/basemapDrawn';
 import './../../assets/styles/google-map.css';
 import StopMarker from '$components/map/StopMarker.svelte';
 import { SHOW_ROUTE_LABELS_AT_ZOOM } from '$config/routeConfig';
@@ -116,6 +117,9 @@ export default class GoogleMapProvider {
 		});
 		if (this._destroyed) return;
 		this.map = map;
+		this._drawn = new Promise((resolve) => this.map.addListener('tilesloaded', resolve));
+		// Before it draws, or a dark page would flash a light map.
+		this.setTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
 		this.addZoomControl();
 		// Keep createPolyline synchronous across providers. The geometry library is
 		// the only Google constructor it needs after map initialization.
@@ -127,6 +131,11 @@ export default class GoogleMapProvider {
 			this.updateMarkersRouteLabelVisibility();
 			this._signLayout.zoomChanged();
 		});
+	}
+
+	/** Resolves once the map can be seen. */
+	whenDrawn() {
+		return drawnOrWaited(this._drawn);
 	}
 
 	// Replaces Google's built-in zoom control (disabled in createMap) so the
