@@ -8,7 +8,8 @@ const {
 	MockAPIConnectionTimeoutError,
 	mockStopRetrieve,
 	mockArrivalAndDepartureList,
-	mockTripRetrieve
+	mockTripRetrieve,
+	mockGetAgencyFilter
 } = vi.hoisted(() => {
 	class MockOnebusawaySDKError extends Error {
 		constructor(message?: string) {
@@ -51,7 +52,8 @@ const {
 		MockAPIConnectionTimeoutError,
 		mockStopRetrieve: vi.fn(),
 		mockArrivalAndDepartureList: vi.fn(),
-		mockTripRetrieve: vi.fn()
+		mockTripRetrieve: vi.fn(),
+		mockGetAgencyFilter: vi.fn<() => Set<string> | null>(() => null)
 	};
 });
 
@@ -85,10 +87,13 @@ vi.mock('$env/static/private', () => ({
 	PRIVATE_OBA_API_KEY: 'test-api-key'
 }));
 
-vi.mock('$lib/agencyFilter.js', () => ({
-	getAgencyFilter: () => null,
-	filterByRouteId: <T>(arrivals: T): T => arrivals
-}));
+vi.mock('$lib/agencyFilter.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('$lib/agencyFilter.js')>();
+	return {
+		...actual,
+		getAgencyFilter: () => mockGetAgencyFilter()
+	};
+});
 
 import { GET as getStop } from '../../routes/api/oba/stop/[stopID]/+server.js';
 import { GET as getArrivals } from '../../routes/api/oba/arrivals-and-departures-for-stop/[id]/+server.js';
@@ -109,6 +114,7 @@ const createTripEvent = (tripId: string) =>
 describe('OBA API Routes error mapping (Puget Sound & upstream behaviors)', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockGetAgencyFilter.mockReturnValue(null);
 	});
 
 	describe('GET /api/oba/stop/[stopID]', () => {
@@ -148,6 +154,51 @@ describe('OBA API Routes error mapping (Puget Sound & upstream behaviors)', () =
 				status: 502,
 				body: { message: 'Unable to fetch stop.' }
 			});
+		});
+
+		it('leaves mixed-agency routeIds and references.routes untouched when agency filter is unset', async () => {
+			const mockStop = {
+				code: 200,
+				data: {
+					entry: { id: '1_450', routeIds: ['1_100001', '40_597'] },
+					references: {
+						routes: [
+							{ id: '1_100001', agencyId: '1', shortName: '1' },
+							{ id: '40_597', agencyId: '40', shortName: '597' }
+						]
+					}
+				}
+			};
+			mockStopRetrieve.mockResolvedValue(mockStop);
+
+			const response = await getStop(createStopEvent('1_450'));
+			const body = await response.json();
+
+			expect(body).toEqual(mockStop);
+		});
+
+		it('filters entry.routeIds and references.routes when agency filter is set', async () => {
+			mockGetAgencyFilter.mockReturnValue(new Set(['40']));
+			mockStopRetrieve.mockResolvedValue({
+				code: 200,
+				data: {
+					entry: { id: '1_450', routeIds: ['1_100001', '40_597'] },
+					references: {
+						routes: [
+							{ id: '1_100001', agencyId: '1', shortName: '1' },
+							{ id: '40_597', agencyId: '40', shortName: '597' }
+						]
+					}
+				}
+			});
+
+			const response = await getStop(createStopEvent('1_450'));
+			const body = await response.json();
+
+			expect(body.data.entry.routeIds).toEqual(['40_597']);
+			expect(body.data.references.routes).toEqual([
+				{ id: '40_597', agencyId: '40', shortName: '597' }
+			]);
 		});
 	});
 
@@ -198,6 +249,72 @@ describe('OBA API Routes error mapping (Puget Sound & upstream behaviors)', () =
 				status: 502,
 				body: { message: 'Unable to fetch arrivals-and-departures-for-stop.' }
 			});
+		});
+
+		it('leaves references.routes and references.stops untouched when agency filter is unset', async () => {
+			const mockData = {
+				code: 200,
+				data: {
+					entry: { arrivalsAndDepartures: [{ routeId: '1_100001' }, { routeId: '40_597' }] },
+					references: {
+						routes: [
+							{ id: '1_100001', agencyId: '1', shortName: '1' },
+							{ id: '40_597', agencyId: '40', shortName: '597' }
+						],
+						stops: [{ id: '1_450', routeIds: ['1_100001', '40_597'] }]
+					}
+				}
+			};
+			mockArrivalAndDepartureList.mockResolvedValue(mockData);
+
+			const response = await getArrivals(
+				createArrivalsEvent(
+					'1_450',
+					'http://localhost/api/oba/arrivals-and-departures-for-stop/1_450'
+				)
+			);
+			const body = await response.json();
+
+			expect(body).toEqual(mockData);
+		});
+
+		it('filters arrivals, references.routes, and references.stops routeIds when agency filter is set', async () => {
+			mockGetAgencyFilter.mockReturnValue(new Set(['40']));
+			mockArrivalAndDepartureList.mockResolvedValue({
+				code: 200,
+				data: {
+					entry: {
+						arrivalsAndDepartures: [{ routeId: '1_100001' }, { routeId: '40_597' }]
+					},
+					references: {
+						routes: [
+							{ id: '1_100001', agencyId: '1', shortName: '1' },
+							{ id: '40_597', agencyId: '40', shortName: '597' }
+						],
+						stops: [
+							{ id: '1_450', routeIds: ['1_100001', '40_597'] },
+							{ id: '40_C05', routeIds: [] }
+						]
+					}
+				}
+			});
+
+			const response = await getArrivals(
+				createArrivalsEvent(
+					'1_450',
+					'http://localhost/api/oba/arrivals-and-departures-for-stop/1_450'
+				)
+			);
+			const body = await response.json();
+
+			expect(body.data.entry.arrivalsAndDepartures).toEqual([{ routeId: '40_597' }]);
+			expect(body.data.references.routes).toEqual([
+				{ id: '40_597', agencyId: '40', shortName: '597' }
+			]);
+			expect(body.data.references.stops).toEqual([
+				{ id: '1_450', routeIds: ['40_597'] },
+				{ id: '40_C05', routeIds: [] }
+			]);
 		});
 	});
 

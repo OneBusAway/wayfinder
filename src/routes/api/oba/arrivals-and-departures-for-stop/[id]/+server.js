@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
 import oba, { callOBA } from '$lib/obaSdk.js';
-import { getAgencyFilter, filterByRouteId } from '$lib/agencyFilter.js';
+import { getAgencyFilter, filterByRouteId, filterStopReferences } from '$lib/agencyFilter.js';
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ params, url }) {
@@ -25,11 +25,17 @@ export async function GET({ params, url }) {
 		'arrivals-and-departures-for-stop'
 	);
 
-	if (response.data?.entry?.arrivalsAndDepartures) {
-		response.data.entry.arrivalsAndDepartures = filterByRouteId(
-			response.data.entry.arrivalsAndDepartures,
-			getAgencyFilter()
-		);
+	const agencyFilter = getAgencyFilter();
+	if (agencyFilter && response?.data) {
+		if (response.data.entry?.arrivalsAndDepartures) {
+			response.data.entry.arrivalsAndDepartures = filterByRouteId(
+				response.data.entry.arrivalsAndDepartures,
+				agencyFilter
+			);
+		}
+		if (response.data.references) {
+			response.data.references = filterStopReferences(response.data.references, agencyFilter);
+		}
 	}
 
 	return json(response);

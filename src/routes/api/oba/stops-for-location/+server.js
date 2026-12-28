@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
 import oba, { callOBA } from '$lib/obaSdk';
-import { getAgencyFilter, filterStops } from '$lib/agencyFilter.js';
+import { getAgencyFilter, filterStops, filterStopReferences } from '$lib/agencyFilter.js';
 import { parseLocationQuery } from '$lib/onDemand/params.js';
 
 /** @type {import('./$types').RequestHandler} */
@@ -20,8 +20,14 @@ export async function GET({ url }) {
 		'stops-for-location'
 	);
 
-	if (response.data?.list) {
-		response.data.list = filterStops(response.data.list, getAgencyFilter());
+	const agencyFilter = getAgencyFilter();
+	if (agencyFilter && response?.data) {
+		if (response.data.list) {
+			response.data.list = filterStops(response.data.list, agencyFilter);
+		}
+		if (response.data.references) {
+			response.data.references = filterStopReferences(response.data.references, agencyFilter);
+		}
 	}
 
 	return json(response);
