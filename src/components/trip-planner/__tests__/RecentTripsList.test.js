@@ -22,7 +22,8 @@ vi.mock('svelte-i18n', () => {
 		'trip-planner.pin_trip': 'Pin trip from {from} to {to}',
 		'trip-planner.remove_pinned_trip': 'Remove pinned trip',
 		'trip-planner.pinned_trip': 'Use pinned trip from {from} to {to}',
-		'trip-planner.pin_limit_reached': 'You can only pin up to 20 trips. Please unpin a trip first.'
+		'trip-planner.pin_limit_reached':
+			'You can only pin up to {max} trips. Please unpin a trip first.'
 	};
 	return {
 		t: {
@@ -92,6 +93,7 @@ vi.mock('$stores/recentTripsStore', () => ({
 }));
 
 vi.mock('$stores/pinnedTripsStore', () => ({
+	MAX_PINNED: 5,
 	pinnedTrips: {
 		subscribe: vi.fn((fn) => {
 			fn(mockPinnedStoreValue.current);
@@ -419,7 +421,7 @@ describe('RecentTripsList', () => {
 			await user.click(pinButton);
 
 			expect(screen.getByRole('alert')).toHaveTextContent(
-				'You can only pin up to 20 trips. Please unpin a trip first.'
+				'You can only pin up to 5 trips. Please unpin a trip first.'
 			);
 		});
 

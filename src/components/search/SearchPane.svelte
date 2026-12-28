@@ -558,10 +558,10 @@
      place there); md and up always shows it, so `collapsed` restores this root's
      own flex display at that breakpoint. -->
 <div
-	class={`modal-pane flex flex-col justify-between bg-white/80 backdrop-blur-xs md:w-96 dark:bg-surface-dark ${collapsed ? 'hidden md:flex' : ''} ${cssClasses}`}
+	class={`modal-pane flex min-h-0 flex-col justify-between bg-white/80 backdrop-blur-xs md:w-96 dark:bg-surface-dark ${collapsed ? 'hidden md:flex' : ''} ${cssClasses}`}
 >
-	<Tabs.Root bind:value={() => activeTab, handleTabChange} class="pb-4">
-		<div class="flex items-center justify-between border-b">
+	<Tabs.Root bind:value={() => activeTab, handleTabChange} class="min-h-0 pb-4">
+		<div class="flex shrink-0 items-center justify-between border-b">
 			<Tabs.List variant="line">
 				<Tabs.Trigger value="stops">
 					{$t('tabs.stops-and-stations')}
@@ -583,7 +583,9 @@
 			{/if}
 		</div>
 
-		<Tabs.Content value="stops" class="text-base">
+		<!-- The tabs stay put and each panel scrolls. The negative margin and padding
+		     leave room for focus rings, which the scroll area would otherwise clip. -->
+		<Tabs.Content value="stops" class="-mx-1 min-h-0 overflow-y-auto px-1 text-base">
 			<SearchField value={query} {handleSearchResults} />
 
 			{#if !isSurveyAnswered && $surveyStore}
@@ -661,7 +663,7 @@
 		</Tabs.Content>
 
 		{#if canPlanTrips}
-			<Tabs.Content value="plan">
+			<Tabs.Content value="plan" class="-mx-1 min-h-0 overflow-y-auto px-1 pb-1">
 				<!-- Mount TripPlan only while its tab is open: it registers window
 				     listeners on mount, and shared-trip restore waits for that. -->
 				{#if embedTripPlan && activeTab === 'plan'}

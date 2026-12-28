@@ -23,6 +23,12 @@ vi.mock('$app/navigation', () => ({
 	goto: vi.fn()
 }));
 
+// jsdom has no layout, so every element reports zero client rects and the suggestions
+// popover would treat its input as off-screen and hide the list.
+beforeEach(() => {
+	vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 100, 40)]);
+});
+
 /**
  * Populate the From and To pins by dispatching the same setTripPlanLocation event
  * the map context menu uses. This avoids mocking the geocode fetch and exercises

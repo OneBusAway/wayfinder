@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as InputGroup from '$components/ui/input-group';
+	import * as Popover from '$components/ui/popover';
 	import { MapPin, X } from '@lucide/svelte';
 	import type { FormEventHandler } from 'svelte/elements';
 	import type { PlaceSuggestion } from '$lib/types';
@@ -28,6 +29,7 @@
 	}: Props = $props();
 
 	let activeIndex = $state(-1);
+	let inputGroup: HTMLElement | null = $state(null);
 	let listboxId = $derived(`${inputId}-listbox`);
 	function resultKey(result: PlaceSuggestion) {
 		return result.placeId ?? `${result.name}:${result.displayText}`;
@@ -87,8 +89,8 @@
 	}
 </script>
 
-<div class="relative">
-	<InputGroup.Root class="bg-background">
+<div>
+	<InputGroup.Root bind:ref={inputGroup} class="bg-background">
 		<InputGroup.Input
 			aria-autocomplete="list"
 			aria-expanded={hasResults}
@@ -111,40 +113,53 @@
 			</InputGroup.Addon>
 		{/if}
 	</InputGroup.Root>
-	{#if isLoading}
-		<p
-			role="status"
-			class="absolute z-10 mt-1 w-full rounded-md border border-gray-300 bg-white px-4 py-2 text-gray-500 shadow-lg"
+	<!-- Rendered in a popover so the scrolling pane can't clip it. Focus stays in the
+	     input, which also handles the keyboard. -->
+	<Popover.Root open={isLoading || hasResults}>
+		<Popover.Content
+			customAnchor={inputGroup}
+			align="start"
+			role="presentation"
+			tabindex={undefined}
+			interactOutsideBehavior="ignore"
+			escapeKeydownBehavior="ignore"
+			onOpenAutoFocus={(event) => event.preventDefault()}
+			onCloseAutoFocus={(event) => event.preventDefault()}
+			class="w-(--bits-popover-anchor-width) animate-none! gap-0 overflow-hidden p-0"
 		>
-			{$t('trip-planner.loading')}...
-		</p>
-	{:else if uniqueResults.length > 0}
-		<ul
-			id={listboxId}
-			role="listbox"
-			class="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-300 bg-white scheme-light shadow-lg"
-		>
-			{#each uniqueResults as result, index (resultKey(result))}
-				<li role="presentation">
-					<button
-						id={optionId(index)}
-						type="button"
-						role="option"
-						tabindex="-1"
-						aria-selected={activeIndex === index}
-						aria-posinset={index + 1}
-						aria-setsize={uniqueResults.length}
-						class="flex w-full cursor-pointer items-center px-4 py-2 text-left hover:bg-gray-100 dark:text-black {activeIndex ===
-						index
-							? 'bg-gray-100'
-							: ''}"
-						onclick={() => handleSelect(result)}
-					>
-						<MapPin class="mr-2 h-4 w-4 text-gray-400" />
-						{result.displayText}
-					</button>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+			{#if isLoading}
+				<p role="status" class="px-4 py-2 text-base text-muted-foreground">
+					{$t('trip-planner.loading')}...
+				</p>
+			{:else if uniqueResults.length > 0}
+				<ul
+					id={listboxId}
+					role="listbox"
+					class="max-h-[min(15rem,var(--bits-popover-content-available-height))] overflow-auto text-base"
+				>
+					{#each uniqueResults as result, index (resultKey(result))}
+						<li role="presentation">
+							<button
+								id={optionId(index)}
+								type="button"
+								role="option"
+								tabindex="-1"
+								aria-selected={activeIndex === index}
+								aria-posinset={index + 1}
+								aria-setsize={uniqueResults.length}
+								class="flex w-full cursor-pointer items-center px-4 py-2 text-start hover:bg-accent hover:text-accent-foreground {activeIndex ===
+								index
+									? 'bg-accent text-accent-foreground'
+									: ''}"
+								onclick={() => handleSelect(result)}
+							>
+								<MapPin class="me-2 size-4 shrink-0 text-muted-foreground" />
+								{result.displayText}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</Popover.Content>
+	</Popover.Root>
 </div>

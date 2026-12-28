@@ -60,32 +60,49 @@ describe('pinnedTripsStore', () => {
 		expect(get(pinnedTrips)).toHaveLength(0);
 	});
 
-	it('caps pinned trips at 20 and returns limit status without dropping oldest', () => {
-		for (let i = 0; i < 20; i++) {
-			const res = pinnedTrips.togglePin({
-				id: `trip-${i}`,
-				fromPlace: `Origin ${i}`,
-				toPlace: `Dest ${i}`,
-				fromCoords: { lat: 47.0 + i * 0.01, lng: -122.0 },
-				toCoords: { lat: 47.5 + i * 0.01, lng: -122.5 }
-			});
-			expect(res).toBe('pinned');
+	const numberedTrip = (i) => ({
+		id: `trip-${i}`,
+		fromPlace: `Origin ${i}`,
+		toPlace: `Dest ${i}`,
+		fromCoords: { lat: 47.0 + i * 0.01, lng: -122.0 },
+		toCoords: { lat: 47.5 + i * 0.01, lng: -122.5 }
+	});
+
+	it('caps pinned trips at 5 and returns limit status without dropping oldest', () => {
+		for (let i = 0; i < 5; i++) {
+			expect(pinnedTrips.togglePin(numberedTrip(i))).toBe('pinned');
 		}
 
-		expect(get(pinnedTrips)).toHaveLength(20);
+		expect(pinnedTrips.togglePin(numberedTrip(5))).toBe('limit');
+		expect(get(pinnedTrips).map((t) => t.id)).toEqual([
+			'trip-4',
+			'trip-3',
+			'trip-2',
+			'trip-1',
+			'trip-0'
+		]);
+	});
 
-		const extraTrip = {
-			id: 'trip-21',
-			fromPlace: 'Extra Origin',
-			toPlace: 'Extra Dest',
-			fromCoords: { lat: 48.0, lng: -122.0 },
-			toCoords: { lat: 48.5, lng: -122.5 }
-		};
+	it('loads a saved list over the limit unchanged and blocks new pins until it is under', async () => {
+		const saved = Array.from({ length: 7 }, (_, i) => numberedTrip(i));
+		vi.spyOn(localStorage, 'getItem').mockReturnValueOnce(JSON.stringify(saved));
+		const setItemSpy = vi.spyOn(localStorage, 'setItem');
+		vi.resetModules();
+		const { pinnedTrips: store } = await import('../pinnedTripsStore');
+		const extra = numberedTrip(10);
 
-		const status = pinnedTrips.togglePin(extraTrip);
-		expect(status).toBe('limit');
-		expect(get(pinnedTrips)).toHaveLength(20);
-		expect(get(pinnedTrips).some((t) => t.id === 'trip-0')).toBe(true);
+		expect(get(store)).toEqual(saved);
+		expect(store.togglePin(extra)).toBe('limit');
+		expect(get(store)).toEqual(saved);
+		expect(setItemSpy).not.toHaveBeenCalled();
+
+		store.removeTrip('trip-0');
+		store.removeTrip('trip-1');
+		expect(store.togglePin(extra)).toBe('limit');
+
+		store.removeTrip('trip-2');
+		expect(store.togglePin(extra)).toBe('pinned');
+		expect(get(store)).toHaveLength(5);
 	});
 
 	it('handles corrupted localStorage and filters malformed entries on load', async () => {

@@ -107,7 +107,7 @@
 		"pin_trip": "Pin trip from {from} to {to}",
 		"remove_pinned_trip": "Remove pinned trip",
 		"pinned_trip": "Use pinned trip from {from} to {to}",
-		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first."
+		"pin_limit_reached": "You can only pin up to {max} trips. Please unpin a trip first."
 	},
 	"tabs": {
 		"stops-and-stations": "Stops and Stations",

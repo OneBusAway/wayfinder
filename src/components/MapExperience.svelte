@@ -855,7 +855,8 @@
 		     horizontal margins live on the search wrapper and on each pane (not the
 		     column) so the bottom sheet in the slot below can run edge-to-edge. -->
 		<div class="flex h-full flex-col pt-2 md:mx-4 md:w-96 md:pt-4">
-			<div class="mx-2 md:mx-0">
+			<!-- Can shrink, so a tall pane scrolls inside the window instead of running past it. -->
+			<div class="mx-2 flex min-h-0 flex-col md:mx-0">
 				{#if showCollapsedSearch}
 					<CollapsedSearchField onclick={expandSearch} />
 				{/if}
@@ -894,7 +895,8 @@
 				/>
 			</div>
 
-			<div class="relative mt-2 flex-1 md:mt-4">
+			<!-- An open sheet keeps some height on desktop even when the pane above is tall. -->
+			<div class="relative mt-2 flex-1 md:mt-4 md:has-[>*]:min-h-72">
 				{#if stopSheetOpen}
 					<StopBottomSheet
 						stop={selectedStopData}
