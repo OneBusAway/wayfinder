@@ -94,7 +94,9 @@ export function stopVehiclesFromArrivals(
 		}
 
 		const route = routes.get(arrival.routeId);
-		const { displayTime, scheduled, isPredicted } = getArrivalTimes(arrival, now);
+		// Without `now`: the popup says how far off the vehicle is, so one waiting at the
+		// stop must not count down to its departure.
+		const { displayTime, scheduled, isPredicted } = getArrivalTimes(arrival);
 		vehicles.set(key, {
 			key,
 			routeId: arrival.routeId,

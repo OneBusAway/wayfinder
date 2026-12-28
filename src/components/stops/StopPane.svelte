@@ -115,6 +115,9 @@
 			.filter(Boolean)
 			.join(' ')
 	);
+	// Moves on with every refresh, even a failed one, so an open row's details keep
+	// agreeing with the row's own countdown.
+	let now = $state(Date.now());
 	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
 	let loadFailed = $state(false);
 	lastUpdated = arrivalsAndDeparturesResponse?.currentTime ?? null;
@@ -284,7 +287,8 @@
 				}
 
 				data = await response.json();
-				entry = withVisibleArrivals(data?.data?.entry, Date.now());
+				now = Date.now();
+				entry = withVisibleArrivals(data?.data?.entry, now);
 				count = entry?.arrivalsAndDepartures?.length ?? 0;
 
 				// Immediately commit the response for this stop so alerts, hero,
@@ -335,6 +339,7 @@
 			// @ts-expect-error Errors must be typechecked at runtime w/ `instanceof`
 			if (err.name !== 'AbortError') {
 				console.error('Error fetching arrivals:', err);
+				now = Date.now();
 				if (isLoadMore) loadMoreFailed = true;
 				else loadFailed = true;
 			}
@@ -829,7 +834,7 @@
 													stopSequence={arrival.stopSequence}
 													riderTimes={arrival.tripStatus?.status === 'CANCELED'
 														? null
-														: getArrivalTimes(arrival, Date.now())}
+														: getArrivalTimes(arrival, now)}
 													stale={loadFailed}
 													routeType={route?.type}
 													color={colors?.line ?? (route?.color ? `#${route.color}` : undefined)}

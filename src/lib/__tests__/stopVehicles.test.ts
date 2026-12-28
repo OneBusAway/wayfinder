@@ -70,6 +70,14 @@ describe('stopVehiclesFromArrivals', () => {
 		});
 	});
 
+	test('keeps the arrival time of a vehicle waiting at the stop', () => {
+		const waiting = arrival('a', -2, {
+			scheduledDepartureTime: NOW + 3 * MINUTE,
+			predictedDepartureTime: NOW + 3 * MINUTE
+		});
+		expect(vehiclesFor([waiting])[0].trip.arrivalTime).toBe(NOW - 2 * MINUTE);
+	});
+
 	// A bus can report its position with no prediction for this stop. Its scheduled
 	// time isn't evidence that it's on time.
 	test('has no due time to compare with when the arrival is not predicted', () => {
