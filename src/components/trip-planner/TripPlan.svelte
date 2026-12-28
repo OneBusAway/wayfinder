@@ -120,6 +120,9 @@
 		if (mapProvider === pinnedOn || !$isMapLoaded) return;
 		pinnedOn = mapProvider;
 		untrack(() => {
+			// A trip planned while the new map was still loading has pinned them already.
+			mapProvider.removePinMarker(fromMarker);
+			mapProvider.removePinMarker(toMarker);
 			if (selectedFrom)
 				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
 			if (selectedTo) toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));

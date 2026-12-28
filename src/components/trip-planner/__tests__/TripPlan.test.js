@@ -106,6 +106,31 @@ describe('TripPlan pin cleanup', () => {
 		isMapLoaded.set(false);
 	});
 
+	it('pins its ends once when they were pinned before the new map finished loading', async () => {
+		const { rerender } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+
+		const pins = new Set();
+		const restarted = {
+			...mapProvider,
+			addPinMarker: vi.fn((place) => {
+				const pin = { place };
+				pins.add(pin);
+				return pin;
+			}),
+			removePinMarker: vi.fn((pin) => pins.delete(pin))
+		};
+		await rerender({ ...props, mapProvider: restarted });
+		await selectFromAndTo(restarted);
+		expect(pins.size).toBe(2);
+
+		isMapLoaded.set(true);
+		await tick();
+		expect(restarted.addPinMarker).toHaveBeenCalledTimes(4);
+		expect(pins.size).toBe(2);
+		isMapLoaded.set(false);
+	});
+
 	it('calls an end by its name when it has one', async () => {
 		const { container } = render(TripPlan, { props });
 		window.dispatchEvent(
