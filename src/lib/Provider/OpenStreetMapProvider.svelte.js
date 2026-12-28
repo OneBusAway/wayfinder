@@ -881,6 +881,13 @@ export default class OpenStreetMapProvider {
 		this._showBasemap(this._darkTheme ? 'dark' : 'light');
 	}
 
+	/** Asks again for streets that couldn't be loaded. Whatever is drawn over them stays. */
+	reloadBasemap() {
+		const basemap = this.currentBasemap;
+		this.currentBasemap = null;
+		this._showBasemap(basemap);
+	}
+
 	/** @param {string} basemap - 'light', 'dark', or the name of an OpenFreeMap style */
 	_showBasemap(basemap) {
 		// Rebuilding the MapLibre layer re-fetches the style, sprites, glyph fonts,

@@ -18,7 +18,6 @@
 	import { useCurrentRegion, withRegion } from '$lib/pocket/currentRegion.svelte';
 	import { createRequestFromTripOptions, buildOTPParams, validateCoordinates } from '$lib/otp';
 	import { swapTripLocations, clearTripPlanPins } from '$lib/tripPlanUtils';
-	import { isMapLoaded } from '$stores/mapStore';
 	import { recentTrips } from '$stores/recentTripsStore';
 	import { pinnedTrips, isMatch } from '$stores/pinnedTripsStore';
 	import RecentTripsList from './RecentTripsList.svelte';
@@ -112,23 +111,6 @@
 
 	let fromMarker;
 	let toMarker;
-
-	// A map that failed is started over with a new provider, which has none of the pins.
-	// Goes by the places: one picked while there was no map never got a pin.
-	// Not yet pinned on a map that's still loading, as when this opens during a retry.
-	let pinnedOn = untrack(() => ($isMapLoaded ? mapProvider : null));
-	$effect(() => {
-		if (mapProvider === pinnedOn || !$isMapLoaded) return;
-		pinnedOn = mapProvider;
-		untrack(() => {
-			// A trip planned while the new map was still loading has pinned them already.
-			mapProvider.removePinMarker(fromMarker);
-			mapProvider.removePinMarker(toMarker);
-			if (selectedFrom)
-				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
-			if (selectedTo) toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
-		});
-	});
 	let loading = $state(false);
 
 	const canPlan = $derived(

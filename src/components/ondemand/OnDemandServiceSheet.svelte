@@ -84,17 +84,13 @@
 
 	// Frame once per service, whichever of the load and the map arrives last. On a cold
 	// load the provider exists before its map does, and fitToBounds is a no-op until then.
-	// A map that failed is started over with a new one.
 	let framedServiceId = null;
-	let framedOn = null;
 	$effect(() => {
 		const readyService = service;
 		const provider = mapProvider;
 		const mapReady = $isMapLoaded;
-		if (!readyService || !provider || !mapReady) return;
-		if (readyService.id === framedServiceId && provider === framedOn) return;
+		if (!readyService || !provider || !mapReady || readyService.id === framedServiceId) return;
 		framedServiceId = readyService.id;
-		framedOn = provider;
 		untrack(() => frame(readyService, provider));
 	});
 

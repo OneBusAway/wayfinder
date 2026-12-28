@@ -186,9 +186,6 @@
 	// Aborts the route load in flight so a superseded request stops at the
 	// network rather than running on to touch the map after the user moved on.
 	let routeAbortController: AbortController | null = null;
-	let loadingRoute: RouteResult | null = null;
-	/** The load in flight only draws a route again, on a map that was started over. */
-	let isRedrawing = false;
 	// Id of the toast the current route load raised, so we only ever clear our
 	// own and never one owned by another component.
 	let notificationId: number | null = null;
@@ -340,7 +337,19 @@
 		});
 	}
 
-	async function handleRouteClick(route: RouteResult, { isRedraw = false } = {}) {
+	/** Resolves once the map can be drawn on, or has failed to start. */
+	function mapToLoad(): Promise<void> {
+		return new Promise((resolve) => {
+			const unsubscribe = isMapLoaded.subscribe((isLoaded) => {
+				if (!isLoaded) return;
+				resolve();
+				// Not yet assigned when the store answers right away.
+				queueMicrotask(() => unsubscribe());
+			});
+		});
+	}
+
+	async function handleRouteClick(route: RouteResult) {
 		// Supersede whatever load was already running: the token bump stops its
 		// awaits from touching the map, and the abort stops the request itself.
 		cancelRouteLoad();
@@ -348,8 +357,6 @@
 		uncoverMap();
 		const abortController = new AbortController();
 		routeAbortController = abortController;
-		loadingRoute = route;
-		isRedrawing = isRedraw;
 		// Drop our prior retriable toast so a stale Retry for a previous route
 		// can't wipe markers/polylines after the user has moved on.
 		notifications.dismiss(notificationId);
@@ -358,9 +365,7 @@
 		mapProvider.removeStopMarkers();
 		mapProvider.clearVehicleMarkers();
 		clearVehicleMarkersMap();
-		clearDrawnRoute();
-		// A rider can be searching over the route while it's drawn again.
-		if (!isRedraw) emptyResults();
+		clearResults();
 		try {
 			const response = await fetch(`/api/oba/stops-for-route/${route.id}`, {
 				signal: abortController.signal
@@ -374,6 +379,8 @@
 			}
 
 			const stopsForRoute: StopsForRouteResponse = await response.json();
+			// A route can be picked before there is a map to draw it on.
+			await mapToLoad();
 			if (loadToken !== routeLoadToken) return;
 
 			attachRoutesToStops(
@@ -496,8 +503,6 @@
 		} finally {
 			if (routeAbortController === abortController) {
 				routeAbortController = null;
-				loadingRoute = null;
-				isRedrawing = false;
 			}
 		}
 	}
@@ -523,13 +528,6 @@
 		routeLoadToken += 1;
 		routeAbortController?.abort();
 		routeAbortController = null;
-		loadingRoute = null;
-		isRedrawing = false;
-	}
-
-	/** The route whose load is in flight, which no panel shows yet. */
-	export function getLoadingRoute() {
-		return loadingRoute;
 	}
 
 	/**
@@ -570,12 +568,11 @@
 
 	/**
 	 * Clearing takes the map back from a route being loaded, so the load is
-	 * cancelled first. This stays out of emptyResults: handleRouteClick calls
-	 * that right after starting its own load. An open route that is being drawn
-	 * again keeps its load: that isn't the search's, and nothing else would draw it.
+	 * cancelled first. This stays out of clearResults: handleRouteClick calls
+	 * that right after starting its own load.
 	 */
 	function handleClearResults() {
-		if (!(isRedrawing && mode === 'hidden')) cancelRouteLoad();
+		cancelRouteLoad();
 		// On a phone, a rider can search over an open route and go back to it. What's
 		// drawn is then that panel's.
 		if (mode !== 'hidden') clearDrawnRoute();
@@ -631,11 +628,8 @@
 
 	let unsubscribeMapLoaded: Unsubscriber | undefined;
 
-	function handleRouteSelectedFromModal(
-		event: CustomEvent<{ route: RouteResult; isRedraw?: boolean }>
-	) {
-		const { route, isRedraw } = event.detail;
-		handleRouteClick(route, { isRedraw });
+	function handleRouteSelectedFromModal(event: CustomEvent<{ route: RouteResult }>) {
+		handleRouteClick(event.detail.route);
 	}
 
 	interface TripEnd {

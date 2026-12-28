@@ -96,10 +96,8 @@
 	let showRouteMap = $state(false);
 	let mapProvider = $state(null);
 	let isMapShown = $state(false);
-	// The provider exists before its map does, and ignores flyTo until then. Kept per
-	// provider: a map that failed is tried again with a new one.
-	let readyProvider = $state.raw(null);
-	let mapReady = $derived(mapProvider !== null && readyProvider === mapProvider);
+	// The provider exists before its map does, and ignores flyTo until then.
+	let mapReady = $state(false);
 	let currentIntervalId = null;
 	let alert = $state(null);
 	let showAlertModal = $state(false);
@@ -458,10 +456,7 @@
 		// Search results would cover the sheet, and a route still loading would
 		// replace it once it's ready. Untracked: an effect calls this, and the pane
 		// reads state of its own.
-		untrack(() => {
-			searchPane?.cancelRouteLoad?.();
-			searchPane?.collapse?.();
-		});
+		untrack(() => searchPane?.collapse?.());
 		if (
 			currentModal === Modal.ROUTE ||
 			currentModal === Modal.TRIP_PLANNER ||
@@ -521,15 +516,8 @@
 
 	// The list stays up until the route has loaded: handleRouteSelected replaces it.
 	function handleModalRouteClick(route) {
-		loadRoute(route);
+		window.dispatchEvent(new CustomEvent('routeSelectedFromModal', { detail: { route } }));
 		isRouteSelected = true;
-	}
-
-	/** SearchPane loads and draws it, then calls handleRouteSelected. */
-	function loadRoute(route, { isRedraw = false } = {}) {
-		window.dispatchEvent(
-			new CustomEvent('routeSelectedFromModal', { detail: { route, isRedraw } })
-		);
 	}
 
 	function closePane() {
@@ -609,23 +597,6 @@
 		if (!isShowingSearchResults && !(isNarrowViewport && isSearchExpanded)) return;
 		event.preventDefault();
 		searchPane?.collapse?.();
-	}
-
-	// The new map starts out empty, wherever the last one did.
-	function handleMapRetry() {
-		needsFraming = selectedStopId !== null;
-		// A shared trip has been opened by now, and may have been closed: from here on
-		// only an open planner keeps the stops off the map.
-		startInTripPlanMode = false;
-	}
-
-	function handleMapReady() {
-		readyProvider = mapProvider;
-		// Opened on the map that failed, or while there was none: this one doesn't have it.
-		// One still loading may have been drawn there too, and is newer than an open one.
-		const route =
-			searchPane?.getLoadingRoute?.() ?? (currentModal === Modal.ROUTE ? selectedRoute : null);
-		if (route) loadRoute(route, { isRedraw: true });
 	}
 
 	function handleViewSettled(center) {
@@ -718,8 +689,6 @@
 		// FIXME: navigation path not built with resolve()
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (stopSheetOpen || onDemandSheetOpen) pushState('/', {});
-		// Drawn again on a map that was started over, it still goes back to its list.
-		const isSameRoute = currentModal === Modal.ROUTE && selectedRoute?.id === routeData.route.id;
 		selectedRoute = routeData.route;
 		switchToRegionOf(selectedRoute.id, { keepPick: true });
 		polylines = routeData.polylines;
@@ -731,11 +700,9 @@
 		tripPlanError = null;
 		tripPlanAttempted = false;
 		currentIntervalId = routeData.currentIntervalId;
-		if (!isSameRoute) {
-			listBehindRoute = [Modal.ALL_ROUTES, Modal.FAVORITES].includes(currentModal)
-				? currentModal
-				: null;
-		}
+		listBehindRoute = [Modal.ALL_ROUTES, Modal.FAVORITES].includes(currentModal)
+			? currentModal
+			: null;
 		currentModal = Modal.ROUTE;
 		isRouteSelected = true;
 		sheetSnap = 'half';
@@ -862,10 +829,9 @@
 	 * @param {CustomEvent<{ region: import('$lib/pocket/types').PocketRegion }>} event
 	 */
 	function handleRegionChosen(event) {
-		// A map still to be made, or started over after failing, opens in the region
-		// and not where the address pointed.
-		initialCoords = null;
 		if (!mapProvider) {
+			// No map yet: it opens in the region, not where the address pointed.
+			initialCoords = null;
 			startInTripPlanMode = false;
 			return;
 		}
@@ -1099,7 +1065,7 @@
 	{isRouteSelected}
 	{showRouteMap}
 	{initialCoords}
-	startInTripPlanMode={startInTripPlanMode || planTabActive}
+	{startInTripPlanMode}
 	{followRegion}
 	{activeRoutes}
 	{routeColors}
@@ -1112,10 +1078,9 @@
 	getCardPadding={getStopSheetPadding}
 	{stopSheetOpen}
 	isBelowSearchButton={searchMode !== 'home'}
-	onMapReady={handleMapReady}
+	onMapReady={() => (mapReady = true)}
 	onMapFailed={() => (hasMapSettled = true)}
 	onViewSettled={handleViewSettled}
-	onRetry={handleMapRetry}
 	firstSheetHeight={stopSheetOpen || onDemandSheetOpen ? HALF_CSS : HOME_HALF_CSS}
 	bind:mapProvider
 	bind:isMapShown

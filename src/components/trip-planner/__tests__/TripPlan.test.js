@@ -6,7 +6,6 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import TripPlan from '../TripPlan.svelte';
 import * as navigation from '$app/navigation';
-import { isMapLoaded } from '$stores/mapStore';
 import { recentTrips } from '$stores/recentTripsStore';
 import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
 
@@ -82,66 +81,6 @@ describe('TripPlan pin cleanup', () => {
 		expect(mapProvider.addPinMarker).toHaveBeenCalledTimes(2);
 
 		unmount();
-	});
-
-	it('pins its ends again on a map that was started over', async () => {
-		const { rerender } = render(TripPlan, { props });
-		await selectFromAndTo(mapProvider);
-		isMapLoaded.set(true);
-
-		const restarted = { ...mapProvider, addPinMarker: vi.fn(() => ({})) };
-		await rerender({ ...props, mapProvider: restarted });
-		expect(restarted.addPinMarker.mock.calls.map(([place]) => place.lat)).toEqual([47.6, 47.7]);
-		isMapLoaded.set(false);
-	});
-
-	it('pins ends that were picked while there was no map', async () => {
-		const failed = { ...mapProvider, addPinMarker: vi.fn(() => null) };
-		const { rerender } = render(TripPlan, { props: { ...props, mapProvider: failed } });
-		await selectFromAndTo(failed);
-		isMapLoaded.set(true);
-
-		await rerender({ ...props, mapProvider });
-		expect(mapProvider.addPinMarker).toHaveBeenCalledTimes(2);
-		isMapLoaded.set(false);
-	});
-
-	it('pins its ends once when they were pinned before the new map finished loading', async () => {
-		const { rerender } = render(TripPlan, { props });
-		await selectFromAndTo(mapProvider);
-
-		const pins = new Set();
-		const restarted = {
-			...mapProvider,
-			addPinMarker: vi.fn((place) => {
-				const pin = { place };
-				pins.add(pin);
-				return pin;
-			}),
-			removePinMarker: vi.fn((pin) => pins.delete(pin))
-		};
-		await rerender({ ...props, mapProvider: restarted });
-		await selectFromAndTo(restarted);
-		expect(pins.size).toBe(2);
-
-		isMapLoaded.set(true);
-		await tick();
-		expect(restarted.addPinMarker).toHaveBeenCalledTimes(4);
-		expect(pins.size).toBe(2);
-		isMapLoaded.set(false);
-	});
-
-	it('pins ends that were picked after opening on a map still loading', async () => {
-		isMapLoaded.set(false);
-		mapProvider.addPinMarker.mockImplementation(() => null);
-		render(TripPlan, { props });
-		await selectFromAndTo(mapProvider);
-		mapProvider.addPinMarker.mockClear();
-
-		isMapLoaded.set(true);
-		await tick();
-		expect(mapProvider.addPinMarker.mock.calls.map(([place]) => place.lat)).toEqual([47.6, 47.7]);
-		isMapLoaded.set(false);
 	});
 
 	it('calls an end by its name when it has one', async () => {

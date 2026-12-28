@@ -634,6 +634,20 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 		expect(onDrawn).toHaveBeenCalledOnce();
 	});
 
+	test('asks for the same streets again when they are missing', () => {
+		provider.setTheme('dark');
+		const missing = provider.maplibreLayer;
+		provider.L.maplibreGL.mockClear();
+		setStyle.mockClear();
+
+		provider.reloadBasemap();
+
+		expect(provider.map.removeLayer).toHaveBeenCalledWith(missing);
+		expect(provider.L.maplibreGL).toHaveBeenCalledOnce();
+		expect(setStyle).toHaveBeenCalledOnce();
+		expect(provider.currentBasemap).toBe('dark');
+	});
+
 	test('bails out before the map is initialized', () => {
 		provider.map = null;
 		provider.setTheme('dark');

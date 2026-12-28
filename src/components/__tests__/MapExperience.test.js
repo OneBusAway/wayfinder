@@ -40,8 +40,7 @@ vi.mock('$components/MapContainer.svelte', () => ({
 let capturedSearchPaneProps = null;
 const searchPaneInstance = {
 	cancelRouteLoad: vi.fn(),
-	collapse: vi.fn(),
-	getLoadingRoute: vi.fn(() => null)
+	collapse: vi.fn()
 };
 vi.mock('$components/search/SearchPane.svelte', () => ({
 	default: function SearchPane(anchor, props) {
@@ -1275,23 +1274,6 @@ test('closing a shared stop before the map is ready clears its expanded arrival'
 	}
 });
 
-test('a stop opened after the map is remounted waits for the new map', async () => {
-	setPage(emptyMapPage());
-	render(MapExperience);
-	await tick();
-
-	const newProvider = { ...capturedMapContainerProps.mapProvider, flyTo: vi.fn() };
-	capturedMapContainerProps.mapProvider = newProvider;
-	await tick();
-	setPage(pageWithStop());
-	await tick();
-	expect(newProvider.flyTo).not.toHaveBeenCalled();
-
-	capturedMapContainerProps.onMapReady();
-
-	await vi.waitFor(() => expect(newProvider.flyTo).toHaveBeenCalledOnce());
-});
-
 describe('a bus and its arrival', () => {
 	const setUp = async ({ narrow = false, busAt = { lat: 47.605, lon: -122.3 } } = {}) => {
 		window.matchMedia = vi.fn(() => ({
@@ -1477,119 +1459,4 @@ describe('the first frame of a shared link', () => {
 		const { queryByTestId } = render(MapExperience);
 		expect(queryByTestId('ondemand-sheet')).not.toBeNull();
 	});
-});
-
-test('a map that is started over goes back to the open stop', async () => {
-	setPage(pageWithStop());
-	render(MapExperience);
-	await tick();
-
-	const flyTo = vi.fn();
-	capturedMapContainerProps.onRetry();
-	capturedMapContainerProps.mapProvider = { ...capturedMapContainerProps.mapProvider, flyTo };
-	capturedMapContainerProps.onMapReady();
-	await tick();
-
-	expect(flyTo).toHaveBeenCalledWith(STOP.lat, STOP.lon, 16, expect.anything());
-});
-
-test('a map that is started over opens in the region picked since, not at the link', async () => {
-	setPage({ ...pageWithStop(), data: { stopData: STOP } });
-	render(MapExperience);
-	await tick();
-	expect(capturedMapContainerProps.initialCoords).toEqual({ lat: STOP.lat, lng: STOP.lon });
-
-	capturedMapContainerProps.mapProvider = {
-		...capturedMapContainerProps.mapProvider,
-		getCenter: () => ({ lat: 0, lng: 0 }),
-		flyTo: vi.fn()
-	};
-	await tick();
-	window.dispatchEvent(
-		new CustomEvent('regionChosen', { detail: { region: { center: { lat: 40, lng: -74 } } } })
-	);
-	capturedMapContainerProps.onRetry();
-	await tick();
-	expect(capturedMapContainerProps.initialCoords).toBeNull();
-});
-
-test('a map that is started over after a shared trip was closed has its stops', async () => {
-	const { env } = await import('$env/dynamic/public');
-	env.PUBLIC_OTP_SERVER_URL = 'https://otp.example.com';
-	setPage({
-		...pageWithoutStop(),
-		url: new URL('https://example.com/?from=47.6,-122.3&to=47.7,-122.4')
-	});
-	render(MapExperience);
-	delete env.PUBLIC_OTP_SERVER_URL;
-	expect(capturedMapContainerProps.startInTripPlanMode).toBe(true);
-	window.dispatchEvent(new CustomEvent('planTripTabClicked'));
-	window.dispatchEvent(new CustomEvent('tabSwitched'));
-
-	capturedMapContainerProps.onRetry();
-	await tick();
-	expect(capturedMapContainerProps.startInTripPlanMode).toBe(false);
-});
-
-test('a route opened before there is a map is drawn once there is', async () => {
-	setPage(pageWithoutStop());
-	render(MapExperience);
-	const route = { id: '1_44', shortName: '44' };
-	capturedSearchPaneProps.handleRouteSelected({
-		route,
-		polylines: [],
-		stops: [],
-		currentIntervalId: null
-	});
-	await tick();
-
-	const onRedraw = vi.fn();
-	window.addEventListener('routeSelectedFromModal', onRedraw, { once: true });
-	capturedMapContainerProps.onMapReady();
-	expect(onRedraw).toHaveBeenCalledOnce();
-	expect(onRedraw.mock.calls[0][0].detail.route).toEqual(route);
-});
-
-test('a route still loading when the map becomes ready is loaded again for it', async () => {
-	setPage(pageWithoutStop());
-	render(MapExperience);
-	const route = { id: '1_44', shortName: '44' };
-	searchPaneInstance.getLoadingRoute.mockReturnValueOnce(route);
-
-	const onRedraw = vi.fn();
-	window.addEventListener('routeSelectedFromModal', onRedraw, { once: true });
-	capturedMapContainerProps.onMapReady();
-	expect(onRedraw).toHaveBeenCalledOnce();
-	expect(onRedraw.mock.calls[0][0].detail.route).toEqual(route);
-	// Nothing is open yet, and the load can still fail.
-	await tick();
-	expect(capturedMapContainerProps.isRouteSelected).toBe(false);
-});
-
-test('a route drawn again on a map that is started over still goes back to its list', async () => {
-	setPage(pageWithoutStop());
-	render(MapExperience);
-	const openRoute = () =>
-		capturedSearchPaneProps.handleRouteSelected({
-			route: { id: '1_44', shortName: '44' },
-			polylines: [],
-			stops: [],
-			currentIntervalId: null
-		});
-	capturedSearchPaneProps.handleViewAllRoutes();
-	await tick();
-	openRoute();
-	await tick();
-
-	const onRedraw = vi.fn(openRoute);
-	window.addEventListener('routeSelectedFromModal', onRedraw, { once: true });
-	capturedMapContainerProps.onRetry();
-	capturedMapContainerProps.onMapReady();
-	expect(onRedraw).toHaveBeenCalledOnce();
-	await tick();
-
-	capturedAllRoutesProps = null;
-	capturedRouteModalProps.closePane();
-	await tick();
-	expect(capturedAllRoutesProps).not.toBeNull();
 });

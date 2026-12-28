@@ -23,8 +23,6 @@
 		firstSheetHeight?: string;
 		/** The map can be seen. */
 		isMapShown?: boolean;
-		/** Called before a map that failed is started over, with a new provider. */
-		onRetry?: () => void;
 	}
 
 	let {
@@ -32,20 +30,22 @@
 		isMapShown = $bindable(false),
 		firstSheetHeight = '0px',
 		onMapFailed,
-		onRetry,
 		...mapViewProps
 	}: Props = $props();
 
+	/** Long enough to see, and hear, that the retry was tried. */
+	const OFFLINE_RETRY_MS = 500;
+
 	let status = $state<'loading' | 'shown' | 'failed'>('loading');
-	let hasRetried = false;
+	/** Set when only the streets are missing from a map that otherwise works. */
+	let reloadStreets: (() => void) | undefined;
 
 	function setStatus(next: typeof status) {
 		status = next;
 		isMapShown = next === 'shown';
 	}
 
-	function start() {
-		setStatus('loading');
+	onMount(() => {
 		mapProvider = createMapProvider(
 			PUBLIC_OBA_MAP_PROVIDER,
 			{
@@ -59,18 +59,22 @@
 			},
 			mapViewProps.handleStopMarkerSelect
 		) as MapProvider;
-	}
+	});
 
-	function retry() {
-		// Some browsers never ask again for a script that failed, so a second failure
-		// needs a fresh page. Offline that would lose the arrivals as well.
-		if (hasRetried && navigator.onLine) {
+	async function retry() {
+		setStatus('loading');
+		if (reloadStreets) {
+			reloadStreets();
+			return;
+		}
+		// Browsers can refuse to ask again for a script that failed, so a map that never
+		// started needs a fresh page. Offline that would lose the arrivals as well.
+		if (navigator.onLine) {
 			location.reload();
 			return;
 		}
-		hasRetried = true;
-		onRetry?.();
-		start();
+		await new Promise((resolve) => setTimeout(resolve, OFFLINE_RETRY_MS));
+		setStatus('failed');
 	}
 
 	function reload(event: MouseEvent) {
@@ -78,8 +82,6 @@
 		event.preventDefault();
 		location.reload();
 	}
-
-	onMount(start);
 </script>
 
 <div
@@ -88,28 +90,27 @@
 >
 	<MapPlaceholder />
 
-	{#key mapProvider}
-		{#if mapProvider}
-			<div
-				class="absolute inset-0 transition-opacity duration-600 ease-out motion-reduce:transition-none {status ===
-				'shown'
-					? ''
-					: 'invisible opacity-0'}"
-				data-testid="map"
-			>
-				<MapView
-					{...mapViewProps}
-					{mapProvider}
-					isShown={status === 'shown'}
-					onMapShown={() => setStatus('shown')}
-					onMapFailed={() => {
-						setStatus('failed');
-						onMapFailed?.();
-					}}
-				/>
-			</div>
-		{/if}
-	{/key}
+	{#if mapProvider}
+		<div
+			class="absolute inset-0 transition-opacity duration-600 ease-out motion-reduce:transition-none {status ===
+			'shown'
+				? ''
+				: 'invisible opacity-0'}"
+			data-testid="map"
+		>
+			<MapView
+				{...mapViewProps}
+				{mapProvider}
+				isShown={status === 'shown'}
+				onMapShown={() => setStatus('shown')}
+				onMapFailed={(reload) => {
+					reloadStreets = reload;
+					setStatus('failed');
+					onMapFailed?.(reload);
+				}}
+			/>
+		</div>
+	{/if}
 
 	{#if status === 'loading'}
 		<MapLoadingNote

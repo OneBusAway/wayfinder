@@ -24,8 +24,6 @@ declare global {
 		contextMenuTripPlan: CustomEvent<{ lat: number; lng: number; type: 'from' | 'to' }>;
 		routeSelectedFromModal: CustomEvent<{
 			route: import('onebusaway-sdk/resources/routes-for-location').RoutesForLocationListResponse.Data.List;
-			/** It's open, or on its way, and only has to be drawn again on a new map. */
-			isRedraw?: boolean;
 		}>;
 		themeChange: CustomEvent<{ darkMode: boolean }>;
 	}

@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 interface MapViewProps {
 	mapProvider: object;
 	onMapShown: () => void;
-	onMapFailed: () => void;
+	onMapFailed: (reloadStreets?: () => void) => void;
 }
 
 const { mapViews, createMapProvider } = vi.hoisted(() => ({
@@ -51,19 +51,26 @@ test('offers to reload a page that is slow', async () => {
 	expect(reload).toHaveBeenCalledOnce();
 });
 
-test('starts a failed map over in place, then with a fresh page', async () => {
-	const onRetry = vi.fn();
-	renderMap({ onRetry });
-	mapViews[0].onMapFailed();
-	expect(await screen.findByRole('alert')).toHaveTextContent('map.load_failed');
-
-	await fireEvent.click(screen.getByText('search.retry'));
-	expect(onRetry).toHaveBeenCalledOnce();
-	expect(createMapProvider).toHaveBeenCalledTimes(2);
-	expect(screen.queryByRole('alert')).toBeNull();
+test('asks again for only the streets when they are all that is missing', async () => {
+	renderMap();
+	const reloadStreets = vi.fn();
+	for (let attempt = 1; attempt <= 3; attempt++) {
+		mapViews[0].onMapFailed(reloadStreets);
+		expect(await screen.findByRole('alert')).toHaveTextContent('map.load_failed');
+		await fireEvent.click(screen.getByText('search.retry'));
+		expect(reloadStreets).toHaveBeenCalledTimes(attempt);
+		expect(screen.queryByRole('alert')).toBeNull();
+	}
+	mapViews[0].onMapShown();
+	expect(await screen.findByText('map.loaded')).toBeInTheDocument();
+	expect(mapViews).toHaveLength(1);
+	expect(createMapProvider).toHaveBeenCalledOnce();
 	expect(reload).not.toHaveBeenCalled();
+});
 
-	mapViews.at(-1)?.onMapFailed();
+test('reloads the page for a map that never started', async () => {
+	renderMap();
+	mapViews[0].onMapFailed();
 	await fireEvent.click(await screen.findByText('search.retry'));
 	expect(reload).toHaveBeenCalledOnce();
 });
@@ -71,10 +78,9 @@ test('starts a failed map over in place, then with a fresh page', async () => {
 test('never leaves the page while offline', async () => {
 	vi.stubGlobal('navigator', { onLine: false });
 	renderMap();
-	for (let attempt = 0; attempt < 2; attempt++) {
-		mapViews.at(-1)?.onMapFailed();
-		await fireEvent.click(await screen.findByText('search.retry'));
-	}
-	expect(createMapProvider).toHaveBeenCalledTimes(3);
+	mapViews[0].onMapFailed();
+	await fireEvent.click(await screen.findByText('search.retry'));
+	expect(screen.queryByRole('alert')).toBeNull();
+	expect(await screen.findByRole('alert')).toHaveTextContent('map.load_failed');
 	expect(reload).not.toHaveBeenCalled();
 });

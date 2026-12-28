@@ -11,7 +11,6 @@
 	import { t } from 'svelte-i18n';
 	import { notifyPartialRouteShape } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
-	import { isMapLoaded } from '$stores/mapStore';
 	import { sheetFitPadding } from '$lib/mapFitPadding.js';
 	import { calculateMidpoint } from '$lib/mathUtils.js';
 	import type {
@@ -227,19 +226,6 @@
 		if (isDark === drawnDark) return;
 		drawnDark = isDark;
 		untrack(() => drawRoute({ fits: false }));
-	});
-
-	// A map that failed is started over with a new provider, which has none of the lines.
-	// Not yet drawn on a map that's still loading, as when this opens during a retry.
-	let drawnOn = untrack(() => ($isMapLoaded ? mapProvider : null));
-	$effect(() => {
-		if (mapProvider === drawnOn || !$isMapLoaded) return;
-		drawnOn = mapProvider;
-		untrack(() => {
-			// The old map's went with it. Any drawn while the new one loaded are replaced.
-			currPolylines = currPolylines.filter((polyline) => mapProvider.hasPolyline(polyline));
-			drawRoute();
-		});
 	});
 
 	onDestroy(cancelRouteDraw);

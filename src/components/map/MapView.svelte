@@ -51,7 +51,8 @@
 	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
 	 * @property {() => void} [onMapReady] - Called once the map can be moved.
 	 * @property {() => void} [onMapShown] - Called once there are streets to look at.
-	 * @property {() => void} [onMapFailed] - Called if the map can't start, or has no streets to show.
+	 * @property {(reloadStreets?: () => void) => void} [onMapFailed] - Called if the map can't start, or if it did
+	 *   but has no streets to show. Those can be asked for again, and what's drawn over them stays.
 	 * @property {boolean} [isShown] - False while something else stands in for the map.
 	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
 	 *   the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
@@ -449,7 +450,12 @@
 		} catch (error) {
 			if (isDestroyed) return;
 			console.error('Error loading the basemap:', error);
-			onMapFailed();
+			// Only OpenStreetMap's provider can tell that its streets are missing.
+			if (!('reloadBasemap' in provider)) return onMapFailed();
+			onMapFailed(() => {
+				provider.reloadBasemap();
+				reportWhenDrawn(provider);
+			});
 		}
 	}
 
@@ -654,20 +660,22 @@
 			isTripPlanModeActive = false;
 		};
 		window.addEventListener('regionChosen', regionChosenHandler);
-		// So can the planner be closed, when a map that failed is started over behind it.
-		planTripHandler = () => {
-			isTripPlanModeActive = true;
-		};
-		tabSwitchHandler = () => {
-			isTripPlanModeActive = false;
-		};
-		window.addEventListener('planTripTabClicked', planTripHandler);
-		window.addEventListener('tabSwitched', tabSwitchHandler);
 		await initMap();
 		if (isDestroyed) return;
 		isMapLoaded.set(true);
 		if (browser) {
 			const darkMode = document.documentElement.classList.contains('dark');
+
+			// Store handlers for cleanup
+			planTripHandler = () => {
+				isTripPlanModeActive = true;
+			};
+			tabSwitchHandler = () => {
+				isTripPlanModeActive = false;
+			};
+			window.addEventListener('planTripTabClicked', planTripHandler);
+			window.addEventListener('tabSwitched', tabSwitchHandler);
+
 			const event = new CustomEvent('themeChange', { detail: { darkMode } });
 			window.dispatchEvent(event);
 		}

@@ -265,29 +265,6 @@ test('pins a stop opened from the Plan tab, and hides stops again once it closes
 	await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
 });
 
-test('shows stops when the planner is closed while the map is still loading', async () => {
-	const stop = { id: '1_1', name: 'Pine St', lat: 47.6, lon: -122.3 };
-	global.fetch = vi.fn().mockResolvedValue({
-		ok: true,
-		json: async () => ({ data: { list: [stop], references: { routes: [] } } })
-	});
-	const mapProvider = makeProvider();
-	let finishLoading;
-	mapProvider.initMap.mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
-	const { rerender } = render(MapView, {
-		props: { handleStopMarkerSelect: vi.fn(), mapProvider, startInTripPlanMode: true }
-	});
-	window.dispatchEvent(new CustomEvent('tabSwitched'));
-	await rerender({ startInTripPlanMode: false });
-	finishLoading();
-
-	await vi.waitFor(() =>
-		expect(mapProvider.addMarker).toHaveBeenCalledWith(
-			expect.objectContaining({ stop: expect.objectContaining({ id: '1_1' }) })
-		)
-	);
-});
-
 test('says where the map is once a trip plan or route that moved it is closed', async () => {
 	const mapProvider = makeProvider();
 	global.fetch = vi.fn().mockResolvedValue({
@@ -483,6 +460,34 @@ describe('incomplete and failed stop loads', () => {
 			}).toEqual(expected)
 		);
 	});
+});
+
+test('asks for missing streets again without starting the map over', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const mapProvider = {
+		...makeProvider(),
+		whenDrawn: vi.fn().mockRejectedValue(new Error('no style')),
+		reloadBasemap: vi.fn()
+	};
+	const onMapShown = vi.fn();
+	const onMapFailed = vi.fn();
+	render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapShown, onMapFailed }
+	});
+	await vi.waitFor(() => expect(onMapFailed).toHaveBeenCalledOnce());
+
+	// Still missing, and then not.
+	onMapFailed.mock.lastCall[0]();
+	await vi.waitFor(() => expect(onMapFailed).toHaveBeenCalledTimes(2));
+	mapProvider.whenDrawn.mockResolvedValue(undefined);
+	onMapFailed.mock.lastCall[0]();
+	await vi.waitFor(() => expect(onMapShown).toHaveBeenCalledOnce());
+	expect(mapProvider.reloadBasemap).toHaveBeenCalledTimes(2);
+	expect(mapProvider.initMap).toHaveBeenCalledOnce();
 });
 
 describe('MapView map mode', () => {
