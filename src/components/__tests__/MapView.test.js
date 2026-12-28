@@ -45,11 +45,13 @@ vi.mock('$env/static/public', () => ({
 function makeProvider() {
 	return {
 		initMap: vi.fn().mockResolvedValue(undefined),
+		whenDrawn: vi.fn().mockResolvedValue(undefined),
 		eventListeners: vi.fn(),
 		enableContextMenu: vi.fn(),
 		getBoundingBox: vi.fn(() => ({ north: 1, south: 0, east: 1, west: 0 })),
 		getCenter: vi.fn(() => ({ lat: 0, lng: 0 })),
 		getZoom: vi.fn(() => 15),
+		getScaleZoom: vi.fn(() => 15),
 		destroy: vi.fn(),
 		map: { getZoom: () => 15 },
 		hasMarker: vi.fn(() => false),
@@ -263,6 +265,50 @@ test('pins a stop opened from the Plan tab, and hides stops again once it closes
 	await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
 });
 
+test('says where the map is once a trip plan or route that moved it is closed', async () => {
+	const mapProvider = makeProvider();
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const onViewSettled = vi.fn();
+	const { rerender } = render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, onViewSettled }
+	});
+	await vi.waitFor(() => expect(onViewSettled).toHaveBeenLastCalledWith({ lat: 0, lng: 0 }));
+
+	await rerender({ showRouteMap: true });
+	await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
+	mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: 200 });
+	await rerender({ showRouteMap: false });
+
+	await vi.waitFor(() => expect(onViewSettled).toHaveBeenLastCalledWith({ lat: 47.6, lng: -160 }));
+});
+
+test.each([
+	['up close, on a basemap that numbers its levels otherwise', 16, { lat: 47.6, lng: -122.3 }],
+	['zoomed out', 9, null]
+])('says where the map is %s', async (_, scaleZoom, expected) => {
+	const mapProvider = makeProvider();
+	mapProvider.getZoom.mockReturnValue(-1);
+	mapProvider.getScaleZoom.mockReturnValue(scaleZoom);
+	mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: -122.3 });
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const onViewSettled = vi.fn();
+	render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider, onViewSettled } });
+	await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalled());
+	if (expected) {
+		const { lat, lng } = onViewSettled.mock.lastCall[0];
+		expect(lat).toBeCloseTo(expected.lat);
+		expect(lng).toBeCloseTo(expected.lng);
+	} else {
+		expect(onViewSettled).toHaveBeenLastCalledWith(null);
+	}
+});
+
 describe('incomplete and failed stop loads', () => {
 	const stopsResponse = (data) => ({
 		ok: true,
@@ -384,18 +430,91 @@ describe('incomplete and failed stop loads', () => {
 		);
 	});
 
-	test('says when the map is ready, including when it could not start', async () => {
+	test.each([
+		['is ready and drawn', {}, { ready: 1, shown: 1, failed: 0 }],
+		[
+			'could not start',
+			{ initMap: () => Promise.reject(new Error('no map')) },
+			{ ready: 0, shown: 0, failed: 1 }
+		],
+		[
+			'has no streets to show',
+			{ whenDrawn: () => Promise.reject(new Error('no style')) },
+			{ ready: 1, shown: 0, failed: 1 }
+		]
+	])('says when the map %s', async (_description, overrides, expected) => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
 		global.fetch = vi.fn().mockResolvedValue(stopsResponse({}));
-		for (const initMap of [
-			vi.fn().mockResolvedValue(undefined),
-			vi.fn().mockRejectedValue(new Error('no map'))
-		]) {
-			const onMapReady = vi.fn();
-			const mapProvider = { ...makeProvider(), initMap };
-			render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapReady } });
-			await vi.waitFor(() => expect(onMapReady).toHaveBeenCalledOnce());
-		}
+		const onMapReady = vi.fn();
+		const onMapShown = vi.fn();
+		const onMapFailed = vi.fn();
+		const mapProvider = { ...makeProvider(), ...overrides };
+		render(MapView, {
+			props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapReady, onMapShown, onMapFailed }
+		});
+		await vi.waitFor(() =>
+			expect({
+				ready: onMapReady.mock.calls.length,
+				shown: onMapShown.mock.calls.length,
+				failed: onMapFailed.mock.calls.length
+			}).toEqual(expected)
+		);
 	});
+});
+
+test('asks for missing streets again without starting the map over', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const mapProvider = {
+		...makeProvider(),
+		whenDrawn: vi.fn().mockRejectedValue(new Error('no style')),
+		reloadBasemap: vi.fn()
+	};
+	const onMapShown = vi.fn();
+	const onMapFailed = vi.fn();
+	render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapShown, onMapFailed }
+	});
+	await vi.waitFor(() => expect(onMapFailed).toHaveBeenCalledOnce());
+
+	// Still missing, and then not.
+	onMapFailed.mock.lastCall[0]();
+	await vi.waitFor(() => expect(onMapFailed).toHaveBeenCalledTimes(2));
+	mapProvider.whenDrawn.mockResolvedValue(undefined);
+	onMapFailed.mock.lastCall[0]();
+	await vi.waitFor(() => expect(onMapShown).toHaveBeenCalledOnce());
+	expect(mapProvider.reloadBasemap).toHaveBeenCalledTimes(2);
+	expect(mapProvider.initMap).toHaveBeenCalledOnce();
+});
+
+test('shows a map without streets once a change of theme brings them', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const mapProvider = {
+		...makeProvider(),
+		whenDrawn: vi.fn().mockRejectedValue(new Error('no style')),
+		reloadBasemap: vi.fn()
+	};
+	const onMapShown = vi.fn();
+	const onMapFailed = vi.fn();
+	render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapShown, onMapFailed }
+	});
+	// The theme sent once the map is set up is the one it already has.
+	await vi.waitFor(() => expect(mapProvider.setTheme).toHaveBeenCalledOnce());
+	expect(onMapFailed).toHaveBeenCalledOnce();
+	expect(mapProvider.whenDrawn).toHaveBeenCalledOnce();
+
+	mapProvider.setTheme.mockReturnValue(true);
+	mapProvider.whenDrawn.mockResolvedValue(undefined);
+	window.dispatchEvent(new CustomEvent('themeChange', { detail: { darkMode: true } }));
+	await vi.waitFor(() => expect(onMapShown).toHaveBeenCalledOnce());
 });
 
 describe('MapView map mode', () => {
@@ -499,7 +618,7 @@ describe('stop selection layer', () => {
 		});
 	});
 
-	test('tiers markers when routes are drawn: route stops ring, everything else muted', async () => {
+	test('tiers markers when routes are drawn: route stops ring, everything else hidden', async () => {
 		const mapProvider = makeProvider();
 		render(MapView, {
 			props: {
@@ -513,7 +632,7 @@ describe('stop selection layer', () => {
 
 		await vi.waitFor(() => expect(mapProvider.setStopEmphasis).toHaveBeenCalled());
 		const [, defaultEmphasis, selectedStopId] = mapProvider.setStopEmphasis.mock.calls.at(-1);
-		expect(defaultEmphasis).toBe('muted');
+		expect(defaultEmphasis).toBe('hidden');
 		expect(selectedStopId).toBe('stop_sel');
 	});
 
@@ -659,6 +778,28 @@ describe('StopRoutesLayer integration', () => {
 			expect(lastCall[0].get('stop_a')).toEqual({ emphasis: 'routeDot', dotColor: '#b02a37' });
 		});
 	});
+
+	test("a stop whose routes haven't loaded doesn't show the last stop's", async () => {
+		const mapProvider = makeProvider();
+		const props = { handleStopMarkerSelect: vi.fn(), mapProvider, routeColors: ROUTE_COLORS };
+		const { rerender } = render(MapView, {
+			props: {
+				...props,
+				stop: { id: 'stop_sel', lat: 47.6, lon: -122.3 },
+				activeRoutes: [ROUTE_C]
+			}
+		});
+		await vi.waitFor(() => expect(capturedStopRoutesLayerProps).not.toBeNull());
+		capturedStopRoutesLayerProps.routeStopIds = new Map([['stop_a', '#b02a37']]);
+		await vi.waitFor(() => expect(mapProvider.setStopEmphasis.mock.calls.at(-1)?.[0].size).toBe(1));
+
+		await rerender({ ...props, stop: null, activeRoutes: [] });
+		await rerender({ ...props, stop: { id: 'stop_b', lat: 47.6, lon: -122.3 }, activeRoutes: [] });
+
+		const [byStopId, , selectedStopId] = mapProvider.setStopEmphasis.mock.calls.at(-1);
+		expect(selectedStopId).toBe('stop_b');
+		expect(byStopId.size).toBe(0);
+	});
 });
 
 // Finding 2: every other test's fetch mock returns an empty stop list, so
@@ -670,7 +811,7 @@ describe('addMarker emphasis seeding', () => {
 		capturedStopRoutesLayerProps = null;
 	});
 
-	test('seeds routeDot, muted, and full emphasis onto newly created markers', async () => {
+	test('seeds routeDot, hidden, and full emphasis onto newly created markers', async () => {
 		const mapProvider = makeProvider();
 		let resolveFetch;
 		global.fetch = vi.fn(
@@ -728,7 +869,7 @@ describe('addMarker emphasis seeding', () => {
 		expect(ring.emphasis).toBe('routeDot');
 		expect(ring.dotColor).toBe('#b02a37');
 
-		expect(other.emphasis).toBe('muted');
+		expect(other.emphasis).toBe('hidden');
 		expect(other.dotColor).toBeNull();
 
 		expect(selected.emphasis).toBe('full');

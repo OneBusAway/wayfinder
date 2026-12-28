@@ -59,26 +59,4 @@ const prioritizedRouteTypeForDisplay = (routeType) => {
 	}
 };
 
-const generateRouteTypeSvgForDisplay = (routeType) => {
-	const faIcon = prioritizedRouteTypeForDisplay(routeType);
-	const { icon } = faIcon;
-	const [width, height, , , pathData] = icon;
-	const svgWidth = width / 32;
-	const svgHeight = height / 32;
-	const svgX = -svgWidth / 2;
-	const svgY = -svgHeight / 2;
-
-	return `
-		<svg x="${svgX}" y="${svgY}" width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${width} ${height}">
-			<path d="${pathData}" />
-		</svg>
-	`;
-};
-
-export {
-	RouteType,
-	routePriorities,
-	prioritizedRouteTypeForDisplay,
-	generateRouteTypeSvgForDisplay,
-	SHOW_ROUTE_LABELS_AT_ZOOM
-};
+export { RouteType, routePriorities, prioritizedRouteTypeForDisplay, SHOW_ROUTE_LABELS_AT_ZOOM };

@@ -2,31 +2,31 @@
 
 /* eslint-disable no-restricted-syntax */
 import { loadGoogleMapsLibrary, createMap, nightModeStyles } from '$lib/googleMaps';
+import { drawnOrWaited } from '$lib/MapHelpers/basemapDrawn';
 import './../../assets/styles/google-map.css';
 import StopMarker from '$components/map/StopMarker.svelte';
-import { faBus } from '@fortawesome/free-solid-svg-icons';
-import {
-	RouteType,
-	routePriorities,
-	prioritizedRouteTypeForDisplay,
-	SHOW_ROUTE_LABELS_AT_ZOOM
-} from '$config/routeConfig';
+import { SHOW_ROUTE_LABELS_AT_ZOOM } from '$config/routeConfig';
 import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
-import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import VehicleCard from '$components/map/VehicleCard.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
 import {
-	iconHeight,
-	iconWidth,
+	vehicleHitRadius,
 	vehicleIconOptions,
+	vehicleIconSize,
 	vehicleIconUrl
-} from '$lib/MapHelpers/generateVehicleIcon';
+} from '$lib/MapHelpers/vehicleIcon';
+import { SignLayout } from '$lib/MapHelpers/signLayout';
+import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
+import { get } from 'svelte/store';
+import { t } from 'svelte-i18n';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
+import { vehicleIdentity, vehicleMarkerLabel } from '$lib/vehicleName';
 import {
 	CHEVRON,
 	CHEVRON_SPACING,
@@ -78,6 +78,10 @@ export default class GoogleMapProvider {
 		this.polylines = []; // Track all polylines for easy cleanup
 		this.polygons = []; // On-demand zones, kept apart from polylines
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
+		this._signLayout = new SignLayout(
+			() => this.markersMap.values(),
+			() => this.getScaleZoom()
+		);
 		this.routeLabelsVisible = false;
 		this.contextMenuInfoWindow = null;
 		this.contextMenuComponent = null;
@@ -113,6 +117,9 @@ export default class GoogleMapProvider {
 		});
 		if (this._destroyed) return;
 		this.map = map;
+		this._drawn = new Promise((resolve) => this.map.addListener('tilesloaded', resolve));
+		// Before it draws, or a dark page would flash a light map.
+		this.setTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
 		this.addZoomControl();
 		// Keep createPolyline synchronous across providers. The geometry library is
 		// the only Google constructor it needs after map initialization.
@@ -122,19 +129,26 @@ export default class GoogleMapProvider {
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.addListener('zoom_changed', () => {
 			this.updateMarkersRouteLabelVisibility();
+			this._signLayout.zoomChanged();
 		});
 	}
 
+	/** Resolves once the map can be seen. */
+	whenDrawn() {
+		return drawnOrWaited(this._drawn);
+	}
+
 	// Replaces Google's built-in zoom control (disabled in createMap) so the
-	// buttons match the ones on the other map controls.
+	// buttons match the ones on the other map controls. Not one of the map's own
+	// controls, whose places are fixed: the panel is over them in a right-to-left page.
 	addZoomControl() {
 		const container = document.createElement('div');
-		container.className = 'm-2.5';
+		container.className = 'absolute end-2.5 bottom-6 z-10';
 		this.zoomControlComponent = mount(ZoomControl, {
 			target: container,
 			props: { mapProvider: this }
 		});
-		this.map.controls[window.google.maps.ControlPosition.RIGHT_BOTTOM].push(container);
+		this.map.getDiv().appendChild(container);
 	}
 
 	removeZoomControl() {
@@ -155,34 +169,19 @@ export default class GoogleMapProvider {
 				return this.markersMap.get(options.stop.id);
 			}
 
-			let icon = options.icon || faBus;
-
-			if (!options.icon && options.stop.routes && options.stop.routes.length > 0) {
-				const routeTypes = options.stop.routes.map((r) => r.type);
-				let prioritizedType = RouteType.UNKNOWN;
-
-				for (const priority of routePriorities) {
-					if (routeTypes.includes(priority)) {
-						prioritizedType = priority;
-						break;
-					}
-				}
-
-				icon = prioritizedRouteTypeForDisplay(prioritizedType);
-			}
-
 			const container = document.createElement('div');
 			document.body.appendChild(container);
 
 			const props = $state({
 				stop: options.stop,
-				icon: icon,
+				icon: options.icon ?? stopIcon(options.stop),
 				onClick: options.onClick,
 				isHighlighted: options.isHighlighted ?? false,
 				isInteractive: options.isInteractive,
 				showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 				emphasis: options.emphasis ?? 'full',
-				dotColor: options.dotColor ?? null
+				dotColor: options.dotColor ?? null,
+				placement: this._signLayout.initialPlacement
 			});
 
 			const marker = mount(StopMarker, {
@@ -199,10 +198,12 @@ export default class GoogleMapProvider {
 			overlay.draw = function () {
 				const projection = this.getProjection();
 				const position = projection.fromLatLngToDivPixel(options.position);
-				container.style.left = position.x - 20 + 'px';
-				container.style.top = position.y - 20 + 'px';
+				// StopMarker draws around the stop's place on the map, whatever its size.
+				container.style.left = position.x + 'px';
+				container.style.top = position.y + 'px';
 				container.style.position = 'absolute';
-				container.style.zIndex = '1000';
+				// Signs further down the map stand in front.
+				container.style.zIndex = String(1000 + Math.round(position.y));
 			};
 			overlay.onRemove = function () {
 				container.parentNode.removeChild(container);
@@ -211,6 +212,7 @@ export default class GoogleMapProvider {
 
 			const markerObj = { overlay, element: container, props };
 			this.markersMap.set(options.stop.id, markerObj);
+			this._signLayout.request();
 
 			return markerObj;
 		} catch (error) {
@@ -275,7 +277,9 @@ export default class GoogleMapProvider {
 		}
 	}
 
-	addStopRouteMarker(stop, stopTime = null) {
+	addStopRouteMarker(stop, stopTime = null, color = '#000000') {
+		if (!this.map) return;
+
 		const marker = new google.maps.Marker({
 			position: { lat: stop.lat, lng: stop.lon },
 			map: this.map,
@@ -285,8 +289,8 @@ export default class GoogleMapProvider {
 				scale: 5,
 				fillColor: '#FFFFFF',
 				fillOpacity: 1,
-				strokeWeight: 1,
-				strokeColor: '#000000'
+				strokeWeight: 2,
+				strokeColor: color
 			}
 		});
 
@@ -371,8 +375,8 @@ export default class GoogleMapProvider {
 	 * selection or the drawn route set changes.
 	 *
 	 * @param {Map<string, {emphasis: string, dotColor: string|null}>} byStopId
-	 * @param {'full'|'muted'} defaultEmphasis - for stops not in byStopId
-	 * @param {string|null} selectedStopId - always rendered as the full pin
+	 * @param {'full'|'hidden'} defaultEmphasis - for stops not in byStopId
+	 * @param {string|null} selectedStopId - always drawn
 	 */
 	setStopEmphasis(byStopId, defaultEmphasis = 'full', selectedStopId = null) {
 		for (const [stopId, marker] of this.markersMap) {
@@ -410,6 +414,8 @@ export default class GoogleMapProvider {
 	}
 
 	addPinMarker(position, text) {
+		if (!this.map) return null;
+
 		const container = document.createElement('div');
 		document.body.appendChild(container);
 
@@ -431,8 +437,8 @@ export default class GoogleMapProvider {
 			const pos = projection.fromLatLngToDivPixel(
 				new google.maps.LatLng(position.lat, position.lng)
 			);
-			container.style.left = `${pos.x - 16}px`;
-			container.style.top = `${pos.y - 50}px`;
+			container.style.left = `${pos.x}px`;
+			container.style.top = `${pos.y}px`;
 			container.style.position = 'absolute';
 			container.style.zIndex = '1000';
 		};
@@ -460,56 +466,100 @@ export default class GoogleMapProvider {
 		}
 	}
 
-	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
+	/**
+	 * @param {Object} vehicle - its trip status
+	 * @param {Object} activeTrip
+	 * @param {number} routeType
+	 * @param {import('$lib/MapHelpers/vehicleIcon').VehicleEmphasis} [emphasis]
+	 * @param {string} [routeColor] - The color of its route's line
+	 * @param {{ onSelect?: () => void, onPoint?: (isPointedAt: boolean) => void }} [handlers]
+	 *   Without `onSelect`, picking the vehicle opens its card.
+	 */
+	addVehicleMarker(
+		vehicle,
+		activeTrip,
+		routeType,
+		emphasis = 'normal',
+		routeColor = undefined,
+		handlers = {}
+	) {
 		if (!this.map) return null;
 
-		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
+		const vehicleData = $state(
+			buildVehiclePopupData(vehicle, activeTrip, this.stopsMap, routeColor)
+		);
+		const iconOptions = vehicleIconOptions(vehicle, routeType, emphasis, routeColor);
 		const marker = new google.maps.Marker({
 			position: { lat: vehicle.position.lat, lng: vehicle.position.lon },
 			map: this.map,
+			title: this._vehicleTitle(vehicle, activeTrip, routeType, vehicleData),
 			icon: this._vehicleIcon(iconOptions),
-			zIndex: vehicleZIndex(isHighlighted)
+			shape: this._vehicleShape(iconOptions),
+			// Its card points at the disc, not at the top of the much larger picture.
+			anchorPoint: new google.maps.Point(0, -vehicleHitRadius('selected')),
+			zIndex: vehicleZIndex(emphasis)
 		});
 
 		this.vehicleMarkers.push(marker);
 		marker.vehicleIconOptions = iconOptions;
-
-		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
-
+		marker.vehicleIconUrl = vehicleIconUrl(iconOptions, this._darkTheme);
 		marker.vehicleData = vehicleData;
-
 		marker.popupComponent = null;
-		marker.infoWindow = new google.maps.InfoWindow();
+		// The card has its own heading and Close button.
+		marker.infoWindow = new google.maps.InfoWindow({ headerDisabled: true });
 
-		// Mount on open and unmount on close, as the Leaflet provider does. The
-		// popup runs a timer while mounted, so an instance per marker would keep
-		// ticking for every vehicle ever drawn.
-		marker.addListener('click', () => this._openVehiclePopup(marker));
+		marker.addListener('click', handlers.onSelect ?? (() => this.openVehiclePopup(marker)));
+		if (handlers.onPoint) {
+			marker.addListener('mouseover', () => handlers.onPoint(true));
+			marker.addListener('mouseout', () => handlers.onPoint(false));
+		}
 		for (const event of ['closeclick', 'close']) {
-			marker.infoWindow.addListener?.(event, () => this._unmountVehiclePopup(marker));
+			marker.infoWindow.addListener?.(event, () => this._vehiclePopupClosed(marker));
 		}
 
 		return marker;
 	}
 
-	_openVehiclePopup(marker) {
-		this._unmountVehiclePopup(marker);
+	/** Shown while the pointer rests on the marker, and read out by screen readers. */
+	_vehicleTitle(vehicle, activeTrip, routeType, { routeShortName }) {
+		return vehicleMarkerLabel(
+			vehicleIdentity(vehicle, activeTrip, routeType, routeShortName),
+			get(t)
+		);
+	}
 
-		const popupContainer = document.createElement('div');
-		marker.popupComponent = mount(VehiclePopupContent, {
-			target: popupContainer,
+	/**
+	 * Opens a vehicle's card, which follows it. `onClose` runs however the card closes.
+	 * Mounted only while open, because the card runs a clock.
+	 */
+	openVehiclePopup(marker, { onClose } = {}) {
+		if (!marker || !this.map) return;
+		marker.onPopupClose = onClose;
+		if (marker.popupComponent) return;
+		for (const other of this.vehicleMarkers) {
+			if (other !== marker && other.popupComponent) this.closeVehiclePopup(other);
+		}
+
+		marker.vehicleData.onClose = () => this.closeVehiclePopup(marker);
+		const container = document.createElement('div');
+		marker.popupComponent = mount(VehicleCard, {
+			target: container,
 			props: marker.vehicleData
 		});
-
-		marker.infoWindow.setContent(popupContainer);
+		marker.infoWindow.setContent(container);
 		marker.infoWindow.open(this.map, marker);
 	}
 
-	_unmountVehiclePopup(marker) {
-		if (!marker) return;
+	closeVehiclePopup(marker) {
+		marker?.infoWindow?.close();
+		this._vehiclePopupClosed(marker);
+	}
 
-		if (marker.popupComponent) unmount(marker.popupComponent);
+	_vehiclePopupClosed(marker) {
+		if (!marker?.popupComponent) return;
+		unmount(marker.popupComponent);
 		marker.popupComponent = null;
+		marker.onPopupClose?.();
 	}
 
 	updateVehicleMarker(
@@ -517,7 +567,7 @@ export default class GoogleMapProvider {
 		vehicleStatus,
 		activeTrip,
 		routeType,
-		isHighlighted = false,
+		emphasis = 'normal',
 		routeColor = undefined
 	) {
 		if (!this.map || !marker) return;
@@ -531,33 +581,45 @@ export default class GoogleMapProvider {
 			{ routePaths: this._getRoutePaths() }
 		);
 
-		marker.vehicleIconOptions = vehicleIconOptions(
-			vehicleStatus,
-			routeType,
-			isHighlighted,
-			routeColor
-		);
-		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
-		marker.setZIndex(vehicleZIndex(isHighlighted));
+		marker.vehicleIconOptions = vehicleIconOptions(vehicleStatus, routeType, emphasis, routeColor);
+		this._drawVehicleIcon(marker);
+		marker.setZIndex(vehicleZIndex(emphasis));
 
 		Object.assign(
 			marker.vehicleData,
-			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
+			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap, routeColor)
 		);
+		marker.setTitle(this._vehicleTitle(vehicleStatus, activeTrip, routeType, marker.vehicleData));
+	}
+
+	/** Skips an icon that already looks right, so its pulse doesn't start over. */
+	_drawVehicleIcon(marker) {
+		const icon = this._vehicleIcon(marker.vehicleIconOptions);
+		if (icon.url === marker.vehicleIconUrl) return;
+		marker.vehicleIconUrl = icon.url;
+		marker.setIcon(icon);
+		marker.setShape(this._vehicleShape(marker.vehicleIconOptions));
+	}
+
+	/** What can be pressed: see vehicleHitRadius. */
+	_vehicleShape({ emphasis }) {
+		const middle = vehicleIconSize(emphasis) / 2;
+		return { type: 'circle', coords: [middle, middle, vehicleHitRadius(emphasis)] };
 	}
 
 	_vehicleIcon(iconOptions) {
+		const size = vehicleIconSize(iconOptions.emphasis);
 		return {
 			url: vehicleIconUrl(iconOptions, this._darkTheme),
-			scaledSize: new google.maps.Size(iconWidth, iconHeight),
-			anchor: new google.maps.Point(iconWidth / 2, iconHeight / 2)
+			scaledSize: new google.maps.Size(size, size),
+			anchor: new google.maps.Point(size / 2, size / 2)
 		};
 	}
 
 	_refreshVehicleMarkerIcons() {
 		for (const marker of this.vehicleMarkers) {
 			if (marker.vehicleIconOptions) {
-				marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
+				this._drawVehicleIcon(marker);
 			}
 		}
 	}
@@ -567,7 +629,7 @@ export default class GoogleMapProvider {
 
 		cancelMarkerAnimation(marker);
 		marker.infoWindow?.close();
-		this._unmountVehiclePopup(marker);
+		this._vehiclePopupClosed(marker);
 		marker.setMap(null);
 
 		const index = this.vehicleMarkers.indexOf(marker);
@@ -592,7 +654,7 @@ export default class GoogleMapProvider {
 		for (const marker of this.vehicleMarkers) {
 			cancelMarkerAnimation(marker);
 			marker.infoWindow?.close();
-			this._unmountVehiclePopup(marker);
+			this._vehiclePopupClosed(marker);
 			marker.setMap(null);
 		}
 		this.vehicleMarkers = [];
@@ -624,6 +686,7 @@ export default class GoogleMapProvider {
 	}
 
 	getCenter() {
+		if (!this.map) return null;
 		const center = this.map.getCenter();
 		return { lat: center.lat(), lng: center.lng() };
 	}
@@ -705,7 +768,9 @@ export default class GoogleMapProvider {
 	}
 
 	setTheme(theme) {
-		this._darkTheme = theme === 'dark';
+		const dark = theme === 'dark';
+		if (dark === this._darkTheme) return;
+		this._darkTheme = dark;
 		this._applyStyles();
 		this._refreshVehicleMarkerIcons();
 	}
@@ -1082,11 +1147,12 @@ export default class GoogleMapProvider {
 		if (!this.map) return;
 		this.map.setZoom(zoom);
 		this.map.setCenter({ lat, lng });
-		// `offsetY` (fraction of the map height) pans the map south of the target
-		// so the marker rises that far above center, clearing the mobile bottom
-		// sheet.
-		if (options.offsetY) {
-			this.map.panBy(0, this.map.getDiv().offsetHeight * options.offsetY);
+		// `offsetX` and `offsetY` (fractions of the map's size) settle the marker that
+		// far right of and above center, clear of the panel or sheet.
+		const { offsetX = 0, offsetY = 0 } = options;
+		if (offsetX || offsetY) {
+			const { offsetWidth, offsetHeight } = this.map.getDiv();
+			this.map.panBy(-offsetWidth * offsetX || 0, offsetHeight * offsetY);
 		}
 	}
 	setZoom(zoom) {

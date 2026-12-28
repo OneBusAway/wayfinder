@@ -13,13 +13,7 @@
 		"tomorrow": "فردا",
 		"plan_your_trip": "برنامه‌ریزی سفر",
 		"itinerary": "مسیر سفر",
-		"duration": "مدت زمان",
-		"start_time": "زمان شروع",
-		"end_time": "زمان پایان",
 		"minutes": "دقیقه",
-		"distance": "مسافت:",
-		"end": "پایان",
-		"start": "شروع",
 		"meters": "متر",
 		"no_itineraries_found": "مسیری یافت نشد",
 		"loading": "در حال بارگذاری",
@@ -27,13 +21,11 @@
 		"from": "از",
 		"to": "به",
 		"search_for_a_place": "جستجوی مکان",
-		"trip_itineraries": "مسیرهای سفر",
 		"show_steps": "نمایش مراحل",
 		"hide_steps": "پنهان کردن مراحل",
 		"options": "گزینه‌ها",
 		"trip_options": "گزینه‌های سفر",
 		"cancel": "انصراف",
-		"done": "تمام",
 		"reset_to_defaults": "بازنشانی به پیش‌فرض‌ها",
 		"departure_time": "زمان حرکت",
 		"departure_date": "تاریخ حرکت",
@@ -47,7 +39,6 @@
 		"fastest_trip": "سریع‌ترین سفر",
 		"fewest_transfers": "کمترین تعویض خط",
 		"stay_on_board": "در وسیله نقلیه بمانید. این سفر به‌عنوان خط {route} ادامه می‌یابد.",
-		"walking_distance": "مسافت پیاده‌روی",
 		"max_walking_distance": "حداکثر مسافت پیاده‌روی",
 		"distance_unit": "واحد مسافت",
 		"unit_auto": "تشخیص خودکار",
@@ -55,57 +46,63 @@
 		"unit_imperial": "امپریال (mi, ft)",
 		"swap_locations": "جابه‌جا کردن مبدأ و مقصد",
 		"error_code": "کد خطا",
-		"remove_recent_trip": "حذف سفر اخیر",
-		"recent_trip": "استفاده از سفر اخیر از {from} به {to}",
+		"remove_recent_trip": "حذف سفر اخیر از {from} به {to}",
 		"recent_searches": "جستجوهای اخیر",
-		"clear_recent_searches": "پاک کردن جستجوهای اخیر",
 		"clear_recent_searches_confirmation": "آیا مطمئن هستید که می‌خواهید همه جستجوهای اخیر را پاک کنید؟",
-		"recents": "موارد اخیر",
 		"clear_all": "پاک کردن همه",
 		"request_failed": "دسترسی به سرویس برنامه‌ریزی سفر ممکن نشد. لطفاً دوباره تلاش کنید.",
 		"select_location_from_results": "پیش از برنامه‌ریزی سفر، مکانی را از نتایج جست‌وجو انتخاب کنید.",
 		"location_selection_failed": "نتوانستیم آن مکان را تأیید کنیم. لطفاً نتیجه جست‌وجوی دیگری را انتخاب کنید.",
 		"no_matches": "نتیجه‌ای پیدا نشد. جست‌وجوی دیگری را امتحان کنید.",
-		"invalid_shared_link": "این پیوند اشتراکی سفر معتبر به نظر نمی‌رسد. لطفاً دوباره سفر را برنامه‌ریزی کنید."
+		"invalid_shared_link": "این پیوند اشتراکی سفر معتبر به نظر نمی‌رسد. لطفاً دوباره سفر را برنامه‌ریزی کنید.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "از {place}",
+		"time_range": "{start} تا {end}",
+		"walk_minutes": "{n} دقیقه پیاده‌روی",
+		"walk": "{n} دقیقه پیاده بروید",
+		"walk_to": "{n} دقیقه تا {place} پیاده بروید",
+		"ride": "{n} دقیقه سوار باشید",
+		"ride_to": "{n} دقیقه تا {place} سوار باشید",
+		"toward": "به سمت {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "ایستگاه‌ها",
 		"plan_trip": "برنامه‌ریزی سفر"
 	},
 	"favorites": {
 		"title": "علاقه‌مندی‌ها",
 		"add": "افزودن به علاقه‌مندی‌ها",
 		"remove": "حذف از علاقه‌مندی‌ها",
-		"clear_all": "پاک کردن همه",
-		"open_panel": "باز کردن علاقه‌مندی‌ها",
-		"close_panel": "بستن علاقه‌مندی‌ها",
-		"empty": "هنوز موردی ذخیره نشده است. برای ذخیره یک ایستگاه یا خط، روی ستاره آن ضربه بزنید.",
-		"stop_code": "کد",
-		"open_item": "باز کردن {name}",
-		"remove_item": "حذف {name} از علاقه‌مندی‌ها"
+		"empty": "هنوز موردی ذخیره نشده است",
+		"remove_item": "حذف {name} از علاقه‌مندی‌ها",
+		"empty_hint": "برای ذخیره یک ایستگاه یا خط، روی ستاره آن ضربه بزنید.",
+		"see_all": "مشاهده همه"
 	},
 	"search": {
 		"placeholder": "جستجوی ایستگاه، خط و مکان",
-		"results_for": "نتایج جستجو برای",
-		"clear_results": "پاک کردن نتایج",
 		"search": "جستجو",
-		"click_here": "اینجا کلیک کنید",
-		"for_a_list_of_available_routes": "برای مشاهده لیست خطوط",
-		"search_for_routes": "جستجوی خطوط...",
+		"search_for_routes": "جستجوی خطوط",
 		"no_routes_found": "خطی یافت نشد",
 		"no_results": "هیچ ایستگاه، خط یا مکانی با «{query}» مطابقت ندارد.",
 		"no_results_hint": "املای عبارت را بررسی کنید یا شماره ایستگاه، نام خط یا نام خیابان را امتحان کنید.",
 		"retry": "تلاش دوباره",
 		"all_routes": "همه خطوط",
 		"clear": "پاک کردن",
-		"collapse": "جمع کردن جستجو"
+		"collapse": "جمع کردن جستجو",
+		"routes_load_failed": "بارگذاری خطوط ممکن نشد.",
+		"title": "ایستگاه خود را پیدا کنید",
+		"stops": "ایستگاه‌ها",
+		"places": "مکان‌ها",
+		"no_routes_hint": "شماره خط یا مکانی در مسیر آن را امتحان کنید.",
+		"nearby": "نزدیک"
 	},
 	"sheet": {
 		"close": "بستن",
 		"resize_handle": "تغییر اندازه پنل",
 		"snap_full": "ارتفاع کامل",
 		"snap_half": "نصف ارتفاع",
-		"snap_peek": "جمع‌شده"
+		"snap_peek": "جمع‌شده",
+		"back": "بازگشت"
 	},
 	"survey": {
 		"required_question": "سؤال الزامی",
@@ -119,7 +116,9 @@
 		"cancel": "لغو",
 		"skip": "رد شدن",
 		"submitted": "نظرسنجی ارسال شد",
-		"thank_you": "از شرکت شما در نظرسنجی سپاسگزاریم!"
+		"thank_you": "از شرکت شما در نظرسنجی سپاسگزاریم!",
+		"new": "نظرسنجی جدید",
+		"take": "شرکت در نظرسنجی"
 	},
 	"header": {
 		"home": "خانه",
@@ -161,11 +160,14 @@
 		"update_failed": "به‌روزرسانی ورودی‌ها ممکن نشد.",
 		"may_be_outdated": "ممکن است این زمان‌ها به‌روز نباشند.",
 		"last_updated": "آخرین به‌روزرسانی: {time}.",
-		"map_route_limit": "نقشه {shown} خط از {total} خط را نشان می‌دهد. برای دیدن خط هر ورودی، آن را باز کنید."
+		"map_route_limit": "نقشه {shown} خط از {total} خط را نشان می‌دهد. برای دیدن خط هر ورودی، آن را باز کنید.",
+		"updated": "به‌روزرسانی: {time}",
+		"updating": "در حال به‌روزرسانی",
+		"check_connection": "اتصال خود را بررسی کنید و دوباره تلاش کنید.",
+		"check_schedule": "برای سفرهای بعدی، برنامه زمانی را ببینید.",
+		"ends_here": "پایان در اینجا"
 	},
 	"arrivals_and_departures": "ورود و خروج",
-	"show_more": "نمایش بیشتر",
-	"show_less": "نمایش کمتر",
 	"load_more_arrivals": "بارگذاری ورودی‌های بیشتر",
 	"refresh": "به‌روزرسانی",
 	"no_arrivals_found_in_next_minutes": "هیچ ورودی در {minutes} دقیقه آینده یافت نشد",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "هیچ ورودی بیشتری در {minutes} دقیقه آینده وجود ندارد",
 	"no_more_arrivals_in_next_hours": "هیچ ورودی بیشتری در {hours, plural, one {# ساعت} other {# ساعت}} آینده وجود ندارد",
 	"stop": "ایستگاه",
-	"direction_bound": "به سمت {direction}",
 	"routes": "خطوط",
 	"route": "خط",
 	"route_modal_title": "خط {name}",
@@ -181,6 +182,8 @@
 		"route_load_failed": "بارگذاری این خط ممکن نشد.",
 		"route_shape_failed": "ترسیم این خط روی نقشه ممکن نشد.",
 		"route_shape_partial": "بخشی از این خط ترسیم نشد. ممکن است قسمتی از مسیر روی نقشه نمایش داده نشود.",
+		"route_line_failed": "ترسیم خط {route} روی نقشه ممکن نشد.",
+		"route_lines_failed": "ترسیم این خط‌ها روی نقشه ممکن نشد: {routes}.",
 		"search_failed": "جستجو انجام نشد.",
 		"stops_load_failed": "بارگذاری ایستگاه‌ها روی نقشه ممکن نشد.",
 		"favorite_saved": "در علاقه‌مندی‌ها ذخیره شد.",
@@ -190,21 +193,25 @@
 	},
 	"loading": "در حال بارگذاری",
 	"arrives": "می‌رسد",
-	"NA": "نامشخص",
 	"time": {
 		"ago": "پیش",
 		"now": "اکنون",
 		"sec": "ثانیه",
 		"secs": "ثانیه",
 		"min": "دقیقه",
-		"mins": "دقیقه",
-		"minutes": "دقیقه",
-		"min_compact": "{n} دقیقه"
+		"mins": "دقیقه"
 	},
 	"vehicle": {
-		"no_real_time_data": "اطلاعات لحظه‌ای برای این وسیله نقلیه در دسترس نیست.",
 		"label": "وسیله نقلیه",
-		"to_headsign": "وسیله نقلیه به مقصد {headsign}"
+		"bus": "اتوبوس",
+		"train": "قطار",
+		"ferry": "کشتی",
+		"bus_number": "اتوبوس {number}",
+		"train_number": "قطار {number}",
+		"ferry_number": "کشتی {number}",
+		"toward": "{vehicle} به سمت {headsign}",
+		"minutes_away": "{n} دقیقه دیگر",
+		"arriving_now": "در حال رسیدن"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "ورود و خروج"
@@ -242,12 +249,7 @@
 		"service_alerts": "اطلاعیه‌های خدمات",
 		"service_alert": "اطلاعیه خدمات",
 		"advice": "توصیه",
-		"no_summary": "خلاصه‌ای برای این اطلاعیه موجود نیست",
 		"no_description": "توضیحات تکمیلی برای این اطلاعیه موجود نیست",
-		"page": "صفحه",
-		"show": "نمایش",
-		"hide": "پنهان",
-		"open_alert": "باز کردن جزئیات اطلاعیه خدمات ({severity}): {summary}",
 		"affects_this_stop": "مربوط به این ایستگاه",
 		"other_alerts": "سایر اطلاعیه‌ها",
 		"severity_severe": "شدید",
@@ -286,7 +288,8 @@
 		"effect_unknown": "تأثیر نامشخص",
 		"effect_stop_moved": "جابه‌جایی ایستگاه",
 		"effect_no_effect": "بدون تأثیر",
-		"effect_accessibility": "مشکل دسترس‌پذیری"
+		"effect_accessibility": "مشکل دسترس‌پذیری",
+		"count": "{count, plural, one {# اطلاعیه خدمات} other {# اطلاعیه خدمات}}"
 	},
 	"view_stop_information": "مشاهده اطلاعات ایستگاه",
 	"stop_details": {
@@ -301,7 +304,15 @@
 		"find_my_location": "موقعیت من را پیدا کن",
 		"zoom_in": "بزرگ‌نمایی",
 		"zoom_out": "کوچک‌نمایی",
-		"zoom_in_for_all_stops": "برای دیدن همه ایستگاه‌ها بزرگ‌نمایی کنید"
+		"zoom_in_for_all_stops": "برای دیدن همه ایستگاه‌ها بزرگ‌نمایی کنید",
+		"vehicle_distance": "فاصله {vehicle}: {distance}",
+		"show_on_map": "نمایش روی نقشه",
+		"back_to_stop": "بازگشت به ایستگاه",
+		"location_failed": "موقعیت شما پیدا نشد.",
+		"loading_slow": "بیش از حد معمول طول می‌کشد",
+		"reload": "بارگذاری مجدد",
+		"load_failed": "بارگذاری نقشه ممکن نشد",
+		"loaded": "نقشه بارگذاری شد"
 	},
 	"context-menu": {
 		"start_here": "شروع از اینجا",
@@ -328,11 +339,39 @@
 		"go_back": "بازگشت"
 	},
 	"trip_details": {
-		"route": "خط",
-		"no_stops": "زمان‌بندی ایستگاه‌ها برای این سفر موجود نیست.",
 		"loading": "در حال بارگذاری جزئیات سفر...",
-		"live_vehicle": "لحظه‌ای · وسیله نقلیه {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# ایستگاه} other {# ایستگاه}}"
+		"collapsed_stops": "{count, plural, one {# ایستگاه} other {# ایستگاه}}",
+		"load_failed": "بارگذاری جزئیات این سفر ممکن نشد.",
+		"live": "لحظه‌ای",
+		"near": "نزدیک {stop}",
+		"next_stop": "ایستگاه بعدی: {stop}",
+		"stops_away": "{count, plural, one {# ایستگاه مانده} other {# ایستگاه مانده}}",
+		"on_its_way": "در راه است",
+		"previous_trip": "در حال اتمام سفر قبلی",
+		"no_live_location": "موقعیت لحظه‌ای موجود نیست",
+		"from_schedule": "این زمان بر اساس برنامه زمانی است",
+		"arrives_here": "ورود به اینجا: {time}",
+		"departs_here": "حرکت از اینجا: {time}",
+		"scheduled_time": "طبق برنامه: {time}",
+		"minutes_ago": "{n} دقیقه پیش"
 	},
-	"skip_to_main_content": "رفتن به محتوای اصلی"
+	"skip_to_main_content": "رفتن به محتوای اصلی",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "ایستگاه {code}",
+		"code_direction": "ایستگاه {code}، {direction}",
+		"N": "به سمت شمال",
+		"NE": "به سمت شمال شرقی",
+		"E": "به سمت شرق",
+		"SE": "به سمت جنوب شرقی",
+		"S": "به سمت جنوب",
+		"SW": "به سمت جنوب غربی",
+		"W": "به سمت غرب",
+		"NW": "به سمت شمال غربی"
+	},
+	"route_view": {
+		"direction": "جهت",
+		"see_arrivals": "مشاهده ورودی‌ها"
+	}
 }

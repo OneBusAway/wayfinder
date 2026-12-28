@@ -2,7 +2,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import GoogleMapProvider from '$lib/Provider/GoogleMapProvider.svelte.js';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { vehicleIconUrl } from '$lib/MapHelpers/generateVehicleIcon';
+import { vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
 import { createMap, nightModeStyles } from '$lib/googleMaps';
 import { polylineArrowColor } from '$lib/colorUtils';
 import { isClockwise } from '$lib/MapHelpers/zoneGeometry.js';
@@ -11,11 +11,11 @@ import { mount, unmount } from 'svelte';
 
 vi.mock('$components/map/StopMarker.svelte', () => ({ default: {} }));
 vi.mock('$components/map/PopupContent.svelte', () => ({ default: {} }));
-vi.mock('$components/map/VehiclePopupContent.svelte', () => ({ default: {} }));
+vi.mock('$components/map/VehicleCard.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ContextMenuPopup.svelte', () => ({ default: {} }));
 vi.mock('$components/map/ZoomControl.svelte', () => ({ default: {} }));
 vi.mock('$components/trip-planner/tripPlanPinMarker.svelte', () => ({ default: {} }));
-vi.mock('$lib/MapHelpers/generateVehicleIcon', async (importOriginal) => {
+vi.mock('$lib/MapHelpers/vehicleIcon', async (importOriginal) => {
 	const actual = await importOriginal();
 	return { ...actual, vehicleIconUrl: vi.fn(actual.vehicleIconUrl) };
 });
@@ -85,6 +85,11 @@ function makeGoogleMarkerMock() {
 			this.listeners[event] = handler;
 		});
 		this.setMap = vi.fn();
+		this.setTitle = vi.fn();
+		this.setIcon = vi.fn();
+		this.setShape = vi.fn();
+		this.setZIndex = vi.fn();
+		this.getPosition = vi.fn(() => ({ lat: () => 47.6, lng: () => -122.3 }));
 	});
 }
 
@@ -193,6 +198,35 @@ describe('removeVehicleMarker — marker tracking', () => {
 		expect(marker.popupComponent).toBeNull();
 	});
 
+	test('leaves a click and the pointer to the caller when it wants them', () => {
+		const onSelect = vi.fn();
+		const onPoint = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onSelect, onPoint }
+		);
+		marker.listeners.click();
+		expect(onSelect).toHaveBeenCalledOnce();
+		expect(mount).not.toHaveBeenCalled();
+		marker.listeners.mouseover();
+		marker.listeners.mouseout();
+		expect(onPoint.mock.calls).toEqual([[true], [false]]);
+	});
+
+	test('shows one card at a time and says when each closes', () => {
+		const [first, second] = [addVehicle(), addVehicle()];
+		const onClose = vi.fn();
+		provider.openVehiclePopup(first, { onClose });
+		provider.openVehiclePopup(second);
+		expect(first.popupComponent).toBeNull();
+		expect(onClose).toHaveBeenCalledOnce();
+		expect(second.popupComponent).not.toBeNull();
+	});
+
 	test.each([
 		['removeVehicleMarker', (provider, marker) => provider.removeVehicleMarker(marker)],
 		['clearVehicleMarkers', (provider) => provider.clearVehicleMarkers()]
@@ -237,11 +271,11 @@ describe('addVehicleMarker — route color', () => {
 			{ position: { lat: 47.6, lon: -122.3 }, predicted: true, orientation: 90 },
 			{ tripHeadsign: 'Northgate' },
 			3,
-			false,
+			'normal',
 			'#0a4ea2'
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: '#0a4ea2', routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: '#0a4ea2', routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -251,11 +285,11 @@ describe('addVehicleMarker — route color', () => {
 			{ position: { lat: 47.6, lon: -122.3 }, predicted: false, orientation: 90 },
 			{ tripHeadsign: 'Northgate' },
 			3,
-			false,
+			'normal',
 			'#0a4ea2'
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: '#808080', routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: '#808080', routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -265,11 +299,11 @@ describe('addVehicleMarker — route color', () => {
 			{ position: { lat: 47.6, lon: -122.3 }, predicted: true, orientation: 90 },
 			{ tripHeadsign: 'Northgate' },
 			3,
-			false,
+			'normal',
 			null
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: undefined, routeType: 3, emphasis: 'normal', isStale: false },
 			false
 		);
 	});
@@ -282,7 +316,7 @@ describe('addVehicleMarker — route color', () => {
 			3
 		);
 		expect(vehicleIconUrl).toHaveBeenCalledWith(
-			{ orientation: 90, color: undefined, routeType: 3, isHighlighted: false, isStale: false },
+			{ orientation: 90, color: undefined, routeType: 3, emphasis: 'normal', isStale: false },
 			true
 		);
 	});
@@ -300,7 +334,7 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 			setZoom: vi.fn(),
 			setCenter: vi.fn(),
 			panBy: vi.fn(),
-			getDiv: vi.fn(() => ({ offsetHeight: 800 }))
+			getDiv: vi.fn(() => ({ offsetWidth: 1000, offsetHeight: 800 }))
 		};
 	}
 
@@ -325,6 +359,21 @@ describe('flyTo — vertical offset for the bottom sheet', () => {
 		expect(provider.map.setCenter).toHaveBeenCalledWith({ lat: 47.6, lng: -122.3 });
 		// 800px map * 0.25 = 200px southward pan → marker rises to ~25% from the top.
 		expect(provider.map.panBy).toHaveBeenCalledWith(0, 200);
+	});
+
+	test('offsetX pans the map left by a fraction of the map width', () => {
+		provider.map = makeMap();
+		provider.flyTo(47.6, -122.3, 16, { offsetX: 0.2 });
+		expect(provider.map.panBy).toHaveBeenCalledWith(-200, 0);
+	});
+
+	test('a stop no longer open loses its highlight', () => {
+		const marker = { props: {} };
+		provider.markersMap.set('stop_1', marker);
+		provider.highlightMarker('stop_1');
+		expect(marker.props.isHighlighted).toBe(true);
+		provider.unHighlightMarker('stop_1');
+		expect(marker.props.isHighlighted).toBe(false);
 	});
 });
 
@@ -391,13 +440,13 @@ describe('stop emphasis', () => {
 
 		provider.setStopEmphasis(
 			new Map([['stop_a', { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			null
 		);
 
 		expect(a.props.emphasis).toBe('routeDot');
 		expect(a.props.dotColor).toBe('#b02a37');
-		expect(b.props.emphasis).toBe('muted');
+		expect(b.props.emphasis).toBe('hidden');
 		expect(b.props.dotColor).toBeNull();
 	});
 
@@ -410,7 +459,7 @@ describe('stop emphasis', () => {
 
 		provider.setStopEmphasis(
 			new Map([['stop_sel', { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			'stop_sel'
 		);
 
@@ -421,11 +470,11 @@ describe('stop emphasis', () => {
 	// props object; skip gracefully rather than throw if that ever changes.
 	test('skips markers with no props', () => {
 		const provider = providerWithMarkers([['stop_a', { noProps: true }]]);
-		expect(() => provider.setStopEmphasis(new Map(), 'muted', null)).not.toThrow();
+		expect(() => provider.setStopEmphasis(new Map(), 'hidden', null)).not.toThrow();
 	});
 
 	test('resetStopEmphasis returns every marker to full', () => {
-		const a = { props: { emphasis: 'muted', dotColor: '#b02a37' } };
+		const a = { props: { emphasis: 'hidden', dotColor: '#b02a37' } };
 		const provider = providerWithMarkers([['stop_a', a]]);
 		provider.resetStopEmphasis();
 		expect(a.props.emphasis).toBe('full');
@@ -471,7 +520,7 @@ describe('addStopRouteMarker — does not clobber an existing stop-emphasis hand
 
 		provider.setStopEmphasis(
 			new Map([[STOP.id, { emphasis: 'routeDot', dotColor: '#b02a37' }]]),
-			'muted',
+			'hidden',
 			null
 		);
 
@@ -589,9 +638,10 @@ describe('setBasemapDimmed / setTheme composition', () => {
 				orientation: 90,
 				color: '#dddddd',
 				routeType: 3,
-				isHighlighted: true
+				emphasis: 'selected'
 			},
-			setIcon: vi.fn()
+			setIcon: vi.fn(),
+			setShape: vi.fn()
 		};
 		provider.vehicleMarkers = [marker];
 
@@ -602,11 +652,9 @@ describe('setBasemapDimmed / setTheme composition', () => {
 				decodeURIComponent(url.split(',')[1]),
 				'image/svg+xml'
 			);
-			expect(svg.querySelector('circle[r="13"]').getAttribute('fill')).toBe('#000000');
-			expect(svg.querySelector('circle[r="16"]').getAttribute('fill')).toBe(
-				theme === 'dark' ? '#ffffff' : '#000000'
+			expect(svg.querySelector('#ground stop').getAttribute('stop-color')).toBe(
+				theme === 'dark' ? '#1d2125' : '#f2f3f0'
 			);
-			expect(svg.querySelector('filter')).not.toBeNull();
 		}
 	});
 });
@@ -647,16 +695,15 @@ describe('zoom control', () => {
 	test('mounts above the attribution bar and unmounts once on destroy', () => {
 		const component = {};
 		mount.mockReturnValueOnce(component);
-		const controls = { RIGHT_BOTTOM: [] };
-		global.google = { maps: { ControlPosition: { RIGHT_BOTTOM: 'RIGHT_BOTTOM' } } };
+		const div = document.createElement('div');
 		const provider = new GoogleMapProvider('key', vi.fn());
-		provider.map = { controls };
+		provider.map = { getDiv: () => div };
 
 		provider.addZoomControl();
 
-		expect(controls.RIGHT_BOTTOM).toHaveLength(1);
+		expect(div.children).toHaveLength(1);
 		expect(mount).toHaveBeenCalledWith(ZoomControl, {
-			target: controls.RIGHT_BOTTOM[0],
+			target: div.children[0],
 			props: { mapProvider: provider }
 		});
 
@@ -699,14 +746,17 @@ describe('initMap', () => {
 	const options = { lat: 47.6, lng: -122.3 };
 
 	function makeMap() {
-		return { addListener: vi.fn(), controls: { RIGHT_BOTTOM: [] } };
+		return {
+			addListener: vi.fn(),
+			setOptions: vi.fn(),
+			getDiv: () => document.createElement('div')
+		};
 	}
 
 	beforeEach(() => {
 		vi.clearAllMocks();
 		global.google = {
 			maps: {
-				ControlPosition: { RIGHT_BOTTOM: 'RIGHT_BOTTOM' },
 				importLibrary: vi.fn(async () => {})
 			}
 		};
@@ -784,7 +834,7 @@ describe('createPolyline casing', () => {
 		const line = provider.createPolyline('encoded', {
 			color: '#b02a37',
 			lane: true,
-			weight: 6
+			weight: 8
 		});
 		const truePath = [
 			{ lat: 47.6, lng: -122.3 },
@@ -1024,5 +1074,17 @@ describe('getBoundingBox', () => {
 
 	test('returns null without a map', () => {
 		expect(new GoogleMapProvider('key', vi.fn()).getBoundingBox()).toBeNull();
+	});
+});
+
+describe('a map that could not be loaded', () => {
+	test('has no pins, stops or center, and leaves nothing on the page', () => {
+		const provider = new GoogleMapProvider('test-key', vi.fn());
+		const elementCount = document.body.childElementCount;
+
+		expect(provider.addPinMarker({ lat: 47.6, lng: -122.3 }, 'From')).toBeNull();
+		expect(() => provider.addStopRouteMarker(STOP)).not.toThrow();
+		expect(provider.getCenter()).toBeNull();
+		expect(document.body.childElementCount).toBe(elementCount);
 	});
 });

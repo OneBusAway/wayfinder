@@ -18,6 +18,9 @@
 .arcgis-stop-marker-overlay,
 .arcgis-pin-marker-overlay {
 	position: absolute;
+	/* Placed by a transform from this corner, whichever way the page reads. */
+	top: 0;
+	left: 0;
 	pointer-events: auto;
 	will-change: transform;
 }
@@ -61,7 +64,7 @@
 .dark .esri-popup:has(.map-popup-card) .esri-popup__main-container,
 .dark .esri-popup:has(.map-popup-card) .esri-popup__pointer-direction,
 .dark .esri-popup:has(.map-popup-card) .esri-features__header {
-	background-color: #111827;
+	background-color: var(--popover);
 }
 
 /*
@@ -81,4 +84,17 @@
 
 .dark .esri-ui .esri-attribution {
 	background-color: color-mix(in srgb, var(--wayfinder-arcgis-surface) 80%, transparent);
+}
+
+/* The map's credits keep clear of the panel. */
+@media (min-width: 768px) {
+	.esri-view .esri-attribution {
+		padding-left: var(--panel-width);
+	}
+
+	/* Esri keeps its credits left to right. */
+	[dir='rtl'] .esri-view .esri-attribution {
+		padding-right: var(--panel-width);
+		padding-left: 0;
+	}
 }

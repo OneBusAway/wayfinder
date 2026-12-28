@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
-import { test, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 
 // Stub the heavy children so MapExperience mounts in jsdom. MapContainer's
 // mock captures the props MapExperience passes it (incl. handleStopMarkerSelect)
@@ -17,6 +17,7 @@ vi.mock('$components/MapContainer.svelte', () => ({
 		// render.
 		props.mapProvider = {
 			flyTo: vi.fn(),
+			fitToBounds: vi.fn(),
 			highlightMarker: vi.fn(),
 			unHighlightMarker: vi.fn(),
 			resetStopEmphasis: vi.fn(),
@@ -26,7 +27,10 @@ vi.mock('$components/MapContainer.svelte', () => ({
 			clearAllPolylines: vi.fn(),
 			removeStopMarkers: vi.fn()
 		};
-		if (mapStartsReady) props.onMapReady();
+		if (mapStartsReady) {
+			props.onMapReady();
+			props.isMapShown = true;
+		}
 		return {};
 	}
 }));
@@ -34,14 +38,17 @@ vi.mock('$components/MapContainer.svelte', () => ({
 // Captures the props MapExperience passes down (incl. handleRouteSelected) so the
 // route-flag-reset regression test below can invoke it the way the app does.
 let capturedSearchPaneProps = null;
+const searchPaneInstance = {
+	cancelRouteLoad: vi.fn(),
+	collapse: vi.fn()
+};
 vi.mock('$components/search/SearchPane.svelte', () => ({
 	default: function SearchPane(anchor, props) {
 		capturedSearchPaneProps = props;
-		return {};
+		return searchPaneInstance;
 	}
 }));
 
-vi.mock('$components/search/CollapsedSearchField.svelte', () => ({ default: () => ({}) }));
 let capturedRouteModalProps = null;
 vi.mock('$components/routes/RouteModal.svelte', () => ({
 	default: function RouteModal(anchor, props) {
@@ -49,17 +56,19 @@ vi.mock('$components/routes/RouteModal.svelte', () => ({
 		return {};
 	}
 }));
-vi.mock('$components/routes/ViewAllRoutesModal.svelte', () => ({ default: () => ({}) }));
+let capturedAllRoutesProps = null;
+vi.mock('$components/routes/ViewAllRoutesModal.svelte', () => ({
+	default: function ViewAllRoutesModal(anchor, props) {
+		capturedAllRoutesProps = props;
+		return {};
+	}
+}));
 let capturedTripPlanModalProps = null;
 vi.mock('$components/trip-planner/TripPlanModal.svelte', () => ({
 	default: function TripPlanModal(anchor, props) {
 		capturedTripPlanModalProps = props;
 		return {};
 	}
-}));
-vi.mock('$components/trip-planner/TripOptionsModal.svelte', () => ({ default: () => ({}) }));
-vi.mock('$components/trip-planner/ClearRecentSearchesDialog.svelte', () => ({
-	default: () => ({})
 }));
 vi.mock('$components/surveys/SurveyModal.svelte', () => ({ default: () => ({}) }));
 vi.mock('$components/surveys/SurveyLauncher.svelte', () => ({ default: () => ({}) }));
@@ -76,13 +85,14 @@ vi.mock('$components/navigation/AlertsModal.svelte', () => ({
 
 // The one child whose presence we assert on.
 let capturedSheetProps = null;
+const sheetInstance = { openArrivalOf: vi.fn() };
 vi.mock('$components/stops/StopBottomSheet.svelte', () => ({
 	default: function StopBottomSheet(anchor, props) {
 		capturedSheetProps = props;
 		const el = document.createElement('div');
 		el.setAttribute('data-testid', 'stop-bottom-sheet');
 		anchor.before(el);
-		return {};
+		return sheetInstance;
 	}
 }));
 
@@ -115,10 +125,10 @@ vi.mock('$app/navigation', () => ({
 }));
 
 // Captures onStopClick so the favorites tests below can open a saved stop the way
-// the floating control does.
+// the favorites panel does.
 let capturedFavoritesProps = null;
-vi.mock('$components/favorites/FavoritesFloatingControl.svelte', () => ({
-	default: function FavoritesFloatingControl(anchor, props) {
+vi.mock('$components/favorites/FavoritesSheet.svelte', () => ({
+	default: function FavoritesSheet(anchor, props) {
 		capturedFavoritesProps = props;
 		return {};
 	}
@@ -796,12 +806,10 @@ test('opening an on-demand sheet gives it the stop sheet layout', async () => {
 		clearVehicleMarkers: vi.fn()
 	};
 	await tick();
-	expect(capturedSearchPaneProps.onCollapse).toBeNull();
+	expect(capturedSearchPaneProps.mode).toBe('home');
 	setPage(pageWithOnDemandService());
-	await vi.waitFor(() => expect(capturedSearchPaneProps.collapsed).toBe(true));
-	expect(capturedOnDemandSheetProps.snap).toBe('full');
-	expect(capturedSearchPaneProps.collapsed).toBe(true);
-	expect(capturedSearchPaneProps.onCollapse).toBeTypeOf('function');
+	await vi.waitFor(() => expect(capturedSearchPaneProps.mode).toBe('beside'));
+	expect(capturedOnDemandSheetProps.snap).toBe('half');
 });
 
 test('picking a route while the on-demand sheet is open closes it and keeps the route', async () => {
@@ -827,128 +835,219 @@ test('picking a route while the on-demand sheet is open closes it and keeps the 
 	expect(capturedMapContainerProps.selectedRoute).toEqual(route);
 });
 
-const NARROW_VIEWPORT_MQ = '(max-width: 767px)';
+describe('the panels', () => {
+	const route = { id: '1_44', shortName: '44' };
+	const openRoute = () =>
+		capturedSearchPaneProps.handleRouteSelected({
+			route,
+			polylines: [],
+			stops: [],
+			directions: [],
+			currentIntervalId: null
+		});
 
-function useNarrowViewport() {
-	const original = window.matchMedia;
-	window.matchMedia = vi.fn().mockImplementation((query) => ({
-		matches: query === NARROW_VIEWPORT_MQ,
-		media: query,
-		onchange: null,
-		addListener: vi.fn(),
-		removeListener: vi.fn(),
-		addEventListener: vi.fn(),
-		removeEventListener: vi.fn(),
-		dispatchEvent: vi.fn()
-	}));
-	return () => {
-		window.matchMedia = original;
-	};
-}
-
-test('closing the mobile itinerary sheet keeps the plan form instead of returning to Stops', async () => {
-	const restoreViewport = useNarrowViewport();
-	let dispatch;
-	try {
+	beforeEach(() => {
 		setPage(pageWithoutStop());
-		render(MapExperience);
-		await tick();
+		capturedAllRoutesProps = null;
+		capturedFavoritesProps = null;
+	});
 
+	test('the search pane makes way for one', async () => {
+		render(MapExperience);
+		expect(capturedSearchPaneProps.mode).toBe('home');
+		capturedSearchPaneProps.handleViewAllRoutes();
+		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('hidden');
+		capturedAllRoutesProps.closePane();
+		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('home');
+		setPage(pageWithStop());
+		await vi.waitFor(() => expect(capturedSearchPaneProps.mode).toBe('beside'));
+	});
+
+	test('the list stays up while the picked route loads, and back returns to it', async () => {
+		render(MapExperience);
+		capturedSearchPaneProps.handleViewAllRoutes();
+		await tick();
+		capturedAllRoutesProps.handleModalRouteClick(route);
+		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('hidden');
+		openRoute();
+		await tick();
+		expect(capturedRouteModalProps.selectedRoute).toEqual(route);
+
+		capturedAllRoutesProps = null;
+		capturedRouteModalProps.closePane();
+		await tick();
+		expect(capturedAllRoutesProps).not.toBeNull();
+		capturedAllRoutesProps.closePane();
+		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('home');
+	});
+
+	test('back from a favorite route returns to the favorites', async () => {
+		render(MapExperience);
+		capturedSearchPaneProps.handleViewFavorites();
+		await tick();
+		capturedFavoritesProps.onRouteClick({ type: 'route', ...route });
+		openRoute();
+		await tick();
+		capturedFavoritesProps = null;
+		capturedRouteModalProps.closePane();
+		await tick();
+		expect(capturedFavoritesProps).not.toBeNull();
+	});
+
+	test('back from a route found by searching returns home', async () => {
+		render(MapExperience);
+		openRoute();
+		await tick();
+		capturedRouteModalProps.closePane();
+		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('home');
+	});
+
+	test('a stop in a route opens its arrivals', async () => {
+		render(MapExperience);
+		openRoute();
+		await tick();
+		capturedRouteModalProps.onStopSelect(STOP);
+		expect(pushState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: STOP });
+	});
+
+	test('the trip form and its results share a panel, and back leaves both', async () => {
+		render(MapExperience);
 		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
 		await tick();
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(false);
-
-		capturedSearchPaneProps.handleTripPlan({
-			data: {
-				plan: { itineraries: [{ duration: 600 }] },
-				error: null
-			}
+		expect(capturedSearchPaneProps.mode).toBe('hidden');
+		capturedTripPlanModalProps.handleTripPlan({
+			data: { plan: { itineraries: [{ duration: 600 }] }, error: null }
 		});
 		await tick();
 		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(true);
 		expect(capturedTripPlanModalProps.itineraries).toHaveLength(1);
 
-		dispatch = vi.spyOn(window, 'dispatchEvent');
-		capturedMapContainerProps.mapProvider.clearAllPolylines.mockClear();
+		const opened = vi.fn();
+		window.addEventListener('openStopsTab', opened);
 		capturedTripPlanModalProps.closePane();
+		window.removeEventListener('openStopsTab', opened);
 		await tick();
-
-		expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'tripPlanModalClosed' }));
-		expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'openStopsTab' }));
-		// Sheet stays open on the Plan tab, so the form is not remounted empty in SearchPane.
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(false);
-		expect(capturedTripPlanModalProps.itineraries).toEqual([]);
-		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
-		expect(capturedTripPlanModalProps.error).toBeNull();
+		expect(opened).toHaveBeenCalledOnce();
+		expect(capturedSearchPaneProps.mode).toBe('home');
 		expect(capturedMapContainerProps.mapProvider.clearAllPolylines).toHaveBeenCalled();
+	});
 
-		dispatch.mockClear();
-		capturedTripPlanModalProps.closePane();
-		await tick();
-
-		expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'openStopsTab' }));
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(true);
-	} finally {
-		dispatch?.mockRestore();
-		restoreViewport();
-	}
-});
-
-test('closing the mobile sheet after an empty plan keeps the form', async () => {
-	const restoreViewport = useNarrowViewport();
-	let dispatch;
-	try {
-		setPage(pageWithoutStop());
+	test('a route opened over a trip takes its place, even while it is being planned', async () => {
 		render(MapExperience);
-		await tick();
-
 		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
 		await tick();
+		const { handleTripPlan } = capturedTripPlanModalProps;
+		const planned = { data: { plan: { itineraries: [{ duration: 600 }] }, error: null } };
+		handleTripPlan(planned);
+		await tick();
+		openRoute();
+		handleTripPlan(planned);
+		await tick();
+		capturedTripPlanModalProps = null;
+		capturedRouteModalProps.closePane();
+		await tick();
+		expect(capturedTripPlanModalProps.itineraries).toHaveLength(0);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
+	});
 
-		capturedSearchPaneProps.handleTripPlan({
-			data: { plan: { itineraries: [] } }
+	test('a trip planned by the time a stop has taken its place is dropped', async () => {
+		render(MapExperience);
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		await tick();
+		const { handleTripPlan } = capturedTripPlanModalProps;
+		const home = get(pageStore);
+		setPage(pageWithStop());
+		await tick();
+		handleTripPlan({ data: { plan: { itineraries: [{ duration: 600 }] }, error: null } });
+		setPage(home);
+		await tick();
+		expect(capturedTripPlanModalProps.itineraries).toHaveLength(0);
+		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
+	});
+
+	test('a stop opened over a trip leaves no news of trips not found', async () => {
+		render(MapExperience);
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		await tick();
+		capturedTripPlanModalProps.handleTripPlan({
+			data: { plan: { itineraries: [{ duration: 600 }] }, error: null }
 		});
 		await tick();
-		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(true);
-		expect(capturedTripPlanModalProps.itineraries).toEqual([]);
-		expect(capturedTripPlanModalProps.error).toBeNull();
-
-		dispatch = vi.spyOn(window, 'dispatchEvent');
-		capturedTripPlanModalProps.closePane();
+		const home = get(pageStore);
+		setPage(pageWithStop());
 		await tick();
-
-		expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'tripPlanModalClosed' }));
-		expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'openStopsTab' }));
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(false);
+		setPage(home);
+		await tick();
+		expect(capturedTripPlanModalProps.itineraries).toHaveLength(0);
 		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
-	} finally {
-		dispatch?.mockRestore();
-		restoreViewport();
-	}
-});
+	});
 
-test('closing the mobile plan sheet with nothing planned still returns to Stops', async () => {
-	const restoreViewport = useNarrowViewport();
-	let dispatch;
-	try {
-		setPage(pageWithoutStop());
+	test('a stop opened from the map ends a search and any route it was loading', async () => {
+		render(MapExperience);
+		capturedSearchPaneProps.handleViewFavorites();
+		await tick();
+		capturedFavoritesProps.onRouteClick({ type: 'route', ...route });
+		expect(searchPaneInstance.collapse).not.toHaveBeenCalled();
+		setPage(pageWithStop());
+		await tick();
+		expect(searchPaneInstance.collapse).toHaveBeenCalledOnce();
+	});
+
+	test('an on-demand service opened from the map ends a search', async () => {
 		render(MapExperience);
 		await tick();
+		expect(searchPaneInstance.collapse).not.toHaveBeenCalled();
+		setPage(pageWithOnDemandService());
+		await vi.waitFor(() => expect(searchPaneInstance.collapse).toHaveBeenCalledOnce());
+	});
 
-		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+	test('a phone can search from the map while a panel is open', async () => {
+		render(MapExperience);
+		expect(screen.queryByRole('button', { name: 'search.search' })).not.toBeInTheDocument();
+		setPage(pageWithStop());
+		await fireEvent.click(await screen.findByRole('button', { name: 'search.search' }));
+		expect(capturedSearchPaneProps.isExpanded).toBe(true);
+	});
+
+	test('Escape ends a search that covers a stop, and the stop never hears of it', async () => {
+		setPage(pageWithStop());
+		render(MapExperience);
 		await tick();
+		searchPaneInstance.collapse.mockClear();
 
-		dispatch = vi.spyOn(window, 'dispatchEvent');
-		capturedTripPlanModalProps.closePane();
+		// Nothing covers the stop, so Escape is left for it.
+		expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+		expect(searchPaneInstance.collapse).not.toHaveBeenCalled();
+
+		capturedSearchPaneProps.isShowingResults = true;
 		await tick();
+		expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+		expect(searchPaneInstance.collapse).toHaveBeenCalledOnce();
+	});
 
-		expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'openStopsTab' }));
-		expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'tripPlanModalClosed' }));
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(true);
-	} finally {
-		dispatch?.mockRestore();
-		restoreViewport();
-	}
+	test('an open route is redrawn when the theme changes', async () => {
+		const changeTheme = (darkMode) =>
+			window.dispatchEvent(new CustomEvent('themeChange', { detail: { darkMode } }));
+		render(MapExperience);
+		const recolor = vi.fn();
+		capturedSearchPaneProps.handleRouteSelected({ route, polylines: [], stops: [], recolor });
+		await tick();
+		changeTheme(true);
+		await tick();
+		expect(recolor).toHaveBeenLastCalledWith(true);
+
+		capturedRouteModalProps.closePane();
+		await tick();
+		recolor.mockClear();
+		changeTheme(false);
+		await tick();
+		expect(recolor).not.toHaveBeenCalled();
+	});
 });
 
 const MAP_ONLY_SURVEY = {
@@ -1076,6 +1175,8 @@ test('a favorite saved without routeIds opens at once, then gets the full stop',
 	preloadData.mockResolvedValueOnce({ type: 'loaded', status: 200, data: { stopData: fullStop } });
 	followPushState();
 
+	capturedSearchPaneProps.handleViewFavorites();
+	await tick();
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
 
 	expect(pushState).toHaveBeenCalledTimes(1);
@@ -1096,6 +1197,8 @@ test('a favorite that already has routeIds is still refreshed with the full stop
 	preloadData.mockResolvedValueOnce({ type: 'loaded', status: 200, data: { stopData: fullStop } });
 	followPushState();
 
+	capturedSearchPaneProps.handleViewFavorites();
+	await tick();
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP, routeIds: ['1_100479'] });
 
 	expect(pushState).toHaveBeenCalledTimes(1);
@@ -1118,6 +1221,8 @@ test('a slow stop load does not replace a stop the rider has since switched to',
 	});
 	followPushState();
 
+	capturedSearchPaneProps.handleViewFavorites();
+	await tick();
 	await capturedFavoritesProps.onStopClick({ type: 'stop', ...STOP });
 
 	expect(replaceState).not.toHaveBeenCalledWith('/map/stops/1_75403', expect.anything());
@@ -1169,19 +1274,189 @@ test('closing a shared stop before the map is ready clears its expanded arrival'
 	}
 });
 
-test('a stop opened after the map is remounted waits for the new map', async () => {
-	setPage(emptyMapPage());
-	render(MapExperience);
-	await tick();
+describe('a bus and its arrival', () => {
+	const setUp = async ({ narrow = false, busAt = { lat: 47.605, lon: -122.3 } } = {}) => {
+		window.matchMedia = vi.fn(() => ({
+			matches: narrow,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn()
+		}));
+		setPage(pageWithStop());
+		render(MapExperience);
+		const payload = arrivalsPayload(STOP.id, [
+			{ id: 'route_a', shortName: 'A', etaMin: 5 },
+			{ id: 'route_b', shortName: 'B', etaMin: 9 }
+		]);
+		for (const arrival of payload.data.entry.arrivalsAndDepartures) {
+			arrival.vehicleId = `bus_${arrival.routeId}`;
+			arrival.tripStatus = {
+				vehicleId: arrival.vehicleId,
+				activeTripId: arrival.tripId,
+				position: busAt,
+				predicted: true,
+				lastUpdateTime: Date.now()
+			};
+		}
+		capturedSheetProps.arrivalsAndDeparturesResponse = payload;
+		await vi.waitFor(() => expect(capturedMapContainerProps.stopVehicles).toHaveLength(2));
+		const provider = capturedMapContainerProps.mapProvider;
+		provider.fitToBounds = vi.fn();
+		provider.flyTo.mockClear();
+		const [arrivalA, arrivalB] = payload.data.entry.arrivalsAndDepartures;
+		// What StopPane does when it's told to open an arrival.
+		sheetInstance.openArrivalOf.mockImplementation((key) =>
+			capturedSheetProps.tripSelected({
+				detail: key === arrivalA.vehicleId ? arrivalA : arrivalB
+			})
+		);
+		return { provider, arrivalA, arrivalB, vehicle: capturedMapContainerProps.stopVehicles[0] };
+	};
+	const map = () => capturedMapContainerProps;
 
-	const newProvider = { ...capturedMapContainerProps.mapProvider, flyTo: vi.fn() };
-	capturedMapContainerProps.mapProvider = newProvider;
-	await tick();
-	setPage(pageWithStop());
-	await tick();
-	expect(newProvider.flyTo).not.toHaveBeenCalled();
+	test('picking a bus opens its arrival and its card, and holds the map still', async () => {
+		const { provider, vehicle } = await setUp();
+		map().onVehicleSelect(vehicle);
+		await tick();
 
-	capturedMapContainerProps.onMapReady();
+		expect(sheetInstance.openArrivalOf).toHaveBeenCalledWith('bus_route_a');
+		expect(map().cardVehicleKey).toBe('bus_route_a');
+		expect(provider.fitToBounds).not.toHaveBeenCalled();
+		expect(provider.flyTo).not.toHaveBeenCalled();
+	});
 
-	await vi.waitFor(() => expect(newProvider.flyTo).toHaveBeenCalledOnce());
+	test('picking a bus ends a search that covers the stop', async () => {
+		const { vehicle } = await setUp();
+		searchPaneInstance.collapse.mockClear();
+		capturedSearchPaneProps.isShowingResults = true;
+		await tick();
+		map().onVehicleSelect(vehicle);
+		expect(searchPaneInstance.collapse).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(map().cardVehicleKey).toBe('bus_route_a'));
+		expect(sheetInstance.openArrivalOf).toHaveBeenCalledWith('bus_route_a');
+	});
+
+	test('on a phone the arrival says it all, so there is no card', async () => {
+		const { vehicle } = await setUp({ narrow: true });
+		capturedSheetProps.snap = 'peek';
+		map().onVehicleSelect(vehicle);
+		await tick();
+
+		expect(sheetInstance.openArrivalOf).toHaveBeenCalledWith('bus_route_a');
+		expect(map().cardVehicleKey).toBeNull();
+		expect(capturedSheetProps.snap).toBe('half');
+	});
+
+	test('the card goes when it is closed, on Escape, or when another arrival is opened', async () => {
+		const { vehicle, arrivalB } = await setUp();
+		const open = async () => {
+			map().onVehicleSelect(vehicle);
+			await tick();
+			expect(map().cardVehicleKey).toBe('bus_route_a');
+		};
+
+		await open();
+		map().onCardClose();
+		await tick();
+		expect(map().cardVehicleKey).toBeNull();
+		expect(capturedSheetProps.onEscape()).toBe(false);
+
+		await open();
+		expect(capturedSheetProps.onEscape()).toBe(true);
+		await tick();
+		expect(map().cardVehicleKey).toBeNull();
+
+		await open();
+		capturedSheetProps.tripSelected({ detail: arrivalB });
+		await tick();
+		expect(map().cardVehicleKey).toBeNull();
+	});
+
+	test('pointing at either one marks the other', async () => {
+		await setUp();
+		capturedSheetProps.onArrivalPoint('bus_route_b');
+		await tick();
+		expect(map().pointedVehicleKey).toBe('bus_route_b');
+
+		map().onVehiclePoint('bus_route_a');
+		await tick();
+		expect(capturedSheetProps.pointedVehicleKey).toBe('bus_route_a');
+	});
+
+	test('opening an arrival shows its bus and the stop together', async () => {
+		const { provider, arrivalA } = await setUp();
+		capturedSheetProps.tripSelected({ detail: arrivalA });
+		await tick();
+
+		const [bounds] = provider.fitToBounds.mock.calls[0];
+		expect(bounds.north).toBeGreaterThanOrEqual(47.605);
+		expect(bounds.south).toBeLessThanOrEqual(STOP.lat);
+		expect(screen.queryByText(/map.vehicle_distance/)).toBeNull();
+	});
+
+	test('a bus too far away is offered, not flown to', async () => {
+		const { provider, arrivalA } = await setUp({ busAt: { lat: 47.7, lon: -122.3 } });
+		capturedSheetProps.tripSelected({ detail: arrivalA });
+		await tick();
+		expect(provider.fitToBounds).not.toHaveBeenCalled();
+		expect(screen.getByText('map.vehicle_distance')).toBeInTheDocument();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'map.show_on_map' }));
+		expect(provider.fitToBounds).toHaveBeenCalledTimes(1);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'map.back_to_stop' }));
+		expect(provider.flyTo).toHaveBeenCalledWith(STOP.lat, STOP.lon, 16, expect.anything());
+
+		capturedSheetProps.tripSelected({ detail: null });
+		await tick();
+		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
+	});
+
+	test('on a phone the offer stays off a search and a full-height sheet', async () => {
+		const { arrivalA } = await setUp({ narrow: true, busAt: { lat: 47.7, lon: -122.3 } });
+		capturedSheetProps.snap = 'half';
+		capturedSheetProps.tripSelected({ detail: arrivalA });
+		await tick();
+		expect(screen.getByText('map.vehicle_distance')).toBeInTheDocument();
+
+		capturedSheetProps.snap = 'full';
+		await tick();
+		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
+
+		capturedSheetProps.snap = 'half';
+		capturedSearchPaneProps.isExpanded = true;
+		await tick();
+		expect(screen.queryByText('map.vehicle_distance')).toBeNull();
+	});
+});
+
+describe('the first frame of a shared link', () => {
+	function coldLoad(data) {
+		return {
+			url: new URL('https://example.com/map/stops/1_75403'),
+			params: {},
+			route: { id: '/(map)' },
+			state: {},
+			data
+		};
+	}
+
+	test('has the panel of its stop before the history state does', async () => {
+		setPage(coldLoad({ stopData: STOP }));
+		const { queryByTestId } = render(MapExperience);
+		expect(queryByTestId('stop-bottom-sheet')).not.toBeNull();
+		expect(capturedSheetProps.stop).toEqual(STOP);
+
+		// Once that has taken over, closing the stop isn't undone by the page's data.
+		setPage({ ...coldLoad({ stopData: STOP }), state: { stopData: STOP } });
+		await tick();
+		setPage(coldLoad({ stopData: STOP }));
+		await tick();
+		expect(capturedMapContainerProps.stop).toBeNull();
+	});
+
+	test('has the panel of its on-demand service', () => {
+		setPage(coldLoad({ onDemandServiceId: 'service_1' }));
+		const { queryByTestId } = render(MapExperience);
+		expect(queryByTestId('ondemand-sheet')).not.toBeNull();
+	});
 });

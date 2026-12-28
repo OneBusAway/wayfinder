@@ -6,7 +6,7 @@
  * straightforward to unit-test without mocking Svelte or the DOM.
  */
 
-const MS_IN_MINS = 60000;
+import { getArrivalTimes, minutesUntil } from '$lib/arrivalTimes';
 
 /** @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse['data']['entry']['arrivalsAndDepartures'][number]} ArrivalsAndDeparture */
 
@@ -27,42 +27,12 @@ export function makeKey(arrival) {
 }
 
 /**
- * True while a vehicle waits at the stop: it has arrived, but its departure is
- * still ahead. Some trips wait several minutes partway, for example at a transit
- * center, and riders can still board. Not true at a trip's last stop, or where
- * the trip only drops riders off.
- *
- * @param {ArrivalsAndDeparture} arrival - Arrival/departure row from the OBA API
- * @param {number} now - Current time in milliseconds since epoch
- * @returns {boolean}
- */
-export function isWaitingToDepart(arrival, now) {
-	if (arrival.stopSequence === arrival.totalStopsInTrip - 1) return false;
-	if (arrival.departureEnabled === false) return false;
-
-	// Don't mix a predicted arrival with a scheduled departure: an early vehicle
-	// that has left would look like it is still waiting.
-	const isPredicted = arrival.predicted && arrival.predictedArrivalTime > 0;
-	const arrives = isPredicted ? arrival.predictedArrivalTime : arrival.scheduledArrivalTime;
-	const departs = isPredicted ? arrival.predictedDepartureTime : arrival.scheduledDepartureTime;
-
-	const nowMins = Math.floor(now / MS_IN_MINS);
-	return Math.floor(arrives / MS_IN_MINS) < nowMins && Math.floor(departs / MS_IN_MINS) >= nowMins;
-}
-
-/**
  * Filters out arrivals whose best estimated time of arrival (ETA) is negative,
  * meaning the vehicle has already arrived or departed (as the row displays it).
  *
  * ETA is computed as:
  *   bestTimeMins - nowMins
- * where bestTime is the predicted time when prediction is available and > 0,
- * otherwise the scheduled time.
- *
- * Must stay aligned with ArrivalDeparture.svelte, which distinguishes first-stop
- * origin rows (stopSequence === 0) as departures (using departure times) from
- * intermediate/final stop rows (using arrival times). Both show the departure
- * time while a vehicle waits at the stop (see isWaitingToDepart).
+ * where bestTime is the time the row displays (see getArrivalTimes).
  *
  * @param {ArrivalsAndDeparture[]} arrivals - Arrival/departure rows from the OBA API
  * @param {number} now - Current time in milliseconds since epoch
@@ -71,35 +41,19 @@ export function isWaitingToDepart(arrival, now) {
 export function filterDeparted(arrivals, now) {
 	if (!arrivals || arrivals.length === 0) return [];
 
-	const nowMins = Math.floor(now / MS_IN_MINS);
+	return arrivals.filter(
+		(arrival) => minutesUntil(getArrivalTimes(arrival, now).displayTime, now) >= 0
+	);
+}
 
-	return arrivals.filter((arrival) => {
-		if (isWaitingToDepart(arrival, now)) return true;
-
-		const isFirstStop = (arrival.stopSequence ?? 1) === 0;
-		let predicted, scheduled;
-
-		if (isFirstStop) {
-			const hasDepartureTime =
-				(arrival.predicted && arrival.predictedDepartureTime > 0) ||
-				arrival.scheduledDepartureTime > 0;
-			if (hasDepartureTime) {
-				predicted = arrival.predictedDepartureTime;
-				scheduled = arrival.scheduledDepartureTime;
-			} else {
-				predicted = arrival.predictedArrivalTime;
-				scheduled = arrival.scheduledArrivalTime;
-			}
-		} else {
-			predicted = arrival.predictedArrivalTime;
-			scheduled = arrival.scheduledArrivalTime;
-		}
-
-		const bestTime = arrival.predicted && predicted > 0 ? predicted : scheduled;
-
-		const eta = Math.floor(bestTime / MS_IN_MINS) - nowMins;
-		return eta >= 0;
-	});
+/**
+ * Whether a trip finishes at the stop, so there's no getting on it there.
+ *
+ * @param {{ stopSequence?: number, totalStopsInTrip?: number }} arrival
+ * @returns {boolean}
+ */
+export function endsAtStop({ stopSequence, totalStopsInTrip = 0 }) {
+	return totalStopsInTrip > 1 && stopSequence === totalStopsInTrip - 1;
 }
 
 /**
@@ -107,7 +61,7 @@ export function filterDeparted(arrivals, now) {
  * assigned -- the only rows that can be the arrival half of a layover pair.
  */
 function endsTripHere(arrival) {
-	return arrival.stopSequence === arrival.totalStopsInTrip - 1 && Boolean(arrival.vehicleId);
+	return endsAtStop(arrival) && Boolean(arrival.vehicleId);
 }
 
 /**

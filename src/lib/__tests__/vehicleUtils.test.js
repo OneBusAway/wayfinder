@@ -5,7 +5,6 @@ import {
 	clearVehicleMarkersMap,
 	removePolledVehicleMarkers,
 	fetchVehicles,
-	fetchAndUpdateVehicles,
 	fetchAndUpdateVehiclesForRoutes
 } from '$lib/vehicleUtils.js';
 
@@ -120,13 +119,21 @@ describe('buildVehiclePopupData', () => {
 		});
 	});
 
-	it('passes through schedule deviation and next stop offset from the vehicle status', () => {
-		const vehicle = { vehicleId: 'v-1', scheduleDeviation: 240, nextStopTimeOffset: 90 };
+	it('passes through the schedule deviation from the vehicle status', () => {
+		const vehicle = { vehicleId: 'v-1', scheduleDeviation: 240 };
 
 		const result = buildVehiclePopupData(vehicle, undefined, new Map());
 
 		expect(result.scheduleDeviation).toBe(240);
-		expect(result.nextStopTimeOffset).toBe(90);
+	});
+
+	it('carries the arrival at the open stop, and the color of the line on the map', () => {
+		const trip = { arrivalTime: 2000, scheduledArrivalTime: 1000 };
+		expect(buildVehiclePopupData({}, trip, new Map(), '#0a4ea2')).toMatchObject({
+			arrivalTime: 2000,
+			scheduledArrivalTime: 1000,
+			color: '#0a4ea2'
+		});
 	});
 
 	describe('with route references from a polled route', () => {
@@ -158,8 +165,7 @@ describe('buildVehiclePopupData', () => {
 
 			expect(result).toMatchObject({
 				routeShortName: '1 Line',
-				routeColor: '28813F',
-				routeTextColor: 'FFFFFF',
+				color: '28813F',
 				routeType: 0
 			});
 		});
@@ -232,7 +238,7 @@ test('refreshes cached vehicles with new colors without fetching, and retains th
 				expect.objectContaining({ predicted: true }),
 				expect.objectContaining({ id: 'trip-1' }),
 				undefined,
-				true,
+				'selected',
 				color
 			);
 			await poll.tick();
@@ -318,7 +324,7 @@ test.each(['older first', 'newer first'])(
 
 // This suite used to drive the now-deleted single-route `updateVehicleMarkers`
 // wrapper directly. That wrapper had zero production callers (SearchPane and
-// RouteMap both go through `fetchAndUpdateVehicles`) and only duplicated what
+// RouteMap both go through `fetchAndUpdateVehiclesForRoutes`) and only duplicated what
 // `fetchAndUpdateVehiclesForRoutes` already does for a single-route array, so
 // it was removed. The behavior under test here — highlighting, marker-keying
 // by vehicleId, routeColor forwarding — lives in the shared
@@ -366,8 +372,8 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 	beforeEach(() => clearVehicleMarkersMap());
 	afterEach(() => vi.restoreAllMocks());
 
-	// addVehicleMarker(vehicleStatus, activeTrip, routeType, isHighlighted)
-	const highlightArg = (call) => call[3];
+	// addVehicleMarker(vehicleStatus, activeTrip, routeType, emphasis)
+	const emphasisArg = (call) => call[3];
 	const tripOf = (call) => call[1].id;
 
 	describe('highlighting', () => {
@@ -392,8 +398,8 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 			await updateRoute1(provider, { highlightedTripId: 'trip-1' });
 
 			const calls = provider.addVehicleMarker.mock.calls;
-			expect(highlightArg(calls.find((c) => tripOf(c) === 'trip-1'))).toBe(true);
-			expect(highlightArg(calls.find((c) => tripOf(c) === 'trip-2'))).toBe(false);
+			expect(emphasisArg(calls.find((c) => tripOf(c) === 'trip-1'))).toBe('selected');
+			expect(emphasisArg(calls.find((c) => tripOf(c) === 'trip-2'))).toBe('normal');
 		});
 
 		it('highlights no vehicle when highlightedTripId is null', async () => {
@@ -402,7 +408,7 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 			await updateRoute1(provider, { highlightedTripId: null });
 
 			for (const call of provider.addVehicleMarker.mock.calls) {
-				expect(highlightArg(call)).toBe(false);
+				expect(emphasisArg(call)).toBe('normal');
 			}
 		});
 
@@ -415,8 +421,8 @@ describe('applyRouteVehicles behavior via fetchAndUpdateVehiclesForRoutes (singl
 			const calls = provider.updateVehicleMarker.mock.calls;
 			const trip2 = calls.find((c) => c[2].id === 'trip-2');
 			const trip1 = calls.find((c) => c[2].id === 'trip-1');
-			expect(trip2[4]).toBe(true);
-			expect(trip1[4]).toBe(false);
+			expect(trip2[4]).toBe('selected');
+			expect(trip1[4]).toBe('normal');
 		});
 	});
 
@@ -709,9 +715,9 @@ describe('fetchAndUpdateVehiclesForRoutes', () => {
 		refresh();
 
 		expect(provider.updateVehicleMarker).toHaveBeenCalledTimes(1);
-		const [, , trip, , isHighlighted] = provider.updateVehicleMarker.mock.calls[0];
+		const [, , trip, , emphasis] = provider.updateVehicleMarker.mock.calls[0];
 		expect(trip.id).toBe('t_b');
-		expect(isHighlighted).toBe(true);
+		expect(emphasis).toBe('selected');
 
 		// Once r_b drops v1 too, r_a's cached data must not bring it back.
 		vehiclesByRoute.r_b = [];
@@ -835,102 +841,8 @@ describe('fetchAndUpdateVehiclesForRoutes — highlight and tick', () => {
 			{ highlightedTripId: 't_r_a' }
 		);
 
-		expect(provider.addVehicleMarker.mock.calls[0][3]).toBe(true);
+		expect(provider.addVehicleMarker.mock.calls[0][3]).toBe('selected');
 		clearInterval(intervalId);
-	});
-});
-
-describe('fetchAndUpdateVehicles (wrapper)', () => {
-	beforeEach(() => clearVehicleMarkersMap());
-	afterEach(() => vi.restoreAllMocks());
-
-	function makeProvider() {
-		return {
-			addVehicleMarker: vi.fn(() => ({})),
-			updateVehicleMarker: vi.fn(),
-			removeVehicleMarker: vi.fn()
-		};
-	}
-
-	function mockFetch(data) {
-		global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) });
-	}
-
-	const ONE_VEHICLE_RESPONSE = {
-		references: { trips: [{ id: 'trip-1', routeId: 'route-1' }] },
-		list: [
-			{
-				status: {
-					activeTripId: 'trip-1',
-					status: 'SCHEDULED',
-					vehicleId: 'veh-A',
-					position: { lat: 47.5, lon: -122.3 }
-				}
-			}
-		]
-	};
-
-	// SearchPane calls fetchAndUpdateVehicles(routeId, provider, routeType).
-	test('SearchPane call shape forwards routeType to addVehicleMarker', async () => {
-		mockFetch(ONE_VEHICLE_RESPONSE);
-		const provider = makeProvider();
-
-		const intervalId = await fetchAndUpdateVehicles('route-1', provider, 3);
-		clearInterval(intervalId);
-
-		expect(provider.addVehicleMarker).toHaveBeenCalledTimes(1);
-		// addVehicleMarker(vehicleStatus, activeTrip, routeType, isHighlighted, routeColor)
-		expect(provider.addVehicleMarker.mock.calls[0][2]).toBe(3);
-	});
-
-	// RouteMap calls fetchAndUpdateVehicles(routeId, provider, undefined, tripId, routeColor).
-	test('RouteMap call shape flags the highlighted trip and forwards the route color', async () => {
-		mockFetch(ONE_VEHICLE_RESPONSE);
-		const provider = makeProvider();
-
-		const intervalId = await fetchAndUpdateVehicles(
-			'route-1',
-			provider,
-			undefined,
-			'trip-1',
-			'#0a4ea2'
-		);
-		clearInterval(intervalId);
-
-		const call = provider.addVehicleMarker.mock.calls[0];
-		expect(call[3]).toBe(true);
-		expect(call[4]).toBe('#0a4ea2');
-	});
-
-	// routeColor === undefined must collapse to an empty color map, matching
-	// pre-change behavior: no color forwarded to addVehicleMarker.
-	test('an omitted routeColor forwards no color to addVehicleMarker', async () => {
-		mockFetch(ONE_VEHICLE_RESPONSE);
-		const provider = makeProvider();
-
-		const intervalId = await fetchAndUpdateVehicles('route-1', provider, 3, 'trip-1');
-		clearInterval(intervalId);
-
-		expect(provider.addVehicleMarker.mock.calls[0][4]).toBeUndefined();
-	});
-
-	// SearchPane.svelte:174 and RouteMap.svelte:100 both do
-	// `currentIntervalId = await fetchAndUpdateVehicles(...)` and later
-	// `clearInterval(currentIntervalId)` — unlike
-	// fetchAndUpdateVehiclesForRoutes, this wrapper must keep resolving to a
-	// bare interval id, not `{ intervalId, tick }`, or both call sites break.
-	test('resolves to a bare interval id, not an { intervalId, tick } object', async () => {
-		mockFetch(ONE_VEHICLE_RESPONSE);
-		const provider = makeProvider();
-
-		const result = await fetchAndUpdateVehicles('route-1', provider, 3);
-
-		// Node's setInterval returns an opaque Timeout, not a plain number, so
-		// assert on shape rather than typeof: the wrapper must hand back
-		// whatever setInterval itself returned, not { intervalId, tick }.
-		expect(result).not.toHaveProperty('intervalId');
-		expect(result).not.toHaveProperty('tick');
-		expect(() => clearInterval(result)).not.toThrow();
 	});
 });
 
@@ -940,13 +852,13 @@ test('a poll overtaken by a clear draws nothing', async () => {
 	let respond;
 	global.fetch = vi.fn(() => new Promise((resolve) => (respond = resolve)));
 
-	const starting = fetchAndUpdateVehicles('r1', provider, 3);
+	const starting = fetchAndUpdateVehiclesForRoutes([{ id: 'r1', type: 3 }], provider);
 	removePolledVehicleMarkers(provider);
 	respond({
 		ok: true,
 		json: async () => tripsResponse('r1', [{ tripId: 't1', vehicleId: 'v1' }])
 	});
-	clearInterval(await starting);
+	clearInterval((await starting).intervalId);
 
 	expect(provider.addVehicleMarker).not.toHaveBeenCalled();
 });

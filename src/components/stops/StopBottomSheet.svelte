@@ -2,23 +2,26 @@
 <!--
     @component
     Shows a stop's arrivals and departures in a draggable bottom sheet so the map
-    stays visible behind it, at every viewport width. The tall hero card is
-    replaced by a condensed header (stop name; stop number, direction and routes)
-    with a Close button, plus a Refresh / Stop Info action row, inside the
-    drag-handle row.
+    stays visible behind it; on a wide screen, in the side panel. The header has the
+    stop's name, number and direction, and when its arrivals were last updated.
 -->
 
 <script>
 	// @ts-check
+	import { untrack } from 'svelte';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import StopPane from '$components/stops/StopPane.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
-	import { Info, RefreshCw, X } from '@lucide/svelte';
+	import { RefreshCw, X } from '@lucide/svelte';
+	import { Button } from '$components/ui/button';
 	import { keybinding } from '$lib/keybinding';
 	import '$lib/i18n.js';
-	import { isLoading, t } from 'svelte-i18n';
-	import { stopNumber } from '$lib/stopNumber';
-	import { directionLabel, routeShortNamesForStop } from '$lib/utils';
+	import { t } from 'svelte-i18n';
+	import { isolate } from '$lib/bidi';
+	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { useHydrated } from '$lib/hydrated.svelte';
+	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { stopSubtitle } from '$lib/utils';
 
 	/**
 	 * @typedef {import('onebusaway-sdk/resources/arrival-and-departure').ArrivalAndDepartureListResponse} ArrivalsResponse
@@ -29,13 +32,18 @@
 	 *
 	 * @typedef {Object} Props
 	 * @property {Stop} stop - Stop to display
-	 * @property {() => void} closePane - Called by the Close button or Escape key
+	 * @property {() => void} closePane - Called by the Close button, or by Escape once nothing smaller is open
 	 * @property {((event: { detail: Arrival | null }) => void) | null} [tripSelected] - Forwarded to StopPane; null detail clears the selection
 	 * @property {((event: { detail: { show: boolean } }) => void) | null} [handleUpdateRouteMap] - Forwarded to StopPane to toggle the route map
 	 * @property {'peek' | 'half' | 'full'} [snap] - Bindable current snap point; defaults to half
 	 * @property {ArrivalsResponse | null} [arrivalsAndDeparturesResponse] - Bindable latest arrivals response, shared with the map
 	 * @property {Map<string, RouteColors> | null} [routeColors] - Resolved route colors, forwarded to arrival badges
+	 * @property {Set<string> | null} [drawnRouteIds] - Forwarded to StopPane; the routes on the map
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Forwarded to StopPane; set when the map leaves routes out
+	 * @property {string | null} [pointedVehicleKey] - Forwarded to StopPane
+	 * @property {((vehicleKey: string | null) => void) | null} [onArrivalPoint] - Forwarded to StopPane
+	 * @property {() => boolean} [onEscape] - Closes what is open on the map, and says whether anything was
+	 * @property {HTMLElement | null} [element] - Bindable reference to the sheet, for measuring what it covers
 	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Forwarded to StopPane; opens an on-demand service in place
 	 */
 
@@ -50,7 +58,12 @@
 		// these arrivals without issuing a second fetch.
 		arrivalsAndDeparturesResponse = $bindable(null),
 		routeColors = null,
+		drawnRouteIds = null,
 		mapRouteCount = null,
+		pointedVehicleKey = null,
+		onArrivalPoint = null,
+		onEscape = () => false,
+		element = $bindable(null),
 		onOnDemandServiceSelect = null
 	} = $props();
 
@@ -60,83 +73,105 @@
 	let stopPane = $state(null);
 	let stopPaneLoading = $state(false);
 
-	let routeShortNames = $derived(routeShortNamesForStop(arrivalsAndDeparturesResponse, stop));
-	// "Stop #20170 · Southwest bound · C, 21, 116, 125" — direction and routes are
-	// both optional, so build the parts list and join only what's present.
-	let subtitle = $derived(
-		[
-			stopNumber(stop) && `${$isLoading ? '' : $t('stop')} #${stopNumber(stop)}`,
-			stop.direction && !$isLoading
-				? $t('direction_bound', {
-						values: { direction: directionLabel(stop.direction, $t) }
-					})
-				: null,
-			routeShortNames?.length ? routeShortNames.join(', ') : null
-		]
-			.filter(Boolean)
-			.join(' · ')
+	/** @type {number | null} */
+	let lastUpdated = $state(null);
+
+	// Told to a screen reader once per stop. The button says it too, but changes with
+	// every refresh.
+	let announcement = $state('');
+	const stopId = $derived(stop.id);
+	$effect(() => {
+		void stopId;
+		announcement = '';
+	});
+	$effect(() => {
+		if (lastUpdated && !untrack(() => announcement)) announcement = untrack(() => updated);
+	});
+
+	const hydrated = useHydrated();
+	const region = useCurrentRegion();
+	const updated = $derived(
+		lastUpdated
+			? $t('arrivals.updated', {
+					values: {
+						time: isolate(msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone))
+					}
+				})
+			: $t('arrivals.updating')
 	);
+
+	/** @param {string} vehicleKey */
+	export function openArrivalOf(vehicleKey) {
+		stopPane?.openArrivalOf(vehicleKey);
+	}
+
+	function handleEscape() {
+		if (onEscape() || stopPane?.collapseArrival()) return;
+		closePane();
+	}
 </script>
 
-<BottomSheet bind:snap>
+<BottomSheet bind:snap bind:element>
 	{#snippet header()}
-		<!-- Bled out to the sheet's edges (-mx-3.5 undoes the drag row's padding) so
-		     the rule under the header spans its full width, as in the design. -->
-		<div class="-mx-3.5 border-b border-gray-200 px-3.5 pb-3 dark:border-gray-700">
-			<div class="flex items-start gap-2.5">
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-xl font-bold text-black dark:text-white">{stop.name}</p>
-					<p class="truncate text-sm text-gray-600 dark:text-gray-400">{subtitle}</p>
+		<div
+			class="px-(--panel-padding) pb-1 md:pt-1.5"
+			use:keybinding={{ code: 'Escape', callback: handleEscape }}
+		>
+			<div class="flex items-start gap-1">
+				<div class="flex min-w-0 flex-1 flex-col gap-1">
+					<h2 class="text-xl leading-6.5 font-bold text-balance">{stop.name}</h2>
+					<p class="text-sm text-muted-foreground">{stopSubtitle(stop, $t)}</p>
 				</div>
-				<button
-					type="button"
-					onclick={closePane}
-					use:keybinding={{ code: 'Escape' }}
-					class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-200 text-sm text-black hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
-				>
-					<X class="h-4 w-4" />
-					<span class="sr-only">{$isLoading ? '' : $t('sheet.close')}</span>
-				</button>
+				<div class="-me-2.5 -mt-2 flex">
+					<FavoriteToggle
+						type="stop"
+						disabled={!hydrated.current}
+						id={stop.id}
+						name={stop.name}
+						code={stop.code}
+						direction={stop.direction}
+						lat={stop.lat}
+						lon={stop.lon}
+						routeIds={stop.routeIds}
+					/>
+					<Button
+						aria-label={$t('sheet.close')}
+						class="text-muted-foreground"
+						href={hydrated.current ? undefined : '/'}
+						onclick={closePane}
+						size="icon-lg"
+						variant="ghost"
+					>
+						<X class="size-5" />
+					</Button>
+				</div>
 			</div>
 
-			<div class="mt-3 flex items-center gap-2">
-				<button
-					type="button"
-					onclick={() => stopPane?.refresh()}
-					disabled={stopPaneLoading}
-					title={$isLoading ? '' : $t('refresh')}
-					aria-label={$isLoading ? '' : $t('refresh')}
+			<div class="flex items-center justify-between gap-3">
+				<Button
 					aria-busy={stopPaneLoading}
-					class="flex h-10 w-12 items-center justify-center rounded-xl border border-gray-300 text-black hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:text-white dark:hover:bg-gray-700"
+					class="-ms-3 px-3 font-normal text-muted-foreground"
+					onclick={() => stopPane?.refresh()}
+					size="lg"
+					title={$t('refresh')}
+					variant="ghost"
 				>
-					<span class="flex" class:animate-spin={stopPaneLoading}>
-						<RefreshCw class="h-4 w-4" />
-					</span>
-				</button>
-				<FavoriteToggle
-					type="stop"
-					id={stop.id}
-					name={stop.name}
-					code={stop.code}
-					direction={stop.direction}
-					lat={stop.lat}
-					lon={stop.lon}
-					routeIds={stop.routeIds}
-				/>
-				<!-- FIXME: navigation path not built with resolve() -->
-				<!-- eslint-disable svelte/no-navigation-without-resolve -->
-				<a
+					<RefreshCw class={stopPaneLoading ? 'motion-safe:animate-spin' : ''} />
+					{updated}
+				</Button>
+				<Button
+					class="-me-3 px-3 font-semibold text-link"
 					href={`/stops/${stop.id}`}
-					class="flex h-10 items-center gap-2 rounded-xl border border-gray-300 px-4 text-base font-semibold text-black hover:bg-gray-100 dark:border-gray-600 dark:text-white dark:hover:bg-gray-700"
+					size="lg"
+					variant="ghost"
 				>
-					<Info class="h-4 w-4" />
-					{$isLoading ? '' : $t('stop_details.stop_info')}
-				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					{$t('stop_details.stop_info')}
+				</Button>
 			</div>
 		</div>
 	{/snippet}
 
+	<p class="sr-only" role="status">{announcement}</p>
 	<StopPane
 		bind:this={stopPane}
 		{tripSelected}
@@ -145,7 +180,11 @@
 		showHeroCard={false}
 		bind:arrivalsAndDeparturesResponse
 		bind:loading={stopPaneLoading}
+		bind:lastUpdated
+		{pointedVehicleKey}
+		{onArrivalPoint}
 		{routeColors}
+		{drawnRouteIds}
 		{mapRouteCount}
 		{onOnDemandServiceSelect}
 	/>

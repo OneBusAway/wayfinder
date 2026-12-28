@@ -1,5 +1,6 @@
 import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
 import { RouteType } from '$config/routeConfig';
+import { getArrivalTimes } from '$lib/arrivalTimes';
 import { visibleArrivals } from '$lib/arrivalFiltering.js';
 import { isValidCoordinate } from '$lib/mathUtils';
 
@@ -14,6 +15,10 @@ export interface StopVehicleTrip {
 	routeShortName?: string;
 	route?: ArrivalAndDepartureListResponse['data']['references']['routes'][number];
 	nextStopName?: string;
+	/** When the vehicle reaches the stop, in ms. */
+	arrivalTime?: number;
+	/** When it was due, if `arrivalTime` is live. Otherwise the two can't be compared. */
+	scheduledArrivalTime?: number;
 }
 
 export interface StopVehicle {
@@ -25,6 +30,14 @@ export interface StopVehicle {
 	trip: StopVehicleTrip;
 	/** Every listed trip this vehicle makes to the stop, soonest first. */
 	tripIds: string[];
+}
+
+/** Matches a listed arrival to its `StopVehicle`. */
+export function arrivalVehicleKey(arrival: Arrival): string {
+	// Without an id, the trip being run now identifies the bus: several listed
+	// arrivals can be later trips of that same bus, all at one position.
+	const status = arrival.tripStatus;
+	return arrival.vehicleId || status?.vehicleId || status?.activeTripId || arrival.tripId;
 }
 
 function hasPosition(status: Arrival['tripStatus']): status is TripStatus {
@@ -72,9 +85,7 @@ export function stopVehiclesFromArrivals(
 		if (!hasPosition(status) || status.status === 'CANCELED') continue;
 		if (isWaitingToStart(status)) continue;
 
-		// Without an id, the trip being run now identifies the bus: several listed
-		// arrivals can be later trips of that same bus, all at one position.
-		const key = arrival.vehicleId || status.vehicleId || status.activeTripId || arrival.tripId;
+		const key = arrivalVehicleKey(arrival);
 		// A short route can bring the same bus back later in the list.
 		const existing = vehicles.get(key);
 		if (existing) {
@@ -83,6 +94,9 @@ export function stopVehiclesFromArrivals(
 		}
 
 		const route = routes.get(arrival.routeId);
+		// Without `now`: the popup says how far off the vehicle is, so one waiting at the
+		// stop must not count down to its departure.
+		const { displayTime, scheduled, isPredicted } = getArrivalTimes(arrival);
 		vehicles.set(key, {
 			key,
 			routeId: arrival.routeId,
@@ -94,7 +108,9 @@ export function stopVehiclesFromArrivals(
 				tripHeadsign: trips.get(arrival.tripId)?.tripHeadsign || arrival.tripHeadsign,
 				routeShortName: arrival.routeShortName,
 				route,
-				nextStopName: stops.get(status.nextStop ?? '')?.name
+				nextStopName: stops.get(status.nextStop ?? '')?.name,
+				arrivalTime: displayTime,
+				scheduledArrivalTime: isPredicted ? scheduled : undefined
 			},
 			tripIds: [arrival.tripId]
 		});

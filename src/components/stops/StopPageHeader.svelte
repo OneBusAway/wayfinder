@@ -2,7 +2,7 @@
 	import { ArrowLeft, Map } from '@lucide/svelte';
 	import CompassArrow from '$components/controls/CompassArrow.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
-	import RoutePill from '$components/map/RoutePill.svelte';
+	import RouteBadge from '$components/RouteBadge.svelte';
 	import TabContainer from '$components/tabs/TabContainer.svelte';
 	import TabLink from '$components/tabs/TabLink.svelte';
 	import { page } from '$app/stores';
@@ -86,7 +86,7 @@
 				lat={stopLat}
 				lon={stopLon}
 				{routeIds}
-				class="h-9 w-9 shrink-0"
+				class="-m-1"
 			/>
 		</div>
 
@@ -103,11 +103,12 @@
 			<ul class="mt-3 flex flex-wrap gap-1.5" aria-label={$isLoading ? undefined : $t('routes')}>
 				{#each stopRoutes as route (route.id)}
 					<li>
-						<RoutePill
+						<RouteBadge
 							shortName={routeLabel(route) || removeAgencyPrefix(route.id)}
 							color={route.color}
 							textColor={route.textColor}
 							routeType={route.type}
+							writesLongName
 						/>
 					</li>
 				{/each}

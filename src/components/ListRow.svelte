@@ -1,0 +1,58 @@
+<!--
+	@component
+	A full-width row that opens something: an icon or badge, a name, and a line about
+	it. A second control goes in `action`, beside the row's button and not inside it.
+-->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+
+	interface Props {
+		title: string;
+		subtitle?: string | null;
+		onclick: () => void;
+		/** What stands for the item, in a column as wide as a route's badge. */
+		leading?: Snippet;
+		/** Lets the leading column shrink to its icon, for lists without badges. */
+		compact?: boolean;
+		trailing?: Snippet;
+		action?: Snippet;
+		disabled?: boolean;
+	}
+
+	let {
+		title,
+		subtitle,
+		onclick,
+		leading,
+		compact = false,
+		trailing,
+		action,
+		disabled = false
+	}: Props = $props();
+</script>
+
+<div class="flex items-center border-t border-border {action ? 'pe-1.5 md:pe-2.5' : ''}">
+	<button
+		type="button"
+		{disabled}
+		{onclick}
+		class="flex min-w-0 flex-1 items-center gap-3.5 px-(--panel-padding) py-2 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 {compact
+			? 'min-h-13'
+			: 'min-h-14'}"
+	>
+		{#if leading}
+			<span class="flex flex-none justify-center text-muted-foreground {compact ? '' : 'w-14'}">
+				{@render leading()}
+			</span>
+		{/if}
+		<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+			<!-- The space after it keeps the two apart in the button's name. -->
+			<span class="text-base leading-snug font-medium text-foreground">{title}&#32;</span>
+			{#if subtitle}
+				<span class="line-clamp-2 text-sm text-muted-foreground">{subtitle}</span>
+			{/if}
+		</span>
+		{@render trailing?.()}
+	</button>
+	{@render action?.()}
+</div>

@@ -87,7 +87,8 @@ function applyRouteVehicles(data, routeId, mapProvider, routeType, highlightedTr
 			const vehicleStatus = tripStatus.status;
 
 			// Highlight the vehicle serving the trip the user clicked on.
-			const isHighlighted = highlightedTripId != null && activeTripId === highlightedTripId;
+			const emphasis =
+				highlightedTripId != null && activeTripId === highlightedTripId ? 'selected' : 'normal';
 
 			// Key by the physical vehicle so two vehicles sharing an activeTripId
 			// don't collide into one marker that jumps between their positions.
@@ -102,7 +103,7 @@ function applyRouteVehicles(data, routeId, mapProvider, routeType, highlightedTr
 					vehicleStatus,
 					activeTrip,
 					routeType,
-					isHighlighted,
+					emphasis,
 					routeColor
 				);
 				// A physical vehicle can move between routes across a shift; re-stamp
@@ -113,7 +114,7 @@ function applyRouteVehicles(data, routeId, mapProvider, routeType, highlightedTr
 					vehicleStatus,
 					activeTrip,
 					routeType,
-					isHighlighted,
+					emphasis,
 					routeColor
 				);
 				vehicleMarkersMap.set(markerKey, { marker, routeId });
@@ -255,33 +256,6 @@ export async function fetchAndUpdateVehiclesForRoutes(
 	return { intervalId, tick, refresh };
 }
 
-/**
- * Single-route wrapper, kept so SearchPane runs through the same
- * code path. Signature and behavior are unchanged: unlike
- * `fetchAndUpdateVehiclesForRoutes`, this still resolves to a bare interval
- * id — SearchPane.svelte does
- * `currentIntervalId = await fetchAndUpdateVehicles(...)` and later
- * `clearInterval(currentIntervalId)`, so returning `{ intervalId, tick }`
- * here instead would silently break that caller.
- */
-export async function fetchAndUpdateVehicles(
-	routeId,
-	mapProvider,
-	routeType,
-	highlightedTripId = null,
-	routeColor = undefined
-) {
-	const { intervalId } = await fetchAndUpdateVehiclesForRoutes(
-		[{ id: routeId, type: routeType }],
-		mapProvider,
-		{
-			highlightedTripId,
-			colorsByRouteId: routeColor ? new Map([[routeId, { line: routeColor }]]) : new Map()
-		}
-	);
-	return intervalId;
-}
-
 /** Takes every polled vehicle off the map, leaving any other layer's alone. */
 export function removePolledVehicleMarkers(mapProvider) {
 	removeInactiveMarkers(new Set(), mapProvider);
@@ -296,7 +270,7 @@ export function clearVehicleMarkersMap() {
 	stopRefMap.clear();
 }
 
-export function buildVehiclePopupData(vehicle, activeTrip, stopsMap) {
+export function buildVehiclePopupData(vehicle, activeTrip, stopsMap, color = null) {
 	// A stop's vehicles carry their own references (see stopVehicles.ts); the
 	// route views rely on the ones collected from the last vehicle poll.
 	const route = activeTrip?.route ?? routeMap.get(activeTrip?.routeId);
@@ -309,10 +283,11 @@ export function buildVehiclePopupData(vehicle, activeTrip, stopsMap) {
 			(stopsMap.get(vehicle.nextStop) ?? stopRefMap.get(vehicle.nextStop))?.name,
 		predicted: vehicle.predicted,
 		routeShortName: activeTrip?.routeShortName || route?.shortName || route?.longName,
-		routeColor: route?.color,
-		routeTextColor: route?.textColor,
+		// The color of its line on the map, so the card and the map agree.
+		color: color ?? route?.color,
 		routeType: route?.type,
-		scheduleDeviation: vehicle.scheduleDeviation,
-		nextStopTimeOffset: vehicle.nextStopTimeOffset
+		arrivalTime: activeTrip?.arrivalTime,
+		scheduledArrivalTime: activeTrip?.scheduledArrivalTime,
+		scheduleDeviation: vehicle.scheduleDeviation
 	};
 }

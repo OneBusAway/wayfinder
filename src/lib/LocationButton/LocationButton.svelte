@@ -5,6 +5,7 @@
 	import { LocateFixed } from '@lucide/svelte';
 	import { onMount } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import { notifications } from '$stores/notificationStore';
 
 	interface Props {
 		class?: string;
@@ -24,7 +25,7 @@
 
 	function handleClick() {
 		if (!navigator.geolocation) {
-			alert('Geolocation is not supported by this browser.');
+			notifications.show({ message: $t('map.location_failed') });
 			return;
 		}
 
@@ -36,17 +37,21 @@
 				handleLocationObtained(latitude, longitude);
 			},
 			() => {
-				alert('Unable to retrieve your location.');
+				notifications.show({ message: $t('map.location_failed') });
 			}
 		);
 	}
 </script>
 
 <ButtonGroup.Root
-	class={cn('absolute right-2.5 bottom-24 z-5 rounded-lg bg-background', className)}
+	class={cn(
+		'absolute end-3 z-5 rounded-lg bg-background max-md:top-3 md:end-2.5 md:bottom-28',
+		className
+	)}
 >
 	<Button
 		aria-label={$t('map.find_my_location')}
+		class="max-md:size-11 max-md:[&_svg]:size-5"
 		onclick={handleClick}
 		size="icon"
 		title={$t('map.find_my_location')}

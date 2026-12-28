@@ -16,10 +16,14 @@
 	@prop {string|null} [longName]
 	@prop {string|null} [description]
 	@prop {number|null} [routeType]
-	@prop {string} [class] - Extra classes on the button (include h-/w- to override default size)
+	@prop {string|null} [color] - Route color, hex (type=route)
+	@prop {string|null} [textColor]
+	@prop {boolean} [disabled]
+	@prop {string} [class] - Extra classes on the button
 -->
 <script>
 	import { Star } from '@lucide/svelte';
+	import { Button } from '$components/ui/button';
 	import { t } from 'svelte-i18n';
 	import { favorites } from '$stores/favoritesStore';
 	import { notifyFavoriteSaved, notifyFavoriteRemoved } from '$lib/favoriteNotifications';
@@ -37,6 +41,9 @@
 		longName = null,
 		description = null,
 		routeType = null,
+		color = null,
+		textColor = null,
+		disabled = false,
 		class: className = ''
 	} = $props();
 
@@ -45,10 +52,6 @@
 	let isFav = $derived($favorites.some((f) => f.type === type && f.id === id));
 
 	let label = $derived(isFav ? $t('favorites.remove') : $t('favorites.add'));
-	// Omit default size when the caller passes size classes — Tailwind cannot
-	// override conflicting utilities by HTML class order.
-	let sizeClass = $derived(className ? '' : 'h-10 w-12');
-
 	function handleClick() {
 		const result = favorites.toggle({
 			type,
@@ -62,7 +65,9 @@
 			shortName,
 			longName,
 			description,
-			routeType
+			routeType,
+			color,
+			textColor
 		});
 
 		if (result === 'added') {
@@ -73,16 +78,15 @@
 	}
 </script>
 
-<button
-	type="button"
-	onclick={handleClick}
-	aria-pressed={isFav}
+<Button
 	aria-label={label}
+	aria-pressed={isFav}
+	{disabled}
+	class="{isFav ? 'text-link' : 'text-muted-foreground'} {className}"
+	onclick={handleClick}
+	size="icon-lg"
 	title={label}
-	class="flex {sizeClass} flex-none items-center justify-center rounded-xl border border-gray-300 text-black hover:bg-gray-100 dark:border-gray-600 dark:text-white dark:hover:bg-gray-700 {className}"
+	variant="ghost"
 >
-	<Star
-		class="h-4 w-4 {isFav ? 'text-black dark:text-white' : ''}"
-		fill={isFav ? 'currentColor' : 'none'}
-	/>
-</button>
+	<Star class="size-5" fill={isFav ? 'currentColor' : 'none'} />
+</Button>

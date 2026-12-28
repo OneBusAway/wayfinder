@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { render } from '@testing-library/svelte';
 import { describe, expect, test, vi, beforeEach } from 'vitest';
+import { isRTL } from '$lib/i18n';
 import Layout from '$src/routes/+layout.svelte';
 import en from '../../locales/en.json';
 
@@ -74,6 +75,16 @@ describe('Layout skip-to-content link', () => {
 		const main = container.querySelector('main#main-content');
 		expect(main).toBeInTheDocument();
 		expect(main).toHaveAttribute('tabindex', '-1');
+	});
+
+	test('says which way the page reads', () => {
+		render(Layout);
+		expect(document.documentElement).toHaveAttribute('dir', 'ltr');
+		vi.mocked(isRTL).mockReturnValue(true);
+		render(Layout);
+		expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+		vi.mocked(isRTL).mockReturnValue(false);
+		document.documentElement.removeAttribute('dir');
 	});
 
 	test('skip_to_main_content is defined in en locale data', () => {

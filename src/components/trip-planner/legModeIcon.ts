@@ -1,5 +1,4 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { Footprints } from '@lucide/svelte';
 import {
 	faBicycle,
 	faBus,
@@ -12,18 +11,14 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 
 /**
- * Icon for an OpenTripPlanner leg mode, shared by the itinerary tabs and the
- * leg timeline so they cannot disagree. Transit modes use the same Font Awesome
- * glyphs as `prioritizedRouteTypeForDisplay` does for the matching GTFS route
- * type; walking uses Lucide (see #643).
+ * Icon for an OpenTripPlanner leg mode other than walking: the same Font Awesome
+ * glyph as `prioritizedRouteTypeForDisplay` gives the matching GTFS route type.
  *
- * @param mode OTP mode, e.g. "WALK", "BUS" or "SUBWAY"
- * @returns The icon to pass to `AppIcon`; a generic route icon for an unknown mode
+ * @param mode OTP mode, e.g. "BUS" or "SUBWAY"
+ * @returns The icon; a generic route icon for an unknown mode
  */
-export function getLegModeIcon(mode: string): typeof Footprints | IconDefinition {
+export function getLegModeIcon(mode: string): IconDefinition {
 	switch (mode) {
-		case 'WALK':
-			return Footprints;
 		case 'BICYCLE':
 			return faBicycle;
 		case 'BUS':

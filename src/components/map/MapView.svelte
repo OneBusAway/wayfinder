@@ -9,6 +9,7 @@
 	import { debounce } from '$lib/utils';
 	import { followMap, stopFollowing, useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
+	import { cn } from '$lib/utils/shadcn';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
@@ -38,11 +39,24 @@
 	 * @property {ActiveRoute[]} [activeRoutes]
 	 * @property {Map<string, RouteColors>} [routeColors]
 	 * @property {import('$lib/stopVehicles').StopVehicle[]} [stopVehicles]
+	 * @property {string | null} [pointedVehicleKey] - The vehicle whose arrival the rider is pointing at
+	 * @property {string | null} [cardVehicleKey] - The vehicle whose card is open
+	 * @property {(vehicle: import('$lib/stopVehicles').StopVehicle) => void} [onVehicleSelect]
+	 * @property {(key: string | null) => void} [onVehiclePoint]
+	 * @property {() => void} [onCardClose]
+	 * @property {() => Object} [getCardPadding] - The part of the map covered by panels
 	 * @property {boolean} [startInTripPlanMode] - Seeds the map's starting mode as trip-plan (not just the initial
 	 *   stop load skip below) so a shared trip link never briefly renders in NORMAL mode before switching.
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
 	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
-	 * @property {() => void} [onMapReady] - Called once the map can be moved, or has failed to start.
+	 * @property {() => void} [onMapReady] - Called once the map can be moved.
+	 * @property {() => void} [onMapShown] - Called once there are streets to look at.
+	 * @property {(reloadStreets?: () => void) => void} [onMapFailed] - Called if the map can't start, or if it did
+	 *   but has no streets to show. Those can be asked for again, and what's drawn over them stays.
+	 * @property {boolean} [isShown] - False while something else stands in for the map.
+	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
+	 *   the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
+	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
 	 */
 	/**
 	 * @type {Props}
@@ -59,9 +73,20 @@
 		activeRoutes = [],
 		routeColors = new Map(),
 		stopVehicles = [],
+		pointedVehicleKey = null,
+		cardVehicleKey = null,
+		onVehicleSelect = undefined,
+		onVehiclePoint = undefined,
+		onCardClose = undefined,
+		getCardPadding = undefined,
 		startInTripPlanMode = false,
 		followRegion = true,
-		onMapReady = () => {}
+		onMapReady = () => {},
+		onMapShown = () => {},
+		onMapFailed = () => {},
+		isShown = true,
+		onViewSettled = () => {},
+		isBelowSearchButton = false
 	} = $props();
 
 	const region = useCurrentRegion();
@@ -87,10 +112,11 @@
 	// washed-out basemap would be noise.
 	let routeLayerActive = $derived(!!stop && activeRoutes.length > 0);
 
-	// Ring-dot tier for every stop the drawn routes serve.
+	// Ring-dot tier for every stop the drawn routes serve. Without the layer, the ids
+	// are left over from the last stop that had one.
 	let emphasisByStopId = $derived(
 		new Map(
-			[...routeStopIds].map(([stopId, color]) => [
+			[...(routeLayerActive ? routeStopIds : [])].map(([stopId, color]) => [
 				stopId,
 				{ emphasis: 'routeDot', dotColor: color }
 			])
@@ -100,11 +126,11 @@
 	$effect(() => {
 		if (!mapInstance) return;
 		const selectedStop = stop;
-		if (routeLayerActive && selectedStop) {
-			// Non-selected stops collapse to quiet dots so the selected stop and the
-			// drawn routes are the only loud things on the map.
-			mapInstance.setStopEmphasis(emphasisByStopId, 'muted', selectedStop.id);
-			mapInstance.setBasemapDimmed(true);
+		if (selectedStop) {
+			// Other stops can't be picked while one is open, so only those along the
+			// drawn routes stay, as beads on the line.
+			mapInstance.setStopEmphasis(emphasisByStopId, 'hidden', selectedStop.id);
+			mapInstance.setBasemapDimmed(routeLayerActive);
 		} else {
 			mapInstance.resetStopEmphasis();
 			mapInstance.setBasemapDimmed(false);
@@ -158,7 +184,8 @@
 	let isBrowsingMap = $derived(followRegion && mapMode === Modes.NORMAL);
 
 	$effect(() => {
-		if (failedStopLoads === 0 || !isBrowsingMap) return;
+		// A map that isn't there has a note of its own.
+		if (failedStopLoads === 0 || !isBrowsingMap || !isShown) return;
 		const id = untrack(() => {
 			// Any toast still up here is someone else's: ours is dismissed before this
 			// runs again. Don't take away the only way to retry a failed route or search.
@@ -224,7 +251,9 @@
 
 				// The refresh replaces any load that failed before the rider left.
 				failedStopLoads = 0;
-				refreshStops();
+				refreshStops().then(() => {
+					if (!isDestroyed) reportView();
+				});
 			} else {
 				batchAddMarkers(stops);
 			}
@@ -285,6 +314,12 @@
 	}
 
 	/**
+	 * A map panned around the world counts past 180, which the server turns away.
+	 * @param {number} lng
+	 */
+	const normalizeLng = (lng) => (((lng % 360) + 540) % 360) - 180;
+
+	/**
 	 * @param {number} lat
 	 * @param {number} lng
 	 * @param {number} zoomLevel
@@ -292,7 +327,7 @@
 	 * @returns {Promise<import('onebusaway-sdk/resources/stops-for-location').StopsForLocationListResponse | null>}
 	 */
 	async function loadStopsForLocation(lat, lng, zoomLevel, firstCall = false) {
-		const normalizedLng = (((lng % 360) + 540) % 360) - 180;
+		const normalizedLng = normalizeLng(lng);
 		const boundingBox = getBoundingBox();
 		if (!boundingBox && firstCall) {
 			const response = await fetch(
@@ -360,6 +395,7 @@
 
 			mapInstance = mapProvider;
 			onMapReady();
+			reportWhenDrawn(mapProvider);
 
 			// `initialCoords` only says where to center the map — it's a deep-linked
 			// stop or ?lat/?lng, never a geolocation fix. Don't drop a "you are here"
@@ -376,6 +412,7 @@
 				if (!mapInstance.getCenter()) return;
 				viewportTick += 1;
 				await refreshStops();
+				if (!isDestroyed) reportView();
 			}, 300);
 
 			// Before the first stops load, which can take a while: a move made meanwhile,
@@ -390,6 +427,7 @@
 			}
 
 			if (isDestroyed) return;
+			reportView();
 
 			if (tripPlannerEnabled()) {
 				mapProvider.enableContextMenu();
@@ -400,8 +438,42 @@
 			}
 		} catch (error) {
 			console.error('Error initializing map:', error);
-			if (!isDestroyed && !mapInstance) onMapReady();
+			if (!isDestroyed && !mapInstance) onMapFailed();
 		}
+	}
+
+	// Set while the map works but has no streets to show.
+	let isBasemapMissing = false;
+
+	/** @param {import('$lib/types').MapProvider} provider */
+	async function reportWhenDrawn(provider) {
+		try {
+			await provider.whenDrawn();
+			if (isDestroyed) return;
+			isBasemapMissing = false;
+			onMapShown();
+		} catch (error) {
+			if (isDestroyed) return;
+			console.error('Error loading the basemap:', error);
+			// Only OpenStreetMap's provider can tell that its streets are missing.
+			if (!('reloadBasemap' in provider)) return onMapFailed();
+			isBasemapMissing = true;
+			onMapFailed(() => {
+				provider.reloadBasemap();
+				reportWhenDrawn(provider);
+			});
+		}
+	}
+
+	const MIN_NEARBY_ZOOM = 13;
+
+	function reportView() {
+		if (!mapInstance) return;
+		// Not getZoom: a custom ArcGIS basemap can number its levels any way, or not at all.
+		// The bit extra is for whole levels that ArcGIS works out as a hair less.
+		const isClose = mapInstance.getScaleZoom() + 0.1 >= MIN_NEARBY_ZOOM;
+		const center = isClose ? mapInstance.getCenter() : null;
+		onViewSettled(center ? { lat: center.lat, lng: normalizeLng(center.lng) } : null);
 	}
 
 	/** Loads the stops in the current view. */
@@ -527,8 +599,8 @@
 		// Seeded here rather than patched after batchAddMarkers, which defers creation
 		// into a rAF — a later setStopEmphasis() would iterate a markersMap that doesn't
 		// hold these markers yet, and stops panned in mid-selection would stay full pins.
-		const tier = routeLayerActive
-			? (emphasisByStopId.get(s.id) ?? { emphasis: 'muted', dotColor: null })
+		const tier = stop
+			? (emphasisByStopId.get(s.id) ?? { emphasis: 'hidden', dotColor: null })
 			: null;
 
 		if (shouldHighlight && !s.routes?.length) pinsWithoutRoutes.add(s.id);
@@ -563,7 +635,9 @@
 	function handleThemeChange(event) {
 		if (!(event instanceof CustomEvent) || !mapInstance) return;
 		const { darkMode } = /** @type {CustomEvent<{ darkMode: boolean }>} */ (event).detail;
-		mapInstance.setTheme(darkMode ? 'dark' : 'light');
+		const isReloading = mapInstance.setTheme(darkMode ? 'dark' : 'light');
+		// The other theme's streets may well arrive where these didn't.
+		if (isBasemapMissing && isReloading) reportWhenDrawn(mapInstance);
 	}
 
 	/**
@@ -607,7 +681,6 @@
 			tabSwitchHandler = () => {
 				isTripPlanModeActive = false;
 			};
-
 			window.addEventListener('planTripTabClicked', planTripHandler);
 			window.addEventListener('tabSwitched', tabSwitchHandler);
 
@@ -667,6 +740,12 @@
 			promotedRouteId={selectedRoute?.id ?? null}
 			{highlightedTripId}
 			{highlightedVehicleId}
+			{pointedVehicleKey}
+			{cardVehicleKey}
+			{onVehicleSelect}
+			{onVehiclePoint}
+			{onCardClose}
+			{getCardPadding}
 			bind:routeStopIds
 		/>
 	{/if}
@@ -681,9 +760,9 @@
 
 <div class="controls">
 	{#if stopsLimited && isBrowsingMap}
-		<!-- Leaves room for the zoom buttons on a phone: long translations wrap. -->
+		<!-- Centered on what the panel leaves of the map. Long translations wrap. -->
 		<div
-			class="absolute bottom-6 left-1/2 z-5 w-max max-w-[calc(100%-7.5rem)] -translate-x-1/2 rounded-lg bg-background"
+			class="absolute bottom-[calc(var(--sheet-inset,0px)+1.75rem)] left-1/2 z-5 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg bg-background md:bottom-6 md:left-[calc(50%+var(--panel-width)/2)] md:max-w-[calc(100%-var(--panel-width)-8rem)] md:rtl:left-[calc(50%-var(--panel-width)/2)]"
 		>
 			<Button
 				class="h-auto min-h-8 py-1 whitespace-normal"
@@ -699,10 +778,12 @@
 
 	<!-- Google and ArcGIS place the zoom buttons higher, above their attribution bars. -->
 	<LocationButton
-		class={PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||
-		PUBLIC_OBA_MAP_PROVIDER === MapSource.Google
-			? 'bottom-[110px]'
-			: undefined}
+		class={cn(
+			(PUBLIC_OBA_MAP_PROVIDER === MapSource.ArcGIS ||
+				PUBLIC_OBA_MAP_PROVIDER === MapSource.Google) &&
+				'md:bottom-32',
+			isBelowSearchButton && 'max-md:top-14 max-md:[&_button]:rounded-t-none'
+		)}
 		{handleLocationObtained}
 	/>
 </div>

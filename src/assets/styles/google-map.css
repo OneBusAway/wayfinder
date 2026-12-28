@@ -16,5 +16,5 @@
 
 .dark .gm-style-iw-c:has(.map-popup-card),
 .dark .gm-style-iw-a:has(.map-popup-card) .gm-style-iw-tc::after {
-	background: #111827;
+	background: var(--popover);
 }

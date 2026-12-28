@@ -31,6 +31,12 @@
  */
 
 /**
+ * A route's stops one way, in order, under the headsign riders know it by.
+ *
+ * @typedef {{ name: string, stops: Stop[] }} RouteDirection
+ */
+
+/**
  * A single geocoder match returned by the search endpoint, normalized across
  * providers.
  *
@@ -68,6 +74,17 @@
 /**
  * @typedef {Object} PlaceSuggestionsResponse
  * @property {PlaceSuggestion[]} suggestions
+ */
+
+/**
+ * A pinned trip or a recent search.
+ *
+ * @typedef {Object} SavedTrip
+ * @property {string} id
+ * @property {string} fromPlace
+ * @property {string} toPlace
+ * @property {{ lat: number, lng: number }} fromCoords
+ * @property {{ lat: number, lng: number }} toCoords
  */
 
 /**
@@ -202,7 +219,10 @@
  * @property {number | null} routeType - GTFS route_type
  * @property {number} savedAt - Epoch milliseconds
  * @property {number} schemaVersion
+ * @property {string | null} [color] - Hex, without "#"; absent on routes saved before it was kept
+ * @property {string | null} [longName]
  * @property {string | null} shortName
+ * @property {string | null} [textColor] - Hex, without "#"
  * @property {'route'} type
  *
  * @typedef {StopFavorite | RouteFavorite} Favorite

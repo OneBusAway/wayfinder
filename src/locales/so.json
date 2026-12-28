@@ -13,13 +13,7 @@
 		"tomorrow": "Berri",
 		"plan_your_trip": "Qorshee safarkaaga",
 		"itinerary": "Jadwalka safarka",
-		"duration": "Mudada",
-		"start_time": "Waqtiga bilowga",
-		"end_time": "Waqtiga dhamaadka",
 		"minutes": "daqiiqado",
-		"distance": "Masaafada",
-		"end": "Dhamaadka",
-		"start": "Bilowga",
 		"meters": "mitir",
 		"no_itineraries_found": "Jadwal safar lama helin",
 		"loading": "Shaqeynaya...",
@@ -27,13 +21,11 @@
 		"from": "Laga soo bilaabo",
 		"to": "Ku socda",
 		"search_for_a_place": "Raadi meel",
-		"trip_itineraries": "Jadwalka safarada",
 		"show_steps": "Muuji tillaabooyinka",
 		"hide_steps": "Qari tillaabooyinka",
 		"options": "Ikhtiyaarada",
 		"trip_options": "Ikhtiyaarada safarka",
 		"cancel": "Jooji",
-		"done": "Dhammee",
 		"reset_to_defaults": "Dib ugu celi sida caadiga ah",
 		"departure_time": "Waqtiga bixitaanka",
 		"departure_date": "Taariikhda bixitaanka",
@@ -47,7 +39,6 @@
 		"fastest_trip": "Safarka ugu dhaqsaha badan",
 		"fewest_transfers": "Beddelaadda ugu yar",
 		"stay_on_board": "Gaariga ku sii jir. Safarkan wuxuu ku sii socdaa Waddada {route}.",
-		"walking_distance": "Masaafada socodka",
 		"max_walking_distance": "Masaafada socodka ee ugu badan",
 		"distance_unit": "Halbeegga Masaafada",
 		"unit_auto": "Si toos ah u ogaado",
@@ -55,57 +46,63 @@
 		"unit_imperial": "Imbiriyaal (mi, ft)",
 		"swap_locations": "Is-weydaarso goobaha laga bilaabo iyo loo socdo",
 		"error_code": "Koodhka qaladka",
-		"remove_recent_trip": "Ka saar safarkii dhowaa",
-		"recent_trip": "Isticmaal safarkii dhowaa ee laga bilaabo {from} ilaa {to}",
+		"remove_recent_trip": "Ka saar safarkii dhowaa ee {from} ilaa {to}",
 		"recent_searches": "Raadinnadii dhowaa",
-		"clear_recent_searches": "Nadiifi raadinnadii dhowaa",
 		"clear_recent_searches_confirmation": "Ma hubtaa inaad rabto inaad nadiifiso dhammaan raadinnadii dhowaa?",
-		"recents": "Kuwii dhowaa",
 		"clear_all": "Nadiifi dhammaan",
 		"request_failed": "Lama gaadhi karin adeegga qorshaynta safarka. Fadlan mar kale isku day.",
 		"select_location_from_results": "Ka dooro goob ka mid ah natiijooyinka raadinta ka hor intaadan qorshayn safarkaaga.",
 		"location_selection_failed": "Ma awoodin inaan xaqiijino goobtaas. Fadlan dooro natiijo kale oo raadinta ah.",
 		"no_matches": "Wax natiijo ah lama helin. Isku day raadin kale.",
-		"invalid_shared_link": "Xiriirkan safarka la wadaagay ma shaqaynayo. Isku day inaad safarka mar kale qorshayso."
+		"invalid_shared_link": "Xiriirkan safarka la wadaagay ma shaqaynayo. Isku day inaad safarka mar kale qorshayso.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "Laga soo bilaabo {place}",
+		"time_range": "{start} ilaa {end}",
+		"walk_minutes": "{n} daqiiqo oo lug ah",
+		"walk": "Lugee {n} daqiiqo",
+		"walk_to": "Lugee {n} daqiiqo ilaa {place}",
+		"ride": "Raac {n} daqiiqo",
+		"ride_to": "Raac {n} daqiiqo ilaa {place}",
+		"toward": "Ku socda {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "Joogsiyada iyo saldhigyada",
 		"plan_trip": "Qorshee safarka"
 	},
 	"favorites": {
 		"title": "Kuwa aad jeceshahay",
 		"add": "Ku dar kuwa aad jeceshahay",
 		"remove": "Ka saar kuwa aad jeceshahay",
-		"clear_all": "Nadiifi dhammaan",
-		"open_panel": "Fur kuwa aad jeceshahay",
-		"close_panel": "Xidh kuwa aad jeceshahay",
-		"empty": "Weli waxba lama kaydin. Taabo xiddigta joogsi ama waddo si aad halkan ugu kaydsato.",
-		"stop_code": "Koodh",
-		"open_item": "Fur {name}",
-		"remove_item": "{name} ka saar kuwa aad jeceshahay"
+		"empty": "Weli waxba lama kaydin",
+		"remove_item": "{name} ka saar kuwa aad jeceshahay",
+		"empty_hint": "Taabo xiddigta joogsi ama waddo si aad halkan ugu kaydsato.",
+		"see_all": "Arag dhammaan"
 	},
 	"search": {
 		"placeholder": "Raadi joogsiyo, wadooyin iyo meelo",
-		"results_for": "Natiijooyinka raadinta ee",
-		"clear_results": "Nadiifi natiijooyinka",
 		"search": "Raadi",
-		"click_here": "Guji halkan",
-		"for_a_list_of_available_routes": "si aad u aragto liiska waddooyinka la heli karo",
-		"search_for_routes": "Raadi wadooyin...",
+		"search_for_routes": "Raadi wadooyin",
 		"no_routes_found": "Wax waddo ah lama helin",
 		"no_results": "Lama helin joogsi, waddo ama meel u dhiganta \"{query}\".",
 		"no_results_hint": "Hubi higgaadda, ama isku day lambarka joogsiga, waddo ama magaca jidka.",
 		"retry": "Mar kale isku day",
 		"all_routes": "Dhammaan wadooyinka",
 		"clear": "Nadiifi",
-		"collapse": "Laabo raadinta"
+		"collapse": "Laabo raadinta",
+		"routes_load_failed": "Wadooyinka lama soo rari karin.",
+		"title": "Raadi joogsigaaga",
+		"stops": "Joogsiyo",
+		"places": "Meelo",
+		"no_routes_hint": "Isku day lambarka waddada ama meel ay marto.",
+		"nearby": "Agagaarka"
 	},
 	"sheet": {
 		"close": "Xidh",
 		"resize_handle": "Beddel cabbirka daaqadda",
 		"snap_full": "Dhererka buuxa",
 		"snap_half": "Nuska dhererka",
-		"snap_peek": "La laabay"
+		"snap_peek": "La laabay",
+		"back": "Dib u noqo"
 	},
 	"survey": {
 		"required_question": "Su'aal khasab ah",
@@ -119,7 +116,9 @@
 		"cancel": "Jooji",
 		"skip": "Ka gudub",
 		"submitted": "Sahanka waa la diray",
-		"thank_you": "Waad ku mahadsan tahay ka qaybgalka sahanka!"
+		"thank_you": "Waad ku mahadsan tahay ka qaybgalka sahanka!",
+		"new": "Sahan cusub",
+		"take": "Ka qaybgal sahanka"
 	},
 	"header": {
 		"home": "Bogga Hore",
@@ -161,11 +160,14 @@
 		"update_failed": "Imaatinnada lama cusboonaysiin karin.",
 		"may_be_outdated": "Waqtiyadani waxaa laga yaabaa inaan la cusboonaysiin.",
 		"last_updated": "Markii ugu dambaysay ee la cusboonaysiiyey: {time}.",
-		"map_route_limit": "Khariidaddu waxay muujinaysaa {shown} ka mid ah {total} waddo. Fur imaatin si aad u aragto waddadiisa."
+		"map_route_limit": "Khariidaddu waxay muujinaysaa {shown} ka mid ah {total} waddo. Fur imaatin si aad u aragto waddadiisa.",
+		"updated": "La cusboonaysiiyey {time}",
+		"updating": "Waa la cusboonaysiinayaa",
+		"check_connection": "Hubi xiriirkaaga internetka, kadibna mar kale isku day.",
+		"check_schedule": "Ka eeg jadwalka adeegga dambe.",
+		"ends_here": "Halkan ayuu ku dhammaadaa"
 	},
 	"arrivals_and_departures": "Imaatinka iyo baxsashada",
-	"show_more": "Muuji wax dheeraad ah",
-	"show_less": "Muuji wax yar",
 	"load_more_arrivals": "Soo rar imaatinno dheeraad ah",
 	"refresh": "Cusbooneysii",
 	"no_arrivals_found_in_next_minutes": "Lama helin soo gaadhis {minutes} daqiiqo ee soo socda",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "Ma jiraan soo gaadhis dheeraad ah {minutes} daqiiqo ee soo socda",
 	"no_more_arrivals_in_next_hours": "Ma jiraan soo gaadhis dheeraad ah {hours, plural, one {# saacad} other {# saacadood}} ee soo socda",
 	"stop": "Joogsi",
-	"direction_bound": "Jihada {direction}",
 	"routes": "Jidadka",
 	"route": "Jidka",
 	"route_modal_title": "Jidka {name}",
@@ -181,6 +182,8 @@
 		"route_load_failed": "Waddadan lama soo rari karin.",
 		"route_shape_failed": "Waddadan laguma sawiri karin khariidadda.",
 		"route_shape_partial": "Qayb ka mid ah waddadan lama sawiri karin. Khariidadda waxaa laga yaabaa inay qayb ka maqan tahay.",
+		"route_line_failed": "Waddada {route} laguma sawiri karin khariidadda.",
+		"route_lines_failed": "Waddooyinkan laguma sawiri karin khariidadda: {routes}.",
 		"search_failed": "Raadinta lama dhammaystiri karin.",
 		"stops_load_failed": "Joogsiyada laguma soo rari karin khariidadda.",
 		"favorite_saved": "Waxaa lagu kaydiyay kuwa aad jeceshahay.",
@@ -190,21 +193,25 @@
 	},
 	"loading": "Shaqeynaya",
 	"arrives": "imaataa",
-	"NA": "M/Q",
 	"time": {
 		"ago": "hore",
 		"now": "hadda",
 		"sec": "ilbiriqsi",
 		"secs": "ilbiriqsi",
 		"min": "daqiiqo",
-		"mins": "daqiiqo",
-		"minutes": "daqiiqo",
-		"min_compact": "{n} daq"
+		"mins": "daqiiqo"
 	},
 	"vehicle": {
-		"no_real_time_data": "Ma hayno xog ku saabsan wakhtiga dhabta ah ee gaarigan hadda.",
 		"label": "Gaari",
-		"to_headsign": "Gaariga u socda {headsign}"
+		"bus": "Bas",
+		"train": "Tareen",
+		"ferry": "Doon",
+		"bus_number": "Bas {number}",
+		"train_number": "Tareen {number}",
+		"ferry_number": "Doon {number}",
+		"toward": "{vehicle} oo ku socda {headsign}",
+		"minutes_away": "{n} daqiiqo ayaa u hadhay",
+		"arriving_now": "Hadda wuu soo gaadhayaa"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Imaanshaha iyo Bixitaanka"
@@ -242,12 +249,7 @@
 		"service_alerts": "Ogeysiisyada adeegga",
 		"service_alert": "Ogeysiiska adeegga",
 		"advice": "Talo",
-		"no_summary": "Koob-soo-koob ma jiro ogeysiiskan",
 		"no_description": "Sharax faahfaahsan ma jiro ogeysiiskan",
-		"page": "Bogga",
-		"show": "Muujin",
-		"hide": "Qari",
-		"open_alert": "Fur faahfaahinta ogeysiiska adeegga ee heerka {severity}: {summary}",
 		"affects_this_stop": "Kuwa saameeya joogsigan",
 		"other_alerts": "Ogeysiisyo kale",
 		"severity_severe": "Daran",
@@ -286,7 +288,8 @@
 		"effect_unknown": "Saamayn aan la garanayn",
 		"effect_stop_moved": "Joogsi la wareejiyay",
 		"effect_no_effect": "Saamayn ma leh",
-		"effect_accessibility": "Cillad marin u helidda"
+		"effect_accessibility": "Cillad marin u helidda",
+		"count": "{count, plural, one {# ogeysiis adeeg} other {# ogeysiis adeeg}}"
 	},
 	"view_stop_information": "Eeg macluumaadka joogsiga",
 	"stop_details": {
@@ -301,7 +304,15 @@
 		"find_my_location": "Raadi Goobteeyda",
 		"zoom_in": "Weynee",
 		"zoom_out": "Yaree",
-		"zoom_in_for_all_stops": "Weynee si aad u aragto dhammaan joogsiyada"
+		"zoom_in_for_all_stops": "Weynee si aad u aragto dhammaan joogsiyada",
+		"vehicle_distance": "{vehicle} wuxuu joogsiga u jiraa {distance}",
+		"show_on_map": "Ku muuji khariidadda",
+		"back_to_stop": "Ku noqo joogsiga",
+		"location_failed": "Goobtaada lama heli karin.",
+		"loading_slow": "Waxay qaadanaysaa waqti ka badan sidii caadiga ahayd",
+		"reload": "Dib u rar",
+		"load_failed": "Khariidadda lama soo rari karin",
+		"loaded": "Khariidaddii waa la soo raray"
 	},
 	"context-menu": {
 		"start_here": "Halkan ka bilow",
@@ -328,11 +339,39 @@
 		"go_back": "Ku noqo"
 	},
 	"trip_details": {
-		"route": "Waddo",
-		"no_stops": "Waqtiyo joogsi lama heli karo safarkan.",
 		"loading": "Faahfaahinta safarka waa la soo rarayaa...",
-		"live_vehicle": "Toos ah · gaariga {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# joogsi} other {# joogsi}}"
+		"collapsed_stops": "{count, plural, one {# joogsi} other {# joogsi}}",
+		"load_failed": "Faahfaahinta safarkan lama soo rari karin.",
+		"live": "Toos ah",
+		"near": "U dhow {stop}",
+		"next_stop": "Joogsiga xiga: {stop}",
+		"stops_away": "{count, plural, one {# joogsi ayaa u hadhay} other {# joogsi ayaa u hadhay}}",
+		"on_its_way": "Wuu soo socdaa",
+		"previous_trip": "Wuxuu dhammaynayaa safar hore",
+		"no_live_location": "Goob toos ah ma jirto",
+		"from_schedule": "Waqtigan wuxuu ka yimid jadwalka",
+		"arrives_here": "Wuxuu halkan imanayaa {time}",
+		"departs_here": "Wuxuu halkan ka baxayaa {time}",
+		"scheduled_time": "Jadwalka {time}",
+		"minutes_ago": "{n} daqiiqo ka hor"
 	},
-	"skip_to_main_content": "U bood waxa muhiimka ah"
+	"skip_to_main_content": "U bood waxa muhiimka ah",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "Joogsi {code}",
+		"code_direction": "Joogsi {code}, {direction}",
+		"N": "waqooyi u socda",
+		"NE": "waqooyi bari u socda",
+		"E": "bari u socda",
+		"SE": "koonfur bari u socda",
+		"S": "koonfur u socda",
+		"SW": "koonfur galbeed u socda",
+		"W": "galbeed u socda",
+		"NW": "waqooyi galbeed u socda"
+	},
+	"route_view": {
+		"direction": "Jihada",
+		"see_arrivals": "Eeg imaatinnada"
+	}
 }

@@ -1,14 +1,9 @@
 /* eslint-disable no-restricted-syntax */
 import { browser } from '$app/environment';
 import StopMarker from '$components/map/StopMarker.svelte';
-import { faBus } from '@fortawesome/free-solid-svg-icons';
-import {
-	RouteType,
-	routePriorities,
-	prioritizedRouteTypeForDisplay,
-	SHOW_ROUTE_LABELS_AT_ZOOM
-} from '$config/routeConfig';
+import { SHOW_ROUTE_LABELS_AT_ZOOM } from '$config/routeConfig';
 import 'leaflet/dist/leaflet.css';
+import { mapLibreDrawn } from '$lib/MapHelpers/basemapDrawn';
 import './../../assets/styles/leaflet-map.css';
 import PolylineUtil from 'polyline-encoded';
 import {
@@ -25,18 +20,21 @@ import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import {
-	iconHeight,
-	iconWidth,
+	vehicleHitRadius,
 	vehicleIconOptions,
+	vehicleIconSize,
 	vehicleIconUrl
-} from '$lib/MapHelpers/generateVehicleIcon';
+} from '$lib/MapHelpers/vehicleIcon';
+import { SignLayout } from '$lib/MapHelpers/signLayout';
+import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
-import VehiclePopupContent from '$components/map/VehiclePopupContent.svelte';
+import VehicleCard from '$components/map/VehicleCard.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
 import { env } from '$env/dynamic/public';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
+import { vehicleIdentity, vehicleMarkerLabel, vehicleTooltip } from '$lib/vehicleName';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 import {
@@ -44,30 +42,32 @@ import {
 	ROUTE_ARROW_PANE,
 	ROUTE_PANE,
 	ROUTE_PANE_Z_INDEX,
+	USER_LOCATION_PANE,
+	USER_LOCATION_PANE_Z_INDEX,
 	ZONE_PANE,
 	ZONE_PANE_Z_INDEX,
 	vehicleZIndex
 } from '$lib/mapPanes.js';
+import { quietBasemap } from '$lib/MapHelpers/quietBasemap';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
 
-// OpenFreeMap styles for each app theme. fiord, not OpenFreeMap's own "dark"
-// style, because dark's streets barely contrast with the background (#639).
-const LIGHT_STYLE = 'positron';
-const DARK_STYLE = 'fiord';
+// The OpenFreeMap style that both of the app's themes are made from. See quietBasemap.
+const BASE_STYLE = 'positron';
+// OpenFreeMap's styles that are dark to begin with.
+const DARK_STYLES = ['dark', 'fiord'];
+
+const BASEMAP_ATTRIBUTION =
+	'<a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
+
+/** Leaflet reads a string as HTML, and names from a feed are only text. */
+function textNode(text) {
+	return document.createTextNode(text);
+}
 
 function styleUrl(name) {
 	return `https://tiles.openfreemap.org/styles/${name}`;
-}
-
-// activeTrip is always truthy here: the sole caller (vehicleUtils.js) guards on
-// it. The optional chaining here and in buildVehiclePopupData is belt-and-braces.
-function getVehicleLabel(activeTrip) {
-	const translate = get(t);
-	return activeTrip?.tripHeadsign
-		? translate('vehicle.to_headsign', { values: { headsign: activeTrip.tripHeadsign } })
-		: translate('vehicle.label');
 }
 
 /**
@@ -92,6 +92,16 @@ export function toLeafletPadding(padding) {
 		paddingTopLeft: [padding.left ?? 50, padding.top ?? 50],
 		paddingBottomRight: [padding.right ?? 50, padding.bottom ?? 50]
 	};
+}
+
+/** The same, under the names a popup's options use. */
+function toAutoPanPadding(padding) {
+	const {
+		padding: all,
+		paddingTopLeft = all,
+		paddingBottomRight = all
+	} = toLeafletPadding(padding);
+	return { autoPanPaddingTopLeft: paddingTopLeft, autoPanPaddingBottomRight: paddingBottomRight };
 }
 
 /**
@@ -127,20 +137,28 @@ export default class OpenStreetMapProvider {
 		// bookkeeping, not read reactively
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.pinMarkers = new Set();
-		this.maplibreLayer = env.PUBLIC_MAPLIBRE_STYLE || LIGHT_STYLE;
+		// A style of the deployment's own, until the first change of theme.
+		this.bootStyle = env.PUBLIC_MAPLIBRE_STYLE || BASE_STYLE;
+		this.maplibreLayer = null;
+		// 'light', 'dark', or the name of another style.
+		this.currentBasemap = null;
 		// bookkeeping, not read reactively
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.markersMap = new Map();
 		this.polylines = []; // Track all polylines for easy cleanup
 		this.polygons = []; // On-demand zones, kept apart from polylines
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
+		this._signLayout = new SignLayout(
+			() => this.markersMap.values(),
+			() => this.getScaleZoom()
+		);
 		this.routeLabelsVisible = false;
 		this.contextMenuPopup = null;
 		this.contextMenuComponent = null;
 		this.userLocationMarker = null;
 		this.zoomControlComponent = null;
 		this._destroyed = false;
-		this._darkTheme = this.maplibreLayer === DARK_STYLE;
+		this._darkTheme = DARK_STYLES.includes(this.bootStyle);
 		// Incremented on each fitToPolylines() so a superseded route load's
 		// pending reveal can detect it's stale and bail out.
 		this._fitToken = 0;
@@ -164,18 +182,18 @@ export default class OpenStreetMapProvider {
 		this.map = this.L.map(element, { zoomControl: false }).setView([options.lat, options.lng], 14);
 
 		this.addZoomControl();
-		// Record the applied style URL so setTheme() can skip a redundant layer
-		// rebuild when the theme already matches the boot style (see setTheme).
-		this.currentStyleUrl = styleUrl(this.maplibreLayer);
-		this.maplibreLayer = this.L.maplibreGL({
-			style: this.currentStyleUrl,
-			interactive: true,
-			dragRotate: false
-		}).addTo(this.map);
+		if (this.bootStyle === BASE_STYLE) {
+			// In the page's theme from the start, or a dark page would flash a light map.
+			this._darkTheme = document.documentElement.classList.contains('dark');
+			this._showBasemap(this._darkTheme ? 'dark' : 'light');
+		} else {
+			this._showBasemap(this.bootStyle);
+		}
 
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.on('zoomend', () => {
 			this.updateMarkersRouteLabelVisibility();
+			this._signLayout.zoomChanged();
 		});
 
 		// Custom panes give the route layer explicit stacking: every casing below
@@ -189,6 +207,18 @@ export default class OpenStreetMapProvider {
 		}
 		this.map.createPane(ZONE_PANE);
 		this.map.getPane(ZONE_PANE).style.zIndex = String(ZONE_PANE_Z_INDEX);
+		this.map.createPane(USER_LOCATION_PANE);
+		this.map.getPane(USER_LOCATION_PANE).style.zIndex = String(USER_LOCATION_PANE_Z_INDEX);
+	}
+
+	/** Resolves once the map can be seen, and rejects if its basemap can't be loaded. */
+	async whenDrawn() {
+		let layer;
+		// A change of theme replaces the layer, and then it's the new one that counts.
+		while (this.maplibreLayer && layer !== this.maplibreLayer) {
+			layer = this.maplibreLayer;
+			await mapLibreDrawn(layer.getMaplibreMap());
+		}
 	}
 
 	// Replaces Leaflet's built-in zoom control (disabled in initMap) so the
@@ -228,33 +258,18 @@ export default class OpenStreetMapProvider {
 			return this.markersMap.get(options.stop.id);
 		}
 
-		let icon = options.icon || faBus;
-
-		if (!options.icon && options.stop.routes && options.stop.routes.length > 0) {
-			const routeTypes = options.stop.routes.map((r) => r.type);
-			let prioritizedType = RouteType.UNKNOWN;
-
-			for (const priority of routePriorities) {
-				if (routeTypes.includes(priority)) {
-					prioritizedType = priority;
-					break;
-				}
-			}
-
-			icon = prioritizedRouteTypeForDisplay(prioritizedType);
-		}
-
 		const container = document.createElement('div');
 
 		const props = $state({
 			stop: options.stop,
-			icon: icon,
+			icon: options.icon ?? stopIcon(options.stop),
 			onClick: options.onClick,
 			isHighlighted: options.isHighlighted ?? false,
 			isInteractive: options.isInteractive,
 			showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 			emphasis: options.emphasis ?? 'full',
-			dotColor: options.dotColor ?? null
+			dotColor: options.dotColor ?? null,
+			placement: this._signLayout.initialPlacement
 		});
 
 		const component = mount(StopMarker, {
@@ -265,7 +280,8 @@ export default class OpenStreetMapProvider {
 		const customIcon = this.L.divIcon({
 			html: container,
 			className: '',
-			iconSize: [40, 40]
+			// StopMarker draws around the stop's place on the map, whatever its size.
+			iconSize: [0, 0]
 		});
 
 		// keyboard: false is load-bearing. Leaflet's Marker._initIcon stamps
@@ -285,6 +301,7 @@ export default class OpenStreetMapProvider {
 		marker.component = component;
 
 		this.markersMap.set(options.stop.id, marker);
+		this._signLayout.request();
 		return marker;
 	}
 
@@ -320,8 +337,7 @@ export default class OpenStreetMapProvider {
 		const customIcon = this.L.divIcon({
 			html: container,
 			className: '',
-			iconSize: [32, 50],
-			iconAnchor: [16, 50]
+			iconSize: [0, 0]
 		});
 
 		const marker = this.L.marker([position.lat, position.lng], { icon: customIcon }).addTo(
@@ -363,8 +379,8 @@ export default class OpenStreetMapProvider {
 	 * selection or the drawn route set changes.
 	 *
 	 * @param {Map<string, {emphasis: string, dotColor: string|null}>} byStopId
-	 * @param {'full'|'muted'} defaultEmphasis - for stops not in byStopId
-	 * @param {string|null} selectedStopId - always rendered as the full pin
+	 * @param {'full'|'hidden'} defaultEmphasis - for stops not in byStopId
+	 * @param {string|null} selectedStopId - always drawn
 	 */
 	setStopEmphasis(byStopId, defaultEmphasis = 'full', selectedStopId = null) {
 		for (const [stopId, marker] of this.markersMap) {
@@ -392,18 +408,8 @@ export default class OpenStreetMapProvider {
 		}
 	}
 
-	/**
-	 * Fades the basemap so the colored routes and vehicles carry the map.
-	 *
-	 * The MapLibre GL canvas is the only thing in Leaflet's tilePane, so a CSS
-	 * filter scoped there dims the basemap and nothing else — routes and markers
-	 * live in overlayPane/markerPane and keep full contrast. The class goes on the
-	 * container rather than the layer so it survives setTheme's layer rebuild.
-	 */
-	setBasemapDimmed(dimmed) {
-		if (!browser || !this.map) return;
-		this.map.getContainer().classList.toggle('oba-dim-basemap', dimmed);
-	}
+	/** Part of every provider's interface, but this basemap is quiet to begin with. */
+	setBasemapDimmed() {}
 
 	// Leaflet only activates markers on Enter, so we add Space for ARIA button parity.
 	attachKeyboardActivation(el, onActivate) {
@@ -441,14 +447,13 @@ export default class OpenStreetMapProvider {
 		);
 	}
 
-	addStopRouteMarker(stop, stopTime = null) {
+	addStopRouteMarker(stop, stopTime = null, color = '#000000') {
 		if (!this.map || !this.L) return;
 
 		const customIcon = this.L.divIcon({
-			html: `<svg width="15" height="15" viewBox="0 0 24 24" fill="#FFFFFF" stroke="#000000"
-				stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
-				style="display:block;margin:auto;" aria-hidden="true">
-				<circle cx="12" cy="12" r="10"/>
+			html: `<svg width="24" height="24" viewBox="0 0 24 24" fill="#FFFFFF" stroke="${color}"
+				stroke-width="2" style="display:block" aria-hidden="true">
+				<circle cx="12" cy="12" r="4.5"/>
 			</svg>`,
 			className: 'route-stop-marker',
 			iconSize: [24, 24],
@@ -541,53 +546,107 @@ export default class OpenStreetMapProvider {
 		marker.remove();
 	}
 
-	addVehicleMarker(vehicle, activeTrip, routeType, isHighlighted = false, routeColor = undefined) {
+	/**
+	 * @param {Object} vehicle - its trip status
+	 * @param {Object} activeTrip
+	 * @param {number} routeType
+	 * @param {import('$lib/MapHelpers/vehicleIcon').VehicleEmphasis} [emphasis]
+	 * @param {string} [routeColor] - The color of its route's line
+	 * @param {{ onSelect?: () => void, onPoint?: (isPointedAt: boolean) => void }} [handlers]
+	 *   Without `onSelect`, picking the vehicle opens its card.
+	 */
+	addVehicleMarker(
+		vehicle,
+		activeTrip,
+		routeType,
+		emphasis = 'normal',
+		routeColor = undefined,
+		handlers = {}
+	) {
 		if (!this.map || !this.L) return null;
 
-		const iconOptions = vehicleIconOptions(vehicle, routeType, isHighlighted, routeColor);
-		const label = getVehicleLabel(activeTrip);
-
+		const iconOptions = vehicleIconOptions(vehicle, routeType, emphasis, routeColor);
 		const marker = this.L.marker([vehicle.position.lat, vehicle.position.lon], {
 			icon: this._vehicleIcon(iconOptions),
-			zIndexOffset: vehicleZIndex(isHighlighted),
-			title: label
+			zIndexOffset: vehicleZIndex(emphasis)
 		}).addTo(this.map);
-
-		// preventDefault inside attachKeyboardActivation is load-bearing here: bindPopup makes Leaflet attach its own _onKeyPress (Enter -> toggle popup) on the keypress event. Suppressing the default keydown stops that synthesized keypress, so our openPopup() doesn't double-fire and flash the popup open-then-closed. stopPropagation does NOT cover this (keydown and keypress are separate events) — do not remove preventDefault.
-		this.setupMarkerAccessibility(marker, {
-			label,
-			onActivate: () => marker.openPopup(),
-			context: 'vehicle marker'
-		});
 
 		this.vehicleMarkers.push(marker);
 		marker.vehicleIconOptions = iconOptions;
+		marker.vehicleIconUrl = vehicleIconUrl(iconOptions, this._darkTheme);
 
-		const vehicleData = $state(buildVehiclePopupData(vehicle, activeTrip, this.stopsMap));
-
+		const vehicleData = $state(
+			buildVehiclePopupData(vehicle, activeTrip, this.stopsMap, routeColor)
+		);
 		marker.vehicleData = vehicleData;
 
-		marker.bindPopup(document.createElement('div'));
-
-		marker.on('popupopen', () => {
-			const popupContainer = document.createElement('div');
-
-			marker.popupComponent = mount(VehiclePopupContent, {
-				target: popupContainer,
-				props: marker.vehicleData
-			});
-
-			marker.getPopup().setContent(popupContainer);
+		const select = handlers.onSelect ?? (() => this.openVehiclePopup(marker));
+		const names = this._vehicleNames(vehicle, activeTrip, routeType, marker.vehicleData);
+		this.setupMarkerAccessibility(marker, {
+			label: names.label,
+			onActivate: select,
+			context: 'vehicle marker'
+		});
+		marker.bindTooltip(textNode(names.tooltip), {
+			direction: 'top',
+			offset: [0, -28],
+			className: 'vehicle-tooltip'
 		});
 
+		marker.on('click', select);
+		if (handlers.onPoint) {
+			marker.on('mouseover', () => handlers.onPoint(true));
+			marker.on('mouseout', () => handlers.onPoint(false));
+		}
 		marker.on('popupclose', () => {
-			if (marker.popupComponent) {
-				unmount(marker.popupComponent);
-				marker.popupComponent = null;
-			}
+			if (marker.popupComponent) unmount(marker.popupComponent);
+			marker.popupComponent = null;
+			marker.unbindPopup();
+			marker.onPopupClose?.();
 		});
 
 		return marker;
+	}
+
+	_vehicleNames(vehicle, activeTrip, routeType, { routeShortName }) {
+		const identity = vehicleIdentity(vehicle, activeTrip, routeType, routeShortName);
+		const translate = get(t);
+		return {
+			label: vehicleMarkerLabel(identity, translate),
+			tooltip: vehicleTooltip(identity, translate)
+		};
+	}
+
+	/**
+	 * Opens a vehicle's card, which follows it. `onClose` runs however the card closes.
+	 * `padding` is the part of the map covered by panels.
+	 */
+	openVehiclePopup(marker, { onClose, padding } = {}) {
+		if (!marker || !this.map) return;
+		marker.onPopupClose = onClose;
+		if (marker.popupComponent) return;
+
+		marker.vehicleData.onClose = () => this.closeVehiclePopup(marker);
+		const container = document.createElement('div');
+		marker.popupComponent = mount(VehicleCard, {
+			target: container,
+			props: marker.vehicleData
+		});
+		marker.bindPopup(container, {
+			closeButton: false,
+			// Whoever opened the card decides what Escape closes first.
+			closeOnEscapeKey: false,
+			offset: [0, -26],
+			maxWidth: 320,
+			// Only moves the map when the card would be cut off, or under the panel.
+			...toAutoPanPadding(padding)
+		});
+		marker.closeTooltip();
+		marker.openPopup();
+	}
+
+	closeVehiclePopup(marker) {
+		marker?.closePopup();
 	}
 
 	updateVehicleMarker(
@@ -595,17 +654,12 @@ export default class OpenStreetMapProvider {
 		vehicleStatus,
 		activeTrip,
 		routeType,
-		isHighlighted = false,
+		emphasis = 'normal',
 		routeColor = undefined
 	) {
 		if (!this.map || !this.L || !marker) return;
 
-		marker.vehicleIconOptions = vehicleIconOptions(
-			vehicleStatus,
-			routeType,
-			isHighlighted,
-			routeColor
-		);
+		marker.vehicleIconOptions = vehicleIconOptions(vehicleStatus, routeType, emphasis, routeColor);
 
 		const current = marker.getLatLng();
 		animateMarkerTo(
@@ -615,40 +669,43 @@ export default class OpenStreetMapProvider {
 			(lat, lng) => marker.setLatLng([lat, lng]),
 			{ routePaths: this._getRoutePaths() }
 		);
-		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
+		this._drawVehicleIcon(marker);
 		// setIcon doesn't touch stacking order, so update the offset directly to
 		// reflect the current highlight state (divIcon ignores zIndexOffset).
-		marker.setZIndexOffset(vehicleZIndex(isHighlighted));
-
-		// Leaflet reuses the existing <div> on setIcon and skips re-applying options.title, so refresh both the tooltip and the accessible name when the headsign changes mid-trip; otherwise the hover tooltip goes stale.
-		const updatedLabel = getVehicleLabel(activeTrip);
-		marker.options.title = updatedLabel;
-		const el = marker.getElement();
-		if (el) {
-			el.setAttribute('aria-label', updatedLabel);
-			el.setAttribute('title', updatedLabel);
-		}
+		marker.setZIndexOffset(vehicleZIndex(emphasis));
 
 		Object.assign(
 			marker.vehicleData,
-			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap)
+			buildVehiclePopupData(vehicleStatus, activeTrip, this.stopsMap, routeColor)
 		);
+		// The headsign can change mid-trip.
+		const names = this._vehicleNames(vehicleStatus, activeTrip, routeType, marker.vehicleData);
+		marker.setTooltipContent(textNode(names.tooltip));
+		marker.getElement()?.setAttribute('aria-label', names.label);
 	}
 
-	_vehicleIcon(iconOptions) {
+	/** Skips an icon that already looks right, so its pulse doesn't start over. */
+	_drawVehicleIcon(marker) {
+		const url = vehicleIconUrl(marker.vehicleIconOptions, this._darkTheme);
+		if (url === marker.vehicleIconUrl) return;
+		marker.vehicleIconUrl = url;
+		marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions, url));
+	}
+
+	_vehicleIcon(iconOptions, url = vehicleIconUrl(iconOptions, this._darkTheme)) {
+		const size = vehicleIconSize(iconOptions.emphasis);
+		const hitSize = vehicleHitRadius(iconOptions.emphasis) * 2;
 		return this.L.divIcon({
-			html: `<img alt="" src="${vehicleIconUrl(iconOptions, this._darkTheme)}" />`,
-			iconSize: [iconWidth, iconHeight],
-			iconAnchor: [iconWidth / 2, iconHeight / 2],
-			className: ''
+			html: `<img alt="" src="${url}" /><span style="width:${hitSize}px;height:${hitSize}px"></span>`,
+			iconSize: [size, size],
+			iconAnchor: [size / 2, size / 2],
+			className: 'vehicle-marker'
 		});
 	}
 
 	_refreshVehicleMarkerIcons() {
 		for (const marker of this.vehicleMarkers) {
-			if (marker.vehicleIconOptions) {
-				marker.setIcon(this._vehicleIcon(marker.vehicleIconOptions));
-			}
+			if (marker.vehicleIconOptions) this._drawVehicleIcon(marker);
 		}
 	}
 	removeVehicleMarker(marker) {
@@ -718,6 +775,9 @@ export default class OpenStreetMapProvider {
 		}
 
 		this.userLocationMarker = this.L.circleMarker([latLng.lat, latLng.lng], {
+			pane: USER_LOCATION_PANE,
+			// A line under it can still be tapped.
+			interactive: false,
 			radius: 8,
 			fillColor: '#007BFF',
 			fillOpacity: 1,
@@ -813,27 +873,49 @@ export default class OpenStreetMapProvider {
 		return this.markersMap.get(stopId);
 	}
 
+	/** @returns {boolean} whether the basemap is being loaded again for it */
 	setTheme(theme) {
 		this._darkTheme = theme === 'dark';
-		if (!browser || !this.map) return;
+		if (!browser || !this.map) return false;
 		this._refreshVehicleMarkerIcons();
 
-		const url = styleUrl(theme === 'dark' ? DARK_STYLE : LIGHT_STYLE);
+		const previousLayer = this.maplibreLayer;
+		this._showBasemap(this._darkTheme ? 'dark' : 'light');
+		return this.maplibreLayer !== previousLayer;
+	}
 
+	/** Asks again for streets that couldn't be loaded. Whatever is drawn over them stays. */
+	reloadBasemap() {
+		const basemap = this.currentBasemap;
+		this.currentBasemap = null;
+		this._showBasemap(basemap);
+	}
+
+	/** @param {string} basemap - 'light', 'dark', or the name of an OpenFreeMap style */
+	_showBasemap(basemap) {
 		// Rebuilding the MapLibre layer re-fetches the style, sprites, glyph fonts,
 		// and vector tiles. Skip it when the style is unchanged — otherwise the
 		// themeChange dispatched right after initMap tears down and rebuilds the
 		// layer with the identical style, doubling the map's cold-load network cost.
-		if (url === this.currentStyleUrl) return;
-		this.currentStyleUrl = url;
+		if (basemap === this.currentBasemap) return;
+		this.currentBasemap = basemap;
 
-		if (this.maplibreLayer) {
-			this.map.removeLayer(this.maplibreLayer);
-		}
-
+		if (this.maplibreLayer) this.map.removeLayer(this.maplibreLayer);
 		this.maplibreLayer = this.L.maplibreGL({
-			style: url
+			attribution: BASEMAP_ATTRIBUTION,
+			interactive: true,
+			dragRotate: false
 		}).addTo(this.map);
+
+		const isThemed = basemap === 'light' || basemap === 'dark';
+		this.maplibreLayer.getMaplibreMap().setStyle(
+			styleUrl(isThemed ? BASE_STYLE : basemap),
+			isThemed
+				? {
+						transformStyle: (_previous, style) => quietBasemap(style, { dark: basemap === 'dark' })
+					}
+				: undefined
+		);
 	}
 
 	/**
@@ -1188,13 +1270,14 @@ export default class OpenStreetMapProvider {
 		if (!browser || !this.map) return;
 
 		let center = [lat, lng];
-		// `offsetY` (fraction of the viewport height) pushes the map center south
-		// of the target so the marker settles that far above true center — used to
-		// clear the mobile bottom sheet. Project at the destination zoom, nudge the
-		// center point down, then unproject back to a latlng.
-		if (options.offsetY) {
+		// `offsetX` and `offsetY` (fractions of the map's size) settle the marker that
+		// far right of and above true center, clear of the panel or sheet. Project at
+		// the destination zoom, nudge the center point, then unproject to a latlng.
+		if (options.offsetX || options.offsetY) {
 			const point = this.map.project([lat, lng], zoom);
-			point.y += this.map.getSize().y * options.offsetY;
+			const size = this.map.getSize();
+			point.x -= size.x * (options.offsetX ?? 0);
+			point.y += size.y * (options.offsetY ?? 0);
 			center = this.map.unproject(point, zoom);
 		}
 

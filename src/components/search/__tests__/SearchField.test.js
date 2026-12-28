@@ -436,11 +436,11 @@ describe('SearchField', () => {
 			await user.tab();
 			expect(input).toHaveFocus();
 
-			// Tab past the clear button to the search button (only works when it is enabled)
-			await user.tab();
-			expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
+			// Then the search button (only works when it is enabled), and the clear button
 			await user.tab();
 			expect(button).toHaveFocus();
+			await user.tab();
+			expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
 		});
 
 		test('supports Shift+Tab for reverse navigation', async () => {
@@ -460,9 +460,7 @@ describe('SearchField', () => {
 			button.focus();
 			expect(button).toHaveFocus();
 
-			// Shift+Tab back past the clear button to the input
-			await user.tab({ shift: true });
-			expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
+			// Shift+Tab back to the input
 			await user.tab({ shift: true });
 			expect(input).toHaveFocus();
 		});
@@ -823,7 +821,7 @@ describe('SearchField', () => {
 			const pendingButton = screen.getByRole('button', { name: 'Loading' });
 			expect(pendingButton).toHaveAttribute('aria-disabled', 'true');
 			expect(pendingButton).toHaveAttribute('aria-busy', 'true');
-			expect(pendingButton.querySelector('.animate-spin')).not.toBeNull();
+			expect(pendingButton.querySelector('[class*="animate-spin"]')).not.toBeNull();
 
 			request.resolve(okResponse(results));
 

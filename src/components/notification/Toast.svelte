@@ -37,7 +37,7 @@
 	<!-- The wrapper is inert so it can't swallow taps aimed at the bottom sheet
 	     underneath; only the card itself is interactive. -->
 	<div
-		class="toast pointer-events-none fixed bottom-6 left-1/2 z-9999 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2"
+		class="toast pointer-events-none fixed left-1/2 z-9999 w-[min(24rem,calc(100vw-2rem))] -translate-x-1/2"
 		role={notification.variant === 'error' ? 'alert' : 'status'}
 		aria-live={notification.variant === 'error' ? 'assertive' : 'polite'}
 	>
@@ -68,3 +68,18 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	.toast {
+		bottom: 1.5rem;
+	}
+
+	/* Above the sheet on a phone, where it would cover the sheet's buttons. Once the
+	   sheet takes most of the screen there's no room, so the clamp drops to 0. */
+	@media (max-width: 767px) {
+		.toast {
+			--inset: var(--sheet-inset, 0px);
+			bottom: calc(clamp(0px, (75dvh - var(--inset)) * 999, var(--inset)) + 2rem);
+		}
+	}
+</style>

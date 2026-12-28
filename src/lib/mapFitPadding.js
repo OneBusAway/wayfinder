@@ -27,8 +27,9 @@ export function panelFitPadding(panelRect, viewport, base = 48) {
 
 	const padding = { ...uniform };
 
-	// Tall + narrow → side panel (desktop itinerary column). Wide → bottom sheet.
-	const isSidePanel = panelRect.width < vw * 0.5;
+	// A sheet spans the viewport. The side panel doesn't, but on a small tablet it
+	// takes up more than half.
+	const isSidePanel = panelRect.width < vw * 0.75;
 
 	if (isSidePanel) {
 		const centerX = panelRect.left + panelRect.width / 2;
@@ -51,4 +52,16 @@ export function panelFitPadding(panelRect, viewport, base = 48) {
 	}
 
 	return padding;
+}
+
+/**
+ * Padding that keeps what is fitted clear of a sheet or panel already on the page.
+ *
+ * @param {Element | null | undefined} element
+ */
+export function sheetFitPadding(element) {
+	return panelFitPadding(element?.getBoundingClientRect(), {
+		width: window.innerWidth,
+		height: window.innerHeight
+	});
 }

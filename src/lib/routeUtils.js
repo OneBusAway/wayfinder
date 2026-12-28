@@ -20,42 +20,18 @@ export function removeAgencyPrefix(idString) {
 	return idString.substring(underscoreIndex + 1);
 }
 
-/**
- * Returns the displayed name for a route: its short name, then its long name
- * (ferries often have only a long name), then its id without the agency prefix.
- *
- * @param {Object} [route]
- * @returns {string}
- *
- * @example
- * getRouteDisplayName({ shortName: '44', id: '1_100' }) // returns '44'
- * getRouteDisplayName({ shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_73' }) // returns 'Seattle - Bainbridge Island'
- * getRouteDisplayName({ id: '95_73' }) // returns '73'
- */
-export function getRouteDisplayName(route) {
-	return (
-		route?.shortName?.trim() ||
-		route?.longName?.trim() ||
-		(route?.id ? removeAgencyPrefix(route.id) : '')
-	);
-}
+/** Longer names than this don't fit on a badge. */
+const MAX_BADGE_NAME_LENGTH = 7;
 
 /**
- * Returns the title for a route in a list, such as "Route 44". A long name is
- * already a full title, so it is shown without the route label.
+ * Whether a route's name is too long for its badge, which then shows an icon, so
+ * the name has to be written out beside it.
  *
- * @param {Object} route
- * @param {string} routeLabel - Translated word for "route"
- * @returns {string}
- *
- * @example
- * getRouteTitle({ shortName: '44', id: '1_100' }, 'Route') // returns 'Route 44'
- * getRouteTitle({ shortName: '', longName: 'Seattle - Bainbridge Island', id: '95_73' }, 'Route') // returns 'Seattle - Bainbridge Island'
+ * @param {string | null | undefined} name
+ * @returns {boolean}
  */
-export function getRouteTitle(route, routeLabel) {
-	const name = getRouteDisplayName(route);
-	const isLongName = !route?.shortName?.trim() && Boolean(route?.longName?.trim());
-	return isLongName ? name : `${routeLabel} ${name}`;
+export function isLongRouteName(name) {
+	return (name?.trim().length ?? 0) > MAX_BADGE_NAME_LENGTH;
 }
 
 /**

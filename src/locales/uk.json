@@ -13,13 +13,7 @@
 		"tomorrow": "Завтра",
 		"plan_your_trip": "Спланувати поїздку",
 		"itinerary": "Маршрут",
-		"duration": "Тривалість",
-		"start_time": "Час відправлення",
-		"end_time": "Час прибуття",
 		"minutes": "хв",
-		"distance": "Відстань:",
-		"end": "Кінець",
-		"start": "Початок",
 		"meters": "метрів",
 		"no_itineraries_found": "Маршрутів не знайдено",
 		"loading": "Завантаження",
@@ -27,13 +21,11 @@
 		"from": "Звідки",
 		"to": "Куди",
 		"search_for_a_place": "Пошук місця",
-		"trip_itineraries": "Варіанти маршруту",
 		"show_steps": "Показати кроки",
 		"hide_steps": "Сховати кроки",
 		"options": "Параметри",
 		"trip_options": "Параметри поїздки",
 		"cancel": "Скасувати",
-		"done": "Готово",
 		"reset_to_defaults": "Скинути налаштування",
 		"departure_time": "Час відправлення",
 		"departure_date": "Дата відправлення",
@@ -47,7 +39,6 @@
 		"fastest_trip": "Найшвидша поїздка",
 		"fewest_transfers": "Найменше пересадок",
 		"stay_on_board": "Залишайтеся в салоні. Цей рейс продовжується як маршрут {route}.",
-		"walking_distance": "Відстань пішки",
 		"max_walking_distance": "Максимальна відстань пішки",
 		"distance_unit": "Одиниця вимірювання відстані",
 		"unit_auto": "Визначити автоматично",
@@ -55,57 +46,63 @@
 		"unit_imperial": "Імперська (mi, ft)",
 		"swap_locations": "Поміняти місцями «Звідки» і «Куди»",
 		"error_code": "Код помилки",
-		"remove_recent_trip": "Видалити нещодавню поїздку",
-		"recent_trip": "Використати нещодавню поїздку. Звідки: {from}. Куди: {to}",
+		"remove_recent_trip": "Видалити нещодавню поїздку: {from} – {to}",
 		"recent_searches": "Нещодавні пошуки",
-		"clear_recent_searches": "Очистити нещодавні пошуки",
 		"clear_recent_searches_confirmation": "Ви впевнені, що хочете очистити всі нещодавні пошуки?",
-		"recents": "Нещодавні",
 		"clear_all": "Очистити все",
 		"request_failed": "Не вдалося зв'язатися зі службою планування поїздок. Спробуйте ще раз.",
 		"select_location_from_results": "Виберіть місце з результатів пошуку, перш ніж планувати поїздку.",
 		"location_selection_failed": "Не вдалося підтвердити це місце. Виберіть інший результат пошуку.",
 		"no_matches": "Збігів не знайдено. Спробуйте інший пошук.",
-		"invalid_shared_link": "Схоже, це посилання на поїздку пошкоджене. Спробуйте спланувати поїздку ще раз."
+		"invalid_shared_link": "Схоже, це посилання на поїздку пошкоджене. Спробуйте спланувати поїздку ще раз.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "Звідки: {place}",
+		"time_range": "{start} – {end}",
+		"walk_minutes": "{n} хв пішки",
+		"walk": "Іти {n} хв",
+		"walk_to": "Іти {n} хв до {place}",
+		"ride": "Їхати {n} хв",
+		"ride_to": "Їхати {n} хв до {place}",
+		"toward": "Напрямок: {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "Зупинки та станції",
 		"plan_trip": "Спланувати поїздку"
 	},
 	"favorites": {
 		"title": "Обране",
 		"add": "Додати до обраного",
 		"remove": "Видалити з обраного",
-		"clear_all": "Очистити все",
-		"open_panel": "Відкрити обране",
-		"close_panel": "Закрити обране",
-		"empty": "Обраного ще немає. Натисніть зірочку на зупинці або маршруті, щоб зберегти їх тут.",
-		"stop_code": "Код",
-		"open_item": "Відкрити: {name}",
-		"remove_item": "Видалити з обраного: {name}"
+		"empty": "Обраного ще немає",
+		"remove_item": "Видалити з обраного: {name}",
+		"empty_hint": "Натисніть зірочку на зупинці або маршруті, щоб зберегти їх тут.",
+		"see_all": "Показати всі"
 	},
 	"search": {
 		"placeholder": "Пошук зупинок, маршрутів та місць",
-		"results_for": "Результати пошуку для",
-		"clear_results": "Очистити результати",
 		"search": "Пошук",
-		"click_here": "Натисніть тут",
-		"for_a_list_of_available_routes": "для перегляду доступних маршрутів",
-		"search_for_routes": "Пошук маршрутів...",
+		"search_for_routes": "Пошук маршрутів",
 		"no_routes_found": "Маршрутів не знайдено",
 		"no_results": "Немає зупинок, маршрутів або місць за запитом «{query}».",
 		"no_results_hint": "Перевірте написання або введіть номер зупинки, маршрут чи назву вулиці.",
 		"retry": "Спробувати ще раз",
 		"all_routes": "Усі маршрути",
 		"clear": "Очистити",
-		"collapse": "Згорнути пошук"
+		"collapse": "Згорнути пошук",
+		"routes_load_failed": "Не вдалося завантажити маршрути.",
+		"title": "Знайдіть свою зупинку",
+		"stops": "Зупинки",
+		"places": "Місця",
+		"no_routes_hint": "Введіть номер маршруту або місце, через яке він проходить.",
+		"nearby": "Поруч"
 	},
 	"sheet": {
 		"close": "Закрити",
 		"resize_handle": "Змінити розмір панелі",
 		"snap_full": "Повна висота",
 		"snap_half": "Половина висоти",
-		"snap_peek": "Згорнуто"
+		"snap_peek": "Згорнуто",
+		"back": "Назад"
 	},
 	"survey": {
 		"required_question": "Обов'язкове запитання",
@@ -119,7 +116,9 @@
 		"cancel": "Скасувати",
 		"skip": "Пропустити",
 		"submitted": "Опитування надіслано",
-		"thank_you": "Дякуємо за участь в опитуванні!"
+		"thank_you": "Дякуємо за участь в опитуванні!",
+		"new": "Нове опитування",
+		"take": "Пройти опитування"
 	},
 	"header": {
 		"home": "Головна",
@@ -161,11 +160,14 @@
 		"update_failed": "Не вдалося оновити прибуття.",
 		"may_be_outdated": "Цей час може бути неактуальним.",
 		"last_updated": "Останнє оновлення: {time}.",
-		"map_route_limit": "Маршрути на карті: {shown} із {total}. Відкрийте прибуття, щоб побачити його маршрут."
+		"map_route_limit": "Маршрути на карті: {shown} із {total}. Відкрийте прибуття, щоб побачити його маршрут.",
+		"updated": "Оновлено о {time}",
+		"updating": "Оновлення",
+		"check_connection": "Перевірте з'єднання та спробуйте ще раз.",
+		"check_schedule": "Пізніші рейси дивіться в розкладі.",
+		"ends_here": "Кінцева тут"
 	},
 	"arrivals_and_departures": "Прибуття та відправлення",
-	"show_more": "Показати більше",
-	"show_less": "Показати менше",
 	"load_more_arrivals": "Завантажити більше прибуттів",
 	"refresh": "Оновити",
 	"no_arrivals_found_in_next_minutes": "Немає прибуттів протягом наступних {minutes} хвилин",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "Немає більше прибуттів протягом наступних {minutes} хвилин",
 	"no_more_arrivals_in_next_hours": "Немає більше прибуттів протягом {hours, plural, one {наступної # години} few {наступних # годин} many {наступних # годин} other {наступних # годин}}",
 	"stop": "Зупинка",
-	"direction_bound": "Напрямок: {direction}",
 	"routes": "Маршрути",
 	"route": "маршрут",
 	"route_modal_title": "Маршрут {name}",
@@ -181,6 +182,8 @@
 		"route_load_failed": "Не вдалося завантажити цей маршрут.",
 		"route_shape_failed": "Не вдалося показати цей маршрут на карті.",
 		"route_shape_partial": "Частину цього маршруту не вдалося показати. На карті може бракувати ділянки.",
+		"route_line_failed": "Не вдалося показати маршрут {route} на карті.",
+		"route_lines_failed": "Не вдалося показати ці маршрути на карті: {routes}.",
 		"search_failed": "Не вдалося виконати пошук.",
 		"stops_load_failed": "Не вдалося завантажити зупинки на карті.",
 		"favorite_saved": "Збережено в обраному.",
@@ -190,21 +193,25 @@
 	},
 	"loading": "Завантаження",
 	"arrives": "прибуває",
-	"NA": "Н/Д",
 	"time": {
 		"ago": "тому",
 		"now": "зараз",
 		"sec": "сек",
 		"secs": "сек",
 		"min": "хв",
-		"mins": "хв",
-		"minutes": "хвилин",
-		"min_compact": "{n} хв"
+		"mins": "хв"
 	},
 	"vehicle": {
-		"no_real_time_data": "Наразі немає даних у реальному часі для цього транспорту.",
 		"label": "Транспорт",
-		"to_headsign": "Транспорт у напрямку: {headsign}"
+		"bus": "Автобус",
+		"train": "Поїзд",
+		"ferry": "Пором",
+		"bus_number": "Автобус {number}",
+		"train_number": "Поїзд {number}",
+		"ferry_number": "Пором {number}",
+		"toward": "{vehicle} у напрямку: {headsign}",
+		"minutes_away": "Через {n} хв",
+		"arriving_now": "Прибуває"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Прибуття та відправлення"
@@ -242,12 +249,7 @@
 		"service_alerts": "Сервісні сповіщення",
 		"service_alert": "Сервісне сповіщення",
 		"advice": "Порада",
-		"no_summary": "Опис для цього сповіщення недоступний",
 		"no_description": "Детальний опис для цього сповіщення недоступний",
-		"page": "Сторінка",
-		"show": "Показати",
-		"hide": "Сховати",
-		"open_alert": "Відкрити деталі сервісного сповіщення ({severity}): {summary}",
 		"affects_this_stop": "Стосується цієї зупинки",
 		"other_alerts": "Інші сповіщення",
 		"severity_severe": "Критичне",
@@ -286,7 +288,8 @@
 		"effect_unknown": "Невідомий наслідок",
 		"effect_stop_moved": "Зупинку перенесено",
 		"effect_no_effect": "Без наслідків",
-		"effect_accessibility": "Проблема з доступністю"
+		"effect_accessibility": "Проблема з доступністю",
+		"count": "{count, plural, one {# сервісне сповіщення} few {# сервісні сповіщення} many {# сервісних сповіщень} other {# сервісного сповіщення}}"
 	},
 	"view_stop_information": "Переглянути інформацію про зупинку",
 	"stop_details": {
@@ -301,7 +304,15 @@
 		"find_my_location": "Знайти моє місцезнаходження",
 		"zoom_in": "Збільшити",
 		"zoom_out": "Зменшити",
-		"zoom_in_for_all_stops": "Збільште, щоб побачити всі зупинки"
+		"zoom_in_for_all_stops": "Збільште, щоб побачити всі зупинки",
+		"vehicle_distance": "{vehicle}: відстань {distance}",
+		"show_on_map": "Показати на карті",
+		"back_to_stop": "Назад до зупинки",
+		"location_failed": "Не вдалося визначити ваше місцезнаходження.",
+		"loading_slow": "Завантаження триває довше, ніж зазвичай",
+		"reload": "Перезавантажити",
+		"load_failed": "Не вдалося завантажити карту",
+		"loaded": "Карту завантажено"
 	},
 	"context-menu": {
 		"start_here": "Почати звідси",
@@ -328,11 +339,39 @@
 		"go_back": "Назад"
 	},
 	"trip_details": {
-		"route": "Маршрут",
-		"no_stops": "Немає даних про час зупинок для цього рейсу.",
 		"loading": "Завантаження деталей рейсу...",
-		"live_vehicle": "Онлайн · транспорт {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# зупинка} few {# зупинки} many {# зупинок} other {# зупинки}}"
+		"collapsed_stops": "{count, plural, one {# зупинка} few {# зупинки} many {# зупинок} other {# зупинки}}",
+		"load_failed": "Не вдалося завантажити деталі цього рейсу.",
+		"live": "Онлайн",
+		"near": "Біля зупинки {stop}",
+		"next_stop": "Наступна зупинка: {stop}",
+		"stops_away": "{count, plural, one {Залишилася # зупинка} few {Залишилося # зупинки} many {Залишилося # зупинок} other {Залишилося # зупинки}}",
+		"on_its_way": "У дорозі",
+		"previous_trip": "Завершує попередній рейс",
+		"no_live_location": "Немає даних про місцезнаходження",
+		"from_schedule": "Час вказано за розкладом",
+		"arrives_here": "Прибуває сюди о {time}",
+		"departs_here": "Відправляється звідси о {time}",
+		"scheduled_time": "За розкладом о {time}",
+		"minutes_ago": "{n} хв тому"
 	},
-	"skip_to_main_content": "Перейти до основного вмісту"
+	"skip_to_main_content": "Перейти до основного вмісту",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "Зупинка {code}",
+		"code_direction": "Зупинка {code}, {direction}",
+		"N": "на північ",
+		"NE": "на північний схід",
+		"E": "на схід",
+		"SE": "на південний схід",
+		"S": "на південь",
+		"SW": "на південний захід",
+		"W": "на захід",
+		"NW": "на північний захід"
+	},
+	"route_view": {
+		"direction": "Напрямок",
+		"see_arrivals": "Переглянути прибуття"
+	}
 }

@@ -1,9 +1,19 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	// @ts-check
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
-	import { routeLabel } from '$lib/stopNumber';
-	// The direction caret is an inline SVG matching FA's faCaretUp filled triangle.
+	import StopSign from '$components/icons/StopSign.svelte';
+	import {
+		directionDegrees,
+		dotRadius as dotRadiusOf,
+		HOLE_RADIUS,
+		isBusIcon,
+		pointsDown,
+		SIGN_HEIGHT,
+		signCenterY,
+		signWidth
+	} from '$lib/MapHelpers/stopSign';
+	import { hiddenRouteCount, routesLabelText, stopRouteNames } from '$lib/MapHelpers/routesLabel';
+	import { ROOMY } from '$lib/MapHelpers/signPlacement';
 
 	/**
 	 * @typedef {import('@fortawesome/fontawesome-svg-core').IconDefinition} IconDefinition
@@ -16,9 +26,11 @@
 	 * @property {IconDefinition} icon - Font Awesome icon for the route type
 	 * @property {boolean} [isHighlighted]
 	 * @property {boolean} [showRoutesLabel]
-	 * @property {'full'|'routeDot'|'muted'} [emphasis] - Marker prominence, decided by the map
-	 *     layer from the current selection. `full` is today's pin.
+	 * @property {'full'|'routeDot'|'hidden'} [emphasis] - Marker prominence, decided by the map
+	 *     layer from the current selection. `full` is the sign used for browsing.
 	 * @property {string|null} [dotColor] - Ring color for the `routeDot` tier.
+	 * @property {import('$lib/MapHelpers/signPlacement').SignPlacement} [placement] - How the sign
+	 *     fits in among the others: see signPlacement.ts.
 	 */
 
 	/** @type {Props} */
@@ -30,49 +42,51 @@
 		isHighlighted = false,
 		showRoutesLabel = false,
 		emphasis = 'full',
-		dotColor = null
+		dotColor = null,
+		placement = ROOMY
 	} = $props();
+
+	const uid = $props.id();
 
 	const interactive = $derived(isInteractive());
 
-	const MAX_ROUTES_TO_SHOW = 3;
 	let isExpanded = $state(false);
 
-	const routeNames = $derived(
-		(stop?.routes || [])
-			.map((r) => routeLabel(r ?? {}) || r?.code || (r?.id ? String(r.id).split('_').pop() : null))
-			.filter(Boolean)
-	);
-
-	const displayedRouteNames = $derived(
-		isExpanded ? routeNames : routeNames.slice(0, MAX_ROUTES_TO_SHOW)
-	);
-
-	const remainingRoutesCount = $derived(Math.max(0, routeNames.length - MAX_ROUTES_TO_SHOW));
-
-	const routesLabelText = $derived(
-		displayedRouteNames.length > 0
-			? `${displayedRouteNames.join(', ')}${!isExpanded && remainingRoutesCount > 0 ? ' +' + remainingRoutesCount : ''}`
-			: ''
-	);
+	const routeNames = $derived(stopRouteNames(stop));
+	const remainingRoutesCount = $derived(hiddenRouteCount(routeNames));
+	const labelText = $derived(routesLabelText(routeNames, isExpanded));
 
 	// The selected stop is always among the stops served by the drawn routes, so
 	// `emphasis: 'routeDot'` and `isHighlighted` collide by construction. Highlight
 	// wins: the stop the rider picked must never be the quietest thing on screen.
 	const resolvedEmphasis = $derived(isHighlighted ? 'full' : emphasis);
-	const isFullPin = $derived(resolvedEmphasis === 'full');
+	const isFullPin = $derived(!isHighlighted && resolvedEmphasis === 'full');
 
-	const labelPosition = $derived(
-		(() => {
-			if (!stop?.direction) return 'bottom';
-			const dir = stop.direction.toLowerCase();
-			// If direction is south/southeast/southwest, position label to the side
-			if (dir === 's' || dir === 'se' || dir === 'sw') {
-				return 'side';
-			}
-			return 'bottom';
-		})()
-	);
+	const isWide = $derived(!isBusIcon(icon));
+	const degrees = $derived(directionDegrees(stop?.direction));
+
+	const SELECTED_SCALE = 1.5;
+	const PRESS_MARGIN = 3;
+	const MIN_PRESS_SIZE = 24;
+
+	// Clear of the lines and vehicles around the open stop. A point at the bottom
+	// needs a little more pole.
+	const rise = $derived(isHighlighted ? (pointsDown(stop?.direction) ? 14 : 9) : placement.rise);
+	const isSign = $derived(resolvedEmphasis === 'full' && rise !== null);
+	const scale = $derived(isHighlighted ? SELECTED_SCALE : 1);
+	const signY = $derived(signCenterY(rise ?? 0));
+	const dotRadius = $derived(dotRadiusOf(isWide));
+
+	/** What can be pressed: the sign and its pole, or a fingertip around a dot. */
+	const press = $derived.by(() => {
+		if (!isSign) {
+			const size = isFullPin ? MIN_PRESS_SIZE : 32;
+			return { width: size, height: size, left: -size / 2, top: -size / 2 };
+		}
+		const width = (signWidth(isWide) + PRESS_MARGIN * 2) * scale;
+		const top = (signY - SIGN_HEIGHT / 2 - PRESS_MARGIN) * scale;
+		return { width, height: 4 * scale - top, left: -width / 2, top };
+	});
 
 	/**
 	 * @param {Event} event
@@ -104,58 +118,109 @@
 	});
 </script>
 
+<!-- Has no size, and is right on the stop's place on the map. Everything is drawn
+     around that. -->
 <div class="marker-container">
-	<!-- The button keeps its 32px box in every tier. Collapsing the *icon* to a
-	     dot is the whole point, but collapsing the hit target with it would put
-	     the control under the WCAG 2.5.8 minimum and make it unusable on touch. -->
-	<button
-		class="marker-hit-area h-8 w-8"
-		onclick={onClick}
-		aria-label={stop.name}
-		disabled={!interactive}
-	>
-		{#if isFullPin}
-			<span class="custom-marker dark:border-[#5a2c2c] {isHighlighted ? 'highlight' : ''}">
-				<span class="bus-icon dark:text-white">
-					<FontAwesomeIcon {icon} class="text-black" />
-					{#if stop.direction}
-						<span class="direction-arrow {stop.direction.toLowerCase()} dark:text-white">
-							<!-- 12.5x20 matches the old faCaretUp element box (0.625em x 1em at
-							     the .direction-arrow font-size: 20px), so the eight positional
-							     offsets below stay correct without retuning them. -->
-							<svg
-								width="12.5"
-								height="20"
-								viewBox="0 0 24 24"
-								fill="currentColor"
-								aria-hidden="true"
-							>
-								<polygon points="12,4 22,20 2,20" />
-							</svg>
-						</span>
-					{/if}
-				</span>
-			</span>
-		{:else if resolvedEmphasis === 'routeDot'}
-			<span class="emphasis-dot route-dot" style={dotColor ? `border-color: ${dotColor};` : ''}
-			></span>
-		{:else if resolvedEmphasis === 'muted'}
-			<span class="emphasis-dot muted-dot"></span>
-		{/if}
-	</button>
+	{#if resolvedEmphasis !== 'hidden'}
+		<!-- A dot can be pressed well beyond its edge: on its own it would be under
+		     the WCAG 2.5.8 minimum, and unusable by touch. -->
+		<button
+			class="marker-hit-area"
+			style:width="{press.width}px"
+			style:height="{press.height}px"
+			style:left="{press.left}px"
+			style:top="{press.top}px"
+			onclick={onClick}
+			aria-label={stop.name}
+			disabled={!interactive}
+		>
+			{#if resolvedEmphasis === 'routeDot'}
+				<span class="emphasis-dot route-dot" style={dotColor ? `border-color: ${dotColor};` : ''}
+				></span>
+			{/if}
+		</button>
 
-	{#if isFullPin && showRoutesLabel && routesLabelText}
+		{#if isSign}
+			<svg aria-hidden="true" class="drawing {isHighlighted ? 'selected-sign' : 'stop-sign'}">
+				<defs>
+					<radialGradient id="{uid}-hole" cx="0.5" cy="0.2" r="0.8">
+						<stop offset="0.6" stop-color="var(--hole-deep)" />
+						<stop offset="0.92" stop-color="var(--hole-lit)" />
+					</radialGradient>
+					<linearGradient
+						id="{uid}-pole"
+						gradientUnits="userSpaceOnUse"
+						x1="0"
+						y1="-1.6"
+						x2="0"
+						y2="1.4"
+					>
+						<stop offset="0" stop-color="var(--pole)" />
+						<stop offset="1" stop-color="var(--pole-end)" />
+					</linearGradient>
+				</defs>
+				<g transform="scale({scale})">
+					<circle
+						r={HOLE_RADIUS}
+						fill="url(#{uid}-hole)"
+						stroke="var(--hole-rim)"
+						stroke-width="0.5"
+					/>
+					<path data-part="pole" d="M-1.1 1.4V{signY}H1.1V1.4Z" fill="url(#{uid}-pole)" />
+					<g transform="translate(0 {signY})">
+						<StopSign {icon} direction={stop?.direction} isOnMap />
+					</g>
+				</g>
+			</svg>
+		{:else if isFullPin}
+			<svg aria-hidden="true" class="drawing stop-dot">
+				{#snippet dot()}
+					<circle r={dotRadius} />
+					{#if degrees !== null}
+						<path
+							data-part="point"
+							d="M-3 {1.5 - dotRadius}L0 {-dotRadius - 3.5}L3 {1.5 - dotRadius}Z"
+							transform="rotate({degrees})"
+						/>
+					{/if}
+				{/snippet}
+				<g class="fill-background stroke-background" stroke-width="3" stroke-linejoin="round">
+					{@render dot()}
+				</g>
+				<g class="fill-link">{@render dot()}</g>
+			</svg>
+		{/if}
+
+		{#if isHighlighted}
+			<span
+				class="selected-label"
+				aria-hidden="true"
+				style:top="{signY * SELECTED_SCALE - 9}px"
+				style:inset-inline-start="{(signWidth(isWide) / 2) * SELECTED_SCALE + 14}px"
+				>{stop.name}</span
+			>
+		{:else if isFullPin && placement.label}
+			<span
+				class="station-label"
+				aria-hidden="true"
+				style:left="{placement.label.x}px"
+				style:top="{placement.label.y}px">{stop.name}</span
+			>
+		{/if}
+	{/if}
+
+	{#if isFullPin && placement.hasRoutesRoom && showRoutesLabel && labelText}
 		<div
 			role="button"
 			tabindex={interactive ? 0 : -1}
-			class="routes-label {isExpanded ? 'expanded' : ''} position-{labelPosition}"
+			class="routes-label {isExpanded ? 'expanded' : ''}"
 			onclick={toggleRoutesList}
 			onkeydown={handleRoutesLabelKeydown}
 			aria-expanded={isExpanded}
 			aria-disabled={!interactive}
 			aria-label={isExpanded ? 'Collapse route list' : `Show all ${routeNames.length} routes`}
 		>
-			<span class="label-text">{routesLabelText}</span>
+			<span class="label-text">{labelText}</span>
 			{#if remainingRoutesCount > 0 && !isExpanded}
 				<span class="expand-indicator" title="Click to see all routes">⋯</span>
 			{/if}
@@ -167,37 +232,75 @@
 	@reference '../../app.css';
 
 	.marker-container {
+		--hole-deep: #263147;
+		--hole-lit: #8f99ab;
+		--hole-rim: #263147;
+		--pole: #16191c;
+		--pole-end: #263147;
 		position: relative;
-		display: inline-block;
+		width: 0;
+		height: 0;
 		pointer-events: none;
 	}
 
-	.marker-container > * {
+	:global(.dark) .marker-container {
+		--hole-deep: #030508;
+		--hole-lit: #26334d;
+		--hole-rim: #eef2f8;
+		--pole: #dfe4e8;
+		--pole-end: #030508;
+	}
+
+	.marker-container > button,
+	.marker-container > [role='button'] {
 		pointer-events: auto;
 	}
 
 	.marker-hit-area {
+		position: absolute;
 		display: flex;
 		justify-content: center;
 		align-items: center;
 		background: none;
 		border: none;
+		border-radius: 6px;
 		padding: 0;
-		position: relative;
 	}
 
-	.marker-hit-area:hover {
+	.marker-hit-area:not(:disabled):hover {
 		cursor: pointer;
 	}
 
-	.custom-marker {
-		@apply h-8 w-8 rounded-md;
-		@apply bg-white/80 dark:bg-neutral-200;
-		@apply border-2 border-gray-400;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		position: relative;
+	.drawing {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 1px;
+		height: 1px;
+		overflow: visible;
+		pointer-events: none;
+	}
+
+	.marker-hit-area:not(:disabled):hover + .stop-dot {
+		scale: 1.25;
+		transform-origin: 0 0;
+	}
+
+	.selected-sign {
+		transform-origin: 0 0;
+		animation: grow 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	@keyframes grow {
+		from {
+			transform: scale(0.62);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.selected-sign {
+			animation: none;
+		}
 	}
 
 	.emphasis-dot {
@@ -217,82 +320,29 @@
 		box-shadow: 0 1px 2px rgb(0 0 0 / 0.28);
 	}
 
-	/* Present for spatial context, but recedes. The white halo keeps it legible on
-	   a dark basemap without adding visual weight. */
-	.muted-dot {
-		height: 9px;
-		width: 9px;
-		background: #8b93a1;
-		opacity: 0.6;
-		box-shadow: 0 0 0 2px rgb(255 255 255 / 0.65);
-	}
-
-	.highlight {
-		@apply scale-125 border-brand-accent drop-shadow-md;
-	}
-
-	/* The caret is otherwise hard-coded black; tint it to match the selected
-	   marker's brand-accent border. The caret's <svg> must stay classless (no
-	   dark:text-white of its own) so it inherits color from this span instead
-	   of shadowing it — see StopMarker.test.js for the regression this guards. */
-	.highlight .direction-arrow {
-		@apply text-brand-accent;
-	}
-
-	:global(.dark) .highlight .direction-arrow {
-		@apply text-brand;
-	}
-
-	.bus-icon {
-		font-size: 20px;
-		color: #000;
-	}
-
-	.direction-arrow {
+	.selected-label,
+	.station-label {
+		@apply text-foreground;
 		position: absolute;
-		font-size: 20px;
-		color: #000;
+		white-space: nowrap;
+		pointer-events: none;
+		font-weight: 600;
+		text-shadow:
+			0 0 3px var(--background),
+			0 0 3px var(--background),
+			0 0 5px var(--background);
 	}
 
-	.direction-arrow.n {
-		top: -20px;
-		left: 8px;
-		transform: rotate(0deg);
+	/* On a phone the name is in the sheet, and there is no room for it here. */
+	.selected-label {
+		@apply hidden md:block;
+		font-size: 14px;
+		line-height: 18px;
 	}
-	.direction-arrow.ne {
-		top: -18px;
-		right: -10px;
-		transform: rotate(45deg);
-	}
-	.direction-arrow.e {
-		right: -13px;
-		top: 0px;
-		transform: rotate(90deg);
-	}
-	.direction-arrow.se {
-		bottom: -17px;
-		right: -10px;
-		transform: rotate(135deg);
-	}
-	.direction-arrow.s {
-		bottom: -20px;
-		left: 8px;
-		transform: rotate(180deg);
-	}
-	.direction-arrow.sw {
-		bottom: -18px;
-		left: -10px;
-		transform: rotate(225deg);
-	}
-	.direction-arrow.w {
-		left: -13px;
-		top: 0px;
-		transform: rotate(270deg);
-	}
-	.direction-arrow.nw {
-		top: -17px;
-		left: -10px;
-		transform: rotate(315deg);
+
+	.station-label {
+		font-size: 12px;
+		line-height: 16px;
 	}
 
 	.routes-label {
@@ -303,7 +353,11 @@
 		font: inherit;
 		cursor: pointer;
 
+		/* Under the foot of the pole: the sign is above it. */
 		position: absolute;
+		top: 8px;
+		left: 0;
+		transform: translateX(-50%);
 		@apply text-xs font-semibold;
 		color: #1f2937;
 		/* Map-label halo (like iOS): outline the text against the map instead
@@ -318,9 +372,8 @@
 			-1px 0 2px var(--halo-color);
 		pointer-events: auto;
 		z-index: 10;
-		/* Absolutely-positioned inside the ~32px marker container, so without an
-		   explicit width the label shrink-wraps to the container's width and
-		   wraps after nearly every token. */
+		/* Its container has no width, so without one of its own the label would wrap
+		   after nearly every token. */
 		width: max-content;
 		max-width: 140px;
 		text-align: center;
@@ -342,18 +395,6 @@
 		outline: 2px solid;
 		@apply outline-brand;
 		outline-offset: 2px;
-	}
-
-	.routes-label.position-bottom {
-		top: calc(100% + 6px);
-		left: 50%;
-		transform: translateX(-50%);
-	}
-
-	.routes-label.position-side {
-		top: 50%;
-		left: calc(100% + 6px);
-		transform: translateY(-50%);
 	}
 
 	.routes-label.expanded {

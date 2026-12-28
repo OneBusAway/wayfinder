@@ -35,6 +35,7 @@ function makeProvider() {
 		getBoundingBox: () => ({ north: 1, south: 0, east: 1, west: 0 }),
 		getCenter: () => center,
 		getZoom: () => zoom,
+		getScaleZoom: () => zoom,
 		hasMarker: () => false,
 		initMap: vi.fn().mockResolvedValue(undefined),
 		resetStopEmphasis: vi.fn(),

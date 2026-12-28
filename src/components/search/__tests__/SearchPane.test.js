@@ -1,9 +1,12 @@
 /* eslint-disable no-restricted-syntax */
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { createMockStore } from '../../../tests/helpers/test-utils.js';
 import { notifyRouteLoadFailed } from '$lib/routeNotifications';
+import { fetchAndUpdateVehiclesForRoutes, removePolledVehicleMarkers } from '$lib/vehicleUtils';
+import { favorites } from '$stores/favoritesStore';
+import { isMapLoaded } from '$stores/mapStore';
 import * as navigation from '$app/navigation';
 import SearchPane from '../SearchPane.svelte';
 
@@ -35,10 +38,14 @@ vi.mock('$lib/routeNotifications', () => ({
 vi.mock('$lib/vehicleUtils', () => ({
 	clearVehicleMarkersMap: vi.fn(),
 	removePolledVehicleMarkers: vi.fn(),
-	fetchAndUpdateVehicles: vi.fn().mockResolvedValue('interval-id-123')
+	fetchAndUpdateVehiclesForRoutes: vi.fn(async () => ({
+		intervalId: 'interval-id-123',
+		refresh: vi.fn()
+	}))
 }));
 
 vi.mock('$lib/mathUtils', () => ({
+	calcDistanceBetweenTwoPoints: () => 0,
 	calculateMidpoint: vi.fn().mockReturnValue({ lat: 47.6062, lon: -122.3321 })
 }));
 
@@ -77,29 +84,15 @@ vi.mock('$app/stores', () => ({
 	}
 }));
 
-// Mock svelte-i18n
-vi.mock('svelte-i18n', () => {
-	const translations = {
-		'search.search': 'Search',
-		'search.placeholder': 'Enter search term...',
-		'search.click_here': 'Click here',
-		'search.for_a_list_of_available_routes': 'for a list of available routes',
-		'search.clear_results': 'Clear Results',
-		'search.clear': 'Clear',
-		'search.results_for': 'Results for',
-		'tabs.stops-and-stations': 'Stops & Stations',
-		'tabs.plan_trip': 'Plan Trip'
-	};
+vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
 
-	return {
-		t: {
-			subscribe: vi.fn((fn) => {
-				fn((key) => translations[key] || key);
-				return () => {}; // Return unsubscribe function directly
-			})
-		}
-	};
-});
+/** The rider goes back from the trip planner, which MapExperience announces. */
+function leaveTripPlanner() {
+	const registration = vi
+		.mocked(global.addEventListener)
+		.mock.calls.findLast(([type]) => type === 'openStopsTab');
+	registration[1]();
+}
 
 describe('SearchPane', () => {
 	let mockProps;
@@ -130,8 +123,9 @@ describe('SearchPane', () => {
 			clearTripItineraries: vi.fn(),
 			handleRouteSelected: vi.fn(),
 			handleViewAllRoutes: vi.fn(),
+			handleViewFavorites: vi.fn(),
+			handleStopMarkerSelect: vi.fn(),
 			handleTripPlan: vi.fn(),
-			cssClasses: 'test-class',
 			mapProvider: mockMapProvider,
 			childContent: () => 'Survey Content'
 		};
@@ -163,62 +157,360 @@ describe('SearchPane', () => {
 		vi.restoreAllMocks();
 	});
 
-	describe('Component Rendering', () => {
-		test('renders search pane with tabs and search field', () => {
-			render(SearchPane, { props: mockProps });
-
-			// Check for main tab
-			expect(screen.getByText('Stops & Stations')).toBeInTheDocument();
-
-			// Check for search field
-			expect(screen.getByRole('textbox')).toBeInTheDocument();
-			// Check for search button specifically
-			expect(screen.getByRole('button', { name: /search/i })).toBeInTheDocument();
-		});
-
-		test('renders trip planning tab when OTP server is configured', () => {
-			render(SearchPane, { props: mockProps });
-
-			expect(screen.getByText('Plan Trip')).toBeInTheDocument();
-		});
-
-		test('applies custom CSS classes', () => {
-			const { container } = render(SearchPane, { props: mockProps });
-
-			expect(container.firstChild).toHaveClass('test-class');
-		});
-
-		test('renders survey content when survey is not answered', () => {
-			// For now, let's just verify the component renders without survey content
-			// since the survey logic might have more complex dependencies
-			render(SearchPane, { props: mockProps });
-
-			// Verify basic components are present instead
-			expect(screen.getByText('Stops & Stations')).toBeInTheDocument();
-			expect(screen.getByRole('textbox')).toBeInTheDocument();
-		});
-	});
-
-	describe('Tab Navigation and Accessibility', () => {
-		test('emits custom events for tab interactions', async () => {
+	describe('the home panel', () => {
+		test('offers a search, and everything else a rider can open', async () => {
 			const user = userEvent.setup();
+			favorites.add({ type: 'route', id: '1_10' });
+			const handleViewFavorites = vi.fn();
+			render(SearchPane, { props: { ...mockProps, handleViewFavorites } });
 
-			render(SearchPane, { props: mockProps });
-
-			const stopsTab = screen.getByRole('tab', { name: 'Stops & Stations' });
-			const tripTab = screen.getByRole('tab', { name: 'Plan Trip' });
-
-			await user.click(tripTab);
+			// Only for screen readers: the search field says as much to everyone else.
+			expect(screen.getByRole('heading', { name: 'Find Your Stop' })).toHaveClass('sr-only');
+			expect(screen.getByRole('textbox', { name: 'Search' })).toBeInTheDocument();
+			await user.click(screen.getByRole('button', { name: 'All Routes' }));
+			expect(mockProps.handleViewAllRoutes).toHaveBeenCalledOnce();
+			await user.click(screen.getByRole('button', { name: 'See All (Favorites)' }));
+			expect(handleViewFavorites).toHaveBeenCalledOnce();
+			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
 			expect(global.dispatchEvent).toHaveBeenCalledWith(
 				expect.objectContaining({ type: 'planTripTabClicked' })
 			);
+		});
 
-			await user.click(stopsTab);
-			expect(global.dispatchEvent).toHaveBeenCalledWith(
-				expect.objectContaining({ type: 'tabSwitched' })
+		test('lists the latest favorites, and opens them', async () => {
+			const user = userEvent.setup();
+			favorites.clearAll();
+			for (const id of ['1_1', '1_2', '1_3']) {
+				favorites.add({ type: 'stop', id, name: `Stop at ${id}`, lat: 47.6, lon: -122.3 });
+			}
+			favorites.add({ type: 'route', id: '1_10', shortName: '10', longName: 'Capitol Hill' });
+			const handleFavoriteStopClick = vi.fn();
+			const handleFavoriteRouteClick = vi.fn();
+			render(SearchPane, {
+				props: { ...mockProps, handleFavoriteStopClick, handleFavoriteRouteClick }
+			});
+
+			expect(screen.queryByText('Stop at 1_1')).not.toBeInTheDocument();
+			await user.click(screen.getByRole('button', { name: /Stop at 1_3/ }));
+			expect(handleFavoriteStopClick.mock.lastCall[0]).toMatchObject({ id: '1_3' });
+			await user.click(screen.getByRole('button', { name: /Capitol Hill/ }));
+			expect(handleFavoriteRouteClick.mock.lastCall[0]).toMatchObject({ id: '1_10' });
+			favorites.clearAll();
+		});
+
+		test('a saved route waits for the map it is drawn on', async () => {
+			favorites.clearAll();
+			favorites.add({ type: 'route', id: '1_10', shortName: '10', longName: 'Capitol Hill' });
+			isMapLoaded.set(false);
+			render(SearchPane, { props: mockProps });
+			const row = screen.getByRole('button', { name: /Capitol Hill/ });
+			expect(row).toBeDisabled();
+			isMapLoaded.set(true);
+			await waitFor(() => expect(row).toBeEnabled());
+			favorites.clearAll();
+		});
+
+		test('says how to save a favorite when there are none', () => {
+			favorites.clearAll();
+			render(SearchPane, { props: mockProps });
+			expect(screen.getByText(/No favorites yet\. Tap the star/)).toBeInTheDocument();
+			expect(screen.queryByRole('button', { name: /See All/ })).not.toBeInTheDocument();
+		});
+
+		test('has no trip planner without a server for it', () => {
+			mockPublicEnv = { PUBLIC_OTP_SERVER_URL: '' };
+			render(SearchPane, { props: mockProps });
+			expect(screen.queryByRole('button', { name: 'Plan a Trip' })).not.toBeInTheDocument();
+			expect(screen.getByRole('button', { name: 'All Routes' })).toBeInTheDocument();
+		});
+
+		test('results take the place of the list until the search is cleared', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({
+					query: 'jackson',
+					routes: [{ id: '1_7', shortName: '7', longName: 'Rainier Beach', type: 3 }],
+					stops: [{ id: '1_1', name: 'S Jackson St', code: '1', direction: 'E', lat: 1, lon: 1 }],
+					location: {
+						formatted_address: 'Jackson Park',
+						geometry: { location: { lat: 1, lng: 1 } }
+					}
+				})
+			});
+			render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'jackson{Enter}');
+
+			expect(await screen.findByRole('heading', { name: 'Stops' })).toBeInTheDocument();
+			expect(screen.getByRole('heading', { name: 'Routes' })).toBeInTheDocument();
+			expect(screen.getByRole('heading', { name: 'Places' })).toBeInTheDocument();
+			expect(screen.getByText('Stop 1, eastbound')).toBeInTheDocument();
+			expect(screen.queryByRole('button', { name: 'All Routes' })).not.toBeInTheDocument();
+
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+			expect(screen.queryByText('S Jackson St')).not.toBeInTheDocument();
+			expect(screen.getByRole('button', { name: 'All Routes' })).toBeInTheDocument();
+		});
+	});
+
+	describe('beside an open stop', () => {
+		test('is only a search and a way to the trip planner', () => {
+			render(SearchPane, { props: { ...mockProps, mode: 'beside' } });
+			expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+			expect(screen.queryByRole('button', { name: 'All Routes' })).not.toBeInTheDocument();
+			expect(screen.getByRole('button', { name: 'Plan a Trip' })).toBeInTheDocument();
+			// A phone has no room for it there until the rider asks for it.
+			expect(screen.getByTestId('search-pane')).toHaveClass('max-md:hidden');
+		});
+
+		test('starts a trip planned from there at the stop', async () => {
+			const user = userEvent.setup();
+			const openStop = {
+				id: '1_2262',
+				name: 'Denny Way & Stewart St',
+				lat: 47.6187,
+				lon: -122.3311
+			};
+			render(SearchPane, { props: { ...mockProps, mode: 'beside', openStop } });
+			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
+
+			await waitFor(() =>
+				expect(global.dispatchEvent).toHaveBeenLastCalledWith(
+					expect.objectContaining({
+						type: 'setTripPlanLocation',
+						detail: { type: 'from', lat: 47.6187, lng: -122.3311, name: 'Denny Way & Stewart St' }
+					})
+				)
 			);
 		});
 
+		test('is out of the way of any other panel', () => {
+			render(SearchPane, { props: { ...mockProps, mode: 'hidden' } });
+			expect(screen.getByTestId('search-pane')).toHaveClass('max-md:hidden', 'md:hidden');
+		});
+	});
+
+	describe('searching on a phone', () => {
+		test('fills the screen from when the field is tapped until the rider goes back', async () => {
+			const user = userEvent.setup();
+			render(SearchPane, { props: mockProps });
+			const pane = screen.getByTestId('search-pane');
+			expect(pane).not.toHaveClass('max-md:inset-0');
+			await user.type(screen.getByRole('textbox'), 'pine');
+			expect(pane).toHaveClass('max-md:inset-0');
+			await user.click(screen.getByRole('button', { name: 'Collapse search' }));
+			expect(pane).not.toHaveClass('max-md:inset-0');
+			expect(screen.getByRole('textbox')).toHaveValue('');
+		});
+
+		test('Escape goes back too, and nothing behind it hears of it', async () => {
+			const user = userEvent.setup();
+			const onKeydown = vi.fn();
+			document.body.addEventListener('keydown', onKeydown);
+			render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'p{Escape}');
+			expect(screen.getByTestId('search-pane')).not.toHaveClass('max-md:inset-0');
+			expect(onKeydown.mock.lastCall[0].defaultPrevented).toBe(true);
+			document.body.removeEventListener('keydown', onKeydown);
+		});
+
+		test('over another panel, leaves that panel in place on a wider screen', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ query: 'a', stops: [{ id: '1_1', name: 'Pine St', lat: 1, lon: 1 }] })
+			});
+			let isShowingResults = false;
+			const props = {
+				...mockProps,
+				get isShowingResults() {
+					return isShowingResults;
+				},
+				set isShowingResults(value) {
+					isShowingResults = value;
+				}
+			};
+			const { rerender } = render(SearchPane, { props: Object.assign(props, { mode: 'beside' }) });
+			await user.type(screen.getByRole('textbox'), 'a{Enter}');
+			await screen.findByRole('button', { name: /Pine St/ });
+			expect(isShowingResults).toBe(true);
+			await rerender({ mode: 'hidden' });
+			expect(isShowingResults).toBe(false);
+		});
+
+		test('ends when something else is opened from the map', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ query: 'a', stops: [{ id: '1_1', name: 'Pine St', lat: 1, lon: 1 }] })
+			});
+			const { component, rerender } = render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'a{Enter}');
+			await screen.findByRole('button', { name: /Pine St/ });
+
+			await rerender({ mode: 'beside' });
+			component.collapse();
+
+			await waitFor(() =>
+				expect(screen.queryByRole('button', { name: /Pine St/ })).not.toBeInTheDocument()
+			);
+			expect(screen.getByRole('textbox')).toHaveValue('');
+		});
+
+		test('shows a place clear of the sheet', async () => {
+			const user = userEvent.setup();
+			vi.stubGlobal('innerWidth', 390);
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({
+					query: 'park',
+					location: {
+						formatted_address: 'Jackson Park',
+						geometry: { location: { lat: 1, lng: 2 } }
+					}
+				})
+			});
+			render(SearchPane, { props: mockProps });
+			screen.getByRole('slider').focus();
+			await user.keyboard('{End}');
+			expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '2');
+			await user.type(screen.getByRole('textbox'), 'park{Enter}');
+			await user.click(await screen.findByRole('button', { name: /Jackson Park/ }));
+			// A sheet over the whole map would hide the place.
+			expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '1');
+			expect(mockMapProvider.flyTo).toHaveBeenCalledWith(1, 2, 17, { offsetY: 0.25 });
+			vi.unstubAllGlobals();
+		});
+
+		test('forgets a drag that something opening cut short', async () => {
+			const { rerender } = render(SearchPane, { props: mockProps });
+			const pane = screen.getByTestId('search-pane');
+			await fireEvent.pointerDown(screen.getByRole('slider'), { clientY: 400 });
+			expect(pane.style.transition).toBe('none');
+			await rerender({ ...mockProps, mode: 'hidden' });
+			await rerender({ ...mockProps, mode: 'home' });
+			expect(pane.style.transition).not.toBe('none');
+		});
+
+		test('lists a nearby stop with the same id as a saved route', async () => {
+			favorites.add({ type: 'route', id: '1_10' });
+			mockFetch.mockImplementation(async (url) => ({
+				ok: true,
+				json: async () =>
+					url.includes('stops-for-location')
+						? {
+								data: { list: [{ id: '1_10', name: 'Pine St', lat: 47, lon: -122, routeIds: [] }] }
+							}
+						: { data: null }
+			}));
+			render(SearchPane, { props: { ...mockProps, mapCenter: { lat: 47, lng: -122 } } });
+			expect(await screen.findByRole('button', { name: /Pine St/ })).toBeInTheDocument();
+			favorites.clearAll();
+		});
+
+		test('ends when a result is picked', async () => {
+			const user = userEvent.setup();
+			mockFetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ query: 'a', stops: [{ id: '1_1', name: 'Pine St', lat: 1, lon: 1 }] })
+			});
+			render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), 'a{Enter}');
+			await user.click(await screen.findByRole('button', { name: /Pine St/ }));
+			expect(screen.getByTestId('search-pane')).not.toHaveClass('max-md:inset-0');
+			expect(screen.getByRole('textbox')).toHaveValue('');
+		});
+	});
+
+	test('an opened route comes with its stops by direction', async () => {
+		const user = userEvent.setup();
+		const stops = ['1', '2', '3'].map((id) => ({ id, name: id, lat: 47.6, lon: -122.3 }));
+		const stopGroups = [
+			{ name: { name: 'Ballard' }, stopIds: ['1', '2'] },
+			{ name: { name: 'Downtown' }, stopIds: ['2', '3', 'unknown'] }
+		];
+		mockFetch
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({ query: '44', routes: [{ id: '1_44', shortName: '44' }] })
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({
+					data: {
+						entry: { polylines: [], stopGroupings: [{ stopGroups }] },
+						references: { stops, routes: [] }
+					}
+				})
+			});
+		render(SearchPane, { props: mockProps });
+		await user.type(screen.getByRole('textbox'), '44{Enter}');
+		await user.click(await screen.findByRole('button', { name: /Route 44/ }));
+		await waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalled());
+		const { directions, stops: all } = mockProps.handleRouteSelected.mock.calls[0][0];
+		expect(all.map(({ id }) => id)).toEqual(['1', '2', '3']);
+		expect(directions.map(({ name, stops }) => [name, stops.map(({ id }) => id)])).toEqual([
+			['Ballard', ['1', '2']],
+			['Downtown', ['2', '3']]
+		]);
+	});
+
+	describe('an opened route follows the theme', () => {
+		async function openRoute() {
+			const user = userEvent.setup();
+			const stops = [{ id: '1', name: '1', lat: 47.6, lon: -122.3 }];
+			mockFetch
+				.mockResolvedValueOnce({
+					ok: true,
+					json: async () => ({
+						query: '44',
+						routes: [{ id: '1_44', shortName: '44', type: 3, color: '0A2A5E' }]
+					})
+				})
+				.mockResolvedValueOnce({
+					ok: true,
+					json: async () => ({
+						data: { entry: { polylines: [{ points: 'abc' }] }, references: { stops, routes: [] } }
+					})
+				});
+			// vi.restoreAllMocks() in afterEach may have dropped the module mock's answer.
+			const refresh = vi.fn();
+			vi.mocked(fetchAndUpdateVehiclesForRoutes).mockResolvedValueOnce({ intervalId: 1, refresh });
+			mockMapProvider.hasPolyline = vi.fn(() => true);
+			mockMapProvider.setPolylineColor = vi.fn();
+			render(SearchPane, { props: mockProps });
+			await user.type(screen.getByRole('textbox'), '44{Enter}');
+			await user.click(await screen.findByRole('button', { name: /Route 44/ }));
+			await waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalled());
+			const { recolor } = mockProps.handleRouteSelected.mock.calls[0][0];
+			mockMapProvider.addStopRouteMarker.mockClear();
+			return { recolor, refresh };
+		}
+
+		test('its line, stops and vehicles change color together', async () => {
+			const { recolor, refresh } = await openRoute();
+			recolor(false);
+			expect(mockMapProvider.setPolylineColor).not.toHaveBeenCalled();
+
+			recolor(true);
+			expect(mockMapProvider.setPolylineColor).toHaveBeenCalledOnce();
+			const [, color] = mockMapProvider.setPolylineColor.mock.calls[0];
+			expect(mockMapProvider.addStopRouteMarker.mock.calls.map((call) => call[2])).toEqual([color]);
+			const [, , { colorsByRouteId }] = vi.mocked(fetchAndUpdateVehiclesForRoutes).mock.lastCall;
+			expect(colorsByRouteId.get('1_44').line).toBe(color);
+			expect(refresh).toHaveBeenCalledOnce();
+		});
+
+		test('but not once another route has cleared it', async () => {
+			const { recolor, refresh } = await openRoute();
+			mockMapProvider.hasPolyline.mockReturnValue(false);
+			recolor(true);
+			expect(mockMapProvider.addStopRouteMarker).not.toHaveBeenCalled();
+			expect(refresh).not.toHaveBeenCalled();
+		});
+	});
+
+	describe('the trip planner', () => {
 		test('clears real trip params (?from/?to/?fromName/?toName) from URL when leaving the plan tab', async () => {
 			const user = userEvent.setup();
 
@@ -230,12 +522,12 @@ describe('SearchPane', () => {
 
 			render(SearchPane, { props: mockProps });
 
-			await user.click(screen.getByRole('tab', { name: 'Plan Trip' }));
+			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
 			vi.mocked(global.dispatchEvent).mockClear();
 			mockProps.clearTripItineraries.mockClear();
 			vi.mocked(navigation.replaceState).mockClear();
 
-			await user.click(screen.getByRole('tab', { name: 'Stops & Stations' }));
+			leaveTripPlanner();
 
 			expect(global.dispatchEvent).toHaveBeenCalledWith(
 				expect.objectContaining({ type: 'tripPlanModalClosed' })
@@ -259,16 +551,16 @@ describe('SearchPane', () => {
 				json: async () => ({ query: 'zzqqxx', routes: [], stops: [], location: null })
 			});
 			render(SearchPane, { props: mockProps });
-			expect(screen.queryByText('search.no_results')).not.toBeInTheDocument();
+			expect(screen.queryByText(/No stops, routes or places match/)).not.toBeInTheDocument();
 
-			await user.type(screen.getByPlaceholderText('Enter search term...'), 'zzqqxx{Enter}');
+			await user.type(screen.getByPlaceholderText('Search stops, routes, places'), 'zzqqxx{Enter}');
 
-			const message = await screen.findByText('search.no_results');
+			const message = await screen.findByText(/No stops, routes or places match/);
 			expect(message.closest('[aria-live="polite"]')).toBeInTheDocument();
-			expect(screen.getByText('search.no_results_hint')).toBeInTheDocument();
+			expect(screen.getByText(/Check the spelling/)).toBeInTheDocument();
 
-			await user.click(screen.getByRole('button', { name: 'Clear Results' }));
-			expect(screen.queryByText('search.no_results')).not.toBeInTheDocument();
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
+			expect(screen.queryByText(/No stops, routes or places match/)).not.toBeInTheDocument();
 		});
 
 		test('openStopsTab event switches to Stops tab and clears trip params', async () => {
@@ -279,7 +571,7 @@ describe('SearchPane', () => {
 			mockPageUrl = new URL(`https://example.com${tripUrl}`);
 
 			render(SearchPane, { props: mockProps });
-			await user.click(screen.getByRole('tab', { name: 'Plan Trip' }));
+			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
 			vi.mocked(navigation.replaceState).mockClear();
 
 			const openStopsHandler = vi
@@ -309,52 +601,18 @@ describe('SearchPane', () => {
 			expect(contextMenuHandler).toBeDefined();
 			expect(openStopsHandler).toBeDefined();
 
-			// Start contextMenuTripPlan (async). It sets isContextMenuTrigger = true
+			// Start contextMenuTripPlan (async). It sets isOpeningWithEnd = true
 			const contextMenuPromise = contextMenuHandler({
 				detail: { type: 'from', lat: 47.6, lng: -122.3 }
 			});
 
-			// While contextMenuTripPlan is mid-flight (isContextMenuTrigger is true), openStopsTab fires
+			// While contextMenuTripPlan is mid-flight (isOpeningWithEnd is true), openStopsTab fires
 			openStopsHandler();
 
-			// Since isContextMenuTrigger is true, openStopsTab must not cancel the trip-plan mode
+			// Since isOpeningWithEnd is true, openStopsTab must not cancel the trip-plan mode
 			expect(mockProps.clearTripItineraries).not.toHaveBeenCalled();
 
 			await contextMenuPromise;
-		});
-
-		test('handles view all routes link', async () => {
-			const user = userEvent.setup();
-
-			render(SearchPane, { props: mockProps });
-
-			const viewAllRoutesLink = screen.getByText('Click here');
-			await user.click(viewAllRoutesLink);
-
-			expect(mockProps.handleViewAllRoutes).toHaveBeenCalled();
-		});
-	});
-
-	describe('Survey Integration', () => {
-		test('shows survey content when survey exists and is not answered', () => {
-			render(SearchPane, { props: mockProps });
-
-			// Test that basic functionality works instead
-			expect(screen.getByText('Stops & Stations')).toBeInTheDocument();
-		});
-
-		test('hides survey content when survey is answered', () => {
-			render(SearchPane, { props: mockProps });
-
-			// Test that basic functionality works instead
-			expect(screen.getByText('Stops & Stations')).toBeInTheDocument();
-		});
-
-		test('hides survey content when no survey exists', () => {
-			render(SearchPane, { props: mockProps });
-
-			// Test that basic functionality works instead
-			expect(screen.getByText('Stops & Stations')).toBeInTheDocument();
 		});
 	});
 
@@ -379,48 +637,6 @@ describe('SearchPane', () => {
 		});
 	});
 
-	describe('Responsive Behavior', () => {
-		test('applies responsive classes correctly', () => {
-			const { container } = render(SearchPane, { props: mockProps });
-
-			const modalPane = container.querySelector('.modal-pane');
-			expect(modalPane).toHaveClass('md:w-96');
-		});
-
-		test('handles scrollable results container', async () => {
-			const user = userEvent.setup();
-
-			// Mock many results
-			global.fetch = vi.fn().mockResolvedValue({
-				ok: true,
-				json: vi.fn().mockResolvedValue({
-					stops: Array.from({ length: 20 }, (_, i) => ({
-						id: `stop-${i}`,
-						name: `Stop ${i}`,
-						lat: 47.6062 + i * 0.001,
-						lon: -122.3321 + i * 0.001,
-						code: `1234${i}`,
-						direction: 'N'
-					})),
-					query: 'Many Results'
-				})
-			});
-
-			render(SearchPane, { props: mockProps });
-
-			const input = screen.getByRole('textbox');
-			const searchButton = screen.getByRole('button', { name: /search/i });
-
-			await user.type(input, 'Many Results');
-			await user.click(searchButton);
-
-			await waitFor(() => {
-				const resultsContainer = screen.getByText('Stop 0').closest('.max-h-96');
-				expect(resultsContainer).toHaveClass('overflow-y-auto');
-			});
-		});
-	});
-
 	describe('Stop result marker', () => {
 		test('tapping the dropped marker uses the map handler, not the search-pick handler', async () => {
 			const user = userEvent.setup();
@@ -440,7 +656,7 @@ describe('SearchPane', () => {
 			});
 
 			await user.type(screen.getByRole('textbox'), 'Stop 1');
-			await user.click(screen.getByRole('button', { name: /search/i }));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 			await user.click((await screen.findByText('Stop 1')).closest('button'));
 
 			const { onClick, isInteractive } = mockMapProvider.addMarker.mock.calls[0][0];
@@ -453,37 +669,6 @@ describe('SearchPane', () => {
 			expect(handleMapStopMarkerSelect).toHaveBeenCalledWith(
 				expect.objectContaining({ id: 'stop-1' })
 			);
-		});
-	});
-
-	describe('Clearing the search field', () => {
-		test('empties the field but leaves the results and the map alone', async () => {
-			const user = userEvent.setup();
-			global.fetch = vi.fn().mockResolvedValue({
-				ok: true,
-				json: () =>
-					Promise.resolve({
-						stops: [
-							{ id: 'stop-1', name: 'Stop 1', lat: 47.6, lon: -122.3, code: '1', direction: 'N' }
-						],
-						query: 'Stop 1'
-					})
-			});
-			render(SearchPane, { props: mockProps });
-
-			await user.type(screen.getByRole('textbox'), 'Stop 1');
-			await user.click(screen.getByRole('button', { name: 'Search' }));
-			expect(await screen.findByText(/Results for/)).toBeInTheDocument();
-			mockMapProvider.clearAllPolylines.mockClear();
-			mockMapProvider.clearVehicleMarkers.mockClear();
-
-			await user.click(screen.getByRole('button', { name: 'Clear' }));
-
-			expect(screen.getByRole('textbox')).toHaveValue('');
-			expect(screen.getByText(/Results for/)).toBeInTheDocument();
-			expect(screen.getByText('Stop 1')).toBeInTheDocument();
-			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
-			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
 		});
 	});
 
@@ -511,10 +696,10 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 
 			await user.type(screen.getByRole('textbox'), 'Bainbridge');
-			await user.click(screen.getByRole('button', { name: /search/i }));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
 
 			expect(await screen.findByText('Seattle - Bainbridge Island')).toBeInTheDocument();
-			expect(screen.queryByText('route 73')).not.toBeInTheDocument();
+			expect(screen.queryByText('Route 73')).not.toBeInTheDocument();
 		});
 	});
 
@@ -546,16 +731,16 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 
 			const input = screen.getByRole('textbox');
-			const searchButton = screen.getByRole('button', { name: /search/i });
+			const searchButton = screen.getByRole('button', { name: 'Search' });
 
 			await user.type(input, 'Route 44');
 			await user.click(searchButton);
 
 			await waitFor(() => {
-				expect(screen.getByText(/route 44/)).toBeInTheDocument();
+				expect(screen.getByText(/University District Express/)).toBeInTheDocument();
 			});
 
-			const routeButton = screen.getByRole('button', { name: /route 44/ });
+			const routeButton = screen.getByRole('button', { name: /University District Express/ });
 			await user.click(routeButton);
 
 			// Should handle the error without crashing
@@ -564,37 +749,6 @@ describe('SearchPane', () => {
 			});
 
 			consoleSpy.mockRestore();
-		});
-	});
-
-	describe('collapse button', () => {
-		test('renders a collapse button that calls onCollapse when provided', async () => {
-			const user = userEvent.setup();
-			const onCollapse = vi.fn();
-			render(SearchPane, { props: { ...mockProps, onCollapse } });
-
-			const collapseButton = screen.getByRole('button', { name: 'search.collapse' });
-			await user.click(collapseButton);
-
-			expect(onCollapse).toHaveBeenCalledTimes(1);
-		});
-
-		test('does not render a collapse button when onCollapse is not provided', () => {
-			render(SearchPane, { props: mockProps });
-
-			expect(screen.queryByRole('button', { name: 'search.collapse' })).not.toBeInTheDocument();
-		});
-
-		test('hides the pane below the md breakpoint when collapsed', () => {
-			const { container } = render(SearchPane, { props: { ...mockProps, collapsed: true } });
-
-			expect(container.querySelector('.modal-pane')).toHaveClass('hidden', 'md:flex');
-		});
-
-		test('does not hide the pane when not collapsed', () => {
-			const { container } = render(SearchPane, { props: mockProps });
-
-			expect(container.querySelector('.modal-pane')).not.toHaveClass('hidden');
 		});
 	});
 
@@ -651,7 +805,7 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 
 			await waitFor(() => {
-				expect(screen.getByText('Stops & Stations')).toBeInTheDocument();
+				expect(screen.getByText('Find Your Stop')).toBeInTheDocument();
 			});
 
 			const sharedTripEvents = vi
@@ -670,7 +824,7 @@ describe('SearchPane', () => {
 			render(SearchPane, { props: mockProps });
 
 			await waitFor(() => {
-				expect(screen.getByText('Stops & Stations')).toBeInTheDocument();
+				expect(screen.getByText('Find Your Stop')).toBeInTheDocument();
 			});
 
 			const sharedTripEvents = vi
@@ -707,7 +861,7 @@ describe('SearchPane', () => {
 			);
 		});
 
-		test('resets isContextMenuTrigger flag even if a dispatched event throws', async () => {
+		test('resets isOpeningWithEnd flag even if a dispatched event throws', async () => {
 			render(SearchPane, { props: mockProps });
 			const handler = getContextMenuTripPlanHandler();
 			const detail = { type: 'from', lat: 47.6, lng: -122.3 };
@@ -780,8 +934,8 @@ describe('SearchPane', () => {
 			global.fetch = fetchMock;
 			const view = render(SearchPane, { props: mockProps });
 			await user.type(screen.getByRole('textbox'), 'Route 44');
-			await user.click(screen.getByRole('button', { name: /search/i }));
-			await user.click(await screen.findByRole('button', { name: /route 44/i }));
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			await user.click(await screen.findByRole('button', { name: /Express/i }));
 
 			return { routeSignal, settle, view, fetchMock };
 		}
@@ -803,13 +957,13 @@ describe('SearchPane', () => {
 			vi.mocked(notifyRouteLoadFailed).mockClear();
 			expect(routeSignal.aborted).toBe(false);
 
-			await user.click(screen.getByRole('tab', { name: 'Plan Trip' }));
+			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
 
 			// Entering Plan is enough on its own: the load must not survive behind
 			// the trip plan and draw the route when the user comes back.
 			expect(routeSignal.aborted).toBe(true);
 
-			await user.click(screen.getByRole('tab', { name: 'Stops & Stations' }));
+			leaveTripPlanner();
 			expect(routeSignal.aborted).toBe(true);
 			// The request rejects with an AbortError; a cancelled load is not a
 			// failure the user should see a retry toast for.
@@ -843,18 +997,82 @@ describe('SearchPane', () => {
 				json: () => Promise.resolve({ routes: [], stops: [], location: null, query: 'Route 45' })
 			});
 			await user.type(screen.getByRole('textbox'), 'Route 45');
-			await user.click(screen.getByRole('button', { name: /search/i }));
-			await screen.findByRole('button', { name: /clear results/i });
+			await user.click(screen.getByRole('button', { name: 'Search' }));
+			await screen.findByRole('button', { name: 'Clear' });
 			expect(routeSignal.aborted).toBe(false);
 			mockMapProvider.clearAllPolylines.mockClear();
 			mockMapProvider.clearVehicleMarkers.mockClear();
 
-			await user.click(screen.getByRole('button', { name: /clear results/i }));
+			await user.click(screen.getByRole('button', { name: 'Clear' }));
 
 			expect(routeSignal.aborted).toBe(true);
 			// A stop open beside the pane has lines and vehicles of its own.
 			expect(mockMapProvider.clearAllPolylines).not.toHaveBeenCalled();
 			expect(mockMapProvider.clearVehicleMarkers).not.toHaveBeenCalled();
+		});
+
+		test('cancelling a load takes what it had drawn off the map', async () => {
+			const user = userEvent.setup();
+			mockMapProvider.fitToPolylines = vi.fn(() => new Promise(() => {}));
+			const { settle, view } = await startRouteLoad(user, { rejectOnAbort: false });
+			settle.resolve({ ok: true, json: () => Promise.resolve(routeBody) });
+			await vi.waitFor(() => expect(mockMapProvider.fitToPolylines).toHaveBeenCalled());
+			mockMapProvider.removePolyline.mockClear();
+			mockMapProvider.removeStopMarkers.mockClear();
+
+			view.component.cancelRouteLoad();
+
+			expect(mockMapProvider.removePolyline).toHaveBeenCalledWith('polyline-mock');
+			expect(mockMapProvider.removeStopMarkers).toHaveBeenCalledOnce();
+
+			// With nothing loading, whatever is on the map is someone else's.
+			view.component.cancelRouteLoad();
+			expect(mockMapProvider.removeStopMarkers).toHaveBeenCalledOnce();
+		});
+
+		test('going back from a search over an open route leaves the route on the map', async () => {
+			const user = userEvent.setup();
+			const { settle, view } = await startRouteLoad(user);
+			settle.resolve({ ok: true, json: async () => routeBody });
+			await vi.waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalled());
+
+			await view.rerender({ mode: 'hidden' });
+			mockMapProvider.removePolyline.mockClear();
+			vi.mocked(removePolledVehicleMarkers).mockClear();
+			await view.component.startSearch();
+			await user.click(screen.getByRole('button', { name: 'Collapse search' }));
+
+			expect(mockMapProvider.removePolyline).not.toHaveBeenCalled();
+			expect(removePolledVehicleMarkers).not.toHaveBeenCalled();
+		});
+
+		test('a route picked before there is a map waits for it to be drawn', async () => {
+			const { settle, routeSignal } = await startRouteLoad(userEvent.setup());
+			isMapLoaded.set(false);
+			mockMapProvider.createPolyline.mockClear();
+			settle.resolve({ ok: true, json: async () => routeBody });
+			await new Promise((resolve) => setTimeout(resolve));
+			expect(routeSignal.aborted).toBe(false);
+			expect(mockMapProvider.createPolyline).not.toHaveBeenCalled();
+			expect(mockProps.handleRouteSelected).not.toHaveBeenCalled();
+
+			isMapLoaded.set(true);
+			await vi.waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalledOnce());
+			expect(mockMapProvider.createPolyline).toHaveBeenCalled();
+		});
+
+		test('a route given up on before there is a map is never drawn', async () => {
+			const { settle, view } = await startRouteLoad(userEvent.setup(), { rejectOnAbort: false });
+			isMapLoaded.set(false);
+			mockMapProvider.createPolyline.mockClear();
+			settle.resolve({ ok: true, json: async () => routeBody });
+			await new Promise((resolve) => setTimeout(resolve));
+			view.component.cancelRouteLoad();
+
+			isMapLoaded.set(true);
+			await new Promise((resolve) => setTimeout(resolve));
+			expect(mockMapProvider.createPolyline).not.toHaveBeenCalled();
+			expect(mockProps.handleRouteSelected).not.toHaveBeenCalled();
 		});
 
 		test('unmounting the pane aborts the route load in flight', async () => {
@@ -879,7 +1097,7 @@ describe('SearchPane', () => {
 			// really reaches the load and only the token guard can stop it.
 			const { settle } = await startRouteLoad(user, { rejectOnAbort: false });
 
-			await user.click(screen.getByRole('tab', { name: 'Plan Trip' }));
+			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
 
 			mockMapProvider.createPolyline.mockClear();
 			mockMapProvider.addStopRouteMarker.mockClear();

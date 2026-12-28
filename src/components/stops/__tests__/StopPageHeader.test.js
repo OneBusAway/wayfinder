@@ -29,7 +29,7 @@ vi.mock('$app/stores', () => ({
 vi.mock('svelte-i18n', () => ({
 	t: {
 		subscribe: vi.fn((fn) => {
-			fn((key) => {
+			fn((key, options) => {
 				// Return mock translations for specific keys
 				const translations = {
 					'arrivals_and_departures_for_stop.title': 'Arrivals & Departures',
@@ -37,13 +37,17 @@ vi.mock('svelte-i18n', () => ({
 					'navigation.back_to_map': 'Back to Map',
 					'favorites.add': 'Add to favorites',
 					'favorites.remove': 'Remove from favorites',
-					'favorites.stop_code': 'Code',
+					'stop_subtitle.code': 'Stop {code}',
+					'stop_subtitle.code_direction': 'Stop {code}, {direction}',
 					routes: 'Routes',
 					// The header must render these, not the raw "N"/"S" compass codes.
-					'direction.N': 'North',
-					'direction.S': 'South'
+					'stop_subtitle.N': 'northbound',
+					'stop_subtitle.S': 'southbound'
 				};
-				return translations[key] || key;
+				return (translations[key] || key).replace(
+					/\{(\w+)\}/g,
+					(_, name) => options?.values?.[name]
+				);
 			});
 			return { unsubscribe: () => {} };
 		})
@@ -112,7 +116,7 @@ describe('StopPageHeader', () => {
 	test('shows the direction and stop code in a subtitle', () => {
 		render(StopPageHeader, { props: defaultProps });
 
-		expect(screen.getByText('North · Code: 75403')).toBeInTheDocument();
+		expect(screen.getByText('Stop 75403, northbound')).toBeInTheDocument();
 	});
 
 	test('shows only the stop code when the stop has no direction', () => {
@@ -120,7 +124,7 @@ describe('StopPageHeader', () => {
 			props: { ...defaultProps, stopDirection: '' }
 		});
 
-		expect(screen.getByText('Code: 75403')).toBeInTheDocument();
+		expect(screen.getByText('Stop 75403')).toBeInTheDocument();
 	});
 
 	test('falls back to the stop id without its agency prefix when there is no stop code', () => {
@@ -128,13 +132,13 @@ describe('StopPageHeader', () => {
 			props: { ...defaultProps, stopId: '1_12345', stopCode: null }
 		});
 
-		expect(screen.getByText('North · Code: 12345')).toBeInTheDocument();
+		expect(screen.getByText('Stop 12345, northbound')).toBeInTheDocument();
 	});
 
 	test('handles different stop directions', () => {
 		render(StopPageHeader, { props: { ...defaultProps, stopDirection: 'S' } });
 
-		expect(screen.getByText('South · Code: 75403')).toBeInTheDocument();
+		expect(screen.getByText('Stop 75403, southbound')).toBeInTheDocument();
 	});
 
 	test('includes CompassArrow component', () => {

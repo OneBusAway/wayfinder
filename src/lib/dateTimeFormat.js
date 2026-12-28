@@ -45,12 +45,6 @@ export const localTimeFormat = new Intl.DateTimeFormat(undefined, {
 	hour12: true
 });
 
-export const fourDigitTimeFormat = new Intl.DateTimeFormat(undefined, {
-	hour: '2-digit',
-	minute: '2-digit',
-	hour12: true
-});
-
 // Date formats
 export const apiDateFormat = new Intl.DateTimeFormat('en-US', {
 	year: 'numeric',
@@ -102,35 +96,29 @@ export function msToPlainTime(ms, timeZone = getLocalTimeZone()) {
  * msToTimeString(1705395900000)  // Returns '1:05 AM' assuming the local timezone is America/Los_Angeles
  * msToTimeString(1705395900000, 'UTC')  // Returns '9:05 AM'
  * msToTimeString(1705395900000, 'America/New_York')  // Returns '4:05 AM'
- * msToTimeString(1705395900000, 'America/New_York', fourDigitTimeFormat)  // Returns '04:05 AM'
  *
  * @param {number} ms - Milliseconds since Unix epoch
  * @param {string} [timeZone=getLocalTimeZone()] - IANA timezone
- * @param {Intl.DateTimeFormat} [dateTimeFormat=localTimeFormat] - Intl.DateTimeFormat to use for formatting
  * @returns {string} Time in the given format
  */
-export function msToTimeString(
-	ms,
-	timeZone = getLocalTimeZone(),
-	dateTimeFormat = localTimeFormat
-) {
+export function msToTimeString(ms, timeZone = getLocalTimeZone()) {
 	if (!Number.isFinite(ms)) return 'N/A';
-	return dateTimeFormat.format(plainTimeToDate(msToPlainTime(ms, timeZone)));
+	return localTimeFormat.format(plainTimeToDate(msToPlainTime(ms, timeZone)));
 }
 
 /**
- * Format milliseconds since Unix epoch to "HH:mm AM/PM" format
+ * Format milliseconds since Unix epoch to "h:mm AM/PM" format
  * Dates are in local timezone
  *
  * @example
  * (Assuming the local timezone is America/Los_Angeles)
- * msToLocalArrivalDepartureTimeString(1705425300000)  // Returns '09:15 AM'
+ * msToLocalArrivalDepartureTimeString(1705425300000)  // Returns '9:15 AM'
  *
  * @param {number} ms - Milliseconds since Unix epoch
- * @returns {string} Time in "HH:mm AM/PM" format
+ * @returns {string} Time in "h:mm AM/PM" format
  */
 export function msToLocalArrivalDepartureTimeString(ms, timeZone = getLocalTimeZone()) {
-	return msToTimeString(ms, timeZone || getLocalTimeZone(), fourDigitTimeFormat);
+	return msToTimeString(ms, timeZone || getLocalTimeZone());
 }
 
 /**
@@ -151,31 +139,6 @@ export function formatSecondsFromMidnight(secondsSinceMidnight) {
 	// Use Date.UTC so the hour/minute values survive unchanged when
 	// utcTimeFormat (timeZone: 'UTC') re-interprets the timestamp in UTC
 	return utcTimeFormat.format(new Date(Date.UTC(1970, 0, 1, time.hour, time.minute, time.second)));
-}
-
-/**
- * Format a scheduled stop time (seconds into a service day) as "HH:mm AM/PM"
- * in the given time zone.
- *
- * OBA defines a schedule time as an offset from the start of the service day,
- * and `serviceDate` is that start instant. Adding the offset to it yields the
- * same epoch OBA reports for arrivals, including on DST-change days where the
- * service day is 23 or 25 hours long, so scheduled and live times line up.
- *
- * @example
- * // Service day starting 2026-10-27 00:00 America/Los_Angeles, 4:07 AM stop
- * formatScheduleTimeFromSeconds(14820, 1793084400000, 'America/Los_Angeles')  // Returns '04:07 AM'
- *
- * @param {number} secondsSinceMidnight - Offset from the start of the service day
- * @param {number | null | undefined} serviceDate - Service day start, ms since Unix epoch
- * @param {string} [timeZone] - IANA timezone to display in (the region's); defaults to local
- * @returns {string} Time in "HH:mm AM/PM" format, or '' when the offset is not a number
- */
-export function formatScheduleTimeFromSeconds(secondsSinceMidnight, serviceDate, timeZone) {
-	if (!Number.isFinite(secondsSinceMidnight)) return '';
-	if (!Number.isFinite(serviceDate)) return formatSecondsFromMidnight(secondsSinceMidnight);
-
-	return msToLocalArrivalDepartureTimeString(serviceDate + secondsSinceMidnight * 1000, timeZone);
 }
 
 /**
