@@ -518,8 +518,13 @@
 
 	// The list stays up until the route has loaded: handleRouteSelected replaces it.
 	function handleModalRouteClick(route) {
-		window.dispatchEvent(new CustomEvent('routeSelectedFromModal', { detail: { route } }));
+		loadRoute(route);
 		isRouteSelected = true;
+	}
+
+	/** SearchPane loads and draws it, then calls handleRouteSelected. */
+	function loadRoute(route) {
+		window.dispatchEvent(new CustomEvent('routeSelectedFromModal', { detail: { route } }));
 	}
 
 	function closePane() {
@@ -612,7 +617,10 @@
 	function handleMapReady() {
 		readyProvider = mapProvider;
 		// Opened on the map that failed, or while there was none: this one doesn't have it.
-		if (currentModal === Modal.ROUTE && selectedRoute) handleModalRouteClick(selectedRoute);
+		// One still loading may have been drawn there too, and is newer than an open one.
+		const route =
+			searchPane?.getLoadingRoute?.() ?? (currentModal === Modal.ROUTE ? selectedRoute : null);
+		if (route) loadRoute(route);
 	}
 
 	function handleViewSettled(center) {

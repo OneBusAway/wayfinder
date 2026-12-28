@@ -1076,3 +1076,15 @@ describe('getBoundingBox', () => {
 		expect(new GoogleMapProvider('key', vi.fn()).getBoundingBox()).toBeNull();
 	});
 });
+
+describe('a map that could not be loaded', () => {
+	test('has no pins, stops or center, and leaves nothing on the page', () => {
+		const provider = new GoogleMapProvider('test-key', vi.fn());
+		const elementCount = document.body.childElementCount;
+
+		expect(provider.addPinMarker({ lat: 47.6, lng: -122.3 }, 'From')).toBeNull();
+		expect(() => provider.addStopRouteMarker(STOP)).not.toThrow();
+		expect(provider.getCenter()).toBeNull();
+		expect(document.body.childElementCount).toBe(elementCount);
+	});
+});

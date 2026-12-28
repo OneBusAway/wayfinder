@@ -38,7 +38,11 @@ vi.mock('$components/MapContainer.svelte', () => ({
 // Captures the props MapExperience passes down (incl. handleRouteSelected) so the
 // route-flag-reset regression test below can invoke it the way the app does.
 let capturedSearchPaneProps = null;
-const searchPaneInstance = { cancelRouteLoad: vi.fn(), collapse: vi.fn() };
+const searchPaneInstance = {
+	cancelRouteLoad: vi.fn(),
+	collapse: vi.fn(),
+	getLoadingRoute: vi.fn(() => null)
+};
 vi.mock('$components/search/SearchPane.svelte', () => ({
 	default: function SearchPane(anchor, props) {
 		capturedSearchPaneProps = props;
@@ -1544,6 +1548,22 @@ test('a route opened before there is a map is drawn once there is', async () => 
 	capturedMapContainerProps.onMapReady();
 	expect(onRedraw).toHaveBeenCalledOnce();
 	expect(onRedraw.mock.calls[0][0].detail.route).toEqual(route);
+});
+
+test('a route still loading when the map becomes ready is loaded again for it', async () => {
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	const route = { id: '1_44', shortName: '44' };
+	searchPaneInstance.getLoadingRoute.mockReturnValueOnce(route);
+
+	const onRedraw = vi.fn();
+	window.addEventListener('routeSelectedFromModal', onRedraw, { once: true });
+	capturedMapContainerProps.onMapReady();
+	expect(onRedraw).toHaveBeenCalledOnce();
+	expect(onRedraw.mock.calls[0][0].detail.route).toEqual(route);
+	// Nothing is open yet, and the load can still fail.
+	await tick();
+	expect(capturedMapContainerProps.isRouteSelected).toBe(false);
 });
 
 test('a route drawn again on a map that is started over still goes back to its list', async () => {

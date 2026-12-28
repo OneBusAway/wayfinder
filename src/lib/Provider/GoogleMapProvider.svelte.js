@@ -278,6 +278,8 @@ export default class GoogleMapProvider {
 	}
 
 	addStopRouteMarker(stop, stopTime = null, color = '#000000') {
+		if (!this.map) return;
+
 		const marker = new google.maps.Marker({
 			position: { lat: stop.lat, lng: stop.lon },
 			map: this.map,
@@ -412,6 +414,8 @@ export default class GoogleMapProvider {
 	}
 
 	addPinMarker(position, text) {
+		if (!this.map) return null;
+
 		const container = document.createElement('div');
 		document.body.appendChild(container);
 
@@ -682,6 +686,7 @@ export default class GoogleMapProvider {
 	}
 
 	getCenter() {
+		if (!this.map) return null;
 		const center = this.map.getCenter();
 		return { lat: center.lat(), lng: center.lng() };
 	}

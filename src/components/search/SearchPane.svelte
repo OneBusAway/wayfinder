@@ -186,6 +186,7 @@
 	// Aborts the route load in flight so a superseded request stops at the
 	// network rather than running on to touch the map after the user moved on.
 	let routeAbortController: AbortController | null = null;
+	let loadingRoute: RouteResult | null = null;
 	// Id of the toast the current route load raised, so we only ever clear our
 	// own and never one owned by another component.
 	let notificationId: number | null = null;
@@ -345,6 +346,7 @@
 		uncoverMap();
 		const abortController = new AbortController();
 		routeAbortController = abortController;
+		loadingRoute = route;
 		// Drop our prior retriable toast so a stale Retry for a previous route
 		// can't wipe markers/polylines after the user has moved on.
 		notifications.dismiss(notificationId);
@@ -489,6 +491,7 @@
 		} finally {
 			if (routeAbortController === abortController) {
 				routeAbortController = null;
+				loadingRoute = null;
 			}
 		}
 	}
@@ -514,6 +517,12 @@
 		routeLoadToken += 1;
 		routeAbortController?.abort();
 		routeAbortController = null;
+		loadingRoute = null;
+	}
+
+	/** The route whose load is in flight, which no panel shows yet. */
+	export function getLoadingRoute() {
+		return loadingRoute;
 	}
 
 	/**

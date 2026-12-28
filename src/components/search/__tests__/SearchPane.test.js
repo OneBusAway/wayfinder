@@ -1020,7 +1020,9 @@ describe('SearchPane', () => {
 			mockMapProvider.removePolyline.mockClear();
 			mockMapProvider.removeStopMarkers.mockClear();
 
+			expect(view.component.getLoadingRoute()).not.toBeNull();
 			view.component.cancelRouteLoad();
+			expect(view.component.getLoadingRoute()).toBeNull();
 
 			expect(mockMapProvider.removePolyline).toHaveBeenCalledWith('polyline-mock');
 			expect(mockMapProvider.removeStopMarkers).toHaveBeenCalledOnce();
