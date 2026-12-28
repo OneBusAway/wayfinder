@@ -45,7 +45,10 @@ function tripResponse(
 					nextStop: '1_middle',
 					...status
 				},
-				schedule: { stopTimes: STOPS.map((stopId) => ({ stopId })), previousTripId }
+				schedule: {
+					stopTimes: STOPS.map((stopId, i) => ({ stopId, arrivalTime: i * 60 })),
+					previousTripId
+				}
 			},
 			references: { stops: STOPS.map((id) => ({ id, name: `Name of ${id}` })), routes: [] }
 		}
@@ -159,6 +162,69 @@ describe('TripDetailsPane', () => {
 			renderPane();
 			expect(await screen.findByText('trip_details.no_live_location')).toBeInTheDocument();
 			expect(screen.queryByText('trip_details.from_schedule')).not.toBeInTheDocument();
+		});
+	});
+
+	describe('the stops before the rider', () => {
+		const listed = () =>
+			screen.queryAllByRole('listitem').map((item) => item.querySelector('bdi')?.textContent);
+		const toggle = (name: string) => screen.findByRole('button', { name });
+
+		test('are listed on request, from the next one the vehicle makes', async () => {
+			renderPane();
+			const button = await toggle('trip_details.stops_away 2');
+			expect(button).toHaveAttribute('aria-expanded', 'false');
+			expect(listed()).toEqual([]);
+
+			await fireEvent.click(button);
+			expect(button).toHaveAttribute('aria-expanded', 'true');
+			expect(listed()).toEqual(['Name of 1_middle', 'Name of 1_last']);
+		});
+
+		test('have their scheduled times, and are labeled so', async () => {
+			const serviceDate = NOW - 60 * MIN;
+			fetchMock.mockResolvedValue(respond(tripResponse({}, { serviceDate })));
+			renderPane({ serviceDate });
+			await fireEvent.click(await toggle('trip_details.stops_away 2'));
+			expect(screen.getByText('status.scheduled')).toBeInTheDocument();
+			expect(screen.getAllByRole('listitem')[0]).toHaveTextContent(
+				msToLocalArrivalDepartureTimeString(serviceDate + MIN, env.PUBLIC_OBA_TIMEZONE)
+			);
+		});
+
+		test('stay open, and lose the ones it has made, as the vehicle moves', async () => {
+			renderPane();
+			await fireEvent.click(await toggle('trip_details.stops_away 2'));
+			fetchMock.mockResolvedValue(respond(tripResponse({ nextStop: '1_last' })));
+			await vi.advanceTimersByTimeAsync(30_000);
+			await toggle('trip_details.stops_away 1');
+			await waitFor(() => expect(listed()).toEqual(['Name of 1_last']));
+		});
+
+		test.each([
+			['there is no vehicle', null, {}],
+			['it is on an earlier trip', { activeTripId: '1_before' }, { previousTripId: '1_before' }]
+		])('start at the first of the trip when %s', async (_why, status, trip) => {
+			fetchMock.mockResolvedValue(respond(tripResponse(status, trip)));
+			renderPane();
+			await fireEvent.click(await toggle('trip_details.collapsed_stops 3'));
+			expect(listed()).toEqual(['Name of 1_start', 'Name of 1_middle', 'Name of 1_last']);
+		});
+
+		test("aren't called away once the vehicle stops reporting", async () => {
+			fetchMock.mockResolvedValue(respond(tripResponse({ lastUpdateTime: NOW - 4 * MIN })));
+			renderPane();
+			expect(await toggle('trip_details.collapsed_stops 2')).toBeInTheDocument();
+		});
+
+		test.each([
+			["the rider's is next", '1_mine'],
+			['nobody knows where the vehicle is', undefined]
+		])("aren't offered when %s", async (_why, nextStop) => {
+			fetchMock.mockResolvedValue(respond(tripResponse({ nextStop })));
+			renderPane();
+			await screen.findByText('vehicle.bus_number 8129');
+			expect(screen.queryByRole('button')).not.toBeInTheDocument();
 		});
 	});
 

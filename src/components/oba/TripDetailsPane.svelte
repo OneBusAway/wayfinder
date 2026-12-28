@@ -1,11 +1,12 @@
 <!--
 	@component
-	What opens under an arrival: where its vehicle is now, and when it gets to the
-	rider's stop.
+	What opens under an arrival: where its vehicle is now, the stops it still has to
+	make, and when it gets to the rider's stop.
 -->
 <script lang="ts">
 	import { t } from 'svelte-i18n';
-	import { Rss } from '@lucide/svelte';
+	import { slide } from 'svelte/transition';
+	import { ChevronDown, Rss } from '@lucide/svelte';
 	import type { TripDetailRetrieveResponse } from 'onebusaway-sdk/resources/trip-details';
 	import VehicleGlyph from '$components/icons/VehicleGlyph.svelte';
 	import { Button } from '$components/ui/button';
@@ -55,6 +56,7 @@
 	let details = $state.raw<TripDetails | null>(null);
 	let failed = $state(false);
 	let attempt = $state(0);
+	let showsStops = $state(false);
 	let now = $state(Date.now());
 
 	// A vehicle can be assigned while the row is open. Only the next request needs it.
@@ -111,6 +113,7 @@
 		void [tripId, serviceDate];
 		details = null;
 		failed = false;
+		showsStops = false;
 	});
 
 	const entry = $derived(details?.entry);
@@ -120,6 +123,24 @@
 	);
 	// The clock only has to move with the polls.
 	const isQuiet = $derived(isStaleVehicle(entry?.status ?? {}, now));
+
+	/**
+	 * The stops before the rider's: from the vehicle's next one or, when it isn't on
+	 * this trip yet, from the trip's first. Empty if the vehicle's place is unknown.
+	 */
+	const stopsBefore = $derived.by(() => {
+		const { riderIndex, stopsAway } = progress;
+		if (riderIndex < 0) return [];
+		const from = liveState === 'live' ? riderIndex - (stopsAway ?? 0) : 0;
+		return entry?.schedule?.stopTimes?.slice(from, riderIndex) ?? [];
+	});
+	/** A quiet vehicle may have passed some of them, so they aren't all "away". */
+	const stopsText = $derived(
+		$t(
+			liveState === 'live' && !isQuiet ? 'trip_details.stops_away' : 'trip_details.collapsed_stops',
+			{ values: { count: stopsBefore.length } }
+		)
+	);
 
 	const stopName = (id: string) =>
 		details?.references?.stops?.find((candidate) => candidate.id === id)?.name;
@@ -189,11 +210,57 @@
 				<p class="text-muted-foreground">{place}</p>
 				{#if isQuiet}
 					<p class="text-muted-foreground">{lastSeen}</p>
-				{:else if progress.stopsAway}
-					<p class="text-muted-foreground">
-						{$t('trip_details.stops_away', { values: { count: progress.stopsAway } })}
-					</p>
 				{/if}
+			{/if}
+		{/if}
+
+		{#if stopsBefore.length > 0}
+			<div class="flex w-full items-center justify-between gap-3">
+				<Button
+					aria-expanded={showsStops}
+					class="-ms-2.5 h-9 px-2.5 text-link pointer-coarse:h-11"
+					onclick={() => (showsStops = !showsStops)}
+					variant="ghost"
+				>
+					{stopsText}
+					<ChevronDown class="size-4 transition-transform {showsStops ? 'rotate-180' : ''}" />
+				</Button>
+				{#if showsStops}
+					<!-- The times below don't follow the vehicle's delay, unlike the rider's. -->
+					<span class="inline-block text-muted-foreground first-letter:uppercase">
+						{$t('status.scheduled')}
+					</span>
+				{/if}
+			</div>
+			{#if showsStops}
+				<!-- Reaches back over the line, to put a bead on it for each stop. -->
+				<ol
+					class="-ms-17.5 flex flex-col gap-2 self-stretch ps-17.5 pt-1"
+					transition:slide={{ duration: 200 }}
+				>
+					{#each stopsBefore as stopTime, i (progress.riderIndex - stopsBefore.length + i)}
+						<li class="relative flex items-baseline justify-between gap-3">
+							{#if riderTimes}
+								<span
+									aria-hidden="true"
+									class="absolute -start-[2.9375rem] top-[5px] size-2.5 rounded-full border-2 bg-white"
+									style:border-color={color}
+								></span>
+							{/if}
+							<bdi>{stopName(stopTime.stopId ?? '') ?? stopTime.stopId}</bdi>
+							{#if entry && stopTime.arrivalTime != null}
+								<!-- Counted from the start of the service day, which also holds when the
+								     clocks change. -->
+								<bdi class="shrink-0 text-muted-foreground tabular-nums">
+									{msToLocalArrivalDepartureTimeString(
+										(entry.serviceDate ?? 0) + stopTime.arrivalTime * 1000,
+										region.timezone
+									)}
+								</bdi>
+							{/if}
+						</li>
+					{/each}
+				</ol>
 			{/if}
 		{/if}
 	</div>

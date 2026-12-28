@@ -104,6 +104,8 @@ export interface VehicleProgress {
 	nextStopId: string | null;
 	/** Stops between it and the rider's; 0 when the rider's is next, null if unknown. */
 	stopsAway: number | null;
+	/** The rider's visit in the trip's stop list, or -1. */
+	riderIndex: number;
 }
 
 /**
@@ -132,6 +134,7 @@ export function vehicleProgress(
 		nearStopId: isNear ? closestStop : null,
 		nextStopId: nextStop || null,
 		stopsAway:
-			nextIndex >= 0 && riderIndex >= nextIndex && !isAmbiguous ? riderIndex - nextIndex : null
+			nextIndex >= 0 && riderIndex >= nextIndex && !isAmbiguous ? riderIndex - nextIndex : null,
+		riderIndex
 	};
 }

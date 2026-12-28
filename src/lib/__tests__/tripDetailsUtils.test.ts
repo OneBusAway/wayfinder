@@ -182,7 +182,8 @@ describe('vehicleProgress', () => {
 		expect(progress({ closestStop: 'e', closestStopTimeOffset: 240, nextStop: 'e' })).toEqual({
 			nearStopId: null,
 			nextStopId: 'e',
-			stopsAway: 0
+			stopsAway: 0,
+			riderIndex: 4
 		});
 	});
 
@@ -193,7 +194,8 @@ describe('vehicleProgress', () => {
 		expect(vehicleProgress(null, null, 'e')).toEqual({
 			nearStopId: null,
 			nextStopId: null,
-			stopsAway: null
+			stopsAway: null,
+			riderIndex: -1
 		});
 	});
 
