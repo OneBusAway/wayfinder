@@ -75,7 +75,8 @@
 		"remove": "Aveʻese mai mea pele",
 		"empty": "E leai lava ni mea pele",
 		"remove_item": "Aveʻese {name} mai mea pele",
-		"empty_hint": "Paʻi i le fetu i luga o se nofoaga taofi po o se auala e teu ai iinei."
+		"empty_hint": "Paʻi i le fetu i luga o se nofoaga taofi po o se auala e teu ai iinei.",
+		"see_all": "Va'ai uma"
 	},
 	"search": {
 		"placeholder": "Saili mo nofoaga taofi, auala, ma nofoaga",
@@ -92,7 +93,8 @@
 		"title": "Saili Lau Nofoaga Taofi",
 		"stops": "Nofoaga Taofi",
 		"places": "Nofoaga",
-		"no_routes_hint": "Taumafai i se numera o le auala po o se nofoaga e alu i ai."
+		"no_routes_hint": "Taumafai i se numera o le auala po o se nofoaga e alu i ai.",
+		"nearby": "Latalata ane"
 	},
 	"sheet": {
 		"close": "Tapuni",
@@ -162,7 +164,8 @@
 		"updated": "Faʻafouina {time}",
 		"updating": "O loʻo faʻafouina",
 		"check_connection": "Siaki lau fesoʻotaʻiga i le initaneti, ona toe taumafai lea.",
-		"check_schedule": "Siaki le fuataga mo auaunaga mulimuli ane."
+		"check_schedule": "Siaki le fuataga mo auaunaga mulimuli ane.",
+		"ends_here": "E i'u i inei"
 	},
 	"arrivals_and_departures": "Taunuʻuga ma alu atu",
 	"load_more_arrivals": "Utaina atili taunuʻuga",

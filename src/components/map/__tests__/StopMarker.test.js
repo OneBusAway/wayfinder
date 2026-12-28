@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, test, expect, vi } from 'vitest';
 import { faBus, faFerry } from '@fortawesome/free-solid-svg-icons';
+import { ROOMY } from '$lib/MapHelpers/signPlacement';
 import StopMarker from '../StopMarker.svelte';
 
 const stop = {
@@ -18,23 +19,44 @@ function renderMarker(props = {}) {
 }
 
 describe('StopMarker emphasis', () => {
-	test('a bus stop is a dot that points the way its buses go', () => {
-		const { container } = renderMarker({ stop: { ...stop, direction: 'SE' } });
-		expect(container.querySelector('.stop-dot')).toBeInTheDocument();
-		expect(container.querySelector('.stop-dot-pointer')).toHaveStyle('rotate: 135deg');
-		expect(container.querySelector('.custom-marker, .emphasis-dot')).not.toBeInTheDocument();
+	test.each([
+		['bus', faBus],
+		['ferry', faFerry]
+	])('a %s stop is a sign that points the way it goes', (_, icon) => {
+		const outline = (direction) => {
+			const { container } = renderMarker({ icon, stop: { ...stop, direction } });
+			expect(container.querySelector('[data-part="glyph"]')).toBeInTheDocument();
+			return container.querySelector('.stop-sign [data-part="sign"]').getAttribute('d');
+		};
+		// The point is an outline of its own, after the sign's.
+		expect(outline('SE').match(/M/g)).toHaveLength(2);
+		expect(outline('SE')).not.toBe(outline('N'));
+		expect(outline(undefined).match(/M/g)).toHaveLength(1);
 	});
 
-	test('a bus stop with no direction points nowhere', () => {
-		const { container } = renderMarker({ stop: { ...stop, direction: undefined } });
-		expect(container.querySelector('.stop-dot')).toBeInTheDocument();
-		expect(container.querySelector('.stop-dot-pointer')).not.toBeInTheDocument();
+	test('a crowded stop gets a longer pole', () => {
+		const foot = (rise) =>
+			renderMarker({ placement: { ...ROOMY, rise } })
+				.container.querySelector('[data-part="pole"]')
+				.getAttribute('d');
+		expect(foot(0)).toContain('V-29.5');
+		expect(foot(10)).toContain('V-39.5');
 	});
 
-	test('any other stop says what stops there', () => {
-		const { container } = renderMarker({ icon: faFerry });
-		expect(container.querySelector('.custom-marker .bus-icon')).toBeInTheDocument();
-		expect(container.querySelector('.stop-dot')).not.toBeInTheDocument();
+	test('without room for a sign, a stop is a dot that still points the way it goes', () => {
+		const placement = { ...ROOMY, rise: null };
+		const { container } = renderMarker({ placement, stop: { ...stop, direction: 'SE' } });
+		expect(container.querySelector('.stop-sign')).not.toBeInTheDocument();
+		expect(container.querySelector('.stop-dot [data-part="point"]')).toHaveAttribute(
+			'transform',
+			'rotate(135)'
+		);
+	});
+
+	test('shows a station by name where there is room', () => {
+		const { container } = renderMarker({ placement: { ...ROOMY, label: { x: 15, y: -40 } } });
+		expect(container.querySelector('.station-label')).toHaveTextContent(stop.name);
+		expect(renderMarker().container.querySelector('.station-label')).toBeNull();
 	});
 
 	test('renders a route-colored ring dot for routeDot', () => {
@@ -42,20 +64,21 @@ describe('StopMarker emphasis', () => {
 		const dot = container.querySelector('.emphasis-dot.route-dot');
 		expect(dot).toBeInTheDocument();
 		expect(dot).toHaveStyle('border-color: #b02a37');
-		expect(container.querySelector('.bus-icon')).not.toBeInTheDocument();
+		expect(container.querySelector('.stop-sign, .stop-dot')).not.toBeInTheDocument();
 	});
 
 	test('draws nothing, and offers nothing to press, for hidden', () => {
 		const { container } = renderMarker({ emphasis: 'hidden' });
-		expect(container.querySelector('button, .emphasis-dot, .bus-icon')).toBeNull();
+		expect(container.querySelector('button, svg, .emphasis-dot')).toBeNull();
 	});
 
-	// A bus icon here would say a bus is at the stop.
-	test('the selected stop is a ringed dot with its name, not a vehicle', () => {
-		const { container } = renderMarker({ isHighlighted: true });
-		expect(container.querySelector('.selected-dot')).toBeInTheDocument();
+	test('the selected stop is a sign, however crowded, with its name', () => {
+		const { container } = renderMarker({
+			isHighlighted: true,
+			placement: { ...ROOMY, rise: null }
+		});
+		expect(container.querySelector('.selected-sign')).toBeInTheDocument();
 		expect(container.querySelector('.selected-label')).toHaveTextContent(stop.name);
-		expect(container.querySelector('.bus-icon')).toBeNull();
 	});
 
 	// The selected stop is always in the ring-dot set (those are the trips that
@@ -67,14 +90,19 @@ describe('StopMarker emphasis', () => {
 			dotColor: '#b02a37',
 			isHighlighted: true
 		});
-		expect(container.querySelector('.selected-dot')).toBeInTheDocument();
+		expect(container.querySelector('.selected-sign')).toBeInTheDocument();
 		expect(container.querySelector('.emphasis-dot')).not.toBeInTheDocument();
 	});
 
-	test.each(['full', 'routeDot'])('keeps an accessible 32px button in the %s tier', (emphasis) => {
-		renderMarker({ emphasis, dotColor: '#b02a37' });
-		const button = screen.getByRole('button', { name: stop.name });
-		expect(button).toHaveClass('marker-hit-area', 'h-8', 'w-8');
+	test.each([
+		['sign', { emphasis: 'full' }],
+		['dot', { emphasis: 'full', placement: { ...ROOMY, rise: null } }],
+		['bead', { emphasis: 'routeDot', dotColor: '#b02a37' }]
+	])('a %s is a named button at least 24px either way', (_, props) => {
+		renderMarker(props);
+		const { width, height } = screen.getByRole('button', { name: stop.name }).style;
+		expect(parseFloat(width)).toBeGreaterThanOrEqual(24);
+		expect(parseFloat(height)).toBeGreaterThanOrEqual(24);
 	});
 
 	test.each(['routeDot', 'hidden'])('hides the routes label in the %s tier', (emphasis) => {
@@ -97,6 +125,15 @@ describe('StopMarker emphasis', () => {
 			}
 		});
 		expect(screen.getByText('C, 22')).toBeInTheDocument();
+	});
+
+	test('leaves out the routes label where it would cover other stops', () => {
+		renderMarker({
+			stop: { ...stop, routes: [{ shortName: 'C' }] },
+			showRoutesLabel: true,
+			placement: { ...ROOMY, hasRoutesRoom: false }
+		});
+		expect(screen.queryByText('C')).not.toBeInTheDocument();
 	});
 
 	test('disables the marker button when not interactive', () => {

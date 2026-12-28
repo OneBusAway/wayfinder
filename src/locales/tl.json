@@ -75,7 +75,8 @@
 		"remove": "Alisin sa mga paborito",
 		"empty": "Wala pang paborito",
 		"remove_item": "Alisin ang {name} sa mga paborito",
-		"empty_hint": "I-tap ang bituin sa isang hintuan o ruta para i-save ito rito."
+		"empty_hint": "I-tap ang bituin sa isang hintuan o ruta para i-save ito rito.",
+		"see_all": "Tingnan Lahat"
 	},
 	"search": {
 		"placeholder": "Maghanap ng hintuan, ruta, lugar",
@@ -92,7 +93,8 @@
 		"title": "Hanapin ang iyong hintuan",
 		"stops": "Mga hintuan",
 		"places": "Mga lugar",
-		"no_routes_hint": "Subukan ang numero ng ruta o isang lugar na dinaraanan nito."
+		"no_routes_hint": "Subukan ang numero ng ruta o isang lugar na dinaraanan nito.",
+		"nearby": "Malapit"
 	},
 	"sheet": {
 		"close": "Isara",
@@ -162,7 +164,8 @@
 		"updated": "Na-update: {time}",
 		"updating": "Ina-update",
 		"check_connection": "Tingnan ang iyong koneksyon, saka subukang muli.",
-		"check_schedule": "Tingnan ang iskedyul para sa mga susunod na biyahe."
+		"check_schedule": "Tingnan ang iskedyul para sa mga susunod na biyahe.",
+		"ends_here": "Dito nagtatapos"
 	},
 	"arrivals_and_departures": "Mga pagdating at pag-alis",
 	"load_more_arrivals": "Mag-load pa ng mga pagdating",

@@ -75,7 +75,8 @@
 		"remove": "ካብ ተፈተውቲ ኣወግድ",
 		"empty": "ገና ተፈተውቲ የለዉን",
 		"remove_item": "{name} ካብ ተፈተውቲ ኣወግድ",
-		"empty_hint": "ኣብ መዕረፊ ወይ መስመር ዘሎ ኮኾብ ጠዊቕካ ኣብዚ ኣቐምጦ።"
+		"empty_hint": "ኣብ መዕረፊ ወይ መስመር ዘሎ ኮኾብ ጠዊቕካ ኣብዚ ኣቐምጦ።",
+		"see_all": "ኩሉ ርአ"
 	},
 	"search": {
 		"placeholder": "መዕረፊታት፣ መስመራትን ቦታታትን ድለ",
@@ -92,7 +93,8 @@
 		"title": "መዕረፊኻ ድለ",
 		"stops": "መዕረፊታት",
 		"places": "ቦታታት",
-		"no_routes_hint": "ቁጽሪ መስመር ወይ እቲ መስመር ዝበጽሖ ቦታ ፈትን።"
+		"no_routes_hint": "ቁጽሪ መስመር ወይ እቲ መስመር ዝበጽሖ ቦታ ፈትን።",
+		"nearby": "ኣብ ቀረባ"
 	},
 	"sheet": {
 		"close": "ዕጸው",
@@ -162,7 +164,8 @@
 		"updated": "ዝተሓደሰ {time}",
 		"updating": "ይሕደስ ኣሎ",
 		"check_connection": "ናይ ኢንተርነት ርክብካ ኣረጋግጽ፣ ድሕሪኡ ደጊምካ ፈትን።",
-		"check_schedule": "ንዝመጽእ ኣገልግሎት መደብ ርአ።"
+		"check_schedule": "ንዝመጽእ ኣገልግሎት መደብ ርአ።",
+		"ends_here": "ኣብዚ ይውድእ"
 	},
 	"arrivals_and_departures": "ምብጻሕን ምብጋስን",
 	"load_more_arrivals": "ተወሳኺ ምብጻሓት ጽዓን",

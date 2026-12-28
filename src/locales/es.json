@@ -75,7 +75,8 @@
 		"remove": "Quitar de favoritos",
 		"empty": "Aún no tienes favoritos",
 		"remove_item": "Quitar {name} de favoritos",
-		"empty_hint": "Toca la estrella de una parada o ruta para guardarla aquí."
+		"empty_hint": "Toca la estrella de una parada o ruta para guardarla aquí.",
+		"see_all": "Ver todos"
 	},
 	"search": {
 		"placeholder": "Buscar paradas, rutas, lugares",
@@ -92,7 +93,8 @@
 		"title": "Encuentra tu parada",
 		"stops": "Paradas",
 		"places": "Lugares",
-		"no_routes_hint": "Prueba con un número de ruta o un lugar por donde pase."
+		"no_routes_hint": "Prueba con un número de ruta o un lugar por donde pase.",
+		"nearby": "Cerca"
 	},
 	"sheet": {
 		"close": "Cerrar",
@@ -162,7 +164,8 @@
 		"updated": "Actualizado: {time}",
 		"updating": "Actualizando",
 		"check_connection": "Revisa tu conexión e inténtalo de nuevo.",
-		"check_schedule": "Consulta el horario para ver salidas posteriores."
+		"check_schedule": "Consulta el horario para ver salidas posteriores.",
+		"ends_here": "Termina aquí"
 	},
 	"arrivals_and_departures": "Llegadas y salidas",
 	"load_more_arrivals": "Cargar más llegadas",

@@ -75,7 +75,8 @@
 		"remove": "Xóa khỏi yêu thích",
 		"empty": "Chưa có mục yêu thích nào",
 		"remove_item": "Xóa {name} khỏi yêu thích",
-		"empty_hint": "Nhấn vào ngôi sao trên một trạm dừng hoặc tuyến đường để lưu vào đây."
+		"empty_hint": "Nhấn vào ngôi sao trên một trạm dừng hoặc tuyến đường để lưu vào đây.",
+		"see_all": "Xem tất cả"
 	},
 	"search": {
 		"placeholder": "Tìm trạm dừng, tuyến đường, địa điểm",
@@ -92,7 +93,8 @@
 		"title": "Tìm trạm dừng của bạn",
 		"stops": "Trạm dừng",
 		"places": "Địa điểm",
-		"no_routes_hint": "Hãy thử số tuyến đường hoặc một địa điểm mà tuyến đi qua."
+		"no_routes_hint": "Hãy thử số tuyến đường hoặc một địa điểm mà tuyến đi qua.",
+		"nearby": "Gần đây"
 	},
 	"sheet": {
 		"close": "Đóng",
@@ -162,7 +164,8 @@
 		"updated": "Cập nhật lúc {time}",
 		"updating": "Đang cập nhật",
 		"check_connection": "Hãy kiểm tra kết nối rồi thử lại.",
-		"check_schedule": "Hãy xem lịch trình để biết các chuyến sau."
+		"check_schedule": "Hãy xem lịch trình để biết các chuyến sau.",
+		"ends_here": "Kết thúc tại đây"
 	},
 	"arrivals_and_departures": "Đến và đi",
 	"load_more_arrivals": "Tải thêm chuyến đến",

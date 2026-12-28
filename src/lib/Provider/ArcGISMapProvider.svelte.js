@@ -6,16 +6,18 @@ import VehicleCard from '$components/map/VehicleCard.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
-import { faBus } from '@fortawesome/free-solid-svg-icons';
-import {
-	RouteType,
-	routePriorities,
-	prioritizedRouteTypeForDisplay,
-	SHOW_ROUTE_LABELS_AT_ZOOM
-} from '$config/routeConfig';
+import { SHOW_ROUTE_LABELS_AT_ZOOM } from '$config/routeConfig';
 import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
-import { vehicleIconOptions, vehicleIconSize, vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
+import {
+	vehicleHitRadius,
+	vehicleIconOptions,
+	vehicleIconSize,
+	vehicleIconUrl
+} from '$lib/MapHelpers/vehicleIcon';
+import { SignLayout } from '$lib/MapHelpers/signLayout';
+import { ROOMY } from '$lib/MapHelpers/signPlacement';
+import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import { buildVehiclePopupData } from '$lib/vehicleUtils';
 import { vehicleIdentity, vehicleTooltip } from '$lib/vehicleName';
@@ -41,17 +43,6 @@ import { t } from 'svelte-i18n';
 
 const DEFAULT_BASEMAP = 'streets-navigation-vector';
 const DARK_BASEMAP = 'dark-gray-vector';
-
-function chooseStopIcon(stop, requestedIcon) {
-	if (requestedIcon) return requestedIcon;
-	if (!stop.routes?.length) return faBus;
-
-	const routeTypes = stop.routes.map((route) => route.type);
-	for (const priority of routePriorities) {
-		if (routeTypes.includes(priority)) return prioritizedRouteTypeForDisplay(priority);
-	}
-	return prioritizedRouteTypeForDisplay(RouteType.UNKNOWN);
-}
 
 function toArcGISPadding(padding) {
 	if (padding == null) return { top: 50, right: 50, bottom: 50, left: 50 };
@@ -116,6 +107,10 @@ export default class ArcGISMapProvider {
 		 */
 		this._zoomTarget = null;
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
+		this._signLayout = new SignLayout(
+			() => this.markersMap.values(),
+			() => this.getScaleZoom()
+		);
 		this.routeLabelsVisible = false;
 		this._darkTheme = false;
 		this._dimmed = false;
@@ -261,6 +256,7 @@ export default class ArcGISMapProvider {
 				() => [this.view?.extent, this.view?.zoom, this.view?.stationary],
 				() => {
 					this.updateMarkersRouteLabelVisibility();
+					this._signLayout.zoomChanged();
 					this._requestPositionUpdate();
 				}
 			)
@@ -281,7 +277,7 @@ export default class ArcGISMapProvider {
 			this.view.on('click', async (event) => {
 				try {
 					const response = await this.view?.hitTest(event);
-					this._handleHitTestResults(response?.results ?? []);
+					this._handleHitTestResults(this._withoutCones(response?.results ?? [], event));
 				} catch (error) {
 					if (this.view && !this._destroyed) console.warn('ArcGIS hitTest failed', error);
 				}
@@ -361,6 +357,8 @@ export default class ArcGISMapProvider {
 		}
 		marker.element.style.display = '';
 		marker.element.style.transform = `translate3d(${screenPoint.x}px, ${screenPoint.y}px, 0) translate(-50%, -50%)`;
+		// Signs further down the map stand in front.
+		if (marker.props) marker.element.style.zIndex = String(Math.round(screenPoint.y));
 	}
 
 	eventListeners(_mapInstance, debouncedLoadMarkers) {
@@ -383,13 +381,14 @@ export default class ArcGISMapProvider {
 		element.className = 'arcgis-stop-marker-overlay';
 		const props = $state({
 			stop: options.stop,
-			icon: chooseStopIcon(options.stop, options.icon),
+			icon: options.icon ?? stopIcon(options.stop),
 			onClick: options.onClick,
 			isHighlighted: options.isHighlighted ?? false,
 			isInteractive: options.isInteractive,
 			showRoutesLabel: this.getZoom() >= this.showStopsRoutesAtZoom,
 			emphasis: options.emphasis ?? 'full',
-			dotColor: options.dotColor ?? null
+			dotColor: options.dotColor ?? null,
+			placement: ROOMY
 		});
 		const component = mount(StopMarker, { target: element, props });
 		this._ensureOverlayContainer().appendChild(element);
@@ -401,6 +400,7 @@ export default class ArcGISMapProvider {
 			props
 		};
 		this.markersMap.set(marker.id, marker);
+		this._signLayout.request();
 		this._updateMarkerPosition(marker);
 		return marker;
 	}
@@ -484,6 +484,20 @@ export default class ArcGISMapProvider {
 	removeStopMarkers() {
 		this.routeStopLayer?.removeMany(this.stopMarkers);
 		this.stopMarkers = [];
+	}
+
+	/** Leaves out vehicles whose cone was hit and not their disc: see vehicleHitRadius. */
+	_withoutCones(results, { x, y }) {
+		return results.filter(({ graphic }) => {
+			if (graphic?.layer !== this.vehicleLayer && graphic?.attributes?.kind !== 'vehicle') {
+				return true;
+			}
+			const marker = this.vehicleMarkers.find((item) => item.graphic === graphic);
+			const middle = marker && this.view?.toScreen(graphic.geometry);
+			if (!middle) return true;
+			const radius = vehicleHitRadius(marker.vehicleIconOptions.emphasis);
+			return Math.hypot(middle.x - x, middle.y - y) <= radius;
+		});
 	}
 
 	_handleHitTestResults(results) {
@@ -683,7 +697,7 @@ export default class ArcGISMapProvider {
 				// The pointer left the map meanwhile.
 				if (!this._pointerEvent) return;
 				if (this._pointerEvent === tested) this._pointerEvent = null;
-				const graphic = response?.results?.[0]?.graphic;
+				const graphic = this._withoutCones(response?.results ?? [], tested)[0]?.graphic;
 				this._setPointedVehicle(
 					this.vehicleMarkers.find((marker) => marker.graphic === graphic) ?? null
 				);

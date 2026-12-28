@@ -404,13 +404,10 @@ describe('ArcGISMapProvider', () => {
 			new DOMParser()
 				.parseFromString(icon(marker).split(/,(.*)/s)[1], 'image/svg+xml')
 				.querySelector(`[data-part="${name}"]`);
-		expect(part(live, 'casing').getAttribute('stroke')).toBe('#ffffff');
+		expect(part(stale, 'body').getAttribute('fill')).toBe('#ffffff');
 
 		provider.setTheme('dark');
 
-		for (const marker of [live, stale]) {
-			expect(part(marker, 'casing').getAttribute('stroke')).toBe('#16191c');
-		}
 		// A stale vehicle is hollow.
 		expect(part(live, 'body').getAttribute('fill')).toBe('#ffb74d');
 		expect(part(stale, 'body').getAttribute('fill')).toBe('#16191c');
@@ -953,7 +950,7 @@ describe('ArcGISMapProvider', () => {
 
 		const clickHandler = provider.view.on.mock.calls[0][1];
 		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: marker.graphic }] });
-		await clickHandler({});
+		await clickHandler({ x: -122.31, y: 47.61 });
 		expect(provider.view.openPopup).toHaveBeenCalledWith(
 			expect.objectContaining({ location: marker.graphic.geometry })
 		);
@@ -981,14 +978,32 @@ describe('ArcGISMapProvider', () => {
 		);
 		const listener = (event) => provider.view.on.mock.calls.find(([name]) => name === event)[1];
 		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: marker.graphic }] });
-		await listener('click')({});
+		const onDisc = { x: -122.3, y: 47.6 };
+		await listener('click')(onDisc);
 		expect(onSelect).toHaveBeenCalledOnce();
 		expect(provider.view.openPopup).not.toHaveBeenCalled();
 
-		await listener('pointer-move')({});
-		await listener('pointer-move')({});
+		await listener('pointer-move')(onDisc);
+		await listener('pointer-move')(onDisc);
 		listener('pointer-leave')();
 		await vi.waitFor(() => expect(onPoint.mock.calls).toEqual([[true], [false]]));
+	});
+
+	test('a press on the cone ahead of a vehicle goes to what is under it', async () => {
+		const provider = await initializedProvider();
+		const onSelect = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onSelect }
+		);
+		const click = provider.view.on.mock.calls.find(([name]) => name === 'click')[1];
+		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: marker.graphic }] });
+		await click({ x: -122.3 + 30, y: 47.6 });
+		expect(onSelect).not.toHaveBeenCalled();
 	});
 
 	test('ends on the last place pointed at, however slow the hit tests are', async () => {
@@ -1008,8 +1023,8 @@ describe('ArcGISMapProvider', () => {
 		provider.view.hitTest.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
 
 		// Off the vehicle before the first test is done.
-		listener('pointer-move')({ x: 1 });
-		listener('pointer-move')({ x: 2 });
+		listener('pointer-move')({ x: -121, y: 47 });
+		listener('pointer-move')({ x: -120, y: 47 });
 		pending[0](onVehicle);
 		await vi.waitFor(() => expect(pending).toHaveLength(2));
 		pending[1]({ results: [] });
@@ -1017,7 +1032,7 @@ describe('ArcGISMapProvider', () => {
 
 		// Off the map before the test is done.
 		onPoint.mockClear();
-		listener('pointer-move')({ x: 3 });
+		listener('pointer-move')({ x: -121, y: 47 });
 		await vi.waitFor(() => expect(pending).toHaveLength(3));
 		listener('pointer-leave')();
 		pending[2](onVehicle);

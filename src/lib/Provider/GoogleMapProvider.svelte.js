@@ -4,20 +4,22 @@
 import { loadGoogleMapsLibrary, createMap, nightModeStyles } from '$lib/googleMaps';
 import './../../assets/styles/google-map.css';
 import StopMarker from '$components/map/StopMarker.svelte';
-import { faBus } from '@fortawesome/free-solid-svg-icons';
-import {
-	RouteType,
-	routePriorities,
-	prioritizedRouteTypeForDisplay,
-	SHOW_ROUTE_LABELS_AT_ZOOM
-} from '$config/routeConfig';
+import { SHOW_ROUTE_LABELS_AT_ZOOM } from '$config/routeConfig';
 import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
 import VehicleCard from '$components/map/VehicleCard.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
-import { vehicleIconOptions, vehicleIconSize, vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
+import {
+	vehicleHitRadius,
+	vehicleIconOptions,
+	vehicleIconSize,
+	vehicleIconUrl
+} from '$lib/MapHelpers/vehicleIcon';
+import { SignLayout } from '$lib/MapHelpers/signLayout';
+import { ROOMY } from '$lib/MapHelpers/signPlacement';
+import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import TripPlanPinMarker from '$components/trip-planner/tripPlanPinMarker.svelte';
 import { mount, unmount } from 'svelte';
@@ -76,6 +78,10 @@ export default class GoogleMapProvider {
 		this.polylines = []; // Track all polylines for easy cleanup
 		this.polygons = []; // On-demand zones, kept apart from polylines
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
+		this._signLayout = new SignLayout(
+			() => this.markersMap.values(),
+			() => this.getScaleZoom()
+		);
 		this.routeLabelsVisible = false;
 		this.contextMenuInfoWindow = null;
 		this.contextMenuComponent = null;
@@ -120,6 +126,7 @@ export default class GoogleMapProvider {
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.addListener('zoom_changed', () => {
 			this.updateMarkersRouteLabelVisibility();
+			this._signLayout.zoomChanged();
 		});
 	}
 
@@ -154,34 +161,19 @@ export default class GoogleMapProvider {
 				return this.markersMap.get(options.stop.id);
 			}
 
-			let icon = options.icon || faBus;
-
-			if (!options.icon && options.stop.routes && options.stop.routes.length > 0) {
-				const routeTypes = options.stop.routes.map((r) => r.type);
-				let prioritizedType = RouteType.UNKNOWN;
-
-				for (const priority of routePriorities) {
-					if (routeTypes.includes(priority)) {
-						prioritizedType = priority;
-						break;
-					}
-				}
-
-				icon = prioritizedRouteTypeForDisplay(prioritizedType);
-			}
-
 			const container = document.createElement('div');
 			document.body.appendChild(container);
 
 			const props = $state({
 				stop: options.stop,
-				icon: icon,
+				icon: options.icon ?? stopIcon(options.stop),
 				onClick: options.onClick,
 				isHighlighted: options.isHighlighted ?? false,
 				isInteractive: options.isInteractive,
 				showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 				emphasis: options.emphasis ?? 'full',
-				dotColor: options.dotColor ?? null
+				dotColor: options.dotColor ?? null,
+				placement: ROOMY
 			});
 
 			const marker = mount(StopMarker, {
@@ -198,10 +190,12 @@ export default class GoogleMapProvider {
 			overlay.draw = function () {
 				const projection = this.getProjection();
 				const position = projection.fromLatLngToDivPixel(options.position);
-				container.style.left = position.x - 20 + 'px';
-				container.style.top = position.y - 20 + 'px';
+				// StopMarker draws around the stop's place on the map, whatever its size.
+				container.style.left = position.x + 'px';
+				container.style.top = position.y + 'px';
 				container.style.position = 'absolute';
-				container.style.zIndex = '1000';
+				// Signs further down the map stand in front.
+				container.style.zIndex = String(1000 + Math.round(position.y));
 			};
 			overlay.onRemove = function () {
 				container.parentNode.removeChild(container);
@@ -210,6 +204,7 @@ export default class GoogleMapProvider {
 
 			const markerObj = { overlay, element: container, props };
 			this.markersMap.set(options.stop.id, markerObj);
+			this._signLayout.request();
 
 			return markerObj;
 		} catch (error) {
@@ -487,6 +482,9 @@ export default class GoogleMapProvider {
 			map: this.map,
 			title: this._vehicleTitle(vehicle, activeTrip, routeType, vehicleData),
 			icon: this._vehicleIcon(iconOptions),
+			shape: this._vehicleShape(iconOptions),
+			// Its card points at the disc, not at the top of the much larger picture.
+			anchorPoint: new google.maps.Point(0, -vehicleHitRadius('selected')),
 			zIndex: vehicleZIndex(emphasis)
 		});
 
@@ -588,6 +586,13 @@ export default class GoogleMapProvider {
 		if (icon.url === marker.vehicleIconUrl) return;
 		marker.vehicleIconUrl = icon.url;
 		marker.setIcon(icon);
+		marker.setShape(this._vehicleShape(marker.vehicleIconOptions));
+	}
+
+	/** What can be pressed: see vehicleHitRadius. */
+	_vehicleShape({ emphasis }) {
+		const middle = vehicleIconSize(emphasis) / 2;
+		return { type: 'circle', coords: [middle, middle, vehicleHitRadius(emphasis)] };
 	}
 
 	_vehicleIcon(iconOptions) {

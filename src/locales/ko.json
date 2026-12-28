@@ -75,7 +75,8 @@
 		"remove": "즐겨찾기에서 삭제",
 		"empty": "아직 즐겨찾기가 없습니다",
 		"remove_item": "즐겨찾기에서 {name} 삭제",
-		"empty_hint": "정류장이나 노선의 별표를 눌러 여기에 저장하세요."
+		"empty_hint": "정류장이나 노선의 별표를 눌러 여기에 저장하세요.",
+		"see_all": "모두 보기"
 	},
 	"search": {
 		"placeholder": "정류장, 노선, 장소 검색",
@@ -92,7 +93,8 @@
 		"title": "정류장 찾기",
 		"stops": "정류장",
 		"places": "장소",
-		"no_routes_hint": "노선 번호나 노선이 지나는 장소로 검색해 보세요."
+		"no_routes_hint": "노선 번호나 노선이 지나는 장소로 검색해 보세요.",
+		"nearby": "주변"
 	},
 	"sheet": {
 		"close": "닫기",
@@ -162,7 +164,8 @@
 		"updated": "{time} 업데이트됨",
 		"updating": "업데이트 중",
 		"check_connection": "연결 상태를 확인한 후 다시 시도해 주세요.",
-		"check_schedule": "이후 운행은 시간표에서 확인하세요."
+		"check_schedule": "이후 운행은 시간표에서 확인하세요.",
+		"ends_here": "여기가 종점"
 	},
 	"arrivals_and_departures": "도착 및 출발",
 	"load_more_arrivals": "도착 정보 더 보기",

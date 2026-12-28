@@ -1,0 +1,196 @@
+<!--
+	@component
+	A stop in a list, with the routes that stop there and the next one due. Looks
+	that up itself, and keeps it current while it's on screen.
+-->
+<script lang="ts" module>
+	interface ListedRoute {
+		id: string;
+		shortName?: string | null;
+		color?: string | null;
+		textColor?: string | null;
+		type?: number;
+	}
+	interface ListedStop {
+		id: string;
+		name: string;
+		code?: string | null;
+		direction?: string | null;
+		routes?: ListedRoute[] | null;
+	}
+</script>
+
+<script lang="ts" generics="Stop extends ListedStop">
+	import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
+	import { t } from 'svelte-i18n';
+	import StopSignIcon from '$components/icons/StopSignIcon.svelte';
+	import RouteBadge from '$components/RouteBadge.svelte';
+	import TimeSourceIcon from '$components/TimeSourceIcon.svelte';
+	import { delayTextClass } from '$lib/arrivalTimes';
+	import { nextArrivalFrom } from '$lib/nextArrival';
+	import { fetchInTurn } from '$lib/requestQueue';
+	import { compareRoutes, removeAgencyPrefix } from '$lib/routeUtils';
+	import { stopSubtitle } from '$lib/utils';
+
+	interface Props {
+		stop: Stop;
+		/** How far away it is, when that's known. */
+		distance?: string | null;
+		/** Set to leave the server to something more pressing for now. */
+		isWaiting?: boolean;
+		onclick: (stop: Stop) => void;
+	}
+
+	let { stop, distance = null, isWaiting = false, onclick }: Props = $props();
+
+	const TICK_MS = 30_000;
+	const REFRESH_MS = 60_000;
+	/** Past this, times that couldn't be refreshed say too little to show. */
+	const MAX_AGE_MS = 180_000;
+	const MAX_BADGES = 7;
+
+	let response = $state.raw<ArrivalAndDepartureListResponse | null>(null);
+	let loadedAt = $state(0);
+	let now = $state(Date.now());
+	let element: HTMLElement | null = $state(null);
+	let isOnScreen = $state(false);
+	/** When it last asked, whatever came of it. Not reactive. */
+	let requestedAt = 0;
+
+	$effect(() => {
+		if (!element) return;
+		const observer = new IntersectionObserver((entries) => {
+			isOnScreen = entries.at(-1)?.isIntersecting ?? false;
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	});
+
+	$effect(() => {
+		if (!isOnScreen || isWaiting) return;
+		const url = `/api/oba/arrivals-and-departures-for-stop/${stop.id}`;
+		const abortController = new AbortController();
+
+		let isLoading = false;
+
+		async function load() {
+			requestedAt = Date.now();
+			isLoading = true;
+			try {
+				const answer = await fetchInTurn(url, abortController.signal);
+				if (!answer.ok) throw new Error(`Status ${answer.status}`);
+				const body = await answer.json();
+				if (abortController.signal.aborted) return;
+				response = body;
+				now = loadedAt = Date.now();
+			} catch (error) {
+				// The row still opens the stop, which reports what's wrong.
+				if (!abortController.signal.aborted) {
+					// Sooner than it would be refreshed.
+					requestedAt = Date.now() - REFRESH_MS;
+					console.warn(`Could not load the next arrival at ${stop.id}:`, error);
+				}
+			} finally {
+				isLoading = false;
+			}
+		}
+
+		const refresh = () => {
+			now = Date.now();
+			if (!document.hidden && now - requestedAt >= REFRESH_MS) load();
+		};
+		refresh();
+		const interval = setInterval(refresh, TICK_MS);
+		return () => {
+			clearInterval(interval);
+			// Called off, so it's to be asked for again as soon as the row is back.
+			if (isLoading) requestedAt = 0;
+			abortController.abort();
+		};
+	});
+
+	const next = $derived(now - loadedAt < MAX_AGE_MS ? nextArrivalFrom(response, now) : null);
+	const color = $derived(next?.isPredicted ? delayTextClass(next.delay) : 'text-muted-foreground');
+	const status = $derived.by(() => {
+		if (!next || (next.isPredicted && next.isHeadway)) return '';
+		if (!next.isPredicted) return $t('vehicle.scheduled');
+		if (next.delay === 0) return $t('status.on_time');
+		return $t(
+			next.delay > 0 ? 'status.late_without_arrive_depart' : 'status.early_without_arrive_depart',
+			{ values: { delay: Math.abs(next.delay) } }
+		);
+	});
+
+	const routeName = $derived.by(() => {
+		const name = next?.routeName ?? '';
+		return /^\d+$/.test(name) ? $t('route_modal_title', { values: { name } }) : name;
+	});
+
+	// A saved stop only has the ids of its routes, so they come with its arrivals.
+	const routes = $derived.by((): ListedRoute[] => {
+		if (stop.routes?.length) return stop.routes;
+		const { stops = [], routes = [] } = response?.data?.references ?? {};
+		const ids = new Set(stops.find(({ id }) => id === stop.id)?.routeIds);
+		return routes.filter(({ id }) => ids.has(id));
+	});
+	const sortedRoutes = $derived([...routes].sort(compareRoutes));
+	const subtitle = $derived([stopSubtitle(stop, $t), distance].filter(Boolean).join(', '));
+</script>
+
+<button
+	bind:this={element}
+	type="button"
+	onclick={() => onclick(stop)}
+	class="flex min-h-15 w-full items-center gap-3.5 border-t border-border px-(--panel-padding) py-2.5 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+>
+	<StopSignIcon stop={{ direction: stop.direction, routes }} />
+	<!-- The spaces keep the parts of the button's name apart. -->
+	<span class="flex min-w-0 flex-1 flex-col gap-px">
+		<span class="text-base leading-snug font-semibold text-foreground">{stop.name}&#32;</span>
+		<span class="text-sm text-muted-foreground">{subtitle}&#32;</span>
+		{#if sortedRoutes.length > 0}
+			<span class="flex flex-wrap items-center gap-1 pt-1">
+				{#each sortedRoutes.slice(0, MAX_BADGES) as route (route.id)}
+					<RouteBadge
+						shortName={route.shortName || removeAgencyPrefix(route.id)}
+						color={route.color}
+						textColor={route.textColor}
+						routeType={route.type}
+						size="sm"
+					/>{/each}
+				{#if sortedRoutes.length > MAX_BADGES}
+					<span class="text-xs font-semibold text-muted-foreground"
+						>+{sortedRoutes.length - MAX_BADGES}</span
+					>
+				{/if}
+			</span>
+		{/if}
+	</span>
+	{#if next}
+		<span
+			data-testid="next-arrival"
+			class="flex max-w-24 flex-none flex-col items-end text-end text-[13px] leading-[18px]"
+		>
+			<span
+				class="flex items-start gap-1 text-lg leading-6 font-semibold whitespace-nowrap tabular-nums {color}"
+			>
+				{#if next.minutes === 0}
+					<span class="inline-block first-letter:uppercase">{$t('time.now')}</span>
+				{:else}
+					<bdi>{next.minutes} {$t('time.min')}</bdi>
+				{/if}
+				<span class="pt-1"><TimeSourceIcon isLive={next.isPredicted} /></span>
+			</span>
+			<!-- The icon already says that a time is only the scheduled one. -->
+			{#if status}
+				<span
+					aria-hidden={next.isPredicted ? undefined : 'true'}
+					class="inline-block first-letter:uppercase {color}">{status}</span
+				>
+			{/if}
+			{#if routeName}
+				<span class="line-clamp-2 text-muted-foreground"> {routeName}</span>
+			{/if}
+		</span>
+	{/if}
+</button>

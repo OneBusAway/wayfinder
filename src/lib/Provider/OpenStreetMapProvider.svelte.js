@@ -1,13 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { browser } from '$app/environment';
 import StopMarker from '$components/map/StopMarker.svelte';
-import { faBus } from '@fortawesome/free-solid-svg-icons';
-import {
-	RouteType,
-	routePriorities,
-	prioritizedRouteTypeForDisplay,
-	SHOW_ROUTE_LABELS_AT_ZOOM
-} from '$config/routeConfig';
+import { SHOW_ROUTE_LABELS_AT_ZOOM } from '$config/routeConfig';
 import 'leaflet/dist/leaflet.css';
 import './../../assets/styles/leaflet-map.css';
 import PolylineUtil from 'polyline-encoded';
@@ -24,7 +18,15 @@ import { COLORS } from '$lib/colors';
 import { polylineArrowColor } from '$lib/colorUtils';
 import PopupContent from '$components/map/PopupContent.svelte';
 import ContextMenuPopup from '$components/map/ContextMenuPopup.svelte';
-import { vehicleIconOptions, vehicleIconSize, vehicleIconUrl } from '$lib/MapHelpers/vehicleIcon';
+import {
+	vehicleHitRadius,
+	vehicleIconOptions,
+	vehicleIconSize,
+	vehicleIconUrl
+} from '$lib/MapHelpers/vehicleIcon';
+import { SignLayout } from '$lib/MapHelpers/signLayout';
+import { ROOMY } from '$lib/MapHelpers/signPlacement';
+import { stopIcon } from '$lib/MapHelpers/stopSign';
 import { animateMarkerTo, cancelMarkerAnimation } from '$lib/MapHelpers/animateMarker';
 import VehicleCard from '$components/map/VehicleCard.svelte';
 import ZoomControl from '$components/map/ZoomControl.svelte';
@@ -144,6 +146,10 @@ export default class OpenStreetMapProvider {
 		this.polylines = []; // Track all polylines for easy cleanup
 		this.polygons = []; // On-demand zones, kept apart from polylines
 		this.showStopsRoutesAtZoom = SHOW_ROUTE_LABELS_AT_ZOOM;
+		this._signLayout = new SignLayout(
+			() => this.markersMap.values(),
+			() => this.getScaleZoom()
+		);
 		this.routeLabelsVisible = false;
 		this.contextMenuPopup = null;
 		this.contextMenuComponent = null;
@@ -179,6 +185,7 @@ export default class OpenStreetMapProvider {
 		// Update route labels (on stops) visibility on zoom changes
 		this.map.on('zoomend', () => {
 			this.updateMarkersRouteLabelVisibility();
+			this._signLayout.zoomChanged();
 		});
 
 		// Custom panes give the route layer explicit stacking: every casing below
@@ -231,33 +238,18 @@ export default class OpenStreetMapProvider {
 			return this.markersMap.get(options.stop.id);
 		}
 
-		let icon = options.icon || faBus;
-
-		if (!options.icon && options.stop.routes && options.stop.routes.length > 0) {
-			const routeTypes = options.stop.routes.map((r) => r.type);
-			let prioritizedType = RouteType.UNKNOWN;
-
-			for (const priority of routePriorities) {
-				if (routeTypes.includes(priority)) {
-					prioritizedType = priority;
-					break;
-				}
-			}
-
-			icon = prioritizedRouteTypeForDisplay(prioritizedType);
-		}
-
 		const container = document.createElement('div');
 
 		const props = $state({
 			stop: options.stop,
-			icon: icon,
+			icon: options.icon ?? stopIcon(options.stop),
 			onClick: options.onClick,
 			isHighlighted: options.isHighlighted ?? false,
 			isInteractive: options.isInteractive,
 			showRoutesLabel: this.map.getZoom() >= this.showStopsRoutesAtZoom,
 			emphasis: options.emphasis ?? 'full',
-			dotColor: options.dotColor ?? null
+			dotColor: options.dotColor ?? null,
+			placement: ROOMY
 		});
 
 		const component = mount(StopMarker, {
@@ -268,7 +260,8 @@ export default class OpenStreetMapProvider {
 		const customIcon = this.L.divIcon({
 			html: container,
 			className: '',
-			iconSize: [40, 40]
+			// StopMarker draws around the stop's place on the map, whatever its size.
+			iconSize: [0, 0]
 		});
 
 		// keyboard: false is load-bearing. Leaflet's Marker._initIcon stamps
@@ -288,6 +281,7 @@ export default class OpenStreetMapProvider {
 		marker.component = component;
 
 		this.markersMap.set(options.stop.id, marker);
+		this._signLayout.request();
 		return marker;
 	}
 
@@ -680,11 +674,12 @@ export default class OpenStreetMapProvider {
 
 	_vehicleIcon(iconOptions, url = vehicleIconUrl(iconOptions, this._darkTheme)) {
 		const size = vehicleIconSize(iconOptions.emphasis);
+		const hitSize = vehicleHitRadius(iconOptions.emphasis) * 2;
 		return this.L.divIcon({
-			html: `<img alt="" src="${url}" />`,
+			html: `<img alt="" src="${url}" /><span style="width:${hitSize}px;height:${hitSize}px"></span>`,
 			iconSize: [size, size],
 			iconAnchor: [size / 2, size / 2],
-			className: ''
+			className: 'vehicle-marker'
 		});
 	}
 

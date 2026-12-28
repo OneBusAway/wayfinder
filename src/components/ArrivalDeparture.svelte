@@ -7,11 +7,12 @@
 	import { t } from 'svelte-i18n';
 	import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
 	import RouteBadge from '$components/RouteBadge.svelte';
-	import type { RouteColors } from '$lib/activeRoutes';
+	import TimeSourceIcon from '$components/TimeSourceIcon.svelte';
 	import { delayTextClass, getArrivalTimes, minutesUntil } from '$lib/arrivalTimes';
 	import { isolate } from '$lib/bidi';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { endsAtStop } from '$lib/nextArrival';
 	import { isLongRouteName } from '$lib/routeUtils';
 
 	type ArrivalData = ArrivalAndDepartureListResponse['data'];
@@ -19,13 +20,13 @@
 	interface Props {
 		arrivalDeparture: ArrivalData['entry']['arrivalsAndDepartures'][number];
 		route?: Partial<ArrivalData['references']['routes'][number]> | null;
-		/** What the map draws this route in, so the badge matches its line. */
-		routeColors?: RouteColors | null;
+		/** What the map draws this route in, if it's on the map. */
+		lineColor?: string | null;
 		/** The last refresh failed, so these times may be out of date. */
 		stale?: boolean;
 	}
 
-	let { arrivalDeparture, route = null, routeColors = null, stale = false }: Props = $props();
+	let { arrivalDeparture, route = null, lineColor = null, stale = false }: Props = $props();
 
 	const CLOCK_TICK_MS = 30_000;
 
@@ -44,6 +45,7 @@
 	/** Whole minutes from now; negative once it has gone. */
 	const minutes = $derived(minutesUntil(times.displayTime, now));
 	const isPast = $derived(minutes < 0);
+	const statusColor = $derived(isLive ? delayTextClass(times.delay) : 'text-muted-foreground');
 
 	const status = $derived.by(() => {
 		if (isCanceled) return $t('status.canceled');
@@ -101,9 +103,10 @@
 <div class="flex w-full min-w-0 items-center gap-3.5">
 	<RouteBadge
 		shortName={arrivalDeparture.routeShortName}
-		color={routeColors?.badgeBg ?? route?.color}
-		textColor={routeColors?.badgeFg ?? route?.textColor}
+		color={route?.color}
+		textColor={route?.textColor}
 		routeType={route?.type}
+		{lineColor}
 	/>
 
 	<div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -126,9 +129,10 @@
 				{/if}
 			{/if}
 			{#if !isCanceled}
-				<bdi class="inline-block first-letter:uppercase {isLive ? delayTextClass(times.delay) : ''}"
-					>{status}</bdi
-				>
+				<bdi class="inline-block first-letter:uppercase {statusColor}">{status}</bdi>
+				{#if endsAtStop(arrivalDeparture)}
+					<bdi class="font-semibold text-foreground">{$t('arrivals.ends_here')}</bdi>
+				{/if}
 			{/if}
 		</p>
 	</div>
@@ -137,12 +141,7 @@
 		<!-- Takes the countdown's place, so nobody waits for a trip that isn't coming. -->
 		<span class="shrink-0 text-sm font-bold text-destructive">{status}</span>
 	{:else if !isPast && times.displayTime > 0}
-		<span
-			data-testid="countdown"
-			class="flex shrink-0 items-baseline gap-1 {isLive
-				? 'text-foreground'
-				: 'text-muted-foreground'}"
-		>
+		<span data-testid="countdown" class="flex shrink-0 items-baseline gap-1 {statusColor}">
 			{#if minutes === 0}
 				<span class="inline-block text-xl leading-8 font-semibold first-letter:uppercase"
 					>{$t('time.now')}</span
@@ -152,6 +151,10 @@
 					>{minutes}</span
 				>
 				<span class="text-sm font-normal text-muted-foreground">{$t('time.min')}</span>
+			{/if}
+			<!-- A prediction that couldn't be refreshed is neither. -->
+			{#if isLive || !times.isPredicted}
+				<span class="-ms-0.5 self-start pt-1"><TimeSourceIcon {isLive} /></span>
 			{/if}
 		</span>
 	{/if}

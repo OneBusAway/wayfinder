@@ -75,7 +75,8 @@
 		"remove": "Usuń z ulubionych",
 		"empty": "Nie masz jeszcze ulubionych",
 		"remove_item": "Usuń z ulubionych: {name}",
-		"empty_hint": "Dotknij gwiazdki przy przystanku lub trasie, aby dodać do tej listy."
+		"empty_hint": "Dotknij gwiazdki przy przystanku lub trasie, aby dodać do tej listy.",
+		"see_all": "Zobacz wszystkie"
 	},
 	"search": {
 		"placeholder": "Szukaj przystanków, tras i miejsc",
@@ -92,7 +93,8 @@
 		"title": "Znajdź swój przystanek",
 		"stops": "Przystanki",
 		"places": "Miejsca",
-		"no_routes_hint": "Wpisz numer trasy lub miejsce, przez które przebiega."
+		"no_routes_hint": "Wpisz numer trasy lub miejsce, przez które przebiega.",
+		"nearby": "W pobliżu"
 	},
 	"sheet": {
 		"close": "Zamknij",
@@ -162,7 +164,8 @@
 		"updated": "Zaktualizowano o {time}",
 		"updating": "Aktualizowanie",
 		"check_connection": "Sprawdź połączenie i spróbuj ponownie.",
-		"check_schedule": "Późniejsze kursy znajdziesz w rozkładzie."
+		"check_schedule": "Późniejsze kursy znajdziesz w rozkładzie.",
+		"ends_here": "Kończy tutaj"
 	},
 	"arrivals_and_departures": "Przyjazdy i odjazdy",
 	"load_more_arrivals": "Załaduj więcej przyjazdów",

@@ -36,6 +36,7 @@
 	 * @property {'peek' | 'half' | 'full'} [snap] - Bindable current snap point; defaults to half
 	 * @property {ArrivalsResponse | null} [arrivalsAndDeparturesResponse] - Bindable latest arrivals response, shared with the map
 	 * @property {Map<string, RouteColors> | null} [routeColors] - Resolved route colors, forwarded to arrival badges
+	 * @property {Set<string> | null} [drawnRouteIds] - Forwarded to StopPane; the routes on the map
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Forwarded to StopPane; set when the map leaves routes out
 	 * @property {string | null} [pointedVehicleKey] - Forwarded to StopPane
 	 * @property {((vehicleKey: string | null) => void) | null} [onArrivalPoint] - Forwarded to StopPane
@@ -55,6 +56,7 @@
 		// these arrivals without issuing a second fetch.
 		arrivalsAndDeparturesResponse = $bindable(null),
 		routeColors = null,
+		drawnRouteIds = null,
 		mapRouteCount = null,
 		pointedVehicleKey = null,
 		onArrivalPoint = null,
@@ -164,6 +166,7 @@
 		{pointedVehicleKey}
 		{onArrivalPoint}
 		{routeColors}
+		{drawnRouteIds}
 		{mapRouteCount}
 		{onOnDemandServiceSelect}
 	/>

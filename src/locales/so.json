@@ -75,7 +75,8 @@
 		"remove": "Ka saar kuwa aad jeceshahay",
 		"empty": "Weli waxba lama kaydin",
 		"remove_item": "{name} ka saar kuwa aad jeceshahay",
-		"empty_hint": "Taabo xiddigta joogsi ama waddo si aad halkan ugu kaydsato."
+		"empty_hint": "Taabo xiddigta joogsi ama waddo si aad halkan ugu kaydsato.",
+		"see_all": "Arag dhammaan"
 	},
 	"search": {
 		"placeholder": "Raadi joogsiyo, wadooyin iyo meelo",
@@ -92,7 +93,8 @@
 		"title": "Raadi joogsigaaga",
 		"stops": "Joogsiyo",
 		"places": "Meelo",
-		"no_routes_hint": "Isku day lambarka waddada ama meel ay marto."
+		"no_routes_hint": "Isku day lambarka waddada ama meel ay marto.",
+		"nearby": "Agagaarka"
 	},
 	"sheet": {
 		"close": "Xidh",
@@ -162,7 +164,8 @@
 		"updated": "La cusboonaysiiyey {time}",
 		"updating": "Waa la cusboonaysiinayaa",
 		"check_connection": "Hubi xiriirkaaga internetka, kadibna mar kale isku day.",
-		"check_schedule": "Ka eeg jadwalka adeegga dambe."
+		"check_schedule": "Ka eeg jadwalka adeegga dambe.",
+		"ends_here": "Halkan ayuu ku dhammaadaa"
 	},
 	"arrivals_and_departures": "Imaatinka iyo baxsashada",
 	"load_more_arrivals": "Soo rar imaatinno dheeraad ah",

@@ -593,8 +593,8 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 				decodeURIComponent(url.split(',')[1]),
 				'image/svg+xml'
 			);
-			expect(svg.querySelector('[data-part="casing"]').getAttribute('stroke')).toBe(
-				theme === 'dark' ? '#16191c' : '#ffffff'
+			expect(svg.querySelector('#ground stop').getAttribute('stop-color')).toBe(
+				theme === 'dark' ? '#1d2125' : '#f2f3f0'
 			);
 		}
 	});

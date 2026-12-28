@@ -1,0 +1,143 @@
+<!--
+	@component
+	The stops closest to the rider or, when it isn't known where they are, to the
+	middle of the map.
+-->
+<script lang="ts">
+	import { locale, t } from 'svelte-i18n';
+	import PanelHeading from '$components/PanelHeading.svelte';
+	import StopRow from '$components/stops/StopRow.svelte';
+	import { formatDistance } from '$lib/distanceUtils';
+	import { calcDistanceBetweenTwoPoints } from '$lib/mathUtils';
+	import type { Stop } from '$lib/types';
+	import { fetchInTurn } from '$lib/requestQueue';
+	import { attachRoutesToStops } from '$lib/utils';
+	import { effectiveDistanceUnit } from '$stores/tripOptionsStore';
+	import { userLocation } from '$src/stores/userLocationStore';
+
+	interface Place {
+		lat: number;
+		lng: number;
+	}
+
+	interface Props {
+		mapCenter: Place | null;
+		/** Stops listed elsewhere in the panel. */
+		excludedIds: string[];
+		onStopClick: (stop: Stop) => void;
+	}
+
+	let { mapCenter, excludedIds, onStopClick }: Props = $props();
+
+	const MAX_STOPS = 3;
+	/** The second is for when there are none within the first. */
+	const RADII_METERS = [400, 1600];
+	/** Moving less than this isn't worth asking again. */
+	const MIN_MOVE_METERS = 100;
+	const RETRY_MS = 5000;
+	const MAX_RETRIES = 3;
+
+	let found = $state.raw<{ stops: Stop[]; origin: Place; isFromRider: boolean } | null>(null);
+
+	const metersBetween = (a: Place, b: Place) =>
+		(calcDistanceBetweenTwoPoints(a.lat, a.lng, b.lat, b.lng) ?? Infinity) * 1000;
+
+	async function stopsAround({ lat, lng }: Place, signal: AbortSignal): Promise<Stop[]> {
+		for (const radius of RADII_METERS) {
+			const response = await fetchInTurn(
+				`/api/oba/stops-for-location?lat=${lat}&lng=${lng}&radius=${radius}`,
+				signal
+			);
+			if (!response.ok) throw new Error(`Status ${response.status}`);
+			const { data } = await response.json();
+			if (data?.list?.length) {
+				return attachRoutesToStops(data.list, data.references?.routes) as Stop[];
+			}
+		}
+		return [];
+	}
+
+	// Not reactive: only for telling whether the next place is worth asking about.
+	let asked: { place: Place; isFromRider: boolean }[] = [];
+
+	$effect(() => {
+		const { lat, lng } = $userLocation;
+		const rider = lat !== null && lng !== null ? { lat, lng } : null;
+		const places = [
+			...(rider ? [{ place: rider, isFromRider: true }] : []),
+			...(mapCenter ? [{ place: mapCenter, isFromRider: false }] : [])
+		];
+		if (places.length === 0) {
+			asked = [];
+			found = null;
+			return;
+		}
+		// While there are stops around the rider, moving the map changes nothing.
+		const isSame =
+			asked.length > 0 &&
+			asked[0].isFromRider === places[0].isFromRider &&
+			metersBetween(asked[0].place, places[0].place) < MIN_MOVE_METERS &&
+			(found?.isFromRider ||
+				metersBetween(asked.at(-1)!.place, places.at(-1)!.place) < MIN_MOVE_METERS);
+		if (isSame) return;
+		asked = places;
+		load(places);
+	});
+
+	let abortController: AbortController | null = null;
+	let retryTimeout: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => () => {
+		abortController?.abort();
+		clearTimeout(retryTimeout);
+	});
+
+	async function load(places: typeof asked, retriesLeft = MAX_RETRIES) {
+		abortController?.abort();
+		clearTimeout(retryTimeout);
+		const { signal } = (abortController = new AbortController());
+		try {
+			for (const { place, isFromRider } of places) {
+				const stops = await stopsAround(place, signal);
+				if (signal.aborted) return;
+				found = { stops, origin: place, isFromRider };
+				// They may be somewhere this server doesn't cover.
+				if (stops.length > 0) return;
+			}
+		} catch (error) {
+			if (signal.aborted) return;
+			// The map loads the same stops, and reports it when it can't.
+			console.warn('Could not load the stops nearby:', error);
+			found = null;
+			if (retriesLeft > 0) {
+				retryTimeout = setTimeout(() => load(places, retriesLeft - 1), RETRY_MS);
+			} else {
+				asked = [];
+			}
+		}
+	}
+
+	const nearest = $derived.by(() => {
+		if (!found) return [];
+		const { stops, origin } = found;
+		return stops
+			.filter(({ id }) => !excludedIds.includes(id))
+			.map((stop) => ({ stop, meters: metersBetween(origin, { lat: stop.lat, lng: stop.lon }) }))
+			.sort((a, b) => a.meters - b.meters)
+			.slice(0, MAX_STOPS);
+	});
+</script>
+
+{#if nearest.length > 0}
+	<section>
+		<PanelHeading text={$t('search.nearby')} />
+		{#each nearest as { stop, meters } (stop.id)}
+			<StopRow
+				{stop}
+				distance={found?.isFromRider
+					? formatDistance(meters, $effectiveDistanceUnit, $t, $locale)
+					: null}
+				onclick={onStopClick}
+			/>
+		{/each}
+	</section>
+{/if}

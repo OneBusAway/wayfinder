@@ -24,7 +24,7 @@ vi.mock('$env/dynamic/public', async () => ({
 }));
 vi.mock('svelte-i18n', async () => {
 	const { readable } = await import('svelte/store');
-	return { t: readable((key: string) => key) };
+	return { locale: readable('en'), t: readable((key: string) => key) };
 });
 
 import SearchPane from '../SearchPane.svelte';

@@ -75,7 +75,8 @@
 		"remove": "Retirer des favoris",
 		"empty": "Aucun favori pour le moment",
 		"remove_item": "Retirer {name} des favoris",
-		"empty_hint": "Appuyez sur l'étoile d'un arrêt ou d'une ligne pour l'enregistrer ici."
+		"empty_hint": "Appuyez sur l'étoile d'un arrêt ou d'une ligne pour l'enregistrer ici.",
+		"see_all": "Tout voir"
 	},
 	"search": {
 		"placeholder": "Rechercher arrêts, lignes, lieux",
@@ -92,7 +93,8 @@
 		"title": "Trouvez votre arrêt",
 		"stops": "Arrêts",
 		"places": "Lieux",
-		"no_routes_hint": "Essayez un numéro de ligne ou un lieu desservi."
+		"no_routes_hint": "Essayez un numéro de ligne ou un lieu desservi.",
+		"nearby": "À proximité"
 	},
 	"sheet": {
 		"close": "Fermer",
@@ -162,7 +164,8 @@
 		"updated": "Actualisé à {time}",
 		"updating": "Actualisation",
 		"check_connection": "Vérifiez votre connexion, puis réessayez.",
-		"check_schedule": "Consultez les horaires pour voir les passages suivants."
+		"check_schedule": "Consultez les horaires pour voir les passages suivants.",
+		"ends_here": "Terminus ici"
 	},
 	"arrivals_and_departures": "Arrivées et départs",
 	"load_more_arrivals": "Charger plus d'arrivées",

@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { Button } from '$components/ui/button';
 	import ListRow from '$components/ListRow.svelte';
+	import SheetHandle from '$components/navigation/SheetHandle.svelte';
+	import PanelHeading from '$components/PanelHeading.svelte';
 	import PanelNote from '$components/PanelNote.svelte';
 	import RouteItem from '$components/RouteItem.svelte';
+	import NearbyStops from '$components/search/NearbyStops.svelte';
+	import SavedPlaces from '$components/search/SavedPlaces.svelte';
 	import SearchField from '$components/search/SearchField.svelte';
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { ChevronLeft, List, MapPin, Route, Signpost, Star } from '@lucide/svelte';
+	import { ChevronLeft, List, MapPin, Route, Signpost } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import {
 		clearVehicleMarkersMap,
@@ -20,6 +24,7 @@
 	import { answeredSurveys, surveyStore } from '$stores/surveyStore';
 	import { attachRoutesToStops, stopSubtitle } from '$lib/utils';
 	import { colorsForRoute } from '$lib/activeRoutes';
+	import { SheetDrag, type SheetSnap } from '$lib/sheetDrag.svelte';
 	import { reportSheetInset } from '$lib/sheetInset';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { favorites } from '$stores/favoritesStore';
@@ -28,14 +33,17 @@
 	import { parseTripParams, hasTripParams, clearTripUrl } from '$lib/urlState';
 	import { notifyRouteLoadFailed, notifyPartialRouteShape } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 	import type { Unsubscriber } from 'svelte/store';
 	import type {
+		Favorite,
 		GeocodingResult,
 		MapProvider,
 		RouteDirection,
+		RouteFavorite,
 		SearchResults,
-		Stop
+		Stop,
+		StopFavorite
 	} from '$lib/types';
 	import type { RoutesForLocationListResponse } from 'onebusaway-sdk/resources/routes-for-location';
 	import type { References } from 'onebusaway-sdk/resources/shared';
@@ -89,6 +97,10 @@
 		handleStopMarkerSelect: (stop: Stop) => void;
 		handleViewAllRoutes: () => void;
 		handleViewFavorites: () => void;
+		handleFavoriteStopClick: (favorite: StopFavorite) => void;
+		handleFavoriteRouteClick: (favorite: RouteFavorite) => void;
+		/** Where the map is, unless it's zoomed out too far to tell. */
+		mapCenter?: { lat: number; lng: number } | null;
 		mapProvider: MapProvider;
 		isStopInteractive?: (stop: Stop) => boolean;
 	}
@@ -97,6 +109,9 @@
 		handleRouteSelected,
 		handleViewAllRoutes,
 		handleViewFavorites,
+		handleFavoriteStopClick,
+		handleFavoriteRouteClick,
+		mapCenter = null,
 		handleStopMarkerSelect,
 		// For taps on the marker this pane drops on the map. Unlike picking a search
 		// result, a map tap must not replace an already-open stop.
@@ -112,6 +127,28 @@
 
 	const region = useCurrentRegion();
 	const canPlanTrips = tripPlannerEnabled();
+
+	const MAX_SAVED = 3;
+	const savedItems = $derived(($favorites as Favorite[]).slice(0, MAX_SAVED));
+
+	// On a phone the home panel is a sheet: just the search field, some of the lists
+	// with most of the map still in view, or all of it.
+	const PEEK_HEIGHT = 88;
+	const HALF_HEIGHT = 340;
+	const MAX_HALF_FRACTION = 0.55;
+	let snap = $state<SheetSnap>('half');
+	let containerHeight = $state(0);
+	const drag = new SheetDrag({
+		heights: () => ({
+			peek: PEEK_HEIGHT,
+			half: Math.min(HALF_HEIGHT, Math.round(containerHeight * MAX_HALF_FRACTION)),
+			full: containerHeight
+		}),
+		getSnap: () => snap,
+		setSnap: (next) => (snap = next),
+		minHeight: PEEK_HEIGHT
+	});
+	const isSheet = $derived(mode === 'home' && !isExpanded);
 
 	let routes = $state<RouteResult[] | null>(null);
 	let stops = $state<Stop[] | null>(null);
@@ -635,6 +672,13 @@
 	});
 </script>
 
+<!-- Only for its height: how tall the sheet can be. -->
+<div
+	aria-hidden="true"
+	bind:clientHeight={containerHeight}
+	class="pointer-events-none absolute inset-0 md:hidden"
+></div>
+
 <div
 	bind:this={paneElement}
 	use:reportSheetInset
@@ -646,24 +690,36 @@
 		isExpanded
 			? 'max-md:absolute max-md:inset-0 max-md:z-20'
 			: mode === 'home'
-				? 'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-full max-md:rounded-t-2xl max-md:pb-[env(safe-area-inset-bottom)] max-md:shadow-[0_-8px_24px_rgba(0,0,0,.18)]'
+				? 'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[calc(var(--sheet-height)+env(safe-area-inset-bottom))] max-md:max-h-full max-md:rounded-t-2xl max-md:shadow-[0_-8px_24px_rgba(0,0,0,.18)]'
 				: 'max-md:hidden',
 		mode === 'home' && 'md:m-4 md:max-h-[calc(100%-2rem)] md:w-92 md:rounded-xl md:shadow-lg',
 		mode === 'beside' && (query ? 'md:min-h-0 md:flex-1' : 'md:flex-none'),
 		mode === 'hidden' && 'md:hidden'
 	)}
+	style:--sheet-height="{drag.height}px"
+	style:transition={isSheet && !drag.isDragging ? 'height .28s cubic-bezier(0,0,.2,1)' : 'none'}
 >
 	{#if mode === 'home'}
-		<h2
-			class="px-(--panel-padding) pt-4 text-xl font-bold md:pt-5 {isExpanded
-				? 'max-md:sr-only'
-				: ''}"
-		>
-			{$t('search.title')}
-		</h2>
+		<h2 class="sr-only">{$t('search.title')}</h2>
 	{/if}
 
-	<div class="flex flex-none items-center gap-1 px-(--panel-padding) py-3">
+	{#if isSheet}
+		<div
+			role="presentation"
+			class="flex-none cursor-grab touch-none pt-2 md:hidden"
+			onpointerdown={drag.onpointerdown}
+			onpointermove={drag.onpointermove}
+			onpointerup={drag.onpointerup}
+			onpointercancel={drag.onpointerup}
+		>
+			<SheetHandle {snap} onkeydown={drag.onkeydown} />
+		</div>
+	{/if}
+	<div
+		class="flex flex-none items-center gap-1 px-(--panel-padding) pb-3 {isSheet
+			? 'pt-1 md:pt-5'
+			: 'pt-3'}"
+	>
 		{#if isExpanded}
 			<Button
 				aria-label={$t('search.collapse')}
@@ -697,7 +753,7 @@
 		{/if}
 	</div>
 
-	<div class="min-h-0 overflow-y-auto overscroll-contain">
+	<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
 		<!-- Always mounted, so a screen reader announces the message when it appears. -->
 		<div aria-live="polite">
 			{#if hasNoResults}
@@ -709,13 +765,13 @@
 		</div>
 
 		{#if routes?.length}
-			{@render heading($t('routes'))}
+			<PanelHeading text={$t('routes')} />
 			{#each routes as route (route.id)}
 				<RouteItem {route} onclick={pickRoute} />
 			{/each}
 		{/if}
 		{#if stops?.length}
-			{@render heading($t('search.stops'))}
+			<PanelHeading text={$t('search.stops')} />
 			{#each stops as stop (stop.id)}
 				<ListRow
 					title={stop.name}
@@ -730,7 +786,7 @@
 		{/if}
 		{#if location}
 			{@const place = location}
-			{@render heading($t('search.places'))}
+			<PanelHeading text={$t('search.places')} />
 			<ListRow title={place.formatted_address} onclick={() => handleLocationClick(place)}>
 				{#snippet leading()}
 					<MapPin class="size-5" />
@@ -746,48 +802,43 @@
 			{/if}
 
 			{#if mode === 'home'}
-				{#if canPlanTrips}
-					<ListRow
-						title={$t('tabs.plan_trip')}
-						compact
-						disabled={!mapLoaded}
-						onclick={openTripPlanner}
-					>
-						{#snippet leading()}
-							<Route class="size-5" />
-						{/snippet}
-					</ListRow>
-				{/if}
-				<ListRow
-					title={$t('search.all_routes')}
-					compact
-					onclick={() => leaveFor(handleViewAllRoutes)}
-				>
-					{#snippet leading()}
-						<List class="size-5" />
-					{/snippet}
-				</ListRow>
-				<ListRow
-					title={$t('favorites.title')}
-					compact
-					onclick={() => leaveFor(handleViewFavorites)}
-				>
-					{#snippet leading()}
-						<Star class="size-5" />
-					{/snippet}
-					{#snippet trailing()}
-						{#if $favorites.length > 0}
-							<span class="text-sm text-muted-foreground tabular-nums">{$favorites.length}</span>
-						{/if}
-					{/snippet}
-				</ListRow>
+				<div class="flex gap-2 px-(--panel-padding) pb-2">
+					{#if canPlanTrips}
+						{@render opener($t('tabs.plan_trip'), Route, openTripPlanner, !mapLoaded)}
+					{/if}
+					{@render opener($t('search.all_routes'), List, () => leaveFor(handleViewAllRoutes))}
+				</div>
+				<SavedPlaces
+					items={savedItems}
+					isWaiting={!mapLoaded}
+					onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
+					onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
+					onSeeAll={() => leaveFor(handleViewFavorites)}
+				/>
+				<NearbyStops
+					{mapCenter}
+					excludedIds={savedItems.map(({ id }) => id)}
+					onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
+				/>
 			{/if}
 		{/if}
 	</div>
 </div>
 
-{#snippet heading(text: string)}
-	<h3 class="px-(--panel-padding) pt-3.5 pb-2 text-sm font-semibold text-muted-foreground">
+{#snippet opener(
+	text: string,
+	Icon: Component<{ class?: string }>,
+	open: () => void,
+	disabled = false
+)}
+	<Button
+		class="h-auto min-h-11 min-w-0 flex-1 border-border px-2 py-1 text-[15px] font-semibold whitespace-normal"
+		{disabled}
+		onclick={open}
+		size="lg"
+		variant="outline"
+	>
+		<Icon class="size-[18px] text-muted-foreground" />
 		{text}
-	</h3>
+	</Button>
 {/snippet}

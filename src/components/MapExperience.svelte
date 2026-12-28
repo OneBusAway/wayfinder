@@ -156,6 +156,8 @@
 			(route, index) => index < MAX_DRAWN_ROUTES || route.id === openedHiddenRouteId
 		)
 	);
+	// Goes by the rows on screen, like routeColors below.
+	let drawnRouteIds = $derived(new Set(drawnRoutes.map((route) => route.id)));
 	let activeRoutes = $derived(arrivalsMatchSelection ? drawnRoutes : []);
 	let stopVehicles = $derived(
 		stopVehiclesFromArrivals(arrivalsMatchSelection ? stopArrivals : null, {
@@ -213,6 +215,8 @@
 	let searchPane = $state(null);
 	let isSearchExpanded = $state(false);
 	let isShowingSearchResults = $state(false);
+	// Null when zoomed out too far for it to be where the rider is looking.
+	let mapCenter = $state.raw(null);
 
 	// The list a route was picked from, for going back to.
 	let listBehindRoute = null;
@@ -923,6 +927,9 @@
 				{handleRouteSelected}
 				{handleViewAllRoutes}
 				{handleViewFavorites}
+				{handleFavoriteStopClick}
+				{handleFavoriteRouteClick}
+				{mapCenter}
 				{handleStopMarkerSelect}
 				{handleMapStopMarkerSelect}
 				{clearTripItineraries}
@@ -959,6 +966,7 @@
 						{tripSelected}
 						{handleUpdateRouteMap}
 						{routeColors}
+						{drawnRouteIds}
 						{mapRouteCount}
 						onOnDemandServiceSelect={openOnDemandService}
 						bind:arrivalsAndDeparturesResponse={stopArrivals}
@@ -1048,6 +1056,7 @@
 		{stopSheetOpen}
 		isBelowSearchButton={searchMode !== 'home'}
 		onMapReady={() => (readyProvider = mapProvider)}
+		onViewSettled={(center) => (mapCenter = center)}
 		bind:mapProvider
 	/>
 {/if}

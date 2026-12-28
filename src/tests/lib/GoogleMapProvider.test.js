@@ -87,6 +87,7 @@ function makeGoogleMarkerMock() {
 		this.setMap = vi.fn();
 		this.setTitle = vi.fn();
 		this.setIcon = vi.fn();
+		this.setShape = vi.fn();
 		this.setZIndex = vi.fn();
 		this.getPosition = vi.fn(() => ({ lat: () => 47.6, lng: () => -122.3 }));
 	});
@@ -639,7 +640,8 @@ describe('setBasemapDimmed / setTheme composition', () => {
 				routeType: 3,
 				emphasis: 'selected'
 			},
-			setIcon: vi.fn()
+			setIcon: vi.fn(),
+			setShape: vi.fn()
 		};
 		provider.vehicleMarkers = [marker];
 
@@ -650,8 +652,8 @@ describe('setBasemapDimmed / setTheme composition', () => {
 				decodeURIComponent(url.split(',')[1]),
 				'image/svg+xml'
 			);
-			expect(svg.querySelector('[data-part="casing"]').getAttribute('stroke')).toBe(
-				theme === 'dark' ? '#16191c' : '#ffffff'
+			expect(svg.querySelector('#ground stop').getAttribute('stop-color')).toBe(
+				theme === 'dark' ? '#1d2125' : '#f2f3f0'
 			);
 		}
 	});

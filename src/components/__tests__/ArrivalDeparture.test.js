@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { env } from '$env/dynamic/public';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 import { isolate } from '$lib/bidi';
@@ -12,6 +12,9 @@ vi.mock('svelte-i18n', () => {
 	const messages = {
 		'time.now': 'now',
 		'time.min': 'min',
+		'trip_details.live': 'Live',
+		'vehicle.scheduled': 'Scheduled',
+		'arrivals.ends_here': 'Ends here',
 		'status.scheduled_arrival': 'Scheduled',
 		'status.scheduled_departure': 'Scheduled departure',
 		'status.arrived_at_time': 'Arrived at {time}',
@@ -548,9 +551,10 @@ describe('ArrivalDeparture', () => {
 	});
 
 	test.each([
-		['early', -5],
-		['late', 5]
-	])('keeps the countdown neutral when a bus is %s', (_label, minutes) => {
+		['early', -5, 'text-early'],
+		['late', 5, 'text-late'],
+		['on time', 0, 'text-on-time']
+	])('colors the countdown of a live bus that is %s', (_label, minutes, color) => {
 		render(ArrivalDeparture, {
 			props: {
 				arrivalDeparture: baseArrival({
@@ -559,7 +563,32 @@ describe('ArrivalDeparture', () => {
 			}
 		});
 		expect(countdown()).toHaveTextContent(`${10 + minutes} min`);
-		expect(countdown()).toHaveClass('text-foreground');
+		expect(countdown()).toHaveClass(color);
+		expect(within(countdown()).getByRole('img', { name: 'Live' })).toBeInTheDocument();
+	});
+
+	test('marks a time that is only from the schedule', () => {
+		render(ArrivalDeparture, { props: { arrivalDeparture: baseArrival({ predicted: false }) } });
+		expect(countdown()).toHaveClass('text-muted-foreground');
+		expect(within(countdown()).getByRole('img', { name: 'Scheduled' })).toBeInTheDocument();
+	});
+
+	test('calls a prediction that could not be refreshed neither live nor scheduled', () => {
+		render(ArrivalDeparture, { props: { arrivalDeparture: baseArrival(), stale: true } });
+		expect(countdown()).toHaveClass('text-muted-foreground');
+		expect(within(countdown()).queryByRole('img')).not.toBeInTheDocument();
+	});
+
+	test('says when a trip ends at the stop', () => {
+		const { unmount } = render(ArrivalDeparture, {
+			props: { arrivalDeparture: baseArrival({ stopSequence: 9, totalStopsInTrip: 10 }) }
+		});
+		expect(screen.getByText('Ends here')).toBeInTheDocument();
+		unmount();
+		render(ArrivalDeparture, {
+			props: { arrivalDeparture: baseArrival({ stopSequence: 8, totalStopsInTrip: 10 }) }
+		});
+		expect(screen.queryByText('Ends here')).not.toBeInTheDocument();
 	});
 
 	test('isolates each part of the status line for right-to-left languages', () => {
@@ -602,26 +631,20 @@ describe('ArrivalDeparture', () => {
 			stopSequence: 1
 		};
 
-		test('uses the resolved route color for the badge when provided', () => {
-			render(ArrivalDeparture, {
-				props: {
-					arrivalDeparture: arrival,
-					route: { id: 'r_c', shortName: 'C Line', color: 'b02a37', textColor: 'ffffff' },
-					routeColors: { line: '#1565C0', badgeBg: '1565C0', badgeFg: 'ffffff' }
-				}
-			});
-			expect(screen.getByText('C Line')).toHaveStyle('background-color: #1565C0');
-			expect(screen.getByText('C Line')).toHaveStyle('color: #ffffff');
-		});
+		const route = { id: 'r_c', shortName: 'C Line', color: 'b02a37', textColor: 'ffffff' };
 
-		test('falls back to the GTFS color when no resolved color is given', () => {
+		test('has the agency color on the badge and the color of its line on a stripe below', () => {
 			render(ArrivalDeparture, {
-				props: {
-					arrivalDeparture: arrival,
-					route: { id: 'r_c', shortName: 'C Line', color: 'b02a37', textColor: 'ffffff' }
-				}
+				props: { arrivalDeparture: arrival, route, lineColor: '#1565C0' }
 			});
 			expect(screen.getByText('C Line')).toHaveStyle('background-color: #b02a37');
+			expect(screen.getByTestId('line-color')).toHaveStyle('background-color: #1565C0');
+		});
+
+		test('has no stripe when the route is not on the map', () => {
+			render(ArrivalDeparture, { props: { arrivalDeparture: arrival, route } });
+			expect(screen.getByText('C Line')).toHaveStyle('background-color: #b02a37');
+			expect(screen.queryByTestId('line-color')).not.toBeInTheDocument();
 		});
 	});
 	describe('timezone', () => {

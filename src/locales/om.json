@@ -75,7 +75,8 @@
 		"remove": "Jaalatamoo keessaa baasi",
 		"empty": "Hanga ammaa jaalatamoon hin jiru",
 		"remove_item": "{name} jaalatamoo keessaa baasi",
-		"empty_hint": "Dhaabbii yookaan sarara tokko as kaa'uuf urjii isaa tuqi."
+		"empty_hint": "Dhaabbii yookaan sarara tokko as kaa'uuf urjii isaa tuqi.",
+		"see_all": "Hunda Ilaali"
 	},
 	"search": {
 		"placeholder": "Dhaabbii, sarara fi bakkeewwan barbaadi",
@@ -92,7 +93,8 @@
 		"title": "Dhaabbii Kee Barbaadi",
 		"stops": "Dhaabbiiwwan",
 		"places": "Bakkeewwan",
-		"no_routes_hint": "Lakkoofsa sararaa yookaan bakka sararichi tajaajilu yaali."
+		"no_routes_hint": "Lakkoofsa sararaa yookaan bakka sararichi tajaajilu yaali.",
+		"nearby": "Naannoo"
 	},
 	"sheet": {
 		"close": "Cufi",
@@ -162,7 +164,8 @@
 		"updated": "Kan haaromfame {time}",
 		"updating": "Haaromsaa jira",
 		"check_connection": "Quunnamtii interneetii kee mirkaneessi, achiis irra deebi'ii yaali.",
-		"check_schedule": "Tajaajila booda jiruuf sagantaa ilaali."
+		"check_schedule": "Tajaajila booda jiruuf sagantaa ilaali.",
+		"ends_here": "Asitti xumurama"
 	},
 	"arrivals_and_departures": "Dhufaatii fi ka'umsa",
 	"load_more_arrivals": "Dhufaatii dabalataa fe'i",

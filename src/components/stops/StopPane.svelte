@@ -52,6 +52,7 @@
 	 * @property {boolean} [loading]
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Set when the map beside this pane leaves routes out
 	 * @property {Map<string, RouteColors> | null} [routeColors]
+	 * @property {Set<string> | null} [drawnRouteIds] - The routes on the map beside this pane
 	 * @property {string | null} [pointedVehicleKey] - The vehicle the rider is pointing at on the map
 	 * @property {((vehicleKey: string | null) => void) | null} [onArrivalPoint] - The rider is pointing at this vehicle's arrival
 	 * @property {number | null} [lastUpdated] - Bindable: when the rows were fetched (ms)
@@ -69,6 +70,7 @@
 		// reflect whether a fetch — initial, manual, or the 30s poll — is in flight.
 		loading = $bindable(false),
 		routeColors = null,
+		drawnRouteIds = null,
 		mapRouteCount = null,
 		pointedVehicleKey = null,
 		onArrivalPoint = null,
@@ -830,7 +832,7 @@
 											<ArrivalDeparture
 												arrivalDeparture={arrival}
 												{route}
-												routeColors={colors ?? null}
+												lineColor={drawnRouteIds?.has(arrival.routeId) ? colors?.line : null}
 												stale={loadFailed}
 											/>
 										</Accordion.Trigger>

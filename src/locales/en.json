@@ -112,7 +112,8 @@
 		"remove": "Remove from favorites",
 		"empty": "No favorites yet",
 		"remove_item": "Remove {name} from favorites",
-		"empty_hint": "Tap the star on a stop or route to save it here."
+		"empty_hint": "Tap the star on a stop or route to save it here.",
+		"see_all": "See All"
 	},
 	"search": {
 		"placeholder": "Search stops, routes, places",
@@ -129,7 +130,8 @@
 		"title": "Find Your Stop",
 		"stops": "Stops",
 		"places": "Places",
-		"no_routes_hint": "Try a route number or a place it serves."
+		"no_routes_hint": "Try a route number or a place it serves.",
+		"nearby": "Nearby"
 	},
 	"sheet": {
 		"close": "Close",
@@ -201,7 +203,8 @@
 		"updated": "Updated {time}",
 		"updating": "Updating",
 		"check_connection": "Check your connection, then try again.",
-		"check_schedule": "Check the schedule for later service."
+		"check_schedule": "Check the schedule for later service.",
+		"ends_here": "Ends here"
 	},
 	"arrivals_and_departures": "Arrivals and departures",
 	"load_more_arrivals": "Load more arrivals",

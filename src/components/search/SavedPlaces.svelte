@@ -1,0 +1,56 @@
+<!--
+	@component
+	The rider's latest favorites, and a way to the rest of them.
+-->
+<script lang="ts">
+	import { t } from 'svelte-i18n';
+	import PanelHeading from '$components/PanelHeading.svelte';
+	import RouteItem from '$components/RouteItem.svelte';
+	import StopRow from '$components/stops/StopRow.svelte';
+	import { Button } from '$components/ui/button';
+	import type { Favorite, RouteFavorite, StopFavorite } from '$lib/types';
+
+	interface Props {
+		items: Favorite[];
+		/** Set until the map has loaded, which comes first. */
+		isWaiting: boolean;
+		onStopClick: (favorite: StopFavorite) => void;
+		onRouteClick: (favorite: RouteFavorite) => void;
+		onSeeAll: () => void;
+	}
+
+	let { items, isWaiting, onStopClick, onRouteClick, onSeeAll }: Props = $props();
+</script>
+
+<section>
+	<PanelHeading text={$t('favorites.title')}>
+		{#snippet action()}
+			{#if items.length > 0}
+				<!-- The heading is out of sight of a screen reader's list of buttons. -->
+				<Button
+					aria-label={`${$t('favorites.see_all')} (${$t('favorites.title')})`}
+					class="-me-3 px-3 font-semibold text-link"
+					onclick={onSeeAll}
+					size="lg"
+					variant="ghost"
+				>
+					{$t('favorites.see_all')}
+				</Button>
+			{/if}
+		{/snippet}
+	</PanelHeading>
+	{#each items as item (`${item.type}:${item.id}`)}
+		{#if item.type === 'stop'}
+			<StopRow stop={item} {isWaiting} onclick={onStopClick} />
+		{:else}
+			<RouteItem
+				route={{ ...item, type: item.routeType ?? undefined }}
+				onclick={() => onRouteClick(item)}
+			/>
+		{/if}
+	{:else}
+		<p class="px-(--panel-padding) pb-4 text-[15px] leading-snug text-muted-foreground">
+			{$t('favorites.empty')}. {$t('favorites.empty_hint')}
+		</p>
+	{/each}
+</section>

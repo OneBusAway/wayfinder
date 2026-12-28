@@ -75,7 +75,8 @@
 		"remove": "お気に入りから削除",
 		"empty": "お気に入りはまだありません",
 		"remove_item": "{name}をお気に入りから削除",
-		"empty_hint": "停留所や路線の星アイコンをタップすると、ここに保存されます。"
+		"empty_hint": "停留所や路線の星アイコンをタップすると、ここに保存されます。",
+		"see_all": "すべて表示"
 	},
 	"search": {
 		"placeholder": "停留所、路線、場所を検索",
@@ -92,7 +93,8 @@
 		"title": "停留所を探す",
 		"stops": "停留所",
 		"places": "場所",
-		"no_routes_hint": "路線番号か、路線が通る場所の名前でお試しください。"
+		"no_routes_hint": "路線番号か、路線が通る場所の名前でお試しください。",
+		"nearby": "付近"
 	},
 	"sheet": {
 		"close": "閉じる",
@@ -162,7 +164,8 @@
 		"updated": "{time}更新",
 		"updating": "更新中",
 		"check_connection": "接続を確認して、もう一度お試しください。",
-		"check_schedule": "以降の便は時刻表でご確認ください。"
+		"check_schedule": "以降の便は時刻表でご確認ください。",
+		"ends_here": "ここが終点"
 	},
 	"arrivals_and_departures": "到着・出発",
 	"load_more_arrivals": "さらに到着を読み込む",

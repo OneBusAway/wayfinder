@@ -8,6 +8,7 @@
 	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
 	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
 	import { contrastRatio, readableOn } from '$lib/colorUtils';
+	import { laneCasingColor } from '$lib/routeLanes';
 	import { isLongRouteName } from '$lib/routeUtils';
 
 	interface Props {
@@ -21,6 +22,10 @@
 		icon?: IconDefinition;
 		/** Writes a name too long to fit beside the badge, where nothing else gives it. */
 		writesLongName?: boolean;
+		/** What the map draws the route's line in, for a stripe under the badge. */
+		lineColor?: string | null;
+		/** Small ones fit their name, however long, for listing several at once. */
+		size?: 'default' | 'sm';
 	}
 
 	let {
@@ -29,7 +34,9 @@
 		textColor = null,
 		routeType,
 		icon,
-		writesLongName = false
+		writesLongName = false,
+		lineColor = null,
+		size = 'default'
 	}: Props = $props();
 
 	const MIN_CONTRAST = 4.5;
@@ -68,7 +75,22 @@
 	</span>
 {/snippet}
 
-{#if writesLongName && isLongRouteName(name)}
+{#if size === 'sm'}
+	<span
+		data-testid="route-badge"
+		class="max-w-36 truncate rounded px-1.5 text-xs leading-5 font-bold dark:ring-1 dark:ring-white/15 dark:ring-inset"
+		style="background-color: {background}; color: {foreground};">{name}</span
+	>
+{:else if lineColor}
+	<span class="flex flex-none flex-col gap-[5px]">
+		{@render badge(false)}
+		<span
+			data-testid="line-color"
+			class="mx-px h-1 rounded-full"
+			style="background-color: {lineColor}; box-shadow: 0 0 0 1px {laneCasingColor(lineColor)};"
+		></span>
+	</span>
+{:else if writesLongName && isLongRouteName(name)}
 	<span class="flex min-w-0 items-center gap-2">
 		{@render badge(true)}
 		<span class="min-w-0 text-sm leading-snug font-medium">{name}</span>

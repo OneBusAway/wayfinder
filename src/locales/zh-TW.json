@@ -75,7 +75,8 @@
 		"remove": "從我的最愛移除",
 		"empty": "尚未加入我的最愛",
 		"remove_item": "將 {name} 從我的最愛移除",
-		"empty_hint": "點選站牌或路線上的星號即可儲存於此。"
+		"empty_hint": "點選站牌或路線上的星號即可儲存於此。",
+		"see_all": "查看全部"
 	},
 	"search": {
 		"placeholder": "搜尋站牌、路線和地點",
@@ -92,7 +93,8 @@
 		"title": "尋找站牌",
 		"stops": "站牌",
 		"places": "地點",
-		"no_routes_hint": "請嘗試輸入路線編號或沿線地點。"
+		"no_routes_hint": "請嘗試輸入路線編號或沿線地點。",
+		"nearby": "附近"
 	},
 	"sheet": {
 		"close": "關閉",
@@ -162,7 +164,8 @@
 		"updated": "{time} 更新",
 		"updating": "更新中",
 		"check_connection": "請檢查網路連線，然後再試一次。",
-		"check_schedule": "請查看時刻表了解後續班次。"
+		"check_schedule": "請查看時刻表了解後續班次。",
+		"ends_here": "終點站"
 	},
 	"arrivals_and_departures": "到站與發車",
 	"load_more_arrivals": "載入更多到站班次",

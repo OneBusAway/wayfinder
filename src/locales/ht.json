@@ -75,7 +75,8 @@
 		"remove": "Retire nan favori yo",
 		"empty": "Poko gen favori",
 		"remove_item": "Retire {name} nan favori yo",
-		"empty_hint": "Peze zetwal la sou yon arè oswa yon wout pou anrejistre l isit la."
+		"empty_hint": "Peze zetwal la sou yon arè oswa yon wout pou anrejistre l isit la.",
+		"see_all": "Wè tout"
 	},
 	"search": {
 		"placeholder": "Chèche arè, wout, kote",
@@ -92,7 +93,8 @@
 		"title": "Jwenn Arè Ou",
 		"stops": "Arè",
 		"places": "Kote",
-		"no_routes_hint": "Eseye yon nimewo wout oswa yon kote li pase."
+		"no_routes_hint": "Eseye yon nimewo wout oswa yon kote li pase.",
+		"nearby": "Toupre"
 	},
 	"sheet": {
 		"close": "Fèmen",
@@ -162,7 +164,8 @@
 		"updated": "Mizajou: {time}",
 		"updating": "Ap mete ajou",
 		"check_connection": "Verifye koneksyon ou, epi eseye ankò.",
-		"check_schedule": "Gade orè a pou wè sèvis ki vini pita."
+		"check_schedule": "Gade orè a pou wè sèvis ki vini pita.",
+		"ends_here": "Fini isit la"
 	},
 	"arrivals_and_departures": "Arive ak depa",
 	"load_more_arrivals": "Chaje plis arive",

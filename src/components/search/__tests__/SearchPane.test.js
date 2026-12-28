@@ -162,16 +162,45 @@ describe('SearchPane', () => {
 			const handleViewFavorites = vi.fn();
 			render(SearchPane, { props: { ...mockProps, handleViewFavorites } });
 
-			expect(screen.getByRole('heading', { name: 'Find Your Stop' })).toBeInTheDocument();
+			// Only for screen readers: the search field says as much to everyone else.
+			expect(screen.getByRole('heading', { name: 'Find Your Stop' })).toHaveClass('sr-only');
 			expect(screen.getByRole('textbox', { name: 'Search' })).toBeInTheDocument();
 			await user.click(screen.getByRole('button', { name: 'All Routes' }));
 			expect(mockProps.handleViewAllRoutes).toHaveBeenCalledOnce();
-			await user.click(screen.getByRole('button', { name: 'Favorites 1' }));
+			await user.click(screen.getByRole('button', { name: 'See All (Favorites)' }));
 			expect(handleViewFavorites).toHaveBeenCalledOnce();
 			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
 			expect(global.dispatchEvent).toHaveBeenCalledWith(
 				expect.objectContaining({ type: 'planTripTabClicked' })
 			);
+		});
+
+		test('lists the latest favorites, and opens them', async () => {
+			const user = userEvent.setup();
+			favorites.clearAll();
+			for (const id of ['1_1', '1_2', '1_3']) {
+				favorites.add({ type: 'stop', id, name: `Stop at ${id}`, lat: 47.6, lon: -122.3 });
+			}
+			favorites.add({ type: 'route', id: '1_10', shortName: '10', longName: 'Capitol Hill' });
+			const handleFavoriteStopClick = vi.fn();
+			const handleFavoriteRouteClick = vi.fn();
+			render(SearchPane, {
+				props: { ...mockProps, handleFavoriteStopClick, handleFavoriteRouteClick }
+			});
+
+			expect(screen.queryByText('Stop at 1_1')).not.toBeInTheDocument();
+			await user.click(screen.getByRole('button', { name: /Stop at 1_3/ }));
+			expect(handleFavoriteStopClick.mock.lastCall[0]).toMatchObject({ id: '1_3' });
+			await user.click(screen.getByRole('button', { name: /Capitol Hill/ }));
+			expect(handleFavoriteRouteClick.mock.lastCall[0]).toMatchObject({ id: '1_10' });
+			favorites.clearAll();
+		});
+
+		test('says how to save a favorite when there are none', () => {
+			favorites.clearAll();
+			render(SearchPane, { props: mockProps });
+			expect(screen.getByText(/No favorites yet\. Tap the star/)).toBeInTheDocument();
+			expect(screen.queryByRole('button', { name: /See All/ })).not.toBeInTheDocument();
 		});
 
 		test('has no trip planner without a server for it', () => {

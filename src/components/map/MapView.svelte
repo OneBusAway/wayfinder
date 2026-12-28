@@ -50,6 +50,8 @@
 	 * @property {boolean} [followRegion] - Whether moving the map can change the current region. False while a
 	 *   stop, route or trip is open, which belongs to its own region wherever the map is.
 	 * @property {() => void} [onMapReady] - Called once the map can be moved, or has failed to start.
+	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
+	 *   the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
 	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
 	 */
 	/**
@@ -76,6 +78,7 @@
 		startInTripPlanMode = false,
 		followRegion = true,
 		onMapReady = () => {},
+		onViewSettled = () => {},
 		isBelowSearchButton = false
 	} = $props();
 
@@ -392,6 +395,7 @@
 				if (!mapInstance.getCenter()) return;
 				viewportTick += 1;
 				await refreshStops();
+				if (!isDestroyed) reportView();
 			}, 300);
 
 			// Before the first stops load, which can take a while: a move made meanwhile,
@@ -406,6 +410,7 @@
 			}
 
 			if (isDestroyed) return;
+			reportView();
 
 			if (tripPlannerEnabled()) {
 				mapProvider.enableContextMenu();
@@ -418,6 +423,14 @@
 			console.error('Error initializing map:', error);
 			if (!isDestroyed && !mapInstance) onMapReady();
 		}
+	}
+
+	const MIN_NEARBY_ZOOM = 13;
+
+	function reportView() {
+		if (!mapInstance) return;
+		const center = mapInstance.getZoom() >= MIN_NEARBY_ZOOM ? mapInstance.getCenter() : null;
+		onViewSettled(center ? { lat: center.lat, lng: center.lng } : null);
 	}
 
 	/** Loads the stops in the current view. */

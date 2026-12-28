@@ -6,6 +6,7 @@ import {
 	createVehicleIconSvg,
 	vehicleGlyph,
 	vehicleGlyphInks,
+	vehicleHitRadius,
 	vehicleIconOptions,
 	vehicleIconSize
 } from '$lib/MapHelpers/vehicleIcon';
@@ -71,10 +72,11 @@ describe('vehicleGlyph', () => {
 });
 
 describe('createVehicleIconSvg', () => {
-	it('fills a pointed disc with the route color', () => {
+	it('is a plain disc in the route color, with a cone ahead of it', () => {
 		const { part } = draw();
+		expect(part('body')!.tagName).toBe('circle');
 		expect(part('body')!.getAttribute('fill')).toBe(ORANGE);
-		expect(part('body')!.getAttribute('d')).toContain('-22.5');
+		expect(part('cone')).not.toBeNull();
 	});
 
 	it.each([
@@ -90,30 +92,39 @@ describe('createVehicleIconSvg', () => {
 	});
 
 	it.each([null, undefined, Number.NaN, Infinity])(
-		'is a plain disc when the heading is %s',
+		'has no cone when the heading is %s',
 		(orientation) => {
-			expect(draw({ orientation }).part('body')!.getAttribute('d')).not.toContain('-22.5');
+			expect(draw({ orientation }).part('cone')).toBeNull();
 		}
 	);
 
-	it('rings the disc so it stands out from a dark and a light map', () => {
-		const dark = draw({}, true);
-		expect(dark.part('body')!.getAttribute('stroke')).toBe('#ffffff');
-		expect(dark.part('casing')!.getAttribute('stroke')).toBe('#16191c');
-		const light = draw();
-		expect(light.part('body')!.getAttribute('stroke')).toBe('#14181a');
-		expect(light.part('casing')!.getAttribute('stroke')).toBe('#ffffff');
+	it.each([RouteType.BUS, RouteType.LIGHT_RAIL, RouteType.RAIL, RouteType.FERRY])(
+		'shows the heading of every kind of vehicle (route type %s)',
+		(routeType) => {
+			expect(draw({ routeType }).part('cone')).not.toBeNull();
+		}
+	);
+
+	it.each([false, true])('fades the line under the cone into the ground (dark=%s)', (dark) => {
+		const fade = draw({}, dark).svg.querySelector('#ground stop')!;
+		expect(fade.getAttribute('stop-color')).toBe(dark ? '#1d2125' : '#f2f3f0');
+	});
+
+	it.each([
+		[ORANGE, '#16191c'],
+		[DARK_BLUE, '#ffffff']
+	])('draws the vehicle on %s in %s', (color, ink) => {
+		expect(draw({ color }).part('glyph')!.getAttribute('fill')).toBe(ink);
 	});
 
 	it.each([false, true])(
 		'is hollow, with no heading, once its signal is lost (dark=%s)',
 		(dark) => {
 			const { part } = draw({ isStale: true }, dark);
-			expect(part('body')!.getAttribute('d')).not.toContain('-22.5');
+			expect(part('cone')).toBeNull();
 			expect(part('body')!.getAttribute('fill')).toBe(dark ? '#16191c' : '#ffffff');
-			expect(part('body')!.getAttribute('stroke')).toBe(ORANGE);
+			expect(part('ring')!.getAttribute('fill')).toBe(ORANGE);
 			expect(part('glyph')!.getAttribute('fill')).toBe(ORANGE);
-			expect(part('windows')).toBeNull();
 		}
 	);
 
@@ -146,6 +157,14 @@ describe('vehicleIconSize', () => {
 	it('is the size the SVG draws at', () => {
 		const { svg } = draw({ emphasis: 'selected' });
 		expect(svg.getAttribute('width')).toBe(String(vehicleIconSize('selected')));
+	});
+});
+
+describe('vehicleHitRadius', () => {
+	it('covers the disc and leaves the cone to what is under it', () => {
+		const { part } = draw();
+		expect(vehicleHitRadius()).toBe(Number(part('ring')!.getAttribute('r')));
+		expect(vehicleHitRadius('selected')).toBeLessThan(vehicleIconSize('selected') / 4);
 	});
 });
 
