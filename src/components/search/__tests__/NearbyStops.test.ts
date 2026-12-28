@@ -61,6 +61,15 @@ test('goes by the map when there are no stops around the rider', async () => {
 	]);
 });
 
+test('goes by the map once it settles, when there are no stops around the rider', async () => {
+	userLocation.set({ lat: 10, lng: 10 });
+	const { rerender } = render(NearbyStops, { props: { ...props, mapCenter: null } });
+	await waitFor(() => expect(nearbyCalls()).toHaveLength(2), { timeout: 3000 });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	await rerender(props);
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+});
+
 test('is not there without a place to go by', () => {
 	render(NearbyStops, { props: { ...props, mapCenter: null } });
 	expect(screen.queryByRole('heading', { name: 'Nearby' })).not.toBeInTheDocument();

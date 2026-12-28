@@ -45,7 +45,11 @@
 	/** Whole minutes from now; negative once it has gone. */
 	const minutes = $derived(minutesUntil(times.displayTime, now));
 	const isPast = $derived(minutes < 0);
-	const statusColor = $derived(isLive ? delayTextClass(times.delay) : 'text-muted-foreground');
+	const statusColor = $derived.by(() => {
+		if (!isLive) return 'text-muted-foreground';
+		// A trip that runs every so often can't be early or late.
+		return arrivalDeparture.frequency ? 'text-foreground' : delayTextClass(times.delay);
+	});
 
 	const status = $derived.by(() => {
 		if (isCanceled) return $t('status.canceled');

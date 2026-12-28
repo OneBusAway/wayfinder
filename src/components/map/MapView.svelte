@@ -243,7 +243,9 @@
 
 				// The refresh replaces any load that failed before the rider left.
 				failedStopLoads = 0;
-				refreshStops();
+				refreshStops().then(() => {
+					if (!isDestroyed) reportView();
+				});
 			} else {
 				batchAddMarkers(stops);
 			}
@@ -304,6 +306,12 @@
 	}
 
 	/**
+	 * A map panned around the world counts past 180, which the server turns away.
+	 * @param {number} lng
+	 */
+	const normalizeLng = (lng) => (((lng % 360) + 540) % 360) - 180;
+
+	/**
 	 * @param {number} lat
 	 * @param {number} lng
 	 * @param {number} zoomLevel
@@ -311,7 +319,7 @@
 	 * @returns {Promise<import('onebusaway-sdk/resources/stops-for-location').StopsForLocationListResponse | null>}
 	 */
 	async function loadStopsForLocation(lat, lng, zoomLevel, firstCall = false) {
-		const normalizedLng = (((lng % 360) + 540) % 360) - 180;
+		const normalizedLng = normalizeLng(lng);
 		const boundingBox = getBoundingBox();
 		if (!boundingBox && firstCall) {
 			const response = await fetch(
@@ -430,7 +438,7 @@
 	function reportView() {
 		if (!mapInstance) return;
 		const center = mapInstance.getZoom() >= MIN_NEARBY_ZOOM ? mapInstance.getCenter() : null;
-		onViewSettled(center ? { lat: center.lat, lng: center.lng } : null);
+		onViewSettled(center ? { lat: center.lat, lng: normalizeLng(center.lng) } : null);
 	}
 
 	/** Loads the stops in the current view. */

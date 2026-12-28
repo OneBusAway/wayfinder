@@ -263,6 +263,26 @@ test('pins a stop opened from the Plan tab, and hides stops again once it closes
 	await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
 });
 
+test('says where the map is once a trip plan or route that moved it is closed', async () => {
+	const mapProvider = makeProvider();
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const onViewSettled = vi.fn();
+	const { rerender } = render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, onViewSettled }
+	});
+	await vi.waitFor(() => expect(onViewSettled).toHaveBeenLastCalledWith({ lat: 0, lng: 0 }));
+
+	await rerender({ showRouteMap: true });
+	await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
+	mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: 200 });
+	await rerender({ showRouteMap: false });
+
+	await vi.waitFor(() => expect(onViewSettled).toHaveBeenLastCalledWith({ lat: 47.6, lng: -160 }));
+});
+
 describe('incomplete and failed stop loads', () => {
 	const stopsResponse = (data) => ({
 		ok: true,

@@ -91,8 +91,11 @@
 		}
 
 		const refresh = () => {
-			now = Date.now();
-			if (!document.hidden && !isLoading && now - requestedAt >= REFRESH_MS) load();
+			// Reading `now` here would run the effect again at every tick, and call off a
+			// request still waiting for its turn.
+			const time = Date.now();
+			now = time;
+			if (!document.hidden && !isLoading && time - requestedAt >= REFRESH_MS) load();
 		};
 		refresh();
 		const interval = setInterval(refresh, TICK_MS);
@@ -103,10 +106,13 @@
 	});
 
 	const next = $derived(now - loadedAt < MAX_AGE_MS ? nextArrivalFrom(response, now) : null);
-	const color = $derived(next?.isPredicted ? delayTextClass(next.delay) : 'text-muted-foreground');
+	const color = $derived.by(() => {
+		if (!next?.isPredicted) return 'text-muted-foreground';
+		return next.isHeadway ? 'text-foreground' : delayTextClass(next.delay);
+	});
 	const status = $derived.by(() => {
 		if (!next || (next.isPredicted && next.isHeadway)) return '';
-		if (!next.isPredicted) return $t('vehicle.scheduled');
+		if (!next.isPredicted) return $t('status.scheduled');
 		if (next.delay === 0) return $t('status.on_time');
 		return $t(
 			next.delay > 0 ? 'status.late_without_arrive_depart' : 'status.early_without_arrive_depart',

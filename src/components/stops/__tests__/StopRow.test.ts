@@ -78,11 +78,34 @@ test('shows the next arrival with how late it is, and that it is live', async ()
 	expect(screen.getByText(/Stop 575, northwestbound, 300 ft/)).toBeInTheDocument();
 });
 
+test('does not call a trip that runs every so often late', async () => {
+	const scheduled = Date.now() + 5 * MIN;
+	answerWith({
+		predicted: true,
+		scheduledArrivalTime: scheduled,
+		predictedArrivalTime: scheduled + 3 * MIN,
+		frequency: { headway: 600 }
+	});
+	render(StopRow, { props: { stop, onclick: vi.fn() } });
+	const next = await screen.findByTestId('next-arrival');
+	expect(next.querySelector('.text-late')).toBeNull();
+	expect(within(next).queryByText(/late/)).not.toBeInTheDocument();
+});
+
+test('every language can say a time is only scheduled', () => {
+	const locales = import.meta.glob<{ status: { scheduled?: string } }>('/src/locales/*.json', {
+		eager: true,
+		import: 'default'
+	});
+	expect(Object.keys(locales).length).toBeGreaterThan(20);
+	for (const { status } of Object.values(locales)) expect(status.scheduled).toBeTruthy();
+});
+
 test('says when it only knows the schedule', async () => {
 	answerWith({ predicted: false, scheduledArrivalTime: Date.now() + 5 * MIN });
 	render(StopRow, { props: { stop, onclick: vi.fn() } });
 	const next = within(await screen.findByTestId('next-arrival'));
-	expect(next.getByRole('img', { name: 'Scheduled' })).toBeInTheDocument();
+	expect(next.getByRole('img', { name: 'scheduled' })).toBeInTheDocument();
 	expect(next.queryByRole('img', { name: 'Live' })).not.toBeInTheDocument();
 });
 
@@ -103,6 +126,24 @@ test('still opens the stop when its arrivals cannot be loaded', async () => {
 	await userEvent.click(screen.getByRole('button', { name: /3rd Ave & Pike St/ }));
 	expect(onclick).toHaveBeenCalledWith(stop);
 	expect(screen.queryByTestId('next-arrival')).not.toBeInTheDocument();
+});
+
+test('waits for a slow answer instead of asking again', async () => {
+	// Let the last test's turn in the queue end on the real clock.
+	await new Promise((resolve) => setTimeout(resolve, 350));
+	vi.useFakeTimers();
+	const signals: AbortSignal[] = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((_url: string, { signal }: { signal: AbortSignal }) => {
+			signals.push(signal);
+			return new Promise((_, reject) => signal.addEventListener('abort', reject));
+		})
+	);
+	const { unmount } = render(StopRow, { props: { stop, onclick: vi.fn() } });
+	await vi.advanceTimersByTimeAsync(2 * MIN);
+	expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+	unmount();
 });
 
 test('drops times it can no longer refresh', async () => {
