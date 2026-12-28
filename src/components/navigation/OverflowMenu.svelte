@@ -18,7 +18,7 @@
 </script>
 
 <Popover.Root bind:open={isOpen}>
-	<Popover.Trigger aria-label="More navigation options">
+	<Popover.Trigger aria-label={$t('navigation.more_options')}>
 		{#snippet child({ props })}
 			<Button {...props} size="sm" variant="outline">
 				<Ellipsis />
@@ -27,7 +27,7 @@
 	</Popover.Trigger>
 	<Popover.Content
 		align="end"
-		aria-label="Navigation options"
+		aria-label={$t('navigation.options')}
 		class="w-auto min-w-[150px] gap-0 border border-gray-300 bg-surface p-0 py-1 dark:border-gray-600 dark:bg-surface-dark"
 		portalProps={{ disabled: true }}
 		role="dialog"

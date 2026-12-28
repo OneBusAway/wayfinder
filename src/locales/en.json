@@ -170,7 +170,10 @@
 		"fares_and_tolls": "Fares & Tolls"
 	},
 	"navigation": {
-		"back_to_map": "Back to Map"
+		"back_to_map": "Back to Map",
+		"main_navigation": "Main navigation",
+		"more_options": "More navigation options",
+		"options": "Navigation options"
 	},
 	"status": {
 		"scheduled": "scheduled",

@@ -295,7 +295,7 @@
 	<div class="flex-1"></div>
 
 	<nav
-		aria-label="Main navigation"
+		aria-label={$t('navigation.main_navigation')}
 		class="flex items-center gap-x-2 px-1 py-1 md:gap-x-4 md:px-2 md:py-2"
 	>
 		{#each visibleLinks as { key, value } (key)}
