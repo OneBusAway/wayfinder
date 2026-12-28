@@ -967,6 +967,7 @@
 			{handleFavoriteRouteClick}
 			{mapCenter}
 			isFindingPlace={!hasMapSettled}
+			openStop={selectedStopData}
 			{handleStopMarkerSelect}
 			{handleMapStopMarkerSelect}
 			{clearTripItineraries}

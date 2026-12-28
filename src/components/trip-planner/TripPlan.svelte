@@ -631,9 +631,9 @@
 	}
 
 	function handleSetTripPlanLocation(e) {
-		const { type, lat, lng } = e.detail;
+		const { type, lat, lng, name } = e.detail;
 		const coords = { lat, lng };
-		const label = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+		const label = name || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
 		// A lookup in flight is for the location being replaced, so drop it.
 		dismissSearchResults(type === 'from');

@@ -263,6 +263,27 @@ describe('SearchPane', () => {
 			expect(screen.getByTestId('search-pane')).toHaveClass('max-md:hidden');
 		});
 
+		test('starts a trip planned from there at the stop', async () => {
+			const user = userEvent.setup();
+			const openStop = {
+				id: '1_2262',
+				name: 'Denny Way & Stewart St',
+				lat: 47.6187,
+				lon: -122.3311
+			};
+			render(SearchPane, { props: { ...mockProps, mode: 'beside', openStop } });
+			await user.click(screen.getByRole('button', { name: 'Plan a Trip' }));
+
+			await waitFor(() =>
+				expect(global.dispatchEvent).toHaveBeenLastCalledWith(
+					expect.objectContaining({
+						type: 'setTripPlanLocation',
+						detail: { type: 'from', lat: 47.6187, lng: -122.3311, name: 'Denny Way & Stewart St' }
+					})
+				)
+			);
+		});
+
 		test('is out of the way of any other panel', () => {
 			render(SearchPane, { props: { ...mockProps, mode: 'hidden' } });
 			expect(screen.getByTestId('search-pane')).toHaveClass('max-md:hidden', 'md:hidden');
@@ -580,15 +601,15 @@ describe('SearchPane', () => {
 			expect(contextMenuHandler).toBeDefined();
 			expect(openStopsHandler).toBeDefined();
 
-			// Start contextMenuTripPlan (async). It sets isContextMenuTrigger = true
+			// Start contextMenuTripPlan (async). It sets isOpeningWithEnd = true
 			const contextMenuPromise = contextMenuHandler({
 				detail: { type: 'from', lat: 47.6, lng: -122.3 }
 			});
 
-			// While contextMenuTripPlan is mid-flight (isContextMenuTrigger is true), openStopsTab fires
+			// While contextMenuTripPlan is mid-flight (isOpeningWithEnd is true), openStopsTab fires
 			openStopsHandler();
 
-			// Since isContextMenuTrigger is true, openStopsTab must not cancel the trip-plan mode
+			// Since isOpeningWithEnd is true, openStopsTab must not cancel the trip-plan mode
 			expect(mockProps.clearTripItineraries).not.toHaveBeenCalled();
 
 			await contextMenuPromise;
@@ -840,7 +861,7 @@ describe('SearchPane', () => {
 			);
 		});
 
-		test('resets isContextMenuTrigger flag even if a dispatched event throws', async () => {
+		test('resets isOpeningWithEnd flag even if a dispatched event throws', async () => {
 			render(SearchPane, { props: mockProps });
 			const handler = getContextMenuTripPlanHandler();
 			const detail = { type: 'from', lat: 47.6, lng: -122.3 };

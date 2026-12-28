@@ -83,6 +83,19 @@ describe('TripPlan pin cleanup', () => {
 		unmount();
 	});
 
+	it('calls an end by its name when it has one', async () => {
+		const { container } = render(TripPlan, { props });
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', {
+				detail: { type: 'from', lat: 47.6, lng: -122.3, name: 'Denny Way & Stewart St' }
+			})
+		);
+		await tick();
+
+		expect(container.querySelector('#from-location-input').value).toBe('Denny Way & Stewart St');
+		expect(mapProvider.addPinMarker).toHaveBeenCalledOnce();
+	});
+
 	it('removes any active pins when the component unmounts (tab switch safety net)', async () => {
 		const { unmount } = render(TripPlan, { props });
 

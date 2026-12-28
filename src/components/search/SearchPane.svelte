@@ -104,6 +104,8 @@
 		mapCenter?: { lat: number; lng: number } | null;
 		/** It isn't known yet where the map is. */
 		isFindingPlace?: boolean;
+		/** The stop open beside the search, which a trip planned from here starts at. */
+		openStop?: Stop | null;
 		mapProvider: MapProvider;
 		isStopInteractive?: (stop: Stop) => boolean;
 	}
@@ -116,6 +118,7 @@
 		handleFavoriteRouteClick,
 		mapCenter = null,
 		isFindingPlace = false,
+		openStop = null,
 		handleStopMarkerSelect,
 		// For taps on the marker this pane drops on the map. Unlike picking a search
 		// result, a map tap must not replace an already-open stop.
@@ -187,7 +190,7 @@
 	let isPlanningTrip = false;
 	let searchField: SearchField | null = $state(null);
 	let paneElement: HTMLElement | null = $state(null);
-	let isContextMenuTrigger = false;
+	let isOpeningWithEnd = false;
 
 	$effect(() => {
 		// A hidden pane shows none on a wide screen, so the panel it's hidden for stays.
@@ -231,7 +234,13 @@
 	}
 
 	function openTripPlanner() {
-		leaveFor(enterTripPlanner);
+		// Opening the planner closes the stop.
+		const stop = openStop;
+		leaveFor(() =>
+			stop
+				? planTripWith({ type: 'from', lat: stop.lat, lng: stop.lon, name: stop.name })
+				: enterTripPlanner()
+		);
 	}
 
 	function pickRoute(route: RouteResult) {
@@ -605,23 +614,34 @@
 		handleRouteClick(event.detail.route);
 	}
 
-	async function handleContextMenuTripPlan(
-		e: CustomEvent<{ lat: number; lng: number; type: 'from' | 'to' }>
-	) {
+	interface TripEnd {
+		type: 'from' | 'to';
+		lat: number;
+		lng: number;
+		/** Its coordinates stand in for one it doesn't have. */
+		name?: string;
+	}
+
+	async function handleContextMenuTripPlan(e: CustomEvent<TripEnd>) {
 		cancelRouteLoad();
-		isContextMenuTrigger = true;
+		await planTripWith(e.detail);
+	}
+
+	/** Opens the trip planner with one end of the trip filled in. */
+	async function planTripWith(end: TripEnd) {
+		isOpeningWithEnd = true;
 		try {
 			enterTripPlanner();
 			// The form opens in answer to that: wait for it to be listening.
 			await tick();
-			window.dispatchEvent(new CustomEvent('setTripPlanLocation', { detail: e.detail }));
+			window.dispatchEvent(new CustomEvent('setTripPlanLocation', { detail: end }));
 		} finally {
-			isContextMenuTrigger = false;
+			isOpeningWithEnd = false;
 		}
 	}
 
 	function handleOpenStopsTab() {
-		if (isContextMenuTrigger || !isPlanningTrip) return;
+		if (isOpeningWithEnd || !isPlanningTrip) return;
 		leaveTripPlanner();
 	}
 
@@ -764,7 +784,7 @@
 		{#if mode === 'beside' && canPlanTrips}
 			<Button
 				aria-label={$t('tabs.plan_trip')}
-				class="-me-2.5 max-md:hidden"
+				class="-me-2.5"
 				disabled={!mapLoaded}
 				onclick={openTripPlanner}
 				size="icon-lg"
