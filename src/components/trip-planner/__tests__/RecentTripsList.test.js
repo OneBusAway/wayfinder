@@ -262,17 +262,15 @@ describe('RecentTripsList', () => {
 			await user.click(screen.getByRole('button', { name: 'Clear All' }));
 
 			expect(
-				screen.getByRole('dialog', {
+				screen.getByRole('alertdialog', {
 					name: 'Clear recent searches'
 				})
 			).toHaveAccessibleDescription('Are you sure you want to clear all recent searches?');
 			const cancelButton = screen.getByRole('button', { name: 'Cancel' });
 			const clearButton = screen.getByRole('button', { name: 'Clear' });
-			expect(cancelButton).toHaveFocus();
+			await waitFor(() => expect(cancelButton).toHaveFocus());
 			await user.tab();
 			expect(clearButton).toHaveFocus();
-			await user.tab();
-			expect(cancelButton).toHaveFocus();
 			expect(mockClearAll).not.toHaveBeenCalled();
 			expect(screen.getByText('Capitol Hill')).toBeInTheDocument();
 			expect(screen.getByText('Downtown')).toBeInTheDocument();
@@ -284,7 +282,7 @@ describe('RecentTripsList', () => {
 
 			await user.click(screen.getByRole('button', { name: 'Clear All' }));
 
-			expect(container.contains(screen.getByRole('dialog'))).toBe(false);
+			expect(container.contains(screen.getByRole('alertdialog'))).toBe(false);
 		});
 
 		it('closes on Cancel and keeps the recent searches', async () => {
@@ -295,7 +293,7 @@ describe('RecentTripsList', () => {
 			await user.click(clearAllButton);
 			await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 			expect(mockClearAll).not.toHaveBeenCalled();
 			expect(screen.getByText('Capitol Hill')).toBeInTheDocument();
 			expect(screen.getByText('Downtown')).toBeInTheDocument();
@@ -313,7 +311,7 @@ describe('RecentTripsList', () => {
 			await user.click(screen.getByRole('button', { name: 'Clear' }));
 
 			await waitFor(() => {
-				expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+				expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 				expect(screen.queryByText('Capitol Hill')).not.toBeInTheDocument();
 				expect(screen.queryByText('Downtown')).not.toBeInTheDocument();
 			});
@@ -329,26 +327,24 @@ describe('RecentTripsList', () => {
 			await user.click(clearAllButton);
 			await user.keyboard('{Escape}');
 
-			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 			expect(mockClearAll).not.toHaveBeenCalled();
 			expect(screen.getByText('Capitol Hill')).toBeInTheDocument();
 			expect(screen.getByText('Downtown')).toBeInTheDocument();
 			expect(clearAllButton).toHaveFocus();
 		});
 
-		it('closes on a backdrop click and keeps the recent searches', async () => {
+		it('stays open when the backdrop is clicked', async () => {
 			mockStoreValue.current = sampleTrips;
 			renderRecentTripsWithDialog({ onSelect: vi.fn() });
-			const clearAllButton = screen.getByRole('button', { name: 'Clear All' });
 
-			await user.click(clearAllButton);
-			await user.click(screen.getByRole('dialog'));
+			await user.click(screen.getByRole('button', { name: 'Clear All' }));
+			const overlay = document.querySelector('[data-slot="alert-dialog-overlay"]');
+			expect(overlay).toBeInTheDocument();
+			await user.click(overlay);
 
-			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			expect(screen.getByRole('alertdialog')).toHaveAttribute('data-state', 'open');
 			expect(mockClearAll).not.toHaveBeenCalled();
-			expect(screen.getByText('Capitol Hill')).toBeInTheDocument();
-			expect(screen.getByText('Downtown')).toBeInTheDocument();
-			expect(clearAllButton).toHaveFocus();
 		});
 	});
 

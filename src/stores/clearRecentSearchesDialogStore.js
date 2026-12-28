@@ -1,6 +1,14 @@
 /* eslint-disable no-restricted-syntax */
 import { writable } from 'svelte/store';
 
+/**
+ * @typedef {Object} ClearRecentSearchesDialogState
+ * @property {boolean} open
+ * @property {(() => void) | null} onConfirm
+ * @property {HTMLElement | null} returnFocusTo
+ */
+
+/** @type {ClearRecentSearchesDialogState} */
 const closedState = {
 	open: false,
 	onConfirm: null,
@@ -18,7 +26,8 @@ export function openClearRecentSearchesDialog({ onConfirm, returnFocusTo }) {
 }
 
 export function closeClearRecentSearchesDialog() {
-	let returnFocusTo;
+	/** @type {HTMLElement | null} */
+	let returnFocusTo = null;
 	clearRecentSearchesDialog.update((state) => {
 		returnFocusTo = state.returnFocusTo;
 		return closedState;
