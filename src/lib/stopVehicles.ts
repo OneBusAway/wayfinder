@@ -94,7 +94,7 @@ export function stopVehiclesFromArrivals(
 		}
 
 		const route = routes.get(arrival.routeId);
-		const { displayTime, scheduled, isPredicted } = getArrivalTimes(arrival);
+		const { displayTime, scheduled, isPredicted } = getArrivalTimes(arrival, now);
 		vehicles.set(key, {
 			key,
 			routeId: arrival.routeId,

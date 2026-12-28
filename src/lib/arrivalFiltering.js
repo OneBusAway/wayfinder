@@ -41,7 +41,9 @@ export function makeKey(arrival) {
 export function filterDeparted(arrivals, now) {
 	if (!arrivals || arrivals.length === 0) return [];
 
-	return arrivals.filter((arrival) => minutesUntil(getArrivalTimes(arrival).displayTime, now) >= 0);
+	return arrivals.filter(
+		(arrival) => minutesUntil(getArrivalTimes(arrival, now).displayTime, now) >= 0
+	);
 }
 
 /**

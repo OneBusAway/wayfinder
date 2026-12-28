@@ -39,7 +39,7 @@
 		return () => clearInterval(interval);
 	});
 
-	const times = $derived(getArrivalTimes(arrivalDeparture));
+	const times = $derived(getArrivalTimes(arrivalDeparture, now));
 	const isCanceled = $derived(arrivalDeparture.tripStatus?.status === 'CANCELED');
 	const isLive = $derived(times.isPredicted && !stale);
 	/** Whole minutes from now; negative once it has gone. */

@@ -12,7 +12,7 @@ const pick = (name: string) => userEvent.click(screen.getByRole('radio', { name 
 const walkLabels = () => screen.getAllByRole('option').map((option) => option.textContent!.trim());
 
 function open(props = {}) {
-	return render(TripOptionsView, { wheelchair: false, onWheelchairChange: vi.fn(), ...props });
+	return render(TripOptionsView, props);
 }
 
 describe('TripOptionsView', () => {
@@ -29,7 +29,7 @@ describe('TripOptionsView', () => {
 			distanceUnit: 'metric',
 			maxWalkDistance: 3000
 		});
-		open({ wheelchair: true });
+		open({ linkOptions: { wheelchair: true } });
 		for (const name of ['Arrive By', 'Fewest Transfers', 'Metric (km, m)']) {
 			expect(screen.getByRole('radio', { name })).toBeChecked();
 		}
@@ -58,11 +58,32 @@ describe('TripOptionsView', () => {
 		});
 	});
 
-	test("reports the wheelchair switch, which a shared trip's link can also set", async () => {
-		const onWheelchairChange = vi.fn();
-		open({ wheelchair: true, onWheelchairChange });
-		await userEvent.click(screen.getByRole('switch', { name: 'Wheelchair accessible' }));
-		expect(onWheelchairChange).toHaveBeenCalledWith(false);
+	test("shows a link's options until the rider chooses their own", async () => {
+		const linkOptions = { wheelchair: true, optimize: 'fewestTransfers', maxWalkDistance: 805 };
+		tripOptions.set({ ...DEFAULT_TRIP_OPTIONS, distanceUnit: 'imperial' });
+		open({ linkOptions });
+		const wheelchair = screen.getByRole('switch', { name: 'Wheelchair accessible' });
+		const walk = screen.getByRole('combobox', { name: 'Maximum walking distance' });
+		expect(wheelchair).toBeChecked();
+		expect(screen.getByRole('radio', { name: 'Fewest Transfers' })).toBeChecked();
+		expect(walk).toHaveValue('805');
+
+		await pick('Fastest Trip');
+		expect(screen.getByRole('radio', { name: 'Fastest Trip' })).toBeChecked();
+		// The rest of the link's still stand, and none are saved.
+		expect(wheelchair).toBeChecked();
+		expect(walk).toHaveValue('805');
+		expect(get(tripOptions)).toMatchObject({ wheelchair: false, maxWalkDistance: 1609 });
+
+		await userEvent.click(wheelchair);
+		expect(wheelchair).not.toBeChecked();
+	});
+
+	test("changing the unit doesn't save a link's walking distance", async () => {
+		tripOptions.set({ ...DEFAULT_TRIP_OPTIONS, distanceUnit: 'imperial' });
+		open({ linkOptions: { maxWalkDistance: 4828 } });
+		await pick('Metric (km, m)');
+		expect(get(tripOptions).maxWalkDistance).toBe(1609);
 	});
 
 	test('changing the unit moves the walking distance to its nearest in the new one', async () => {
@@ -95,14 +116,13 @@ describe('TripOptionsView', () => {
 			maxWalkDistance: 4828,
 			distanceUnit: 'metric'
 		});
-		const onWheelchairChange = vi.fn();
 		vi.mocked(localStorage.removeItem).mockClear();
-		open({ wheelchair: true, onWheelchairChange });
+		open({ linkOptions: { wheelchair: true } });
 		await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
 
-		expect(get(tripOptions)).toEqual({ ...DEFAULT_TRIP_OPTIONS, wheelchair: true });
-		expect(onWheelchairChange).toHaveBeenCalledWith(false);
-		for (const key of ['optimize', 'maxWalkDistance', 'distanceUnit']) {
+		expect(get(tripOptions)).toEqual(DEFAULT_TRIP_OPTIONS);
+		expect(screen.getByRole('switch')).not.toBeChecked();
+		for (const key of ['wheelchair', 'optimize', 'maxWalkDistance', 'distanceUnit']) {
 			expect(localStorage.removeItem).toHaveBeenCalledWith(`tripOptions_${key}`);
 		}
 	});

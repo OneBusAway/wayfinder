@@ -829,7 +829,7 @@
 													stopSequence={arrival.stopSequence}
 													riderTimes={arrival.tripStatus?.status === 'CANCELED'
 														? null
-														: getArrivalTimes(arrival)}
+														: getArrivalTimes(arrival, Date.now())}
 													stale={loadFailed}
 													routeType={route?.type}
 													color={colors?.line ?? (route?.color ? `#${route.color}` : undefined)}

@@ -50,7 +50,7 @@ export function activeRoutesFromArrivals(response, { now } = {}) {
 		const routeId = arrival?.routeId;
 		if (!routeId) continue;
 
-		const time = getArrivalTimes(arrival).displayTime;
+		const time = getArrivalTimes(arrival, now).displayTime;
 		if (!arrivalsByRoute.has(routeId)) arrivalsByRoute.set(routeId, []);
 		arrivalsByRoute.get(routeId).push({ arrival, time, index });
 	}

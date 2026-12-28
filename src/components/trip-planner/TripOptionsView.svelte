@@ -27,18 +27,26 @@
 	} from '$stores/tripOptionsStore';
 
 	interface Props {
-		/** Kept by the form, because a shared trip's link can ask for it too. */
-		wheelchair: boolean;
-		onWheelchairChange: (wheelchair: boolean) => void;
+		/** What a shared trip's link asked for, which stands until the rider chooses otherwise. */
+		linkOptions?: LinkOptions | null;
 	}
 
-	let { wheelchair, onWheelchairChange }: Props = $props();
+	interface LinkOptions {
+		wheelchair?: boolean;
+		optimize?: string;
+		maxWalkDistance?: number;
+	}
+
+	let { linkOptions = $bindable(null) }: Props = $props();
 
 	const UNIT_AUTO = 'auto';
 	const id = $props.id();
 	const region = useCurrentRegion();
 	const walkDistance = $derived(
-		resolveWalkDistanceForUnit($tripOptions.maxWalkDistance, $effectiveDistanceUnit)
+		resolveWalkDistanceForUnit(
+			linkOptions?.maxWalkDistance ?? $tripOptions.maxWalkDistance,
+			$effectiveDistanceUnit
+		)
 	);
 	const units = $derived([
 		{ value: UNIT_AUTO, label: $t('trip-planner.unit_auto') },
@@ -61,25 +69,33 @@
 		}
 	}
 
+	function choose(option: keyof LinkOptions, value: unknown) {
+		if (linkOptions) linkOptions = { ...linkOptions, [option]: undefined };
+		tripOptions.setPersisted(option, value);
+	}
+
 	function setWalkDistance(meters: number) {
-		tripOptions.setPersisted(
-			'maxWalkDistance',
-			canonicalizeWalkDistance(meters, $effectiveDistanceUnit)
-		);
+		choose('maxWalkDistance', canonicalizeWalkDistance(meters, $effectiveDistanceUnit));
 	}
 
 	function setUnit(unit: string) {
-		const [previousUnit, previousDistance] = [$effectiveDistanceUnit, walkDistance];
+		const previousUnit = $effectiveDistanceUnit;
+		// The rider's own, not a link's, which isn't theirs to keep.
+		const previousDistance = resolveWalkDistanceForUnit($tripOptions.maxWalkDistance, previousUnit);
 		tripOptions.setPersisted('distanceUnit', unit === UNIT_AUTO ? null : unit);
 		if ($effectiveDistanceUnit !== previousUnit) {
-			setWalkDistance(snapToClosestOption(previousDistance, $effectiveDistanceUnit));
+			const distance = snapToClosestOption(previousDistance, $effectiveDistanceUnit);
+			tripOptions.setPersisted(
+				'maxWalkDistance',
+				canonicalizeWalkDistance(distance, $effectiveDistanceUnit)
+			);
 		}
 	}
 
 	function reset() {
 		tripOptions.resetSession();
-		onWheelchairChange(DEFAULT_TRIP_OPTIONS.wheelchair);
-		for (const key of ['optimize', 'maxWalkDistance', 'distanceUnit'] as const) {
+		linkOptions = null;
+		for (const key of ['wheelchair', 'optimize', 'maxWalkDistance', 'distanceUnit'] as const) {
 			tripOptions.setPersisted(key, DEFAULT_TRIP_OPTIONS[key]);
 		}
 	}
@@ -135,8 +151,8 @@
 				{ value: 'fastest', label: $t('trip-planner.fastest_trip') },
 				{ value: 'fewestTransfers', label: $t('trip-planner.fewest_transfers') }
 			]}
-			value={$tripOptions.optimize}
-			onChange={(optimize) => tripOptions.setPersisted('optimize', optimize)}
+			value={linkOptions?.optimize ?? $tripOptions.optimize}
+			onChange={(optimize) => choose('optimize', optimize)}
 		/>
 	</section>
 
@@ -151,7 +167,8 @@
 			id="{id}-wheelchair"
 			aria-label={$t('trip-planner.wheelchair_accessible')}
 			aria-describedby="{id}-wheelchair-hint"
-			bind:checked={() => wheelchair, onWheelchairChange}
+			bind:checked={() => $tripOptions.wheelchair || !!linkOptions?.wheelchair,
+			(wheelchair) => choose('wheelchair', wheelchair)}
 			size="lg"
 		/>
 	</div>

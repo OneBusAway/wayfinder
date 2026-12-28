@@ -12,6 +12,8 @@ const ON_TIME_MINUTES = 1;
 export interface ArrivalTimeFields {
 	predicted?: boolean;
 	stopSequence?: number;
+	totalStopsInTrip?: number;
+	departureEnabled?: boolean;
 	scheduledArrivalTime?: number | null;
 	predictedArrivalTime?: number | null;
 	scheduledDepartureTime?: number | null;
@@ -20,7 +22,7 @@ export interface ArrivalTimeFields {
 }
 
 export interface ArrivalTimes {
-	/** False at the trip's first stop, where riders board a departure. */
+	/** False where riders board a departure: at the trip's first stop, or while it waits. */
 	isArrival: boolean;
 	/** Scheduled time in ms, or 0 when there is none. */
 	scheduled: number;
@@ -45,8 +47,28 @@ export function minutesUntil(ms: number, now: number): number {
 	return Math.floor(ms / MS_IN_MINS) - Math.floor(now / MS_IN_MINS);
 }
 
-export function getArrivalTimes(arrival: ArrivalTimeFields): ArrivalTimes {
-	const isArrival = (arrival.stopSequence ?? 1) !== 0;
+/**
+ * True while a vehicle waits at the stop: it has arrived, but its departure is
+ * still ahead. Some trips wait several minutes partway, for example at a transit
+ * center, and riders can still board. Not true at a trip's last stop, or where
+ * the trip only drops riders off.
+ */
+function isWaitingToDepart(arrival: ArrivalTimeFields, now: number): boolean {
+	if (arrival.stopSequence === (arrival.totalStopsInTrip ?? 0) - 1) return false;
+	if (arrival.departureEnabled === false) return false;
+
+	// Don't mix a predicted arrival with a scheduled departure: an early vehicle
+	// that has left would look like it is still waiting.
+	const isPredicted = arrival.predicted && (arrival.predictedArrivalTime ?? 0) > 0;
+	const arrives = isPredicted ? arrival.predictedArrivalTime : arrival.scheduledArrivalTime;
+	const departs = isPredicted ? arrival.predictedDepartureTime : arrival.scheduledDepartureTime;
+	return minutesUntil(arrives ?? 0, now) < 0 && minutesUntil(departs ?? 0, now) >= 0;
+}
+
+/** @param now - without it, a vehicle waiting at the stop has only its arrival */
+export function getArrivalTimes(arrival: ArrivalTimeFields, now?: number): ArrivalTimes {
+	const isArrival =
+		(arrival.stopSequence ?? 1) !== 0 && (now === undefined || !isWaitingToDepart(arrival, now));
 	const hasDepartureTime =
 		(arrival.predicted && (arrival.predictedDepartureTime ?? 0) > 0) ||
 		(arrival.scheduledDepartureTime ?? 0) > 0;

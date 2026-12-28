@@ -25,7 +25,7 @@ export function nextArrivalFrom(
 	);
 	const [next] = arrivals
 		.filter((arrival) => arrival.tripStatus?.status !== 'CANCELED' && !endsAtStop(arrival))
-		.map((arrival) => ({ arrival, times: getArrivalTimes(arrival) }))
+		.map((arrival) => ({ arrival, times: getArrivalTimes(arrival, now) }))
 		.filter(({ times }) => times.displayTime > 0)
 		.sort((a, b) => a.times.displayTime - b.times.displayTime);
 	if (!next) return null;

@@ -152,6 +152,22 @@ describe('ArrivalDeparture', () => {
 		expect(screen.queryByText('11:56 AM')).not.toBeInTheDocument();
 	});
 
+	test('counts down to the departure while a vehicle waits partway through its trip', () => {
+		render(ArrivalDeparture, {
+			props: {
+				arrivalDeparture: baseArrival({
+					stopSequence: 36,
+					totalStopsInTrip: 47,
+					predicted: false,
+					scheduledArrivalTime: Date.now() - 2 * MIN,
+					scheduledDepartureTime: Date.now() + 3 * MIN
+				})
+			}
+		});
+		expect(countdown()).toHaveTextContent('3');
+		expect(screen.getByText('Scheduled departure')).toBeInTheDocument();
+	});
+
 	test('renders "Departed at {time}" and suppresses negative ETA badge for a scheduled past departure (stopSequence 0)', () => {
 		const scheduledTime = Date.now() - 5 * MIN;
 		render(ArrivalDeparture, {
@@ -661,7 +677,9 @@ describe('ArrivalDeparture', () => {
 				props: {
 					arrivalDeparture: baseArrival({
 						scheduledArrivalTime: time,
-						predictedArrivalTime: time
+						predictedArrivalTime: time,
+						scheduledDepartureTime: time,
+						predictedDepartureTime: time
 					})
 				}
 			});
