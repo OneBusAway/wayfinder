@@ -1488,3 +1488,49 @@ test('a map that is started over goes back to the open stop', async () => {
 
 	expect(flyTo).toHaveBeenCalledWith(STOP.lat, STOP.lon, 16, expect.anything());
 });
+
+test('a map that is started over after a shared trip was closed has its stops', async () => {
+	const { env } = await import('$env/dynamic/public');
+	env.PUBLIC_OTP_SERVER_URL = 'https://otp.example.com';
+	setPage({
+		...pageWithoutStop(),
+		url: new URL('https://example.com/?from=47.6,-122.3&to=47.7,-122.4')
+	});
+	render(MapExperience);
+	delete env.PUBLIC_OTP_SERVER_URL;
+	expect(capturedMapContainerProps.startInTripPlanMode).toBe(true);
+	window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+	window.dispatchEvent(new CustomEvent('tabSwitched'));
+
+	capturedMapContainerProps.onRetry();
+	await tick();
+	expect(capturedMapContainerProps.startInTripPlanMode).toBe(false);
+});
+
+test('a route drawn again on a map that is started over still goes back to its list', async () => {
+	setPage(pageWithoutStop());
+	render(MapExperience);
+	const openRoute = () =>
+		capturedSearchPaneProps.handleRouteSelected({
+			route: { id: '1_44', shortName: '44' },
+			polylines: [],
+			stops: [],
+			currentIntervalId: null
+		});
+	capturedSearchPaneProps.handleViewAllRoutes();
+	await tick();
+	openRoute();
+	await tick();
+
+	const onRedraw = vi.fn(openRoute);
+	window.addEventListener('routeSelectedFromModal', onRedraw, { once: true });
+	capturedMapContainerProps.onRetry();
+	capturedMapContainerProps.onMapReady();
+	expect(onRedraw).toHaveBeenCalledOnce();
+	await tick();
+
+	capturedAllRoutesProps = null;
+	capturedRouteModalProps.closePane();
+	await tick();
+	expect(capturedAllRoutesProps).not.toBeNull();
+});

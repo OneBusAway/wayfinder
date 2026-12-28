@@ -483,6 +483,24 @@ describe('StopRoutesLayer', () => {
 			expect(notifyRouteLinesFailed).toHaveBeenCalledOnce();
 		});
 
+		test('retries on time even as other routes come and go', async () => {
+			mockShapeFetches();
+			const answer = global.fetch;
+			global.fetch = vi.fn((url) =>
+				url.includes('t_bad') ? Promise.resolve({ ok: false, status: 502 }) : answer(url)
+			);
+			const mapProvider = makeProvider();
+			const failing = { ...routes[0], tripCandidates: [{ id: 't_bad' }, { id: 't_c' }] };
+			const { rerender } = renderLayer(mapProvider, [failing]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS - 5000);
+			await rerender({ activeRoutes: [failing, routes[1]] });
+			expect(requests('t_c')).toHaveLength(0);
+
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(requests('/trip-details/t_c')).toHaveLength(1);
+			expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
+		});
+
 		test('forgets the retry once the stop is closed', async () => {
 			global.fetch = failingFetch(502);
 			const { unmount } = renderLayer(makeProvider());

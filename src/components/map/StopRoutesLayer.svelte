@@ -258,7 +258,8 @@
 	}
 
 	let notificationId = null;
-	let retryTimer;
+	/** Set while failed routes wait for their retry. */
+	let retryTimer = null;
 
 	/**
 	 * Brings the map in line with `routes`, touching only the ones that changed.
@@ -267,14 +268,14 @@
 	 */
 	async function syncRoutes(routes, colors) {
 		notifications.dismiss(notificationId);
-		// Those that failed are drawn again below.
-		clearTimeout(retryTimer);
 
 		const wanted = new Map(routes.map((route) => [route.id, colors.get(route.id)?.line]));
 		let removed = false;
 		for (const [routeId, drawn] of drawnRoutes) {
-			// A route that failed gets another try whenever the set changes.
-			if (drawn.failed || isWiped(drawn) || !wanted.has(routeId)) {
+			// A route whose retry failed too gets another try whenever the set changes.
+			// One still waiting for its retry keeps it, or a set that changes often
+			// would put that off for good.
+			if ((drawn.failed && retryTimer === null) || isWiped(drawn) || !wanted.has(routeId)) {
 				removeRoute(routeId);
 				removed = true;
 			} else if (wanted.get(routeId) !== drawn.color) {
@@ -302,14 +303,12 @@
 				return { route, drawn };
 			});
 		const failed = await drawRoutes(added);
-		if (failed.length > 0) {
-			clearTimeout(retryTimer);
-			retryTimer = setTimeout(retryFailedRoutes, RETRY_DELAY_MS);
-		}
+		if (failed.length > 0) retryTimer ??= setTimeout(retryFailedRoutes, RETRY_DELAY_MS);
 	}
 
 	/** The rider hears of a missing line only if this doesn't bring it back. */
 	async function retryFailedRoutes() {
+		retryTimer = null;
 		const retried = activeRoutes
 			.map((route) => ({ route, drawn: drawnRoutes.get(route.id) }))
 			.filter(({ drawn }) => drawn?.failed);

@@ -192,6 +192,16 @@ describe('TripDetailsPane', () => {
 			);
 		});
 
+		test('have no times on a trip that runs every so often', async () => {
+			const response = tripResponse();
+			Object.assign(response.data.entry, { frequency: { headway: 600 } });
+			fetchMock.mockResolvedValue(respond(response));
+			renderPane();
+			await fireEvent.click(await toggle('trip_details.collapsed_stops 3'));
+			expect(screen.queryByText('status.scheduled')).not.toBeInTheDocument();
+			expect(screen.getAllByRole('listitem')[0]).toHaveTextContent(/^Name of 1_start$/);
+		});
+
 		test('stay open, and lose the ones it has made, as the vehicle moves', async () => {
 			renderPane();
 			await fireEvent.click(await toggle('trip_details.stops_away 2'));

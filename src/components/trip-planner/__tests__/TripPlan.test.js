@@ -95,6 +95,17 @@ describe('TripPlan pin cleanup', () => {
 		isMapLoaded.set(false);
 	});
 
+	it('pins ends that were picked while there was no map', async () => {
+		const failed = { ...mapProvider, addPinMarker: vi.fn(() => null) };
+		const { rerender } = render(TripPlan, { props: { ...props, mapProvider: failed } });
+		await selectFromAndTo(failed);
+		isMapLoaded.set(true);
+
+		await rerender({ ...props, mapProvider });
+		expect(mapProvider.addPinMarker).toHaveBeenCalledTimes(2);
+		isMapLoaded.set(false);
+	});
+
 	it('calls an end by its name when it has one', async () => {
 		const { container } = render(TripPlan, { props });
 		window.dispatchEvent(

@@ -114,13 +114,15 @@
 	let toMarker;
 
 	// A map that failed is started over with a new provider, which has none of the pins.
+	// Goes by the places: one picked while there was no map never got a pin.
 	let pinnedOn = untrack(() => mapProvider);
 	$effect(() => {
 		if (mapProvider === pinnedOn || !$isMapLoaded) return;
 		pinnedOn = mapProvider;
 		untrack(() => {
-			if (fromMarker) fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
-			if (toMarker) toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
+			if (selectedFrom)
+				fromMarker = mapProvider.addPinMarker(selectedFrom, $t('trip-planner.from'));
+			if (selectedTo) toMarker = mapProvider.addPinMarker(selectedTo, $t('trip-planner.to'));
 		});
 	});
 	let loading = $state(false);

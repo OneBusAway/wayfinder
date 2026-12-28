@@ -134,6 +134,8 @@
 		const from = liveState === 'live' ? riderIndex - (stopsAway ?? 0) : 0;
 		return entry?.schedule?.stopTimes?.slice(from, riderIndex) ?? [];
 	});
+	/** A trip that runs every so often has no timetable: its stop times are a template's. */
+	const hasTimetable = $derived(!entry?.frequency);
 	/** A quiet vehicle may have passed some of them, so they aren't all "away". */
 	const stopsText = $derived(
 		$t(
@@ -225,7 +227,7 @@
 					{stopsText}
 					<ChevronDown class="size-4 transition-transform {showsStops ? 'rotate-180' : ''}" />
 				</Button>
-				{#if showsStops}
+				{#if showsStops && hasTimetable}
 					<!-- The times below don't follow the vehicle's delay, unlike the rider's. -->
 					<span class="inline-block text-muted-foreground first-letter:uppercase">
 						{$t('status.scheduled')}
@@ -248,7 +250,7 @@
 								></span>
 							{/if}
 							<bdi>{stopName(stopTime.stopId ?? '') ?? stopTime.stopId}</bdi>
-							{#if entry && stopTime.arrivalTime != null}
+							{#if entry && hasTimetable && stopTime.arrivalTime != null}
 								<!-- Counted from the start of the service day, which also holds when the
 								     clocks change. -->
 								<bdi class="shrink-0 text-muted-foreground tabular-nums">

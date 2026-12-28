@@ -605,6 +605,9 @@
 	// The new map starts out empty, wherever the last one did.
 	function handleMapRetry() {
 		needsFraming = selectedStopId !== null;
+		// A shared trip has been opened by now, and may have been closed: from here on
+		// only an open planner keeps the stops off the map.
+		startInTripPlanMode = false;
 		if (currentModal === Modal.ROUTE) routeToRedraw = selectedRoute;
 	}
 
@@ -708,6 +711,8 @@
 		// FIXME: navigation path not built with resolve()
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (stopSheetOpen || onDemandSheetOpen) pushState('/', {});
+		// Drawn again on a map that was started over, it still goes back to its list.
+		const isSameRoute = currentModal === Modal.ROUTE && selectedRoute?.id === routeData.route.id;
 		selectedRoute = routeData.route;
 		switchToRegionOf(selectedRoute.id, { keepPick: true });
 		polylines = routeData.polylines;
@@ -719,9 +724,11 @@
 		tripPlanError = null;
 		tripPlanAttempted = false;
 		currentIntervalId = routeData.currentIntervalId;
-		listBehindRoute = [Modal.ALL_ROUTES, Modal.FAVORITES].includes(currentModal)
-			? currentModal
-			: null;
+		if (!isSameRoute) {
+			listBehindRoute = [Modal.ALL_ROUTES, Modal.FAVORITES].includes(currentModal)
+				? currentModal
+				: null;
+		}
 		currentModal = Modal.ROUTE;
 		isRouteSelected = true;
 		sheetSnap = 'half';
