@@ -2,6 +2,7 @@
 <script>
 	import { t } from 'svelte-i18n';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { isWaitingToDepart } from '$lib/arrivalFiltering';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Clock, Rss } from '@lucide/svelte';
@@ -62,8 +63,9 @@
 
 		let scheduled, predicted, isArrival;
 
-		// Determine if this is the first stop in sequence (show departure) or not (show arrival)
-		if (stopSequence !== 0) {
+		// Show the departure at the first stop in sequence or while the vehicle waits at
+		// this stop, and the arrival otherwise
+		if (stopSequence !== 0 && !isWaitingToDepart(arrivalDeparture, now)) {
 			scheduled = scheduledArrivalTime;
 			predicted = predictedArrivalTime;
 			isArrival = true;
