@@ -1048,6 +1048,55 @@ describe('SearchPane', () => {
 			expect(removePolledVehicleMarkers).not.toHaveBeenCalled();
 		});
 
+		describe('drawing an open route again on a new map', () => {
+			async function redrawDuringSearch(user) {
+				const { view, fetchMock } = await startRouteLoad(user);
+				view.component.cancelRouteLoad();
+				await view.rerender({ mode: 'hidden' });
+				await view.component.startSearch();
+
+				fetchMock.mockResolvedValueOnce({
+					ok: true,
+					json: async () => ({
+						query: 'jackson',
+						routes: [],
+						stops: [{ id: '1_1', name: 'S Jackson St', lat: 1, lon: 1 }]
+					})
+				});
+				await user.clear(screen.getByRole('textbox'));
+				await user.type(screen.getByRole('textbox'), 'jackson{Enter}');
+				await screen.findByText('S Jackson St');
+
+				let finish;
+				let signal;
+				fetchMock.mockImplementationOnce((_url, options) => {
+					signal = options.signal;
+					return new Promise((resolve) => (finish = resolve));
+				});
+				const [, redraw] = vi
+					.mocked(global.addEventListener)
+					.mock.calls.find(([type]) => type === 'routeSelectedFromModal');
+				redraw({ detail: { route: { id: 'route-44', type: 3 }, isRedraw: true } });
+				return { signal, finish: () => finish({ ok: true, json: async () => routeBody }) };
+			}
+
+			test('keeps the results of a search over it', async () => {
+				const { finish } = await redrawDuringSearch(userEvent.setup());
+				finish();
+				await vi.waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalledOnce());
+				expect(screen.getByText('S Jackson St')).toBeInTheDocument();
+			});
+
+			test('goes on when the rider goes back from that search', async () => {
+				const user = userEvent.setup();
+				const { signal, finish } = await redrawDuringSearch(user);
+				await user.click(screen.getByRole('button', { name: 'Collapse search' }));
+				expect(signal.aborted).toBe(false);
+				finish();
+				await vi.waitFor(() => expect(mockProps.handleRouteSelected).toHaveBeenCalledOnce());
+			});
+		});
+
 		test('unmounting the pane aborts the route load in flight', async () => {
 			const user = userEvent.setup();
 			const { routeSignal, settle, view } = await startRouteLoad(user);

@@ -131,6 +131,19 @@ describe('TripPlan pin cleanup', () => {
 		isMapLoaded.set(false);
 	});
 
+	it('pins ends that were picked after opening on a map still loading', async () => {
+		isMapLoaded.set(false);
+		mapProvider.addPinMarker.mockImplementation(() => null);
+		render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+		mapProvider.addPinMarker.mockClear();
+
+		isMapLoaded.set(true);
+		await tick();
+		expect(mapProvider.addPinMarker.mock.calls.map(([place]) => place.lat)).toEqual([47.6, 47.7]);
+		isMapLoaded.set(false);
+	});
+
 	it('calls an end by its name when it has one', async () => {
 		const { container } = render(TripPlan, { props });
 		window.dispatchEvent(

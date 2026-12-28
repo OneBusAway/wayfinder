@@ -230,12 +230,14 @@
 	});
 
 	// A map that failed is started over with a new provider, which has none of the lines.
-	let drawnOn = untrack(() => mapProvider);
+	// Not yet drawn on a map that's still loading, as when this opens during a retry.
+	let drawnOn = untrack(() => ($isMapLoaded ? mapProvider : null));
 	$effect(() => {
 		if (mapProvider === drawnOn || !$isMapLoaded) return;
 		drawnOn = mapProvider;
 		untrack(() => {
-			currPolylines = [];
+			// The old map's went with it. Any drawn while the new one loaded are replaced.
+			currPolylines = currPolylines.filter((polyline) => mapProvider.hasPolyline(polyline));
 			drawRoute();
 		});
 	});

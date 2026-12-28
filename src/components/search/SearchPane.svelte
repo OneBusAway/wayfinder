@@ -187,6 +187,8 @@
 	// network rather than running on to touch the map after the user moved on.
 	let routeAbortController: AbortController | null = null;
 	let loadingRoute: RouteResult | null = null;
+	/** The load in flight only draws a route again, on a map that was started over. */
+	let isRedrawing = false;
 	// Id of the toast the current route load raised, so we only ever clear our
 	// own and never one owned by another component.
 	let notificationId: number | null = null;
@@ -338,7 +340,7 @@
 		});
 	}
 
-	async function handleRouteClick(route: RouteResult) {
+	async function handleRouteClick(route: RouteResult, { isRedraw = false } = {}) {
 		// Supersede whatever load was already running: the token bump stops its
 		// awaits from touching the map, and the abort stops the request itself.
 		cancelRouteLoad();
@@ -347,6 +349,7 @@
 		const abortController = new AbortController();
 		routeAbortController = abortController;
 		loadingRoute = route;
+		isRedrawing = isRedraw;
 		// Drop our prior retriable toast so a stale Retry for a previous route
 		// can't wipe markers/polylines after the user has moved on.
 		notifications.dismiss(notificationId);
@@ -355,7 +358,9 @@
 		mapProvider.removeStopMarkers();
 		mapProvider.clearVehicleMarkers();
 		clearVehicleMarkersMap();
-		clearResults();
+		clearDrawnRoute();
+		// A rider can be searching over the route while it's drawn again.
+		if (!isRedraw) emptyResults();
 		try {
 			const response = await fetch(`/api/oba/stops-for-route/${route.id}`, {
 				signal: abortController.signal
@@ -492,6 +497,7 @@
 			if (routeAbortController === abortController) {
 				routeAbortController = null;
 				loadingRoute = null;
+				isRedrawing = false;
 			}
 		}
 	}
@@ -518,6 +524,7 @@
 		routeAbortController?.abort();
 		routeAbortController = null;
 		loadingRoute = null;
+		isRedrawing = false;
 	}
 
 	/** The route whose load is in flight, which no panel shows yet. */
@@ -563,11 +570,12 @@
 
 	/**
 	 * Clearing takes the map back from a route being loaded, so the load is
-	 * cancelled first. This stays out of clearResults: handleRouteClick calls
-	 * that right after starting its own load.
+	 * cancelled first. This stays out of emptyResults: handleRouteClick calls
+	 * that right after starting its own load. An open route that is being drawn
+	 * again keeps its load: that isn't the search's, and nothing else would draw it.
 	 */
 	function handleClearResults() {
-		cancelRouteLoad();
+		if (!(isRedrawing && mode === 'hidden')) cancelRouteLoad();
 		// On a phone, a rider can search over an open route and go back to it. What's
 		// drawn is then that panel's.
 		if (mode !== 'hidden') clearDrawnRoute();
@@ -623,8 +631,11 @@
 
 	let unsubscribeMapLoaded: Unsubscriber | undefined;
 
-	function handleRouteSelectedFromModal(event: CustomEvent<{ route: RouteResult }>) {
-		handleRouteClick(event.detail.route);
+	function handleRouteSelectedFromModal(
+		event: CustomEvent<{ route: RouteResult; isRedraw?: boolean }>
+	) {
+		const { route, isRedraw } = event.detail;
+		handleRouteClick(route, { isRedraw });
 	}
 
 	interface TripEnd {

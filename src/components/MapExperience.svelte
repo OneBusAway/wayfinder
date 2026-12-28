@@ -458,7 +458,10 @@
 		// Search results would cover the sheet, and a route still loading would
 		// replace it once it's ready. Untracked: an effect calls this, and the pane
 		// reads state of its own.
-		untrack(() => searchPane?.collapse?.());
+		untrack(() => {
+			searchPane?.cancelRouteLoad?.();
+			searchPane?.collapse?.();
+		});
 		if (
 			currentModal === Modal.ROUTE ||
 			currentModal === Modal.TRIP_PLANNER ||
@@ -523,8 +526,10 @@
 	}
 
 	/** SearchPane loads and draws it, then calls handleRouteSelected. */
-	function loadRoute(route) {
-		window.dispatchEvent(new CustomEvent('routeSelectedFromModal', { detail: { route } }));
+	function loadRoute(route, { isRedraw = false } = {}) {
+		window.dispatchEvent(
+			new CustomEvent('routeSelectedFromModal', { detail: { route, isRedraw } })
+		);
 	}
 
 	function closePane() {
@@ -620,7 +625,7 @@
 		// One still loading may have been drawn there too, and is newer than an open one.
 		const route =
 			searchPane?.getLoadingRoute?.() ?? (currentModal === Modal.ROUTE ? selectedRoute : null);
-		if (route) loadRoute(route);
+		if (route) loadRoute(route, { isRedraw: true });
 	}
 
 	function handleViewSettled(center) {

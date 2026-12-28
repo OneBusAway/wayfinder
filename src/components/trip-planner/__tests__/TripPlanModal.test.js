@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import userEvent from '@testing-library/user-event';
+import { isMapLoaded } from '$stores/mapStore';
 import { notifications } from '$stores/notificationStore';
 import TripPlanModal from '../TripPlanModal.svelte';
 
@@ -43,6 +44,43 @@ function makeMapProvider() {
 		flyTo: vi.fn()
 	};
 }
+
+describe('TripPlanModal on a map that is still loading', () => {
+	afterEach(() => isMapLoaded.set(false));
+
+	it('draws a trip planned meanwhile once the map has loaded, without doubling it', async () => {
+		isMapLoaded.set(false);
+		const lines = new Set();
+		const mapProvider = {
+			...makeMapProvider(),
+			createPolyline: vi.fn(() => null),
+			removePolyline: vi.fn((line) => lines.delete(line)),
+			hasPolyline: (line) => lines.has(line),
+			addPinMarker: vi.fn(() => ({})),
+			removePinMarker: vi.fn()
+		};
+		const draw = () => {
+			const line = {};
+			lines.add(line);
+			return line;
+		};
+		const { rerender } = render(TripPlanModal, {
+			props: { mapProvider, itineraries: [makeItinerary([makeLeg()])], closePane: vi.fn() }
+		});
+		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledOnce());
+		expect(lines.size).toBe(0);
+
+		mapProvider.createPolyline.mockImplementation(draw);
+		await rerender({ itineraries: [makeItinerary([makeLeg()])] });
+		await vi.waitFor(() => expect(lines.size).toBe(1));
+		await tick();
+
+		isMapLoaded.set(true);
+		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(3));
+		await tick();
+		expect(lines.size).toBe(1);
+	});
+});
 
 describe('TripPlanModal leg expansion', () => {
 	const showSteps = 'trip-planner.show_steps';

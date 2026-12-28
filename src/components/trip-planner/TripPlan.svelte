@@ -115,7 +115,8 @@
 
 	// A map that failed is started over with a new provider, which has none of the pins.
 	// Goes by the places: one picked while there was no map never got a pin.
-	let pinnedOn = untrack(() => mapProvider);
+	// Not yet pinned on a map that's still loading, as when this opens during a retry.
+	let pinnedOn = untrack(() => ($isMapLoaded ? mapProvider : null));
 	$effect(() => {
 		if (mapProvider === pinnedOn || !$isMapLoaded) return;
 		pinnedOn = mapProvider;
