@@ -185,13 +185,22 @@ describe('trip options in the URL', () => {
 		}
 	});
 
+	it('writes optimize and walking distance, even when they are the defaults', () => {
+		const url = new URL('https://example.com/');
+		applyTripParams(url, { ...trip, options: { optimize: 'fastest', maxWalkDistance: 1609 } });
+		expect(url.searchParams.get('optimize')).toBe('fastest');
+		expect(url.searchParams.get('maxWalkDistance')).toBe('1609');
+	});
+
 	it('round-trips the options through parseTripParams', () => {
 		const url = new URL('https://example.com/');
 		const options = {
 			departureType: 'departAt',
 			departureTime: '17:45',
 			departureDate: '2026-12-18',
-			wheelchair: true
+			wheelchair: true,
+			optimize: 'fewestTransfers',
+			maxWalkDistance: 805
 		};
 		applyTripParams(url, { ...trip, options });
 		expect(parseTripParams(url.searchParams)).toEqual({ ...trip, options });
@@ -254,15 +263,34 @@ describe('trip options in the URL', () => {
 		expect(parseTripOptions(new URLSearchParams('wheelchair=false'))).toBeNull();
 		expect(parseTripOptions(new URLSearchParams('wheelchair=1'))).toBeNull();
 	});
+
+	it('only reads optimize when it is "fastest" or "fewestTransfers"', () => {
+		expect(parseTripOptions(new URLSearchParams('optimize=fewestTransfers'))).toEqual({
+			optimize: 'fewestTransfers'
+		});
+		expect(parseTripOptions(new URLSearchParams('optimize=slowest'))).toBeNull();
+	});
+
+	it('only reads a walking distance that Trip Options offers, in either unit', () => {
+		expect(parseTripOptions(new URLSearchParams('maxWalkDistance=805'))).toEqual({
+			maxWalkDistance: 805
+		});
+		expect(parseTripOptions(new URLSearchParams('maxWalkDistance=800'))).toEqual({
+			maxWalkDistance: 800
+		});
+		for (const value of ['999999', '-805', '0', 'far', '', '0x325', '8.05e2', '805.0']) {
+			expect(parseTripOptions(new URLSearchParams(`maxWalkDistance=${value}`))).toBeNull();
+		}
+	});
 });
 
 describe('removeTripParams', () => {
 	it('strips the trip option params too', () => {
 		const url = new URL(
-			'https://example.com/?from=1,1&to=2,2&timeType=arriveBy&time=09:00&date=2026-12-18&wheelchair=true&lat=32'
+			'https://example.com/?from=1,1&to=2,2&timeType=arriveBy&time=09:00&date=2026-12-18&wheelchair=true&optimize=fewestTransfers&maxWalkDistance=805&lat=32'
 		);
 		removeTripParams(url);
-		for (const key of ['timeType', 'time', 'date', 'wheelchair']) {
+		for (const key of ['timeType', 'time', 'date', 'wheelchair', 'optimize', 'maxWalkDistance']) {
 			expect(url.searchParams.has(key)).toBe(false);
 		}
 		expect(url.searchParams.get('lat')).toBe('32');
