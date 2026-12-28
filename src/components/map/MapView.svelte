@@ -442,16 +442,22 @@
 		}
 	}
 
+	// Set while the map works but has no streets to show.
+	let isBasemapMissing = false;
+
 	/** @param {import('$lib/types').MapProvider} provider */
 	async function reportWhenDrawn(provider) {
 		try {
 			await provider.whenDrawn();
-			if (!isDestroyed) onMapShown();
+			if (isDestroyed) return;
+			isBasemapMissing = false;
+			onMapShown();
 		} catch (error) {
 			if (isDestroyed) return;
 			console.error('Error loading the basemap:', error);
 			// Only OpenStreetMap's provider can tell that its streets are missing.
 			if (!('reloadBasemap' in provider)) return onMapFailed();
+			isBasemapMissing = true;
 			onMapFailed(() => {
 				provider.reloadBasemap();
 				reportWhenDrawn(provider);
@@ -629,7 +635,9 @@
 	function handleThemeChange(event) {
 		if (!(event instanceof CustomEvent) || !mapInstance) return;
 		const { darkMode } = /** @type {CustomEvent<{ darkMode: boolean }>} */ (event).detail;
-		mapInstance.setTheme(darkMode ? 'dark' : 'light');
+		const isReloading = mapInstance.setTheme(darkMode ? 'dark' : 'light');
+		// The other theme's streets may well arrive where these didn't.
+		if (isBasemapMissing && isReloading) reportWhenDrawn(mapInstance);
 	}
 
 	/**

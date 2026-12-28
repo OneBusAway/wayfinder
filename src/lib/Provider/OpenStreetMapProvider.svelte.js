@@ -873,12 +873,15 @@ export default class OpenStreetMapProvider {
 		return this.markersMap.get(stopId);
 	}
 
+	/** @returns {boolean} whether the basemap is being loaded again for it */
 	setTheme(theme) {
 		this._darkTheme = theme === 'dark';
-		if (!browser || !this.map) return;
+		if (!browser || !this.map) return false;
 		this._refreshVehicleMarkerIcons();
 
+		const previousLayer = this.maplibreLayer;
 		this._showBasemap(this._darkTheme ? 'dark' : 'light');
+		return this.maplibreLayer !== previousLayer;
 	}
 
 	/** Asks again for streets that couldn't be loaded. Whatever is drawn over them stays. */
