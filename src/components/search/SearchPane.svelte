@@ -224,8 +224,14 @@
 		handleRouteClick(route);
 	}
 
+	/** For what is shown on the map alone, which the whole sheet would hide on a phone. */
+	function uncoverMap() {
+		if (snap === 'full') snap = 'half';
+	}
+
 	function handleLocationClick(location: GeocodingResult) {
 		collapse();
+		uncoverMap();
 		const lat = location.geometry.location.lat;
 		const lng = location.geometry.location.lng;
 		mapProvider.flyTo(lat, lng, ADDRESS_ZOOM, clearOfPanel());
@@ -308,6 +314,7 @@
 		// awaits from touching the map, and the abort stops the request itself.
 		cancelRouteLoad();
 		const loadToken = routeLoadToken;
+		uncoverMap();
 		const abortController = new AbortController();
 		routeAbortController = abortController;
 		// Drop our prior retriable toast so a stale Retry for a previous route

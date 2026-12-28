@@ -70,6 +70,9 @@
 			...(mapCenter ? [{ place: mapCenter, isFromRider: false }] : [])
 		];
 		if (places.length === 0) {
+			// An answer still on its way would bring the list back.
+			abortController?.abort();
+			clearTimeout(retryTimeout);
 			asked = [];
 			found = null;
 			return;
@@ -109,6 +112,8 @@
 				// They may be somewhere this server doesn't cover.
 				if (stops.length > 0) return;
 			}
+			// Nor may stops from an earlier place stay when none of these have any.
+			found = null;
 		} catch (error) {
 			if (signal.aborted) return;
 			// The map loads the same stops, and reports it when it can't.

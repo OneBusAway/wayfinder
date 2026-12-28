@@ -31,3 +31,22 @@ it('asks for one thing at a time, even after a failure, and skips what was calle
 	expect(await answered).toBe('c');
 	expect(asked).toEqual(['a', 'c']);
 });
+
+it('moves on from one that is never answered', async () => {
+	const asked: string[] = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn((url: string) => {
+			asked.push(url);
+			return url === 'stuck' ? Promise.race([]) : Promise.resolve(url);
+		})
+	);
+	const { signal } = new AbortController();
+	fetchInTurn('stuck', signal);
+	const answered = fetchInTurn('next', signal);
+
+	await vi.advanceTimersByTimeAsync(5000);
+	expect(asked).toEqual(['stuck']);
+	await vi.advanceTimersByTimeAsync(6000);
+	expect(await answered).toBe('next');
+});

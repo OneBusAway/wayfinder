@@ -336,8 +336,13 @@ describe('SearchPane', () => {
 				})
 			});
 			render(SearchPane, { props: mockProps });
+			screen.getByRole('slider').focus();
+			await user.keyboard('{End}');
+			expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '2');
 			await user.type(screen.getByRole('textbox'), 'park{Enter}');
 			await user.click(await screen.findByRole('button', { name: /Jackson Park/ }));
+			// A sheet over the whole map would hide the place.
+			expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '1');
 			expect(mockMapProvider.flyTo).toHaveBeenCalledWith(1, 2, 17, { offsetY: 0.25 });
 			vi.unstubAllGlobals();
 		});

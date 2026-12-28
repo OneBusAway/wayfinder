@@ -75,6 +75,30 @@ test('is not there without a place to go by', () => {
 	expect(screen.queryByRole('heading', { name: 'Nearby' })).not.toBeInTheDocument();
 });
 
+test('drops the list of the last place once the map is zoomed out, with none around the rider', async () => {
+	userLocation.set({ lat: 10, lng: 10 });
+	const { rerender } = render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	await rerender({ ...props, mapCenter: null });
+	await waitFor(() => expect(names()).toEqual([]));
+});
+
+test('ignores an answer that comes once the map is zoomed out', async () => {
+	const answer = vi.mocked(fetch).getMockImplementation()!;
+	let release: () => void;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	vi.mocked(fetch).mockImplementation(async (...args) => {
+		await held;
+		return answer(...args);
+	});
+	const { rerender } = render(NearbyStops, { props });
+	await waitFor(() => expect(nearbyCalls()).toHaveLength(1));
+	await rerender({ ...props, mapCenter: null });
+	release!();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(names()).toEqual([]);
+});
+
 test('tries again when the server turns it away', async () => {
 	// Let the last test's turn in the queue end on the real clock.
 	await new Promise((resolve) => setTimeout(resolve, 350));
