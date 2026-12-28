@@ -27,6 +27,7 @@
 	import { userLocation } from '$src/stores/userLocationStore';
 	import { analyticsDistanceToStop } from '$lib/Insights/insightsUtils';
 	import SurveyLauncher from '$components/surveys/SurveyLauncher.svelte';
+	import { HALF_CSS, HOME_HALF_CSS } from '$lib/sheetDrag.svelte';
 	import { useHydrated } from '$lib/hydrated.svelte';
 	import { clearOfPanel } from '$lib/clearOfPanel';
 	import { parseCoordinates, parseInitialCoordinates, cleanUrlParams } from '$lib/urlParams';
@@ -613,7 +614,7 @@
 		const route = routeToRedraw;
 		routeToRedraw = null;
 		if (currentModal === Modal.ROUTE && selectedRoute?.id === route.id) {
-			window.dispatchEvent(new CustomEvent('routeSelectedFromModal', { detail: { route } }));
+			handleModalRouteClick(route);
 		}
 	}
 
@@ -1100,6 +1101,7 @@
 	onMapFailed={() => (hasMapSettled = true)}
 	onViewSettled={handleViewSettled}
 	onRetry={handleMapRetry}
+	firstSheetHeight={stopSheetOpen || onDemandSheetOpen ? HALF_CSS : HOME_HALF_CSS}
 	bind:mapProvider
 	bind:isMapShown
 />

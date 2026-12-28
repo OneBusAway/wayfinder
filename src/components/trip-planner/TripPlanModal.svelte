@@ -257,7 +257,7 @@
 					<Accordion.Trigger variant="row">
 						<ItinerarySummary {itinerary} {isDark} />
 					</Accordion.Trigger>
-					<Accordion.Content class="px-(--panel-padding) pt-1 pb-4.5 [&_p:not(:last-child)]:mb-0">
+					<Accordion.Content class="px-(--panel-padding) pt-1 pb-4.5">
 						{#if index === activeIndex}
 							<ItineraryDetails {itinerary} {destination} {expandedSteps} {toggleSteps} {isDark} />
 						{/if}

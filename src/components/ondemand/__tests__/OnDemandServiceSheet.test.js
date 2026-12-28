@@ -66,7 +66,7 @@ describe('OnDemandServiceSheet', () => {
 		);
 	});
 
-	it('frames the service once the map provider arrives after the load', async () => {
+	it('frames the service once per map, whenever that arrives', async () => {
 		fetchService.mockResolvedValue(entry());
 		const { rerender } = render(OnDemandServiceSheet, {
 			serviceId: '5088_77652',
@@ -79,13 +79,15 @@ describe('OnDemandServiceSheet', () => {
 		await flush();
 		expect(provider.fitToBounds).toHaveBeenCalledTimes(1);
 
-		await rerender({ mapProvider: provider, snap: 'full' });
+		await rerender({ snap: 'full' });
 		await flush();
+		expect(provider.fitToBounds).toHaveBeenCalledTimes(1);
+
+		// A map that failed is started over with a new one.
 		const anotherProvider = createMockMapProvider();
 		await rerender({ mapProvider: anotherProvider });
 		await flush();
-		expect(provider.fitToBounds).toHaveBeenCalledTimes(1);
-		expect(anotherProvider.fitToBounds).not.toHaveBeenCalled();
+		expect(anotherProvider.fitToBounds).toHaveBeenCalledTimes(1);
 	});
 
 	it('waits for the map to load before framing, then frames once', async () => {

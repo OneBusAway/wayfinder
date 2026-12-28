@@ -174,7 +174,7 @@
 	/* Both wait 100ms before showing, so a page that loads quickly never flashes the bar. */
 	.tab-container__item--pending::before {
 		@apply inset-x-0 bg-brand-accent/20 dark:bg-brand/20;
-		animation: tab-pending-delay 0s 100ms backwards;
+		animation: hidden-until-start 0s 100ms backwards;
 	}
 
 	.tab-container__item--pending::after {
@@ -187,7 +187,7 @@
 	/* For what only matters when loading drags on. In CSS so that it works even if the
 	   page's code is what hasn't arrived. */
 	.shown-when-slow {
-		animation: shown-when-slow 0s 8s backwards;
+		animation: hidden-until-start 0s 8s backwards;
 	}
 
 	.rtl {
@@ -215,14 +215,8 @@
 	}
 }
 
-/* Keeps the pending tab's track hidden until the bar's first sweep starts. */
-@keyframes tab-pending-delay {
-	from {
-		visibility: hidden;
-	}
-}
-
-@keyframes shown-when-slow {
+/* Keeps something hidden until its animation's delay is over. */
+@keyframes hidden-until-start {
 	from {
 		visibility: hidden;
 	}

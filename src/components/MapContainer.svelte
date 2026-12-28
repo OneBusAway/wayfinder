@@ -19,6 +19,8 @@
 	interface Props
 		extends Omit<ComponentProps<typeof MapView>, 'mapProvider' | 'isShown' | 'onMapShown'> {
 		mapProvider?: MapProvider | null;
+		/** How much a phone's sheet covers before it can be measured, in CSS. */
+		firstSheetHeight?: string;
 		/** The map can be seen. */
 		isMapShown?: boolean;
 		/** Called before a map that failed is started over, with a new provider. */
@@ -28,6 +30,7 @@
 	let {
 		mapProvider = $bindable(null),
 		isMapShown = $bindable(false),
+		firstSheetHeight = '0px',
 		onMapFailed,
 		onRetry,
 		...mapViewProps
@@ -79,11 +82,9 @@
 	onMount(start);
 </script>
 
-<!-- A phone's sheet covers this much before its height can be measured: see BottomSheet
-     and SearchPane. -->
 <div
 	class="absolute inset-0 md:[--first-sheet-height:0px]"
-	style:--first-sheet-height={mapViewProps.stop ? '55%' : 'min(340px, 55%)'}
+	style:--first-sheet-height={firstSheetHeight}
 >
 	<MapPlaceholder />
 

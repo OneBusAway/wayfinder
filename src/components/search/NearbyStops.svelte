@@ -117,10 +117,12 @@
 				const stops = await stopsAround(place, signal);
 				if (signal.aborted) return;
 				found = { stops, origin: place, isFromRider };
-				if (stops.length > 0) hasAnswer = true;
 				if (isFromRider) emptyPlace = stops.length === 0 ? place : null;
 				// They may be somewhere this server doesn't cover.
-				if (stops.length > 0) return;
+				if (stops.length > 0) {
+					hasAnswer = true;
+					return;
+				}
 			}
 			// Nor may stops from an earlier place stay when none of these have any.
 			found = null;

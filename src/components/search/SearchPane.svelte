@@ -24,7 +24,13 @@
 	import { answeredSurveys, surveyStore } from '$stores/surveyStore';
 	import { attachRoutesToStops, stopSubtitle } from '$lib/utils';
 	import { colorsForRoute } from '$lib/activeRoutes';
-	import { SheetDrag, type SheetSnap } from '$lib/sheetDrag.svelte';
+	import {
+		HALF_FRACTION,
+		HOME_HALF_CSS,
+		HOME_HALF_HEIGHT,
+		SheetDrag,
+		type SheetSnap
+	} from '$lib/sheetDrag.svelte';
 	import { reportSheetInset } from '$lib/sheetInset';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { favorites } from '$stores/favoritesStore';
@@ -146,15 +152,13 @@
 	// On a phone the home panel is a sheet: just the search field, some of the lists
 	// with most of the map still in view, or all of it.
 	const PEEK_HEIGHT = 88;
-	const HALF_HEIGHT = 340;
-	const MAX_HALF_FRACTION = 0.55;
 	let snap = $state<SheetSnap>('half');
 	// Not known on the server, where the sheet is at its usual height.
 	let containerHeight = $state(0);
 	const drag = new SheetDrag({
 		heights: () => ({
 			peek: PEEK_HEIGHT,
-			half: Math.min(HALF_HEIGHT, Math.round(containerHeight * MAX_HALF_FRACTION)),
+			half: Math.min(HOME_HALF_HEIGHT, Math.round(containerHeight * HALF_FRACTION)),
 			full: containerHeight
 		}),
 		getSnap: () => snap,
@@ -738,9 +742,7 @@
 		mode === 'beside' && (query ? 'md:min-h-0 md:flex-1' : 'md:flex-none'),
 		mode === 'hidden' && 'md:hidden'
 	)}
-	style:--sheet-height={containerHeight
-		? `${drag.height}px`
-		: `min(${HALF_HEIGHT}px, ${MAX_HALF_FRACTION * 100}%)`}
+	style:--sheet-height={containerHeight ? `${drag.height}px` : HOME_HALF_CSS}
 	style:transition={isSheet && !drag.isDragging ? 'height .28s cubic-bezier(0,0,.2,1)' : 'none'}
 >
 	{#if mode === 'home'}

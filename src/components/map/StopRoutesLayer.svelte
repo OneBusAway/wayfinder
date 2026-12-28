@@ -200,7 +200,7 @@
 		});
 	}
 
-	async function fetchRouteShapes(route, isRetry) {
+	async function fetchRouteShapes(route, drawn, isRetry) {
 		const candidates = (
 			route.tripCandidates?.length
 				? route.tripCandidates
@@ -214,6 +214,8 @@
 		// remaining boardable trips for the same route in arrival order first, so
 		// the successful shape still represents a direction the rider can board.
 		for (const candidate of candidates) {
+			// The rider has moved on, so there's nothing left to look for.
+			if (!isCurrent(route, drawn)) return [];
 			try {
 				const shape = await fetchTripShape(candidate);
 				if (failures.length > 0) {
@@ -239,6 +241,7 @@
 		// Last-resort degraded view: route-level geometry may include more than one
 		// direction, but is preferable to showing a live vehicle with no line at
 		// all. SearchPane already uses this endpoint for its route overview.
+		if (!isCurrent(route, drawn)) return [];
 		let shapes;
 		try {
 			shapes = await fetchRouteFallback(route);
@@ -341,7 +344,7 @@
 	async function drawRoute(route, drawn, isRetry) {
 		let shapes;
 		try {
-			shapes = await fetchRouteShapes(route, isRetry);
+			shapes = await fetchRouteShapes(route, drawn, isRetry);
 		} catch (error) {
 			// Exhausting every trip plus the route-level fallback degrades only
 			// this route; neighboring routes still draw.

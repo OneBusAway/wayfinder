@@ -2,6 +2,15 @@ export type SheetSnap = 'peek' | 'half' | 'full';
 
 export const SNAP_ORDER: SheetSnap[] = ['peek', 'half', 'full'];
 
+/** How much of the screen a phone's sheet covers at its usual height. */
+export const HALF_FRACTION = 0.55;
+/** The home panel's sheet stops at this many pixels. */
+export const HOME_HALF_HEIGHT = 340;
+
+/** Those heights in CSS, for before the screen can be measured, as on the server. */
+export const HALF_CSS = `${HALF_FRACTION * 100}%`;
+export const HOME_HALF_CSS = `min(${HOME_HALF_HEIGHT}px, ${HALF_CSS})`;
+
 interface SheetDragOptions {
 	heights: () => Record<SheetSnap, number>;
 	getSnap: () => SheetSnap;

@@ -816,9 +816,7 @@
 											stale={loadFailed}
 										/>
 									</Accordion.Trigger>
-									<Accordion.Content
-										class="px-(--panel-padding) pt-0.5 pb-4.5 [&_p:not(:last-child)]:mb-0"
-									>
+									<Accordion.Content class="px-(--panel-padding) pt-0.5 pb-4.5">
 										<!-- Closed content stays mounted, and each of these polls. The fade keeps
 											     this one until the row has closed. -->
 										{#if key === openKey}

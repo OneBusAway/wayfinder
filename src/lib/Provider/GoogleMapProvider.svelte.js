@@ -763,7 +763,9 @@ export default class GoogleMapProvider {
 	}
 
 	setTheme(theme) {
-		this._darkTheme = theme === 'dark';
+		const dark = theme === 'dark';
+		if (dark === this._darkTheme) return;
+		this._darkTheme = dark;
 		this._applyStyles();
 		this._refreshVehicleMarkerIcons();
 	}

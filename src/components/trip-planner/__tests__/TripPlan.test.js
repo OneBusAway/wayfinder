@@ -6,6 +6,7 @@ import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import TripPlan from '../TripPlan.svelte';
 import * as navigation from '$app/navigation';
+import { isMapLoaded } from '$stores/mapStore';
 import { recentTrips } from '$stores/recentTripsStore';
 import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
 
@@ -81,6 +82,17 @@ describe('TripPlan pin cleanup', () => {
 		expect(mapProvider.addPinMarker).toHaveBeenCalledTimes(2);
 
 		unmount();
+	});
+
+	it('pins its ends again on a map that was started over', async () => {
+		const { rerender } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+		isMapLoaded.set(true);
+
+		const restarted = { ...mapProvider, addPinMarker: vi.fn(() => ({})) };
+		await rerender({ ...props, mapProvider: restarted });
+		expect(restarted.addPinMarker.mock.calls.map(([place]) => place.lat)).toEqual([47.6, 47.7]);
+		isMapLoaded.set(false);
 	});
 
 	it('calls an end by its name when it has one', async () => {
