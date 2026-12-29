@@ -64,6 +64,9 @@ test('recolors a Leaflet route and its arrows while preserving the pane', () => 
 });
 
 vi.mock('@maplibre/maplibre-gl-leaflet', () => ({}));
+vi.mock('$lib/MapHelpers/syncedBasemap', () => ({
+	createBasemapLayer: (L, options) => L.maplibreGL(options)
+}));
 vi.mock('leaflet', () => ({ default: { map: vi.fn() } }));
 vi.mock('leaflet-polylinedecorator', () => ({}));
 vi.mock('polyline-encoded', () => ({
@@ -555,7 +558,11 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 
 		expect(removeLayer).toHaveBeenCalledWith({ existing: true });
 		expect(provider.L.maplibreGL).toHaveBeenCalledWith(
-			expect.objectContaining({ attribution: expect.stringContaining('OpenStreetMap') })
+			expect.objectContaining({
+				attribution: expect.stringContaining('OpenStreetMap'),
+				// Or MapLibre would zoom the streets by itself, away from the stops.
+				interactive: false
+			})
 		);
 		const [url, { transformStyle }] = setStyle.mock.lastCall;
 		expect(url).toBe('https://tiles.openfreemap.org/styles/positron');

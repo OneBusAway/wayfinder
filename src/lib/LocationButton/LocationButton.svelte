@@ -44,10 +44,7 @@
 </script>
 
 <ButtonGroup.Root
-	class={cn(
-		'absolute end-3 z-5 rounded-lg bg-background max-md:top-3 md:end-2.5 md:bottom-28',
-		className
-	)}
+	class={cn('absolute end-3 z-5 rounded-lg glass max-md:top-3 md:end-2.5 md:bottom-28', className)}
 >
 	<Button
 		aria-label={$t('map.find_my_location')}

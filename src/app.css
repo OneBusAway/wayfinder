@@ -120,6 +120,16 @@
 	--color-background: var(--background);
 }
 
+/* For what floats over the map: lets a little of it through, blurred. Solid in dark
+   mode. Outline buttons on it drop their own background, which would hide the effect. */
+@utility glass {
+	@apply bg-background not-dark:bg-background/80 not-dark:backdrop-blur-sm;
+
+	@variant not-dark {
+		--outline-button-background: transparent;
+	}
+}
+
 @layer base {
 	*,
 	::after,
