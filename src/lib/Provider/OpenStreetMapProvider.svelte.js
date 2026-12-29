@@ -920,6 +920,8 @@ export default class OpenStreetMapProvider {
 	 *
 	 * This returns a synchronous `Polyline|null` handle, matching the other map
 	 * providers. It returns `null` on decode failure.
+	 *
+	 * `options.onPoint(isPointedAt)` hears the pointer coming onto the line and leaving it.
 	 */
 	createPolyline(points, options = {}) {
 		if (!browser || !this.map) return null;
@@ -964,11 +966,36 @@ export default class OpenStreetMapProvider {
 			}).addTo(this.map);
 		}
 
+		if (options.onPoint) this._reportPointing(polyline, options.onPoint);
 		this.polylines.push(polyline);
 
 		if (withArrow) this._drawArrows(polyline, options.color);
 
 		return polyline;
+	}
+
+	/**
+	 * A line that is moved in the page while the pointer is on it, as stacking can do,
+	 * may get no mouseout. So the pointer coming onto anything else counts as leaving too.
+	 */
+	_reportPointing(polyline, onPoint) {
+		let isPointedAt = false;
+		const leave = () => {
+			if (!isPointedAt) return;
+			isPointedAt = false;
+			document.removeEventListener('mouseover', leaveIfElsewhere, true);
+			onPoint(false);
+		};
+		const leaveIfElsewhere = ({ target }) => {
+			if (target !== polyline._path) leave();
+		};
+		polyline.on('mouseover', () => {
+			if (isPointedAt) return;
+			isPointedAt = true;
+			document.addEventListener('mouseover', leaveIfElsewhere, true);
+			onPoint(true);
+		});
+		polyline.on('mouseout', leave);
 	}
 
 	/** (Re)draws a line's arrows, which can't follow a change of path or pane. */
@@ -1001,7 +1028,9 @@ export default class OpenStreetMapProvider {
 
 	/** Puts these lines, which share a layer, in order: the last one on top. */
 	stackPolylines(polylines) {
-		for (const polyline of polylines) polyline.bringToFront();
+		// The top one stays put and the rest go under it. It may be under the pointer, and
+		// a line that is moved in the page never says that the pointer left it.
+		for (const polyline of polylines.slice(0, -1).reverse()) polyline.bringToBack();
 	}
 
 	/** How long a lane is on screen at this zoom. */

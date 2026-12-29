@@ -56,7 +56,8 @@
 	 * @property {Map<string, RouteColors> | null} [routeColors]
 	 * @property {Set<string> | null} [drawnRouteIds] - The routes on the map beside this pane
 	 * @property {string | null} [pointedVehicleKey] - The vehicle the rider is pointing at on the map
-	 * @property {((vehicleKey: string | null) => void) | null} [onArrivalPoint] - The rider is pointing at this vehicle's arrival
+	 * @property {string | null} [pointedRouteId] - The route whose line the rider is pointing at on the map
+	 * @property {((arrival: { vehicleKey: string, routeId: string } | null) => void) | null} [onArrivalPoint] - The rider is pointing at this arrival
 	 * @property {number | null} [lastUpdated] - Bindable: when the rows were fetched (ms)
 	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Open an on-demand service in place
 	 */
@@ -76,6 +77,7 @@
 		drawnRouteIds = null,
 		mapRouteCount = null,
 		pointedVehicleKey = null,
+		pointedRouteId = null,
 		onArrivalPoint = null,
 		lastUpdated = $bindable(null),
 		onOnDemandServiceSelect = null
@@ -577,6 +579,21 @@
 		}
 	});
 
+	/** The key of the row under the pointer. */
+	let pointedKey = $state('');
+	// Looked up, since a row that leaves the list never says that the pointer left it.
+	const pointedArrival = $derived(arrivals.find((arrival) => makeKey(arrival) === pointedKey));
+
+	$effect(() => {
+		// Or the row would come back marked, wherever the pointer had gone since.
+		if (pointedKey && !pointedArrival) pointedKey = '';
+		onArrivalPoint?.(
+			pointedArrival
+				? { vehicleKey: arrivalVehicleKey(pointedArrival), routeId: pointedArrival.routeId }
+				: null
+		);
+	});
+
 	/** @type {SurveyAnswer} */
 	let heroAnswer = '';
 	let surveyModalOpen = $state(false);
@@ -824,10 +841,14 @@
 						class="-mx-(--panel-padding) w-auto border-b border-border"
 						bind:ref={list}
 						bind:value={() => openKey, handleRowToggled}
+						onpointerleave={() => (pointedKey = '')}
 					>
 						{#each arrivals as arrival (makeKey(arrival))}
 							{@const key = makeKey(arrival)}
-							{@const vehicleKey = arrivalVehicleKey(arrival)}
+							{@const isPointed =
+								key === pointedKey ||
+								arrival.routeId === pointedRouteId ||
+								arrivalVehicleKey(arrival) === pointedVehicleKey}
 							{@const route = routeById.get(arrival.routeId)}
 							{@const colors = routeColors?.get(arrival.routeId)}
 							<div
@@ -837,9 +858,11 @@
 								class="scroll-my-2 border-t border-border transition-colors data-pointed:bg-accent data-open:bg-accent"
 								data-arrival-row
 								data-open={key === openKey ? '' : undefined}
-								data-pointed={vehicleKey === pointedVehicleKey ? '' : undefined}
-								onmouseenter={() => onArrivalPoint?.(vehicleKey)}
-								onmouseleave={() => onArrivalPoint?.(null)}
+								data-pointed={isPointed ? '' : undefined}
+								onpointerenter={({ pointerType }) => {
+									// A tap would leave the row marked after the finger lifts.
+									if (pointerType !== 'touch') pointedKey = key;
+								}}
 							>
 								<Accordion.Item value={key} class="border-none">
 									<Accordion.Trigger variant="row">

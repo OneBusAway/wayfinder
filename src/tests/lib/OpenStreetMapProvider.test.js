@@ -962,6 +962,38 @@ describe('createPolyline casing', () => {
 		expect(line._casing.options.pane).toBe('obaRouteCasing');
 	});
 
+	test('reports the pointer coming onto a line and leaving it', () => {
+		const provider = makeProvider();
+		const listeners = {};
+		provider.L.Polyline.prototype.on = (event, listener) => (listeners[event] = listener);
+		const onPoint = vi.fn();
+		provider.createPolyline('encoded', { color: '#b02a37', lane: true, onPoint });
+		listeners.mouseover();
+		listeners.mouseout();
+		expect(onPoint.mock.calls).toEqual([[true], [false]]);
+	});
+
+	test('notices the pointer leaving a line that never reports a mouseout', () => {
+		const provider = makeProvider();
+		const listeners = {};
+		provider.L.Polyline.prototype.on = (event, listener) => (listeners[event] = listener);
+		const onPoint = vi.fn();
+		const line = provider.createPolyline('encoded', { color: '#b02a37', lane: true, onPoint });
+		line._path = document.body.appendChild(document.createElement('i'));
+		const enter = (element) =>
+			element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+		listeners.mouseover();
+		// Moved in the page, it's come onto again.
+		enter(line._path);
+		listeners.mouseover();
+		expect(onPoint.mock.calls).toEqual([[true]]);
+		enter(document.body);
+		enter(document.body);
+		expect(onPoint.mock.calls).toEqual([[true], [false]]);
+		line._path.remove();
+	});
+
 	// In the line's own pane, bringToFront() lifts the line over its arrows and
 	// only their tips show.
 	test('draws the arrows in the pane above their polyline', () => {
@@ -1070,12 +1102,20 @@ describe('createPolyline casing', () => {
 			expect(line._casing.options.color).not.toBe('#ffffff');
 		});
 
-		test('stacks lines in the order given', () => {
+		test('stacks lines in the order given, without moving the top one', () => {
 			const { provider } = makeLane();
-			const raised = [];
-			const lines = ['a', 'b'].map((id) => ({ bringToFront: () => raised.push(id) }));
+			let stack = ['c', 'b', 'a'];
+			const moved = [];
+			const lines = ['a', 'b', 'c'].map((id) => ({
+				bringToBack: () => {
+					moved.push(id);
+					stack = [id, ...stack.filter((other) => other !== id)];
+				}
+			}));
 			provider.stackPolylines(lines);
-			expect(raised).toEqual(['a', 'b']);
+			expect(stack).toEqual(['a', 'b', 'c']);
+			// It may be under the pointer, and would then never report a mouseout.
+			expect(moved).not.toContain('c');
 		});
 	});
 

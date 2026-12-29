@@ -118,6 +118,8 @@ export default class ArcGISMapProvider {
 		this._darkTheme = false;
 		this._dimmed = false;
 		this._positionFrame = null;
+		/** The vehicle's marker or the line under the pointer. */
+		this._pointed = null;
 		this._destroyed = false;
 		this._activeFit = null;
 		// bookkeeping, not read reactively
@@ -718,16 +720,20 @@ export default class ArcGISMapProvider {
 		if (this._isHitTesting) return;
 		this._isHitTesting = true;
 		try {
-			while (this._pointerEvent && this.vehicleMarkers.length) {
+			while (this._pointerEvent && this._hasPointTargets()) {
 				const tested = this._pointerEvent;
-				const response = await this.view?.hitTest(tested, { include: [this.vehicleLayer] });
+				const response = await this.view?.hitTest(tested, {
+					include: [this.vehicleLayer, this.routePromotedLayer, this.routeLineLayer]
+				});
 				// The pointer left the map meanwhile.
 				if (!this._pointerEvent) return;
 				if (this._pointerEvent === tested) this._pointerEvent = null;
-				const graphic = this._withoutCones(response?.results ?? [], tested)[0]?.graphic;
-				this._setPointedVehicle(
-					this.vehicleMarkers.find((marker) => marker.graphic === graphic) ?? null
+				const targets = this._withoutCones(response?.results ?? [], tested).map(
+					({ graphic }) =>
+						this.vehicleMarkers.find((marker) => marker.graphic === graphic) ??
+						this.polylines.find((line) => line === graphic && line.handlers)
 				);
+				this._setPointed(targets.find(Boolean) ?? null);
 			}
 		} catch (error) {
 			if (this.view && !this._destroyed) console.warn('ArcGIS hitTest failed', error);
@@ -736,19 +742,25 @@ export default class ArcGISMapProvider {
 		}
 	}
 
-	_handlePointerLeave() {
-		this._pointerEvent = null;
-		this._setPointedVehicle(null);
+	_hasPointTargets() {
+		return this.vehicleMarkers.length > 0 || this.polylines.some(({ handlers }) => handlers);
 	}
 
-	_setPointedVehicle(marker) {
-		if (marker === this._pointedVehicle) return;
-		this._pointedVehicle?.handlers?.onPoint?.(false);
-		this._pointedVehicle = marker;
-		marker?.handlers?.onPoint?.(true);
+	_handlePointerLeave() {
+		this._pointerEvent = null;
+		this._setPointed(null);
+	}
+
+	/** @param {Object | null} target - A vehicle's marker, or a line created with `onPoint` */
+	_setPointed(target) {
+		if (target === this._pointed) return;
+		this._pointed?.handlers?.onPoint?.(false);
+		this._pointed = target;
+		target?.handlers?.onPoint?.(true);
 		if (!this.view?.container) return;
-		this.view.container.title = marker?.tooltip ?? '';
-		this.view.container.style.cursor = marker ? 'pointer' : '';
+		this.view.container.title = target?.tooltip ?? '';
+		// Only a vehicle can be picked.
+		this.view.container.style.cursor = this.vehicleMarkers.includes(target) ? 'pointer' : '';
 	}
 
 	updateVehicleMarker(
@@ -805,7 +817,7 @@ export default class ArcGISMapProvider {
 		if (!marker) return;
 		cancelMarkerAnimation(marker);
 		this.closeVehiclePopup(marker);
-		if (this._pointedVehicle === marker) this._setPointedVehicle(null);
+		if (this._pointed === marker) this._setPointed(null);
 		this.vehicleLayer?.remove(marker.graphic);
 		this.vehicleMarkers = this.vehicleMarkers.filter((item) => item !== marker);
 	}
@@ -1198,6 +1210,7 @@ export default class ArcGISMapProvider {
 		}
 	}
 
+	/** `options.onPoint(isPointedAt)` hears the pointer coming onto the line and leaving it. */
 	createPolyline(shape, options = {}) {
 		if (!this.routeLineLayer) return null;
 		if (typeof options === 'boolean') options = { withArrow: options };
@@ -1232,6 +1245,7 @@ export default class ArcGISMapProvider {
 		} else {
 			graphic._routeStyle = { weight, opacity, withArrow, dashArray: options.dashArray };
 		}
+		if (options.onPoint) graphic.handlers = { onPoint: options.onPoint };
 		graphic._layer =
 			options.pane === ROUTE_PANE.PROMOTED ? this.routePromotedLayer : this.routeLineLayer;
 		graphic._layer.add(graphic);
@@ -1272,6 +1286,7 @@ export default class ArcGISMapProvider {
 		polyline._layer?.remove(polyline);
 		if (polyline._casing) this.routeCasingLayer?.remove(polyline._casing);
 		this.polylines = this.polylines.filter((item) => item !== polyline);
+		if (this._pointed === polyline) this._setPointed(null);
 		return null;
 	}
 

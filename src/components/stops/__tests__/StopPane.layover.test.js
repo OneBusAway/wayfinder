@@ -64,6 +64,20 @@ function responseWith(arrivalsAndDepartures) {
 	};
 }
 
+/** Two trips on one route by one bus, each with a row of its own. */
+function makeSameBusTwice(now) {
+	const { arrival } = makeLayoverPair(now);
+	const time = now + 1500000;
+	const later = {
+		...arrival,
+		tripId: '1_later_trip',
+		blockTripSequence: 8,
+		predictedArrivalTime: time,
+		scheduledArrivalTime: time
+	};
+	return { arrival, later };
+}
+
 // Vehicle 1_4391 finishes trip A at this stop (its final stop) and then
 // starts trip B here (first stop, next trip in its block).
 function makeLayoverPair(now) {
@@ -214,10 +228,44 @@ describe('StopPane arrivals list', () => {
 	});
 
 	test('reports the arrival a rider points at, and marks the one they point at on the map', async () => {
-		const { departure } = makeLayoverPair(Date.now());
+		const { arrival, later } = makeSameBusTwice(Date.now());
 		global.fetch.mockImplementation(() => new Promise(() => {}));
 		const onArrivalPoint = vi.fn();
 		const { container, rerender } = render(StopPane, {
+			props: {
+				stop: mockStopData,
+				onArrivalPoint,
+				arrivalsAndDeparturesResponse: responseWith([arrival, later])
+			}
+		});
+		const pointed = () =>
+			[...container.querySelectorAll('[data-arrival-row]')].map((row) =>
+				row.hasAttribute('data-pointed')
+			);
+		const row = container.querySelector('[data-arrival-row]');
+		await fireEvent.pointerEnter(row);
+		expect(onArrivalPoint).toHaveBeenLastCalledWith({
+			vehicleKey: '1_4391',
+			routeId: arrival.routeId
+		});
+		expect(pointed()).toEqual([true, false]);
+		await fireEvent.pointerLeave(row.parentElement);
+		expect(onArrivalPoint).toHaveBeenLastCalledWith(null);
+		expect(pointed()).toEqual([false, false]);
+
+		await rerender({ pointedVehicleKey: '1_4391' });
+		expect(pointed()).toEqual([true, true]);
+		await rerender({ pointedVehicleKey: null, pointedRouteId: arrival.routeId });
+		expect(pointed()).toEqual([true, true]);
+		await rerender({ pointedRouteId: 'another' });
+		expect(pointed()).toEqual([false, false]);
+	});
+
+	test('a tap does not count as pointing', async () => {
+		const { departure } = makeLayoverPair(Date.now());
+		global.fetch.mockImplementation(() => new Promise(() => {}));
+		const onArrivalPoint = vi.fn();
+		const { container } = render(StopPane, {
 			props: {
 				stop: mockStopData,
 				onArrivalPoint,
@@ -225,14 +273,39 @@ describe('StopPane arrivals list', () => {
 			}
 		});
 		const row = container.querySelector('[data-arrival-row]');
-		await fireEvent.mouseEnter(row);
-		expect(onArrivalPoint).toHaveBeenLastCalledWith('1_4391');
-		await fireEvent.mouseLeave(row);
-		expect(onArrivalPoint).toHaveBeenLastCalledWith(null);
-
+		// jsdom's own pointer events have no pointerType.
+		await fireEvent(row, Object.assign(new Event('pointerenter'), { pointerType: 'touch' }));
+		expect(onArrivalPoint.mock.calls.flat().filter(Boolean)).toEqual([]);
 		expect(row).not.toHaveAttribute('data-pointed');
-		await rerender({ pointedVehicleKey: '1_4391' });
-		expect(row).toHaveAttribute('data-pointed');
+	});
+
+	test('stops pointing at an arrival that leaves the list under the pointer', async () => {
+		const { arrival, later } = makeSameBusTwice(Date.now());
+		global.fetch.mockImplementation(() => new Promise(() => {}));
+		const onArrivalPoint = vi.fn();
+		const { container, component } = render(StopPane, {
+			props: {
+				stop: mockStopData,
+				onArrivalPoint,
+				arrivalsAndDeparturesResponse: responseWith([arrival, later])
+			}
+		});
+		await fireEvent.pointerEnter(container.querySelector('[data-arrival-row]'));
+		global.fetch.mockResolvedValue({ ok: true, json: async () => responseWith([later]) });
+		component.refresh();
+		await waitFor(() => expect(onArrivalPoint).toHaveBeenLastCalledWith(null));
+
+		// Nor does it come back marked: the pointer may have left meanwhile.
+		const rowCount = () => container.querySelectorAll('[data-arrival-row]').length;
+		await waitFor(() => expect(rowCount()).toBe(1));
+		global.fetch.mockResolvedValue({
+			ok: true,
+			json: async () => responseWith([arrival, later])
+		});
+		component.refresh();
+		await waitFor(() => expect(rowCount()).toBe(2));
+		expect(container.querySelector('[data-pointed]')).toBeNull();
+		expect(onArrivalPoint).toHaveBeenLastCalledWith(null);
 	});
 
 	test.each(['manual', 'poll'])(

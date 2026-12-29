@@ -40,7 +40,8 @@
 	 * @property {Set<string> | null} [drawnRouteIds] - Forwarded to StopPane; the routes on the map
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Forwarded to StopPane; set when the map leaves routes out
 	 * @property {string | null} [pointedVehicleKey] - Forwarded to StopPane
-	 * @property {((vehicleKey: string | null) => void) | null} [onArrivalPoint] - Forwarded to StopPane
+	 * @property {string | null} [pointedRouteId] - Forwarded to StopPane
+	 * @property {((arrival: { vehicleKey: string, routeId: string } | null) => void) | null} [onArrivalPoint] - Forwarded to StopPane
 	 * @property {() => boolean} [onEscape] - Closes what is open on the map, and says whether anything was
 	 * @property {HTMLElement | null} [element] - Bindable reference to the sheet, for measuring what it covers
 	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Forwarded to StopPane; opens an on-demand service in place
@@ -60,6 +61,7 @@
 		drawnRouteIds = null,
 		mapRouteCount = null,
 		pointedVehicleKey = null,
+		pointedRouteId = null,
 		onArrivalPoint = null,
 		onEscape = () => false,
 		element = $bindable(null),
@@ -164,6 +166,7 @@
 		bind:loading={stopPaneLoading}
 		bind:lastUpdated
 		{pointedVehicleKey}
+		{pointedRouteId}
 		{onArrivalPoint}
 		{routeColors}
 		{drawnRouteIds}

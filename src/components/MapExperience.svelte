@@ -426,6 +426,8 @@
 			}
 			selectedTrip = null;
 			pointedVehicleKey = null;
+			pointedRouteId = null;
+			pointedArrival = null;
 			cardVehicleKey = null;
 			farVehicle = null;
 			// Restore the map-context survey now that no stop is open; closing uses
@@ -568,7 +570,11 @@
 	/** @type {HTMLElement | null} */
 	let stopSheetElement = $state(null);
 	// Vehicles are known by key (see stopVehicles.ts), which their arrivals share.
+	// What the rider is pointing at on the map, which marks its arrivals in the list.
 	let pointedVehicleKey = $state(null);
+	let pointedRouteId = $state(null);
+	// And in the list, which marks its vehicle and line on the map, but no other arrival.
+	let pointedArrival = $state.raw(null);
 	let cardVehicleKey = $state(null);
 	// The opened arrival's vehicle, when it's too far from the stop to show both.
 	let farVehicle = $state.raw(null);
@@ -999,7 +1005,8 @@
 						bind:this={stopSheet}
 						bind:element={stopSheetElement}
 						{pointedVehicleKey}
-						onArrivalPoint={(key) => (pointedVehicleKey = key)}
+						{pointedRouteId}
+						onArrivalPoint={(arrival) => (pointedArrival = arrival)}
 						onEscape={closeVehicleCard}
 						stop={selectedStopData}
 						{closePane}
@@ -1088,10 +1095,12 @@
 	{activeRoutes}
 	{routeColors}
 	{stopVehicles}
-	{pointedVehicleKey}
+	pointedVehicleKey={pointedArrival?.vehicleKey ?? pointedVehicleKey}
+	pointedRouteId={pointedArrival?.routeId ?? pointedRouteId}
 	{cardVehicleKey}
 	onVehicleSelect={handleVehicleSelect}
 	onVehiclePoint={(key) => (pointedVehicleKey = key)}
+	onRoutePoint={(routeId) => (pointedRouteId = routeId)}
 	onCardClose={closeVehicleCard}
 	getCardPadding={getStopSheetPadding}
 	{stopSheetOpen}
