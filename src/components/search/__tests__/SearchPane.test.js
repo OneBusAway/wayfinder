@@ -211,11 +211,15 @@ describe('SearchPane', () => {
 			favorites.clearAll();
 		});
 
-		test('says how to save a favorite when there are none', () => {
+		test('has no favorites section until there are favorites', async () => {
 			favorites.clearAll();
 			render(SearchPane, { props: mockProps });
-			expect(screen.getByText(/No favorites yet\. Tap the star/)).toBeInTheDocument();
+			expect(screen.queryByRole('heading', { name: 'Favorites' })).not.toBeInTheDocument();
 			expect(screen.queryByRole('button', { name: /See All/ })).not.toBeInTheDocument();
+
+			favorites.add({ type: 'route', id: '1_10', shortName: '10', longName: 'Capitol Hill' });
+			expect(await screen.findByRole('heading', { name: 'Favorites' })).toBeInTheDocument();
+			favorites.clearAll();
 		});
 
 		test('has no trip planner without a server for it', () => {
