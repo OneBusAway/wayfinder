@@ -806,6 +806,54 @@ describe('StopPane', () => {
 		});
 	});
 
+	describe('with one route picked', () => {
+		const rowCount = () => document.querySelectorAll('[data-arrival-row]').length;
+
+		beforeEach(() => {
+			global.fetch.mockResolvedValue({
+				ok: true,
+				status: 200,
+				json: async () => mockArrivalsAndDeparturesResponse
+			});
+		});
+
+		test("lists only that route's arrivals, and all of them once it's cleared", async () => {
+			const { rerender } = render(StopPane, {
+				props: { ...defaultProps, routeId: '1_100479' }
+			});
+			await waitFor(() => expect(rowCount()).toBe(1));
+
+			await rerender({ routeId: null });
+			await waitFor(() => expect(rowCount()).toBe(2));
+		});
+
+		test('says when it has none, with a way to its schedule', async () => {
+			render(StopPane, { props: { ...defaultProps, routeId: '1_other' } });
+
+			expect(
+				await screen.findByText('No arrivals found in the next 35 minutes')
+			).toBeInTheDocument();
+			expect(rowCount()).toBe(0);
+			expect(
+				screen
+					.getAllByRole('link', { name: 'View Schedule' })
+					.some((link) => link.getAttribute('href')?.endsWith('/schedule?route=1_other'))
+			).toBe(true);
+		});
+
+		test("reports no more of its arrivals until another route's are shown", async () => {
+			const { rerender } = render(StopPane, {
+				props: { ...defaultProps, routeId: '1_100479' }
+			});
+			await userEvent.click(await screen.findByText('Load more arrivals'));
+			const message = 'No more arrivals in the next 65 minutes';
+			expect(await screen.findByText(message)).toBeInTheDocument();
+
+			await rerender({ routeId: '1_100044' });
+			expect(screen.queryByText(message)).not.toBeInTheDocument();
+		});
+	});
+
 	test('does not show "No more arrivals" when load-more surfaces a later arrival', async () => {
 		// Initial window returns the base arrivals.
 		global.fetch.mockResolvedValueOnce({

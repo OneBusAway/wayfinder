@@ -217,21 +217,34 @@
 		"title": "ਆਗਮਨ ਅਤੇ ਰਵਾਨਗੀਆਂ"
 	},
 	"date_picker": {
-		"today": "ਅੱਜ"
+		"today": "ਅੱਜ",
+		"date": "ਤਾਰੀਖ"
+	},
+	"stop_page": {
+		"arrivals": "ਆਗਮਨ",
+		"schedule": "ਸਮਾਂ-ਸਾਰਣੀ"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "ਸਮਾਂ-ਸਾਰਣੀ ਦੇਖੋ",
-		"no_am_schedules_available": "ਸਵੇਰ ਦੀ ਕੋਈ ਸਮਾਂ-ਸਾਰਣੀ ਉਪਲਬਧ ਨਹੀਂ",
-		"no_pm_schedules_available": "ਸ਼ਾਮ ਦੀ ਕੋਈ ਸਮਾਂ-ਸਾਰਣੀ ਉਪਲਬਧ ਨਹੀਂ",
-		"minutes": "ਮਿੰਟ",
-		"hour": "ਘੰਟਾ",
 		"show_all_routes": "ਸਾਰੇ ਰੂਟ ਦਿਖਾਓ",
 		"collapse_all_routes": "ਸਾਰੇ ਰੂਟ ਸਮੇਟੋ",
 		"route_schedules": "ਰੂਟ ਸਮਾਂ-ਸਾਰਣੀਆਂ",
 		"no_schedules_available": "ਚੁਣੀ ਗਈ ਤਾਰੀਖ ਲਈ ਕੋਈ ਸਮਾਂ-ਸਾਰਣੀ ਉਪਲਬਧ ਨਹੀਂ।",
-		"stop_id": "ਸਟਾਪ ID",
-		"direction": "ਦਿਸ਼ਾ",
-		"schedule_table_caption": "{route} ਲਈ ਰਵਾਨਗੀ ਸਮੇਂ"
+		"after_midnight": "ਅੱਧੀ ਰਾਤ ਤੋਂ ਬਾਅਦ",
+		"short_line_to": "{destination} ਤੱਕ ਛੋਟਾ ਰੂਟ",
+		"short_line_notice": "ਛੋਟੇ ਰੂਟ ਵਾਲੇ ਸਫ਼ਰ ਰੂਟ ਦੀ ਆਮ ਮੰਜ਼ਿਲ ਤੋਂ ਪਹਿਲਾਂ ਖਤਮ ਹੁੰਦੇ ਹਨ।",
+		"schedules_load_failed": "ਇਸ ਤਾਰੀਖ ਦੀਆਂ ਸਮਾਂ-ਸਾਰਣੀਆਂ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੀਆਂ।",
+		"morning": "ਸਵੇਰ",
+		"afternoon": "ਦੁਪਹਿਰ",
+		"evening": "ਸ਼ਾਮ",
+		"night": "ਰਾਤ",
+		"first": "ਪਹਿਲੀ {time}",
+		"next": "ਅਗਲੀ {time}",
+		"last": "ਆਖਰੀ {time}",
+		"every_about": "ਲਗਭਗ ਹਰ {minutes} ਮਿੰਟ",
+		"every_range": "ਹਰ {min}–{max} ਮਿੰਟ",
+		"departure_count": "{count, plural, one {# ਰਵਾਨਗੀ} other {# ਰਵਾਨਗੀਆਂ}}",
+		"no_departures": "ਕੋਈ ਰਵਾਨਗੀ ਨਹੀਂ"
 	},
 	"direction": {
 		"N": "ਉੱਤਰ",

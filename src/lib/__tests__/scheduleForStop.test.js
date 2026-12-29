@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	dateToServiceDay,
 	fetchScheduleForStop,
+	getRouteSchedules,
 	groupStopTimesByHour,
 	serviceDayToDate
 } from '$lib/scheduleForStop';
@@ -161,5 +162,47 @@ describe('groupStopTimesByHour', () => {
 		);
 
 		expect(Object.keys(grouped)).toEqual(['0']);
+	});
+});
+
+describe('getRouteSchedules', () => {
+	const schedule = (routeId, tripHeadsign) => ({
+		routeId,
+		stopRouteDirectionSchedules: [{ scheduleStopTimes: [], tripHeadsign }]
+	});
+
+	it('describes each route, in the order routes are listed in elsewhere', () => {
+		const schedules = getRouteSchedules(
+			{
+				entry: {
+					stopRouteSchedules: [
+						schedule('1_c', 'Alaska Junction'),
+						schedule('1_10', 'Capitol Hill'),
+						schedule('1_2', 'Madrona')
+					]
+				},
+				references: {
+					routes: [
+						{ id: '1_c', shortName: 'C Line', color: '9C182F', textColor: 'FFFFFF', type: 3 },
+						{ id: '1_10', shortName: '10' },
+						{ id: '1_2', shortName: '2' }
+					]
+				}
+			},
+			'2026-12-28'
+		);
+
+		expect(schedules.map(({ headsign }) => headsign)).toEqual([
+			'Madrona',
+			'Capitol Hill',
+			'Alaska Junction'
+		]);
+		expect(schedules[2].route).toEqual({
+			id: '1_c',
+			name: 'C Line',
+			color: '9C182F',
+			textColor: 'FFFFFF',
+			type: 3
+		});
 	});
 });

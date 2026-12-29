@@ -28,7 +28,7 @@
 >
 	<!-- FIXME: navigation path not built with resolve() -->
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-	<a {href} class="block" aria-busy={pending ? true : undefined}>
+	<a {href} aria-current={current ? 'page' : undefined} aria-busy={pending ? true : undefined}>
 		{@render children?.()}
 	</a>
 </div>

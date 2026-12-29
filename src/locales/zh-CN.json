@@ -217,21 +217,34 @@
 		"title": "到站与发车"
 	},
 	"date_picker": {
-		"today": "今天"
+		"today": "今天",
+		"date": "日期"
+	},
+	"stop_page": {
+		"arrivals": "到站",
+		"schedule": "时刻表"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "查看时刻表",
-		"no_am_schedules_available": "暂无上午时刻表",
-		"no_pm_schedules_available": "暂无下午时刻表",
-		"minutes": "分钟",
-		"hour": "小时",
 		"show_all_routes": "展开所有线路",
 		"collapse_all_routes": "收起所有线路",
 		"route_schedules": "线路时刻表",
 		"no_schedules_available": "所选日期暂无时刻表。",
-		"stop_id": "站点编号",
-		"direction": "方向",
-		"schedule_table_caption": "{route} 的发车时间"
+		"after_midnight": "午夜后",
+		"short_line_to": "区间车，开往{destination}",
+		"short_line_notice": "区间车在线路的通常终点站之前结束行程。",
+		"schedules_load_failed": "无法加载该日期的时刻表。",
+		"morning": "上午",
+		"afternoon": "下午",
+		"evening": "傍晚",
+		"night": "夜间",
+		"first": "首班 {time}",
+		"next": "下一班 {time}",
+		"last": "末班 {time}",
+		"every_about": "约每 {minutes} 分钟一班",
+		"every_range": "每 {min}–{max} 分钟一班",
+		"departure_count": "{count, plural, other {# 班}}",
+		"no_departures": "无班次"
 	},
 	"direction": {
 		"N": "北",

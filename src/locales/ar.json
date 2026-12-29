@@ -217,21 +217,34 @@
 		"title": "الوصول والمغادرة"
 	},
 	"date_picker": {
-		"today": "اليوم"
+		"today": "اليوم",
+		"date": "التاريخ"
+	},
+	"stop_page": {
+		"arrivals": "الوصول",
+		"schedule": "الجدول"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "عرض الجدول",
-		"no_am_schedules_available": "لا توجد جداول صباحية متاحة",
-		"no_pm_schedules_available": "لا توجد جداول مسائية متاحة",
-		"minutes": "دقائق",
-		"hour": "ساعة",
 		"show_all_routes": "توسيع الكل",
 		"collapse_all_routes": "طي الكل",
 		"route_schedules": "جداول المسارات",
 		"no_schedules_available": "لا توجد جداول متاحة للتاريخ المحدد.",
-		"stop_id": "رقم المحطة",
-		"direction": "الاتجاه",
-		"schedule_table_caption": "أوقات المغادرة لـ {route}"
+		"after_midnight": "بعد منتصف الليل",
+		"short_line_to": "رحلة قصيرة إلى {destination}",
+		"short_line_notice": "تنتهي الرحلات القصيرة قبل الوجهة المعتادة للمسار.",
+		"schedules_load_failed": "تعذر تحميل جداول هذا التاريخ.",
+		"morning": "الصباح",
+		"afternoon": "بعد الظهر",
+		"evening": "المساء",
+		"night": "الليل",
+		"first": "الأولى {time}",
+		"next": "التالية {time}",
+		"last": "الأخيرة {time}",
+		"every_about": "كل {minutes} دقيقة تقريبًا",
+		"every_range": "كل {min}–{max} دقيقة",
+		"departure_count": "{count, plural, zero {لا رحلات مغادرة} one {رحلة مغادرة واحدة} two {رحلتا مغادرة} few {# رحلات مغادرة} many {# رحلة مغادرة} other {# رحلة مغادرة}}",
+		"no_departures": "لا رحلات مغادرة"
 	},
 	"direction": {
 		"N": "شمال",

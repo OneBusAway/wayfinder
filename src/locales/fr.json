@@ -217,21 +217,34 @@
 		"title": "Arrivées et départs"
 	},
 	"date_picker": {
-		"today": "Aujourd'hui"
+		"today": "Aujourd'hui",
+		"date": "Date"
+	},
+	"stop_page": {
+		"arrivals": "Arrivées",
+		"schedule": "Horaires"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Voir les horaires",
-		"no_am_schedules_available": "Aucun horaire disponible le matin",
-		"no_pm_schedules_available": "Aucun horaire disponible l'après-midi",
-		"minutes": "Minutes",
-		"hour": "Heure",
 		"show_all_routes": "Afficher toutes les lignes",
 		"collapse_all_routes": "Réduire toutes les lignes",
 		"route_schedules": "Horaires des lignes",
 		"no_schedules_available": "Aucun horaire disponible pour la date sélectionnée.",
-		"stop_id": "ID de l'arrêt",
-		"direction": "Direction",
-		"schedule_table_caption": "Heures de départ pour {route}"
+		"after_midnight": "Après minuit",
+		"short_line_to": "Trajet court vers {destination}",
+		"short_line_notice": "Les trajets courts se terminent avant la destination habituelle de la ligne.",
+		"schedules_load_failed": "Impossible de charger les horaires pour cette date.",
+		"morning": "Matin",
+		"afternoon": "Après-midi",
+		"evening": "Soirée",
+		"night": "Nuit",
+		"first": "Premier {time}",
+		"next": "Prochain {time}",
+		"last": "Dernier {time}",
+		"every_about": "Toutes les {minutes} min environ",
+		"every_range": "Toutes les {min} à {max} min",
+		"departure_count": "{count, plural, one {# départ} other {# départs}}",
+		"no_departures": "Aucun départ"
 	},
 	"direction": {
 		"N": "Nord",

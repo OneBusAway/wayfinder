@@ -14,12 +14,16 @@ import {
 export async function load({ params }) {
 	const stopID = params.stopID;
 
-	const stopResponse = await callOBA(() => oba.stop.retrieve(stopID), 'stop');
-
-	const arrivalsAndDeparturesResponse = await callOBA(
+	const stopRequest = callOBA(() => oba.stop.retrieve(stopID), 'stop');
+	const arrivalsRequest = callOBA(
 		() => oba.arrivalAndDeparture.list(stopID),
 		'arrivals-and-departures-for-stop'
 	);
+	// Awaited second, so that a stop that can't be loaded decides the error page.
+	arrivalsRequest.catch(() => {});
+
+	const stopResponse = await stopRequest;
+	const arrivalsAndDeparturesResponse = await arrivalsRequest;
 
 	const agencyFilter = getAgencyFilter();
 

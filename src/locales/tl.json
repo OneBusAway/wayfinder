@@ -217,21 +217,34 @@
 		"title": "Mga Pagdating at Pag-alis"
 	},
 	"date_picker": {
-		"today": "Ngayon"
+		"today": "Ngayon",
+		"date": "Petsa"
+	},
+	"stop_page": {
+		"arrivals": "Mga Pagdating",
+		"schedule": "Iskedyul"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Tingnan ang iskedyul",
-		"no_am_schedules_available": "Walang magagamit na AM na iskedyul",
-		"no_pm_schedules_available": "Walang magagamit na PM na iskedyul",
-		"minutes": "Minuto",
-		"hour": "Oras",
 		"show_all_routes": "Ipakita Lahat",
 		"collapse_all_routes": "I-collapse Lahat",
 		"route_schedules": "Mga iskedyul ng ruta",
 		"no_schedules_available": "Walang magagamit na iskedyul para sa napiling petsa.",
-		"stop_id": "ID ng hintuan",
-		"direction": "Direksyon",
-		"schedule_table_caption": "Mga oras ng pag-alis para sa {route}"
+		"after_midnight": "Pagkalipas ng hatinggabi",
+		"short_line_to": "Maikling biyahe papuntang {destination}",
+		"short_line_notice": "Nagtatapos ang maiikling biyahe bago ang karaniwang destinasyon ng ruta.",
+		"schedules_load_failed": "Hindi ma-load ang mga iskedyul para sa petsang ito.",
+		"morning": "Umaga",
+		"afternoon": "Hapon",
+		"evening": "Gabi",
+		"night": "Hatinggabi",
+		"first": "Una {time}",
+		"next": "Susunod {time}",
+		"last": "Huli {time}",
+		"every_about": "Bawat {minutes} min humigit-kumulang",
+		"every_range": "Bawat {min}–{max} min",
+		"departure_count": "{count, plural, one {# pag-alis} other {# na pag-alis}}",
+		"no_departures": "Walang pag-alis"
 	},
 	"direction": {
 		"N": "Hilaga",

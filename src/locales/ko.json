@@ -217,21 +217,34 @@
 		"title": "도착 및 출발"
 	},
 	"date_picker": {
-		"today": "오늘"
+		"today": "오늘",
+		"date": "날짜"
+	},
+	"stop_page": {
+		"arrivals": "도착",
+		"schedule": "시간표"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "시간표 보기",
-		"no_am_schedules_available": "오전 운행 정보가 없습니다",
-		"no_pm_schedules_available": "오후 운행 정보가 없습니다",
-		"minutes": "분",
-		"hour": "시",
 		"show_all_routes": "전체 노선 보기",
 		"collapse_all_routes": "전체 노선 접기",
 		"route_schedules": "노선 시간표",
 		"no_schedules_available": "선택한 날짜의 운행 정보가 없습니다.",
-		"stop_id": "정류장 ID",
-		"direction": "방면",
-		"schedule_table_caption": "{route} 출발 시간"
+		"after_midnight": "자정 이후",
+		"short_line_to": "{destination}행 단축 운행",
+		"short_line_notice": "단축 운행은 노선의 일반 종점 전에 끝납니다.",
+		"schedules_load_failed": "이 날짜의 시간표를 불러오지 못했습니다.",
+		"morning": "오전",
+		"afternoon": "오후",
+		"evening": "저녁",
+		"night": "밤",
+		"first": "첫차 {time}",
+		"next": "다음 {time}",
+		"last": "막차 {time}",
+		"every_about": "약 {minutes}분 간격",
+		"every_range": "{min}~{max}분 간격",
+		"departure_count": "{count, plural, other {출발 #회}}",
+		"no_departures": "출발 없음"
 	},
 	"direction": {
 		"N": "북쪽",

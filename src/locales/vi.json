@@ -217,21 +217,34 @@
 		"title": "Lịch Đến và Đi"
 	},
 	"date_picker": {
-		"today": "Hôm nay"
+		"today": "Hôm nay",
+		"date": "Ngày"
+	},
+	"stop_page": {
+		"arrivals": "Chuyến đến",
+		"schedule": "Lịch trình"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Xem lịch trình",
-		"no_am_schedules_available": "Không có lịch trình buổi sáng nào khả dụng",
-		"no_pm_schedules_available": "Không có lịch trình buổi chiều nào khả dụng",
-		"minutes": "Phút",
-		"hour": "Giờ",
 		"show_all_routes": "Mở Rộng Tất Cả",
 		"collapse_all_routes": "Thu Gọn Tất Cả",
 		"route_schedules": "Lịch trình tuyến đường",
 		"no_schedules_available": "Không có lịch trình nào khả dụng cho ngày đã chọn.",
-		"stop_id": "Mã điểm dừng",
-		"direction": "Hướng",
-		"schedule_table_caption": "Giờ khởi hành cho {route}"
+		"after_midnight": "Sau nửa đêm",
+		"short_line_to": "Chuyến ngắn đến {destination}",
+		"short_line_notice": "Các chuyến ngắn kết thúc trước điểm cuối thông thường của tuyến.",
+		"schedules_load_failed": "Không thể tải lịch trình cho ngày này.",
+		"morning": "Buổi sáng",
+		"afternoon": "Buổi chiều",
+		"evening": "Buổi tối",
+		"night": "Ban đêm",
+		"first": "Đầu tiên {time}",
+		"next": "Tiếp theo {time}",
+		"last": "Cuối cùng {time}",
+		"every_about": "Khoảng {minutes} phút một chuyến",
+		"every_range": "{min}–{max} phút một chuyến",
+		"departure_count": "{count, plural, other {# chuyến}}",
+		"no_departures": "Không có chuyến"
 	},
 	"direction": {
 		"N": "Bắc",

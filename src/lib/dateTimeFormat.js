@@ -122,6 +122,24 @@ export function msToLocalArrivalDepartureTimeString(ms, timeZone = getLocalTimeZ
 }
 
 /**
+ * A time of day without its AM or PM, for where the words around it already say which.
+ *
+ * @param {number} minutesSinceMidnight - Counts on past 24 hours for the next morning
+ * @returns {string}
+ *
+ * @example
+ * formatClockTime(638)  // Returns '10:38'
+ */
+export function formatClockTime(minutesSinceMidnight) {
+	return utcTimeFormat
+		.formatToParts(new Date(minutesSinceMidnight * 60_000))
+		.filter(({ type }) => type !== 'dayPeriod')
+		.map(({ value }) => value)
+		.join('')
+		.trim();
+}
+
+/**
  * Show the time in "h:mm AM/PM" format for a given number of seconds since midnight.
  *
  * @param {number} secondsSinceMidnight - Number of seconds since midnight
@@ -285,28 +303,6 @@ export function parseDateInput(dateString) {
 		if (err instanceof RangeError) return null;
 		throw err;
 	}
-}
-
-/**
- * Format a 24-hour hour to 12-hour format
- *
- * @param {number|string} hour - Hour in 24-hour format (numeric strings are coerced to numbers)
- * @returns {number|null} Hour in 12-hour format, or null if invalid
- *
- * @example
- * convert24HourTo12Hour(0)  // Returns 12
- * convert24HourTo12Hour(12)  // Returns 12
- * convert24HourTo12Hour(14)  // Returns 2
- * convert24HourTo12Hour(23)  // Returns 11
- * convert24HourTo12Hour('14')  // Returns 2
- */
-export function convert24HourTo12Hour(hour) {
-	const hourNum = typeof hour === 'string' ? Number(hour) : hour;
-	if (!Number.isFinite(hourNum)) return null;
-	if (hourNum < 0 || hourNum > 23) return null;
-	if (hourNum === 0) return 12;
-	if (hourNum > 12) return hourNum - 12;
-	return hourNum;
 }
 
 /**

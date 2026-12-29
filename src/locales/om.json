@@ -217,21 +217,34 @@
 		"title": "Dhufaatii fi Ka'umsa"
 	},
 	"date_picker": {
-		"today": "Har'a"
+		"today": "Har'a",
+		"date": "Guyyaa"
+	},
+	"stop_page": {
+		"arrivals": "Dhufaatii",
+		"schedule": "Sagantaa"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Sagantaa Ilaali",
-		"no_am_schedules_available": "Sagantaan ganama hin jiru",
-		"no_pm_schedules_available": "Sagantaan galgala hin jiru",
-		"minutes": "Daqiiqaawwan",
-		"hour": "Sa'aatii",
 		"show_all_routes": "Sarara Hunda Agarsiisi",
 		"collapse_all_routes": "Sarara Hunda Dhoksi",
 		"route_schedules": "Sagantaa Sararaa",
 		"no_schedules_available": "Guyyaa filatameef sagantaan hin jiru.",
-		"stop_id": "Eenyummaa Dhaabbii",
-		"direction": "Kallattii",
-		"schedule_table_caption": "Yeroowwan ka'umsaa kan {route}"
+		"after_midnight": "Halkan walakkaa booda",
+		"short_line_to": "Imala gabaabaa gara {destination}",
+		"short_line_notice": "Imalli gabaabaan iddoo gahumsa sararaa isa baramaa dura xumurama.",
+		"schedules_load_failed": "Sagantaa guyyaa kanaa fe'uu hin dandeenye.",
+		"morning": "Ganama",
+		"afternoon": "Waaree booda",
+		"evening": "Galgala",
+		"night": "Halkan",
+		"first": "Jalqabaa {time}",
+		"next": "Itti aanu {time}",
+		"last": "Dhumaa {time}",
+		"every_about": "Tilmaamaan daqiiqaa {minutes} keessatti al tokko",
+		"every_range": "Daqiiqaa {min}–{max} keessatti al tokko",
+		"departure_count": "{count, plural, one {Ka'umsa #} other {Ka'umsa #}}",
+		"no_departures": "Ka'umsi hin jiru"
 	},
 	"direction": {
 		"N": "Kaaba",

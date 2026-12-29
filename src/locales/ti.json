@@ -217,21 +217,34 @@
 		"title": "ምብጻሕን ምብጋስን"
 	},
 	"date_picker": {
-		"today": "ሎምዓንቲ"
+		"today": "ሎምዓንቲ",
+		"date": "ዕለት"
+	},
+	"stop_page": {
+		"arrivals": "ምብጻሕ",
+		"schedule": "መደብ"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "መደብ ርአ",
-		"no_am_schedules_available": "ናይ ቅድሚ ቀትሪ መደብ የለን",
-		"no_pm_schedules_available": "ናይ ድሕሪ ቀትሪ መደብ የለን",
-		"minutes": "ደቃይቕ",
-		"hour": "ሰዓት",
 		"show_all_routes": "ኩሎም መስመራት ኣርኢ",
 		"collapse_all_routes": "ኩሎም መስመራት ጽመቕ",
 		"route_schedules": "መደባት መስመር",
 		"no_schedules_available": "ንዝተመርጸ ዕለት ዝኾነ መደብ የለን።",
-		"stop_id": "መለለዪ መዕረፊ",
-		"direction": "ኣንፈት",
-		"schedule_table_caption": "ናይ መበገሲ ሰዓታት ን{route}"
+		"after_midnight": "ድሕሪ ፍርቂ ለይቲ",
+		"short_line_to": "ሓጺር ጉዕዞ ናብ {destination}",
+		"short_line_notice": "ሓጸርቲ ጉዕዞታት ቅድሚ እቲ ልሙድ መዕለቢ መስመር ይውድኡ።",
+		"schedules_load_failed": "ናይዚ ዕለት መደባት ክጽዓን ኣይተኻእለን።",
+		"morning": "ንግሆ",
+		"afternoon": "ድሕሪ ቀትሪ",
+		"evening": "ምሸት",
+		"night": "ለይቲ",
+		"first": "ቀዳማይ {time}",
+		"next": "ዝቕጽል {time}",
+		"last": "ናይ መወዳእታ {time}",
+		"every_about": "ዳርጋ ኣብ ነፍሲ ወከፍ {minutes} ደቂቕ",
+		"every_range": "ኣብ ነፍሲ ወከፍ {min}–{max} ደቂቕ",
+		"departure_count": "{count, plural, one {# መበገሲ} other {# መበገሲታት}}",
+		"no_departures": "መበገሲ የለን"
 	},
 	"direction": {
 		"N": "ሰሜን",

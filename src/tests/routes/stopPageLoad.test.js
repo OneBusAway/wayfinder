@@ -99,4 +99,23 @@ describe('/stops/[stopID] +page.server load', () => {
 			{ routeId: '1_10' }
 		]);
 	});
+
+	test('asks for the stop and its arrivals at the same time', async () => {
+		let answerStop;
+		retrieveMock.mockReturnValue(new Promise((resolve) => (answerStop = resolve)));
+		listMock.mockResolvedValue({ data: { entry: { arrivalsAndDepartures: [] } } });
+
+		const loading = load({ params: { stopID: '1_1' } });
+		expect(listMock).toHaveBeenCalledWith('1_1');
+
+		answerStop({ data: { entry: { id: '1_1' } } });
+		await expect(loading).resolves.toMatchObject({ stopID: '1_1' });
+	});
+
+	test("reports the stop's error when both fail", async () => {
+		retrieveMock.mockRejectedValue(new Error('no such stop'));
+		listMock.mockRejectedValue(new Error('no arrivals'));
+
+		await expect(load({ params: { stopID: '1_1' } })).rejects.toThrow('no such stop');
+	});
 });

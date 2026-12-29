@@ -217,21 +217,34 @@
 		"title": "Przyjazdy i Odjazdy"
 	},
 	"date_picker": {
-		"today": "Dzisiaj"
+		"today": "Dzisiaj",
+		"date": "Data"
+	},
+	"stop_page": {
+		"arrivals": "Przyjazdy",
+		"schedule": "Rozkład"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Zobacz rozkład",
-		"no_am_schedules_available": "Brak dostępnych rozkładów AM",
-		"no_pm_schedules_available": "Brak dostępnych rozkładów PM",
-		"minutes": "Minuty",
-		"hour": "Godzina",
 		"show_all_routes": "Rozwiń Wszystko",
 		"collapse_all_routes": "Zwiń Wszystko",
 		"route_schedules": "Rozkłady tras",
 		"no_schedules_available": "Brak dostępnych rozkładów na wybraną datę.",
-		"stop_id": "ID przystanku",
-		"direction": "Kierunek",
-		"schedule_table_caption": "Godziny odjazdów dla {route}"
+		"after_midnight": "Po północy",
+		"short_line_to": "Kurs skrócony do {destination}",
+		"short_line_notice": "Kursy skrócone kończą się przed zwykłym przystankiem końcowym trasy.",
+		"schedules_load_failed": "Nie udało się wczytać rozkładu na ten dzień.",
+		"morning": "Rano",
+		"afternoon": "Po południu",
+		"evening": "Wieczorem",
+		"night": "W nocy",
+		"first": "Pierwszy {time}",
+		"next": "Następny {time}",
+		"last": "Ostatni {time}",
+		"every_about": "Mniej więcej co {minutes} min",
+		"every_range": "Co {min}–{max} min",
+		"departure_count": "{count, plural, one {# odjazd} few {# odjazdy} many {# odjazdów} other {# odjazdu}}",
+		"no_departures": "Brak odjazdów"
 	},
 	"direction": {
 		"N": "Północ",

@@ -217,21 +217,34 @@
 		"title": "ການມາຮອດ ແລະ ການອອກເດີນທາງ"
 	},
 	"date_picker": {
-		"today": "ມື້ນີ້"
+		"today": "ມື້ນີ້",
+		"date": "ວັນທີ"
+	},
+	"stop_page": {
+		"arrivals": "ການມາຮອດ",
+		"schedule": "ຕາຕະລາງ"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "ເບິ່ງຕາຕະລາງ",
-		"no_am_schedules_available": "ບໍ່ມີຕາຕະລາງຕອນເຊົ້າ",
-		"no_pm_schedules_available": "ບໍ່ມີຕາຕະລາງຕອນແລງ",
-		"minutes": "ນາທີ",
-		"hour": "ຊົ່ວໂມງ",
 		"show_all_routes": "ສະແດງທຸກເສັ້ນທາງ",
 		"collapse_all_routes": "ຫຍໍ້ທຸກເສັ້ນທາງ",
 		"route_schedules": "ຕາຕະລາງເສັ້ນທາງ",
 		"no_schedules_available": "ບໍ່ມີຕາຕະລາງສຳລັບວັນທີ່ເລືອກ.",
-		"stop_id": "ລະຫັດປ້າຍ",
-		"direction": "ທິດທາງ",
-		"schedule_table_caption": "ເວລາອອກເດີນທາງສຳລັບ {route}"
+		"after_midnight": "ຫຼັງທ່ຽງຄືນ",
+		"short_line_to": "ຖ້ຽວສັ້ນໄປ {destination}",
+		"short_line_notice": "ຖ້ຽວສັ້ນສິ້ນສຸດກ່ອນຈຸດໝາຍປົກກະຕິຂອງເສັ້ນທາງ.",
+		"schedules_load_failed": "ບໍ່ສາມາດໂຫຼດຕາຕະລາງສຳລັບວັນທີນີ້ໄດ້.",
+		"morning": "ຕອນເຊົ້າ",
+		"afternoon": "ຕອນບ່າຍ",
+		"evening": "ຕອນແລງ",
+		"night": "ກາງຄືນ",
+		"first": "ທຳອິດ {time}",
+		"next": "ຕໍ່ໄປ {time}",
+		"last": "ສຸດທ້າຍ {time}",
+		"every_about": "ປະມານທຸກ {minutes} ນາທີ",
+		"every_range": "ທຸກ {min}–{max} ນາທີ",
+		"departure_count": "{count, plural, other {ອອກ # ຖ້ຽວ}}",
+		"no_departures": "ບໍ່ມີຖ້ຽວອອກ"
 	},
 	"direction": {
 		"N": "ເໜືອ",

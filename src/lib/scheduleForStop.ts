@@ -1,7 +1,7 @@
 import type { ScheduleForStopRetrieveResponse } from 'onebusaway-sdk/resources/schedule-for-stop';
 import { error } from '@sveltejs/kit';
 import { msToPlainDateTime } from '$lib/dateTimeFormat.js';
-import { removeAgencyPrefix } from '$lib/utils';
+import { compareRoutes, removeAgencyPrefix } from '$lib/routeUtils';
 
 export type ScheduleStopTime =
 	ScheduleForStopRetrieveResponse.Data.Entry.StopRouteSchedule.StopRouteDirectionSchedule.ScheduleStopTime & {
@@ -11,7 +11,7 @@ export type ScheduleStopTime =
 		tripHeadsign?: string;
 	};
 
-interface ScheduleTableStopTime {
+export interface ScheduleTableStopTime {
 	/**
 	 * Minute of the arrival within its hour group.
 	 */
@@ -26,10 +26,18 @@ export interface RouteSchedule {
 	 * as in GTFS: 12:23 AM the next morning is hour 24.
 	 */
 	stopTimes: Record<number, ScheduleTableStopTime[]>;
-	/**
-	 * The table's label: route name and the direction's headsign
-	 */
-	tripHeadsign: string;
+	/** Where the direction's trips usually end. */
+	headsign: string;
+	route: ScheduleRoute;
+}
+
+export interface ScheduleRoute {
+	id: string;
+	/** Its short name, or failing that its long name or its id. */
+	name: string;
+	color?: string;
+	textColor?: string;
+	type?: number;
 }
 
 /**
@@ -81,7 +89,7 @@ export function dateToServiceDay(date: Date): string {
 }
 
 /**
- * One schedule table per route direction at the stop. The schedule page's
+ * One schedule per route direction at the stop. The schedule page's
  * server load groups today's this way, so the page arrives ready to render and
  * the browser doesn't group it again; the page groups other dates as they load.
  *
@@ -98,18 +106,23 @@ export function getRouteSchedules(
 		scheduleForStop.references.routes.map((route) => [route.id, route])
 	);
 
-	return scheduleForStop.entry.stopRouteSchedules.flatMap((routeSchedule) => {
+	const schedules = scheduleForStop.entry.stopRouteSchedules.flatMap((routeSchedule) => {
 		// `getScheduleForStop` passes malformed entries through (see
 		// `addTripHeadsigns`); skip them here too rather than failing the whole page.
 		const directions = routeSchedule?.stopRouteDirectionSchedules;
 		if (!routeSchedule?.routeId || !Array.isArray(directions)) return [];
 
-		const route = routeReference.get(routeSchedule.routeId);
-
-		// A route missing from the references (or without a name) is labeled by
-		// its id rather than having its times dropped.
-		const routeName =
-			route?.shortName || route?.longName || removeAgencyPrefix(routeSchedule.routeId);
+		const reference = routeReference.get(routeSchedule.routeId);
+		const route: ScheduleRoute = {
+			id: routeSchedule.routeId,
+			// A route missing from the references (or without a name) is labeled by
+			// its id rather than having its times dropped.
+			name:
+				reference?.shortName || reference?.longName || removeAgencyPrefix(routeSchedule.routeId),
+			color: reference?.color,
+			textColor: reference?.textColor,
+			type: reference?.type
+		};
 
 		return directions.flatMap((directionSchedule) =>
 			Array.isArray(directionSchedule?.scheduleStopTimes)
@@ -121,16 +134,25 @@ export function getRouteSchedules(
 								serviceDay,
 								timeZone
 							),
-							tripHeadsign: `${routeName} - ${directionSchedule.tripHeadsign}`
+							headsign: directionSchedule.tripHeadsign,
+							route
 						}
 					]
 				: []
 		);
 	});
+
+	// In the order the stop's routes are listed in everywhere else.
+	return schedules.sort((a, b) =>
+		compareRoutes(
+			{ id: a.route.id, shortName: a.route.name },
+			{ id: b.route.id, shortName: b.route.name }
+		)
+	);
 }
 
 /**
- * Arrange a direction's stop times for the schedule table and flag trips that
+ * Arrange a direction's stop times by the hour and flag trips that
  * end before the direction's normal destination.
  *
  * A service day runs past midnight. Hours are counted from the start of

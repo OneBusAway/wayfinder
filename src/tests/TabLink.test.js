@@ -27,14 +27,15 @@ describe('TabLink', () => {
 		expect(link).toHaveAttribute('href', '/stops');
 		expect(link.parentElement).toHaveClass('tab-container__item');
 		expect(link.parentElement).not.toHaveClass('tab-container__item--active');
+		expect(link).not.toHaveAttribute('aria-current');
 	});
 
 	test('renders an active tab when current is true', () => {
 		render(TabLinkFixture, { props: { current: true } });
 
-		expect(screen.getByRole('link', { name: 'Stops' }).parentElement).toHaveClass(
-			'tab-container__item--active'
-		);
+		const link = screen.getByRole('link', { name: 'Stops' });
+		expect(link.parentElement).toHaveClass('tab-container__item--active');
+		expect(link).toHaveAttribute('aria-current', 'page');
 	});
 
 	test('adds and removes the active class when current changes', async () => {

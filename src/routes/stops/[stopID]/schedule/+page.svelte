@@ -1,8 +1,16 @@
 <script lang="ts">
+	import { t } from 'svelte-i18n';
+	import { page } from '$app/stores';
+	import DatePicker from '$components/DatePicker.svelte';
+	import PanelNote from '$components/PanelNote.svelte';
+	import SkeletonRows from '$components/SkeletonRows.svelte';
+	import RouteScheduleRow from '$components/schedule-for-stop/RouteScheduleRow.svelte';
+	import StopPage from '$components/stops/StopPage.svelte';
+	import * as Accordion from '$components/ui/accordion';
+	import { Button } from '$components/ui/button';
+	import { getWeekStartsOn } from '$config/calendarConfig';
+	import { minutesIntoServiceDay } from '$lib/departureBoard';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
-	import RouteScheduleTable from '$components/schedule-for-stop/RouteScheduleTable.svelte';
-	import StopPageHeader from '$components/stops/StopPageHeader.svelte';
-	import StandalonePage from '$components/StandalonePage.svelte';
 	import {
 		dateToServiceDay,
 		fetchScheduleForStop,
@@ -10,13 +18,7 @@
 		type RouteSchedule,
 		serviceDayToDate
 	} from '$lib/scheduleForStop';
-	import Accordion from '$components/containers/Accordion.svelte';
-	import AccordionItem from '$components/containers/AccordionItem.svelte';
-	import { Button } from '$components/ui/button';
-	import { t, isLoading } from 'svelte-i18n';
-	import { getWeekStartsOn } from '$config/calendarConfig';
-	import Skeleton from '$components/Skeleton.svelte';
-	import DatePicker from '$components/DatePicker.svelte';
+	import { pickedRouteId } from '$lib/stopPage';
 
 	let { data } = $props();
 
@@ -30,8 +32,6 @@
 	// Null when a request for another date fails.
 	let schedules: RouteSchedule[] | null = $derived(data.schedules);
 	let loading = $state(false);
-	let accordionComponent: Accordion | null = $state(null);
-	let allRoutesExpanded = $state(false);
 
 	// Aborted when a newer date is requested so a slow response for an older
 	// date can't overwrite the current one.
@@ -47,16 +47,32 @@
 		};
 	});
 
-	// Reset the expand/collapse state whenever schedules change (date switch, error, or stop change).
-	$effect(() => {
-		void schedules;
-		allRoutesExpanded = false;
-	});
-
 	// The stop doesn't vary by date, so it comes from the server's data, which a
 	// failed request for another date can't clear.
 	const stop = $derived(data.stop);
 	const stopId = $derived(data.stopId);
+
+	const routeId = $derived(pickedRouteId($page.url, stop.routeIds));
+	const rows = $derived(
+		(schedules ?? [])
+			.filter((schedule) => !routeId || schedule.route.id === routeId)
+			// Two directions of a route can go by the same name.
+			.map((schedule, index) => ({ key: `${schedule.route.id} ${index}`, schedule }))
+	);
+
+	// A row that has the page to itself starts open. Another date, stop or route starts over.
+	let openRows: string[] = $derived(rows.length === 1 ? [rows[0].key] : []);
+	const allOpen = $derived(openRows.length === rows.length);
+
+	const CLOCK_TICK_MS = 10_000;
+	let now = $state(Date.now());
+	$effect(() => {
+		const clock = setInterval(() => (now = Date.now()), CLOCK_TICK_MS);
+		return () => clearInterval(clock);
+	});
+	// The day the rows are for, which while another date loads isn't the selected one.
+	let shownDay: string = $derived(data.serviceDay);
+	const nowMinute = $derived(minutesIntoServiceDay(shownDay, now, regionTz));
 
 	function selectDate(date: Date) {
 		selectedDate = date;
@@ -72,8 +88,9 @@
 			const result = await fetchScheduleForStop(fetch, stopId, serviceDay, {
 				signal: requestController.signal
 			});
-			if (!requestController.signal.aborted)
-				schedules = getRouteSchedules(result, serviceDay, regionTz);
+			if (requestController.signal.aborted) return;
+			schedules = getRouteSchedules(result, serviceDay, regionTz);
+			shownDay = serviceDay;
 		} catch (error) {
 			if (requestController.signal.aborted) return;
 			console.error('Error fetching schedules:', error);
@@ -85,17 +102,10 @@
 			}
 		}
 	}
-
-	function toggleAllRoutes() {
-		if (!accordionComponent) return;
-
-		if (allRoutesExpanded) accordionComponent.closeAll();
-		else accordionComponent.openAll();
-	}
 </script>
 
 <svelte:head>
-	<title>{stop.name}{$isLoading ? '' : ` - ${$t('schedule_for_stop.route_schedules')}`}</title>
+	<title>{stop.name} - {$t('schedule_for_stop.route_schedules')}</title>
 	<link
 		rel="manifest"
 		href="/api/manifest?start=/stops/{encodeURIComponent(stopId)}/schedule&name={encodeURIComponent(
@@ -107,82 +117,67 @@
 	<meta name="apple-mobile-web-app-title" content={stop.name} />
 </svelte:head>
 
-<StandalonePage>
-	<StopPageHeader
-		stopName={stop.name}
-		{stopId}
-		stopDirection={stop.direction}
-		stopLat={stop.lat}
-		stopLon={stop.lon}
-		stopCode={stop.code}
-		routeIds={stop.routeIds ?? []}
-		routes={data.routes ?? []}
-	/>
-
-	<div class="flex flex-col">
-		<div class="flex flex-1 flex-col">
-			<div class="mb-4 flex justify-between gap-4">
-				<div class="min-w-32 md:w-[30%]">
-					<DatePicker
-						bind:value={() => selectedDate, selectDate}
-						timeZone={regionTz}
-						weekStartsOn={getWeekStartsOn()}
-					/>
-				</div>
-				<Button
-					variant="secondary"
-					onclick={toggleAllRoutes}
-					disabled={loading || !schedules?.length}
-				>
-					{$isLoading
-						? ''
-						: allRoutesExpanded
-							? $t('schedule_for_stop.collapse_all_routes')
-							: $t('schedule_for_stop.show_all_routes')}
-				</Button>
-			</div>
-
-			<div
-				aria-busy={loading}
-				class="flex-1 rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-black"
+<StopPage current="schedule" {stop} routes={data.routes ?? []} {routeId}>
+	<div
+		class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-(--panel-padding) py-3"
+	>
+		<DatePicker
+			bind:value={() => selectedDate, selectDate}
+			class="h-11 w-44"
+			timeZone={regionTz}
+			weekStartsOn={getWeekStartsOn()}
+		/>
+		{#if rows.length > 1}
+			<Button
+				class="-me-3 px-3 font-semibold text-link"
+				disabled={loading}
+				onclick={() => (openRows = allOpen ? [] : rows.map(({ key }) => key))}
+				size="lg"
+				variant="ghost"
 			>
-				{#if schedules?.length}
-					<!-- While another date loads, these stay in place, dimmed, until its schedules arrive. -->
-					<div
-						class="transition-opacity {loading ? 'opacity-50' : ''}"
-						data-testid="route-schedules"
-						inert={loading}
-					>
-						{#key schedules}
-							<Accordion bind:this={accordionComponent} bind:allExpanded={allRoutesExpanded}>
-								<!-- FIXME: each block has no key -->
-								<!-- eslint-disable-next-line svelte/require-each-key -->
-								{#each schedules as schedule}
-									<AccordionItem>
-										{#snippet header()}
-											<span>{schedule.tripHeadsign}</span>
-										{/snippet}
-										<RouteScheduleTable {schedule} />
-									</AccordionItem>
-								{/each}
-							</Accordion>
-						{/key}
-					</div>
-				{:else if loading}
-					<Accordion>
-						<Skeleton class="h-12 rounded-none" />
-					</Accordion>
-				{:else if !schedules}
-					<!-- Only a failed request for another date leaves no schedule. -->
-					<p role="alert" class="text-center text-red-600 dark:text-red-400">
-						{$isLoading ? '' : $t('schedule_for_stop.schedules_load_failed')}
-					</p>
-				{:else}
-					<p class="text-center text-gray-700 dark:text-gray-400">
-						{$isLoading ? '' : $t('schedule_for_stop.no_schedules_available')}
-					</p>
-				{/if}
-			</div>
-		</div>
+				{allOpen
+					? $t('schedule_for_stop.collapse_all_routes')
+					: $t('schedule_for_stop.show_all_routes')}
+			</Button>
+		{/if}
 	</div>
-</StandalonePage>
+
+	<div aria-busy={loading}>
+		{#if rows.length}
+			<!-- While another date loads, these stay in place, dimmed, until its schedules arrive. -->
+			<div
+				class="transition-opacity {loading ? 'opacity-50' : ''}"
+				data-testid="route-schedules"
+				inert={loading}
+			>
+				{#key schedules}
+					<Accordion.Root type="multiple" bind:value={openRows}>
+						{#each rows as { key, schedule } (key)}
+							<RouteScheduleRow {schedule} value={key} open={openRows.includes(key)} {nowMinute} />
+						{/each}
+					</Accordion.Root>
+				{/key}
+			</div>
+		{:else if loading}
+			<div class="-mt-px"><SkeletonRows count={4} /></div>
+		{:else if !schedules}
+			<!-- Only a failed request for another date leaves no schedule. -->
+			<div role="alert">
+				<PanelNote
+					title={$t('schedule_for_stop.schedules_load_failed')}
+					hint={$t('arrivals.check_connection')}
+				>
+					<Button
+						onclick={() => loadSchedule(dateToServiceDay(selectedDate))}
+						size="lg"
+						variant="outline"
+					>
+						{$t('search.retry')}
+					</Button>
+				</PanelNote>
+			</div>
+		{:else}
+			<PanelNote title={$t('schedule_for_stop.no_schedules_available')} />
+		{/if}
+	</div>
+</StopPage>

@@ -217,21 +217,34 @@
 		"title": "ការមកដល់និងចេញដំណើរ"
 	},
 	"date_picker": {
-		"today": "ថ្ងៃនេះ"
+		"today": "ថ្ងៃនេះ",
+		"date": "កាលបរិច្ឆេទ"
+	},
+	"stop_page": {
+		"arrivals": "ការមកដល់",
+		"schedule": "កាលវិភាគ"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "មើលកាលវិភាគ",
-		"no_am_schedules_available": "គ្មានកាលវិភាគពេលព្រឹកទេ",
-		"no_pm_schedules_available": "គ្មានកាលវិភាគពេលល្ងាចទេ",
-		"minutes": "នាទី",
-		"hour": "ម៉ោង",
 		"show_all_routes": "បង្ហាញផ្លូវទាំងអស់",
 		"collapse_all_routes": "បង្រួមផ្លូវទាំងអស់",
 		"route_schedules": "កាលវិភាគផ្លូវ",
 		"no_schedules_available": "គ្មានកាលវិភាគសម្រាប់កាលបរិច្ឆេទដែលបានជ្រើសរើសទេ។",
-		"stop_id": "លេខសម្គាល់ចំណត",
-		"direction": "ទិសដៅ",
-		"schedule_table_caption": "ម៉ោងចេញដំណើរសម្រាប់ {route}"
+		"after_midnight": "ក្រោយពាក់កណ្តាលអធ្រាត្រ",
+		"short_line_to": "ដំណើរខ្លីទៅ {destination}",
+		"short_line_notice": "ដំណើរខ្លីបញ្ចប់មុនគោលដៅធម្មតារបស់ផ្លូវ។",
+		"schedules_load_failed": "មិនអាចផ្ទុកកាលវិភាគសម្រាប់កាលបរិច្ឆេទនេះបានទេ។",
+		"morning": "ព្រឹក",
+		"afternoon": "រសៀល",
+		"evening": "ល្ងាច",
+		"night": "យប់",
+		"first": "ដំបូង {time}",
+		"next": "បន្ទាប់ {time}",
+		"last": "ចុងក្រោយ {time}",
+		"every_about": "ប្រហែលរៀងរាល់ {minutes} នាទី",
+		"every_range": "រៀងរាល់ {min}–{max} នាទី",
+		"departure_count": "{count, plural, other {ការចេញដំណើរ #}}",
+		"no_departures": "គ្មានការចេញដំណើរ"
 	},
 	"direction": {
 		"N": "ខាងជើង",

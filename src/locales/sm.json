@@ -217,21 +217,34 @@
 		"title": "Taunuʻuga ma Alu Atu"
 	},
 	"date_picker": {
-		"today": "I le asō"
+		"today": "I le asō",
+		"date": "Aso"
+	},
+	"stop_page": {
+		"arrivals": "Taunuʻuga",
+		"schedule": "Fuataga"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Vaʻai Fuataga",
-		"no_am_schedules_available": "E leai ni fuataga o le taeao o loʻo avanoa",
-		"no_pm_schedules_available": "E leai ni fuataga o le afiafi o loʻo avanoa",
-		"minutes": "Minute",
-		"hour": "Itulā",
 		"show_all_routes": "Faʻaali Auala Uma",
 		"collapse_all_routes": "Faʻapuupuu Auala Uma",
 		"route_schedules": "Fuataga o Auala",
 		"no_schedules_available": "E leai ni fuataga o loʻo avanoa mo le aso na filifilia.",
-		"stop_id": "Numera o le Nofoaga Taofi",
-		"direction": "Itu",
-		"schedule_table_caption": "Taimi e malaga ai mo {route}"
+		"after_midnight": "Pe a mavae le vaeluaga o le pō",
+		"short_line_to": "Malaga puupuu i {destination}",
+		"short_line_notice": "E muta malaga puupuu aʻo leʻi oʻo i le nofoaga masani e muta ai le auala.",
+		"schedules_load_failed": "E leʻi mafai ona faʻaalia fuataga mo lenei aso.",
+		"morning": "Taeao",
+		"afternoon": "Aoauli",
+		"evening": "Afiafi",
+		"night": "Pō",
+		"first": "Muamua {time}",
+		"next": "Sosoʻo {time}",
+		"last": "Mulimuli {time}",
+		"every_about": "Pe tusa ma le {minutes} min taʻitasi",
+		"every_range": "I le {min}–{max} min taʻitasi",
+		"departure_count": "{count, plural, one {# malaga} other {# malaga}}",
+		"no_departures": "Leai ni malaga"
 	},
 	"direction": {
 		"N": "Matu",

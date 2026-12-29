@@ -59,7 +59,7 @@
 		{$t('skip_to_main_content')}
 	</a>
 	<Header />
-	<main id="main-content" tabindex="-1" class="relative flex-1 overflow-hidden dark:bg-black">
+	<main id="main-content" tabindex="-1" class="relative flex-1 overflow-hidden">
 		{@render children?.()}
 	</main>
 	<Toast />

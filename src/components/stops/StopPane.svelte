@@ -17,6 +17,7 @@
 	import analytics from '$lib/Insights';
 	import { filterActiveAlerts } from '$components/service-alerts/serviceAlertsHelper';
 	import { stopNumber } from '$lib/stopNumber';
+	import { stopPagePath } from '$lib/stopPage';
 	import { routeShortNamesForStop } from '$lib/utils';
 	import { makeKey, visibleArrivals } from '$lib/arrivalFiltering';
 	import { fade } from 'svelte/transition';
@@ -49,6 +50,7 @@
 	 * @property {((event: { detail: ArrivalsAndDeparture | null }) => void) | null} [tripSelected]
 	 * @property {boolean} [showHeroCard] - Render the brand-accent hero card above the arrivals list
 	 * @property {ArrivalAndDepartureListResponse | null} [arrivalsAndDeparturesResponse]
+	 * @property {string | null} [routeId] - Lists only this route's arrivals
 	 * @property {boolean} [loading]
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Set when the map beside this pane leaves routes out
 	 * @property {Map<string, RouteColors> | null} [routeColors]
@@ -62,6 +64,7 @@
 	/** @type {Props} */
 	let {
 		stop,
+		routeId = null,
 		handleUpdateRouteMap = null,
 		tripSelected = null,
 		showHeroCard = true,
@@ -333,10 +336,7 @@
 			// Clear a stale "no more arrivals" hint only when a refresh actually
 			// surfaces an arrival further out than the window we'd exhausted — a
 			// poll returning the same (or nearer) arrivals must leave the hint up.
-			if (
-				noMoreArrivals &&
-				furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures) > noMoreArrivalsBoundary
-			) {
+			if (noMoreArrivals && furthestArrivalTime(arrivals) > noMoreArrivalsBoundary) {
 				noMoreArrivals = false;
 			}
 			return count;
@@ -403,7 +403,7 @@
 	// Widen the arrivals window and refetch. If the count doesn't grow, surface a
 	// "no more arrivals found" hint (the server has nothing further to show).
 	async function loadMoreArrivals() {
-		const previousFurthest = furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures);
+		const previousFurthest = furthestArrivalTime(arrivals);
 
 		loadingMore = true;
 		noMoreArrivals = false;
@@ -427,7 +427,7 @@
 		}
 		// Only conclude "no more arrivals" from a request that actually completed.
 		if (count !== null) {
-			const newFurthest = furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures);
+			const newFurthest = furthestArrivalTime(arrivals);
 			// Widening the window surfaced nothing further out → nothing more to show.
 			noMoreArrivals = newFurthest <= previousFurthest;
 			if (noMoreArrivals) noMoreArrivalsBoundary = newFurthest;
@@ -509,7 +509,21 @@
 	let openKey = $state('');
 	/** @type {HTMLElement | null} */
 	let list = $state(null);
-	let arrivals = $derived(arrivalsAndDepartures?.arrivalsAndDepartures ?? []);
+	let arrivals = $derived(
+		(arrivalsAndDepartures?.arrivalsAndDepartures ?? []).filter(
+			(arrival) => !routeId || arrival.routeId === routeId
+		)
+	);
+
+	// Having no more of one route's arrivals says nothing about another's.
+	$effect(() => {
+		void routeId;
+		untrack(() => {
+			if (hasArrivals) noMoreArrivals = false;
+			loadMoreFailed = false;
+		});
+	});
+	const schedulePath = $derived(stopPagePath(stop.id, { page: 'schedule', routeId }));
 
 	/** @param {string} key */
 	function setOpenArrival(key) {
@@ -737,7 +751,7 @@
 							<CircleAlert class="size-4 shrink-0 text-destructive" aria-hidden="true" />
 							{$t('arrivals.load_failed')}
 						</p>
-					{:else if noMoreArrivals && hasArrivals}
+					{:else if noMoreArrivals && arrivals.length}
 						<p class="px-(--panel-padding) pt-4 text-sm text-muted-foreground">
 							{formatTimeWindowMessage(
 								'no_more_arrivals_in_next_hours',
@@ -764,7 +778,7 @@
 				</div>
 			{/snippet}
 
-			{#if arrivalsAndDepartures.arrivalsAndDepartures.length === 0}
+			{#if arrivals.length === 0}
 				{#if !loadMoreFailed && !autoExtending}
 					<div class="-mx-(--panel-padding) border-y border-border">
 						{#if isFlexOnlyStop}
@@ -778,7 +792,7 @@
 								)}
 								hint={$t('arrivals.check_schedule')}
 							>
-								<Button href={`/stops/${stop.id}/schedule`} size="lg" variant="outline">
+								<Button href={schedulePath} size="lg" variant="outline">
 									{$t('schedule_for_stop.view_schedule')}
 								</Button>
 							</PanelNote>

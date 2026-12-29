@@ -1,22 +1,29 @@
-<!-- eslint-disable svelte/block-lang -->
-<script>
-	import StopPane from '$components/stops/StopPane.svelte';
-	import StopPageHeader from '$components/stops/StopPageHeader.svelte';
-	import StandalonePage from '$components/StandalonePage.svelte';
-	import '$lib/i18n.js';
-	import { t, isLoading } from 'svelte-i18n';
+<script lang="ts">
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
+	import { t } from 'svelte-i18n';
+	import { page } from '$app/stores';
+	import '$lib/i18n.js';
+	import ArrivalsUpdated from '$components/stops/ArrivalsUpdated.svelte';
+	import StopPage from '$components/stops/StopPage.svelte';
+	import StopPane from '$components/stops/StopPane.svelte';
 	import { loadSurveys } from '$lib/Surveys/surveyUtils.js';
 	import { getUserId } from '$lib/utils/user.js';
 	import analytics from '$lib/Insights';
 	import { analyticsDistanceToStop } from '$lib/Insights/insightsUtils.js';
+	import { pickedRouteId } from '$lib/stopPage';
 	import { userLocation } from '$src/stores/userLocationStore.js';
 
 	let { data } = $props();
 	const stop = $derived(data.stopData.entry);
 	let arrivalsAndDeparturesResponse = $state(data.arrivalsAndDeparturesResponse ?? null);
 	const routes = $derived(data.stopData.references?.routes ?? []);
+	const routeId = $derived(pickedRouteId($page.url, stop.routeIds));
+
+	let stopPane = $state<ReturnType<typeof StopPane> | null>(null);
+	let loading = $state(false);
+	// StopPane keeps this up to date, but on the server the header renders before it does.
+	let lastUpdated = $state<number | null>(data.arrivalsAndDeparturesResponse?.currentTime ?? null);
 
 	onMount(() => {
 		const currentUserLocation = get(userLocation);
@@ -32,7 +39,7 @@
 </script>
 
 <svelte:head>
-	<title>{stop.name}{$isLoading ? '' : ` - ${$t('arrivals_and_departures_for_stop.title')}`}</title>
+	<title>{stop.name} - {$t('arrivals_and_departures_for_stop.title')}</title>
 	<link
 		rel="manifest"
 		href="/api/manifest?start=/stops/{encodeURIComponent(stop.id)}&name={encodeURIComponent(
@@ -44,16 +51,25 @@
 	<meta name="apple-mobile-web-app-title" content={stop.name} />
 </svelte:head>
 
-<StandalonePage>
-	<StopPageHeader
-		stopName={stop.name}
-		stopId={stop.id}
-		stopDirection={stop.direction}
-		stopLat={stop.lat}
-		stopLon={stop.lon}
-		stopCode={stop.code}
-		routeIds={stop.routeIds ?? []}
-		{routes}
-	/>
-	<StopPane {stop} showHeroCard={false} bind:arrivalsAndDeparturesResponse />
-</StandalonePage>
+<StopPage current="arrivals" {stop} {routes} {routeId}>
+	{#snippet actions()}
+		<ArrivalsUpdated
+			{lastUpdated}
+			{loading}
+			onRefresh={() => stopPane?.refresh()}
+			stopId={stop.id}
+		/>
+	{/snippet}
+	<!-- Up a pixel, so the first row's line and the tabs' are one. -->
+	<div class="-mt-px px-(--panel-padding)">
+		<StopPane
+			bind:this={stopPane}
+			{stop}
+			{routeId}
+			showHeroCard={false}
+			bind:arrivalsAndDeparturesResponse
+			bind:loading
+			bind:lastUpdated
+		/>
+	</div>
+</StopPage>
