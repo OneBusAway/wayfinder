@@ -71,6 +71,13 @@ describe('dayParts', () => {
 		expect(morning.frequency).toEqual({ kind: 'range', min: 10, max: 60 });
 	});
 
+	it('leaves out a break in service before the next part', () => {
+		// A commuter route: every half hour from 6 to 7:30 AM, then nothing until 4 PM.
+		const [morning] = dayParts([...every(30, 6 * HOUR, 8 * HOUR), ...at(16 * HOUR)]);
+
+		expect(morning.frequency).toEqual({ kind: 'steady', minutes: 30 });
+	});
+
 	it('only counts departures too few to have a pattern, or all at once', () => {
 		expect(dayParts(at(300, 310))[0].frequency).toEqual({ kind: 'count', count: 2 });
 		expect(dayParts(at(300, 300, 300))[0].frequency).toEqual({ kind: 'count', count: 3 });

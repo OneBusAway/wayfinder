@@ -110,6 +110,18 @@ describe('StopPage', () => {
 		expect(option(/^C Line/)).toHaveTextContent('Westwood Village - Downtown Seattle');
 	});
 
+	test("keeps a name that doesn't fit its badge", () => {
+		const swift = {
+			id: '1_100',
+			shortName: 'Swift Blue',
+			longName: 'Swift Blue Line',
+			description: 'Everett - Shoreline'
+		};
+		renderPage({ routes: [swift, routes[1]] });
+
+		expect(screen.getByTitle('Swift Blue - Everett - Shoreline')).toBeInTheDocument();
+	});
+
 	test('marks the picked route', () => {
 		renderPage({ routeId: '1_100' });
 

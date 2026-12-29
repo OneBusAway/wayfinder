@@ -9,6 +9,7 @@
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Button } from '$components/ui/button';
 	import { routeHeading, type ListedRoute } from '$lib/routeHeading';
+	import { isLongRouteName } from '$lib/routeUtils';
 	import { routeBadgeName } from '$lib/stopNumber';
 
 	interface Props {
@@ -29,10 +30,13 @@
 
 	/** Where a route goes, as far as the agency says. */
 	function summary(route: ListedRoute): string {
+		const name = routeBadgeName(route);
 		const description = route.description?.trim();
 		// "C-Line Rapid Ride" beside a badge that says "C Line" is no help.
-		const isNameAgain = letters(route.longName).startsWith(letters(routeBadgeName(route)));
-		return isNameAgain && description ? description : routeHeading(route, $t).title;
+		const isNameAgain = letters(route.longName).startsWith(letters(name));
+		if (!isNameAgain || !description) return routeHeading(route, $t).title;
+		// A name that is too long for the badge leaves only an icon there.
+		return isLongRouteName(name) ? `${name} - ${description}` : description;
 	}
 	const letters = (name: string | null | undefined) =>
 		(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');

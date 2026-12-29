@@ -33,6 +33,8 @@ const PARTS: { name: DayPartName; from: number; to: number }[] = [
 const MIN_DEPARTURES_FOR_FREQUENCY = 3;
 /** Gaps this close together read as one steady gap. */
 const STEADY_SPREAD_MINUTES = 4;
+/** A longer wait than this for the next part's first departure is a break in service. */
+const MAX_WAIT_FOR_NEXT_PART_MINUTES = 2 * 60;
 
 /** Before this hour, buses that left on the previous service day may still be running. */
 const PREVIOUS_SERVICE_ENDS_AT_MINUTE = 4 * 60;
@@ -55,11 +57,15 @@ export function departuresOf(schedule: RouteSchedule): Departure[] {
 export function dayParts(departures: Departure[]): DayPart[] {
 	return PARTS.map(({ name, from, to }) => {
 		const mine = departures.filter(({ minute }) => minute >= from * 60 && minute < to * 60);
-		const following = departures.find(({ minute }) => minute >= to * 60);
+		const lastMinute = mine.at(-1)?.minute ?? -Infinity;
+		const following = departures.find(
+			({ minute }) => minute >= to * 60 && minute - lastMinute <= MAX_WAIT_FOR_NEXT_PART_MINUTES
+		);
 		return {
 			name,
 			departures: mine,
-			// The wait after a part's last departure is for the first of the next part.
+			// The wait after a part's last departure is for the first of the next part,
+			// unless service stops in between.
 			frequency: frequencyOf(mine, following),
 			hours: byHour(mine)
 		};
