@@ -20,9 +20,12 @@
     @prop {string|null} highlightedTripId - the expanded arrival's trip; its vehicle glows
     @prop {string|null} highlightedVehicleId - the expanded arrival's vehicle, if it has one
     @prop {string|null} pointedVehicleKey - the vehicle whose arrival the rider is pointing at
+    @prop {string|null} pointedRouteId - the route the rider is pointing at, here or in the
+        arrivals list, drawn wider and over its neighbors
     @prop {string|null} cardVehicleKey - the vehicle whose card is open
     @prop {(vehicle: StopVehicle) => void} onVehicleSelect
     @prop {(key: string|null) => void} onVehiclePoint
+    @prop {(routeId: string|null) => void} onRoutePoint - the rider is pointing at this route's line
     @prop {() => void} onCardClose - the rider closed the card, or its vehicle has gone
     @prop {() => Object} getCardPadding - the part of the map covered by panels
     @prop {Map<string,string>} routeStopIds - bindable out: stop id -> ring-dot color
@@ -37,6 +40,7 @@
 	import {
 		FADED_OPACITY,
 		OPENED_EXTRA_WEIGHT,
+		POINTED_EXTRA_WEIGHT,
 		lanePath,
 		lanesNeedRedraw,
 		laneStyle,
@@ -54,9 +58,11 @@
 		highlightedTripId = null,
 		highlightedVehicleId = null,
 		pointedVehicleKey = null,
+		pointedRouteId = null,
 		cardVehicleKey = null,
 		onVehicleSelect = null,
 		onVehiclePoint = null,
+		onRoutePoint = null,
 		onCardClose = null,
 		getCardPadding = null,
 		routeStopIds = $bindable(new Map())
@@ -108,6 +114,16 @@
 	// The route currently sitting in ROUTE_PANE.PROMOTED, so the promotion
 	// effect can demote it before promoting a new one.
 	let currentlyPromotedRouteId = null;
+	// The route drawn as the one pointed at, wherever the rider is pointing.
+	let currentlyPointedRouteId = null;
+	// The line under the pointer. One route can have several.
+	/** @type {{ routeId: string } | null} */
+	let lineUnderPointer = null;
+	// The key of the vehicle under the pointer.
+	let vehicleUnderPointer = null;
+	// Whether the last pointer used was a finger. The maps don't all say, and one device
+	// can have both a touchscreen and a mouse.
+	let isTouching = false;
 	/** @type {Map<string, import('$lib/routeLanes').Lane[]>} route id -> the lane of each polyline */
 	let lanes = new Map();
 	// The zoom the lanes were last drawn at.
@@ -369,12 +385,14 @@
 		const paths = [];
 		for (const shape of shapes) {
 			let polyline = null;
+			const line = { routeId: route.id };
 			try {
 				polyline = await mapProvider.createPolyline(shape.points, {
 					color,
 					lane: true,
 					weight: laneStyle(mapProvider.getScaleZoom()).weight,
-					pane: isPromoted ? ROUTE_PANE.PROMOTED : ROUTE_PANE.LINE
+					pane: isPromoted ? ROUTE_PANE.PROMOTED : ROUTE_PANE.LINE,
+					onPoint: (isPointedAt) => handleLinePoint(line, isPointedAt)
 				});
 			} catch (error) {
 				console.error('StopRoutesLayer: could not create polyline', route.id, error);
@@ -432,6 +450,34 @@
 		}
 		drawnRoutes.delete(routeId);
 		if (currentlyPromotedRouteId === routeId) currentlyPromotedRouteId = null;
+		// A line taken off the map never says that the pointer left it.
+		if (lineUnderPointer?.routeId === routeId) handleLinePoint(lineUnderPointer, false);
+	}
+
+	function notePointerType({ pointerType }) {
+		isTouching = pointerType === 'touch';
+	}
+
+	function handleLinePoint(line, isPointedAt) {
+		// A tap would leave the route marked after the finger lifts.
+		if (isPointedAt && isTouching) return;
+		// The pointer may already be on another line by the time it leaves this one.
+		if (!isPointedAt && lineUnderPointer !== line) return;
+		lineUnderPointer = isPointedAt ? line : null;
+		onRoutePoint?.(lineUnderPointer?.routeId ?? null);
+	}
+
+	function handleVehiclePoint(key, isPointedAt) {
+		if (!isPointedAt && vehicleUnderPointer !== key) return;
+		vehicleUnderPointer = isPointedAt ? key : null;
+		onVehiclePoint?.(vehicleUnderPointer);
+	}
+
+	function removeVehicle(key) {
+		mapProvider.removeVehicleMarker(vehicleMarkers.get(key));
+		vehicleMarkers.delete(key);
+		// Like a line, it never says that the pointer left it.
+		handleVehiclePoint(key, false);
 	}
 
 	/**
@@ -445,23 +491,28 @@
 	}
 
 	function drawLanes() {
-		const zoom = mapProvider.getScaleZoom();
-		const { weight, spacing } = laneStyle(zoom);
-		lanesZoom = zoom;
+		lanesZoom = mapProvider.getScaleZoom();
+		for (const routeId of drawnRoutes.keys()) drawLane(routeId);
+	}
+
+	/** Draws one route's lines, at the zoom the others were drawn at. */
+	function drawLane(routeId) {
+		const polylines = drawnRoutes.get(routeId)?.polylines ?? [];
+		const { weight, spacing } = laneStyle(lanesZoom);
 		// Nothing fades until the opened route has a line to stand out.
 		const opened = drawnRoutes.get(currentlyPromotedRouteId)?.polylines.length
 			? currentlyPromotedRouteId
 			: null;
-		for (const [routeId, { polylines }] of drawnRoutes) {
-			const isOpened = routeId === opened;
-			polylines.forEach((polyline, i) =>
-				mapProvider.setLane(polyline, {
-					path: lanePath(lanes.get(routeId)[i], spacing, zoom),
-					weight: weight + (isOpened ? OPENED_EXTRA_WEIGHT : 0),
-					opacity: opened && !isOpened ? FADED_OPACITY : 1
-				})
-			);
-		}
+		const isOpened = routeId === opened;
+		const isPointed = routeId === currentlyPointedRouteId;
+		const extraWeight = isPointed ? POINTED_EXTRA_WEIGHT : isOpened ? OPENED_EXTRA_WEIGHT : 0;
+		polylines.forEach((polyline, i) =>
+			mapProvider.setLane(polyline, {
+				path: lanePath(lanes.get(routeId)[i], spacing, lanesZoom),
+				weight: weight + extraWeight,
+				opacity: opened && !isOpened && !isPointed ? FADED_OPACITY : 1
+			})
+		);
 	}
 
 	/**
@@ -499,18 +550,19 @@
 		// initMap() resolves mounts this layer with no provider yet.
 		if (!mapProvider) return;
 		for (const routeId of [...drawnRoutes.keys()]) removeRoute(routeId);
-		for (const marker of vehicleMarkers.values()) mapProvider.removeVehicleMarker(marker);
-		vehicleMarkers.clear();
+		for (const key of [...vehicleMarkers.keys()]) removeVehicle(key);
 		openCardKey = null;
 	}
 
 	// Lines still cross, and close up when zoomed out. Which is on top must not depend
 	// on the order they loaded, or on which was opened last. The opened route has a
-	// layer of its own above these, so it's left out.
+	// layer of its own above these, so it's left out. The one pointed at goes on top.
 	function stackLines() {
+		const isPointed = ([routeId]) => Number(routeId === currentlyPointedRouteId);
 		mapProvider.stackPolylines(
 			inLaneOrder()
 				.filter(([routeId]) => routeId !== currentlyPromotedRouteId)
+				.sort((a, b) => isPointed(a) - isPointed(b))
 				.flatMap(([, { polylines }]) => polylines)
 		);
 	}
@@ -549,12 +601,11 @@
 		if (!mapProvider) return;
 
 		const listed = new Set(vehicles.map((vehicle) => vehicle.key));
-		for (const [key, marker] of vehicleMarkers) {
+		for (const key of [...vehicleMarkers.keys()]) {
 			if (listed.has(key)) continue;
 			// syncCard reports it.
 			if (openCardKey === key) openCardKey = null;
-			mapProvider.removeVehicleMarker(marker);
-			vehicleMarkers.delete(key);
+			removeVehicle(key);
 		}
 
 		const hasSelection = vehicles.some(isHighlighted);
@@ -576,7 +627,7 @@
 				} else {
 					const added = mapProvider.addVehicleMarker(...args, {
 						onSelect: () => onVehicleSelect?.(vehicles.find(({ key }) => key === vehicle.key)),
-						onPoint: (isPointedAt) => onVehiclePoint?.(isPointedAt ? vehicle.key : null)
+						onPoint: (isPointedAt) => handleVehiclePoint(vehicle.key, isPointedAt)
 					});
 					if (added) vehicleMarkers.set(vehicle.key, added);
 				}
@@ -658,6 +709,20 @@
 		});
 	});
 
+	// Only the two routes that change are drawn again, to keep up with the pointer.
+	$effect(() => {
+		const pointed = pointedRouteId;
+
+		untrack(() => {
+			if (!mapProvider || pointed === currentlyPointedRouteId) return;
+			const previous = currentlyPointedRouteId;
+			currentlyPointedRouteId = pointed;
+			drawLane(previous);
+			drawLane(pointed);
+			stackLines();
+		});
+	});
+
 	// Lanes are a set number of pixels apart, so each zoom has its own.
 	$effect(() => {
 		if (!mapProvider) return;
@@ -691,3 +756,6 @@
 		routeShapeCache.clear();
 	});
 </script>
+
+<!-- Before the map hears of it, or stops it from getting here. -->
+<svelte:window onpointerdowncapture={notePointerType} onpointermovecapture={notePointerType} />

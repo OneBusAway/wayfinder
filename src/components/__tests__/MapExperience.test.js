@@ -1373,13 +1373,23 @@ describe('a bus and its arrival', () => {
 
 	test('pointing at either one marks the other', async () => {
 		await setUp();
-		capturedSheetProps.onArrivalPoint('bus_route_b');
+		capturedSheetProps.onArrivalPoint({ vehicleKey: 'bus_route_b', routeId: 'route_b' });
 		await tick();
-		expect(map().pointedVehicleKey).toBe('bus_route_b');
+		expect(map()).toMatchObject({ pointedVehicleKey: 'bus_route_b', pointedRouteId: 'route_b' });
+		// Back in the list, these would mark the route's other arrivals.
+		expect(capturedSheetProps).toMatchObject({ pointedVehicleKey: null, pointedRouteId: null });
+		capturedSheetProps.onArrivalPoint(null);
+		await tick();
+		expect(map()).toMatchObject({ pointedVehicleKey: null, pointedRouteId: null });
 
 		map().onVehiclePoint('bus_route_a');
+		map().onRoutePoint('route_a');
 		await tick();
-		expect(capturedSheetProps.pointedVehicleKey).toBe('bus_route_a');
+		expect(capturedSheetProps).toMatchObject({
+			pointedVehicleKey: 'bus_route_a',
+			pointedRouteId: 'route_a'
+		});
+		expect(map().pointedRouteId).toBe('route_a');
 	});
 
 	test('opening an arrival shows its bus and the stop together', async () => {

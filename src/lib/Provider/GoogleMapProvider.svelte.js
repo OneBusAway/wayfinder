@@ -818,6 +818,8 @@ export default class GoogleMapProvider {
 	 *
 	 * The geometry library is loaded in initMap(), so this returns a synchronous
 	 * `Polyline|null` handle like the other providers.
+	 *
+	 * `options.onPoint(isPointedAt)` hears the pointer coming onto the line and leaving it.
 	 */
 	createPolyline(shape, options = {}) {
 		// Backward compat: old callers pass a boolean as the second arg
@@ -913,6 +915,10 @@ export default class GoogleMapProvider {
 			});
 		}
 
+		if (options.onPoint) {
+			polyline.addListener('mouseover', () => options.onPoint(true));
+			polyline.addListener('mouseout', () => options.onPoint(false));
+		}
 		this.polylines.push(polyline);
 
 		return polyline;

@@ -4,7 +4,12 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import StopRoutesLayer from '../StopRoutesLayer.svelte';
 import PolylineUtil from 'polyline-encoded';
 import { ROUTE_PANE } from '$lib/mapPanes.js';
-import { FADED_OPACITY, OPENED_EXTRA_WEIGHT, laneStyle } from '$lib/routeLanes';
+import {
+	FADED_OPACITY,
+	OPENED_EXTRA_WEIGHT,
+	POINTED_EXTRA_WEIGHT,
+	laneStyle
+} from '$lib/routeLanes';
 
 vi.mock('$lib/routeNotifications', () => ({
 	notifyRouteLinesFailed: vi.fn(() => 'toast-id')
@@ -958,6 +963,131 @@ describe('StopRoutesLayer — trip expansion (promote route / highlight vehicle)
 		expect(mapProvider.removePolyline.mock.calls.length).toBe(removeCallsBefore);
 	});
 
+	describe('pointing', () => {
+		const { weight } = laneStyle(16);
+
+		async function renderDrawn(props = {}) {
+			const { mapProvider, polyC, poly22 } = makePromotableProvider();
+			const view = render(StopRoutesLayer, {
+				props: { mapProvider, activeRoutes: routes, routeColors: colors, ...props }
+			});
+			await vi.waitFor(() => expect(mapProvider.revealPolylines).toHaveBeenCalledTimes(2));
+			mapProvider.setLane.mockClear();
+			mapProvider.stackPolylines.mockClear();
+			return { ...view, mapProvider, polyC, poly22 };
+		}
+
+		test('widens and raises only the line pointed at, until the pointer leaves', async () => {
+			const { rerender, mapProvider, polyC, poly22 } = await renderDrawn();
+
+			for (const [pointedRouteId, line] of [
+				['r_c', polyC],
+				['r_22', poly22]
+			]) {
+				mapProvider.setLane.mockClear();
+				await rerender({ pointedRouteId });
+				expect(mapProvider.setLane).toHaveBeenLastCalledWith(
+					line,
+					expect.objectContaining({ weight: weight + POINTED_EXTRA_WEIGHT, opacity: 1 })
+				);
+				expect(mapProvider.stackPolylines.mock.lastCall[0].at(-1)).toBe(line);
+			}
+
+			mapProvider.setLane.mockClear();
+			await rerender({ pointedRouteId: null });
+			expect(mapProvider.setLane.mock.calls).toEqual([
+				[poly22, expect.objectContaining({ weight, opacity: 1 })]
+			]);
+		});
+
+		test('brings a faded line back while it is pointed at', async () => {
+			const { rerender, mapProvider, poly22 } = await renderDrawn({ promotedRouteId: 'r_c' });
+			await rerender({ pointedRouteId: 'r_22' });
+			expect(mapProvider.setLane).toHaveBeenLastCalledWith(
+				poly22,
+				expect.objectContaining({ opacity: 1 })
+			);
+			await rerender({ pointedRouteId: null });
+			expect(mapProvider.setLane).toHaveBeenLastCalledWith(
+				poly22,
+				expect.objectContaining({ opacity: FADED_OPACITY })
+			);
+		});
+
+		test('reports the line under the pointer, even if it is left late or taken off the map', async () => {
+			const onRoutePoint = vi.fn();
+			const { rerender, mapProvider } = await renderDrawn({ onRoutePoint });
+			const pointAt = Object.fromEntries(
+				mapProvider.createPolyline.mock.calls.map(([, { color, onPoint }]) => [
+					color === '#b02a37' ? 'r_c' : 'r_22',
+					onPoint
+				])
+			);
+
+			pointAt.r_c(true);
+			expect(onRoutePoint).toHaveBeenLastCalledWith('r_c');
+			pointAt.r_22(true);
+			pointAt.r_c(false);
+			expect(onRoutePoint).toHaveBeenLastCalledWith('r_22');
+
+			await rerender({ activeRoutes: routes.filter(({ id }) => id !== 'r_22') });
+			expect(onRoutePoint).toHaveBeenLastCalledWith(null);
+		});
+
+		test('keeps a route pointed at while the pointer crosses from one of its lines to another', async () => {
+			global.fetch = vi.fn(async (url) =>
+				url.includes('/stops-for-route/')
+					? {
+							ok: true,
+							json: async () => ({
+								data: {
+									entry: { polylines: [{ points: 'fallback_a' }, { points: 'fallback_b' }] },
+									references: { stops: [] }
+								}
+							})
+						}
+					: { ok: false, status: 404 }
+			);
+			const { mapProvider } = makePromotableProvider();
+			const onRoutePoint = vi.fn();
+			render(StopRoutesLayer, {
+				props: {
+					mapProvider,
+					activeRoutes: routes.filter(({ id }) => id === 'r_c'),
+					routeColors: colors,
+					onRoutePoint
+				}
+			});
+			await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2));
+			const [first, second] = mapProvider.createPolyline.mock.calls.map(([, o]) => o.onPoint);
+
+			first(true);
+			second(true);
+			first(false);
+			expect(onRoutePoint).toHaveBeenLastCalledWith('r_c');
+			second(false);
+			expect(onRoutePoint).toHaveBeenLastCalledWith(null);
+		});
+
+		test('a tap does not count as pointing', async () => {
+			const onRoutePoint = vi.fn();
+			const { mapProvider } = await renderDrawn({ onRoutePoint });
+			const { onPoint } = mapProvider.createPolyline.mock.calls[0][1];
+			// jsdom's own pointer events have no pointerType.
+			const use = (type, pointerType) =>
+				window.dispatchEvent(Object.assign(new Event(type), { pointerType }));
+
+			use('pointerdown', 'touch');
+			onPoint(true);
+			expect(onRoutePoint).not.toHaveBeenCalled();
+
+			// The same device can have a mouse.
+			use('pointermove', 'mouse');
+			onPoint(true);
+			expect(onRoutePoint).toHaveBeenLastCalledWith('r_c');
+		});
+	});
+
 	// promotedRouteId can legitimately name a route whose shape fetch failed —
 	// there is nothing drawn for it to re-pane, and that must not throw or call
 	// setPolylineLayer with an undefined polyline.
@@ -1112,6 +1242,18 @@ describe('StopRoutesLayer — vehicles', () => {
 		handlers.onPoint(true);
 		expect(onVehiclePoint).toHaveBeenLastCalledWith('v1');
 		handlers.onPoint(false);
+		expect(onVehiclePoint).toHaveBeenLastCalledWith(null);
+	});
+
+	test('stops pointing at a vehicle that is taken off the map', async () => {
+		const mapProvider = makeProvider();
+		const onVehiclePoint = vi.fn();
+		const { rerender } = renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c'])],
+			onVehiclePoint
+		});
+		mapProvider.addVehicleMarker.mock.lastCall.at(-1).onPoint(true);
+		await rerender({ vehicles: [] });
 		expect(onVehiclePoint).toHaveBeenLastCalledWith(null);
 	});
 

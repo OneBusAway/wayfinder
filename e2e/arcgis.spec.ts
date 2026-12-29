@@ -34,6 +34,26 @@ test('opens a stop from its marker and draws its route', async ({ page }) => {
 	await boxAround(page, ROUTE_COLOR);
 });
 
+test('marks a route in both places when the pointer is on either', async ({ page }) => {
+	await openMap(page);
+	await openStop(page);
+	const row = page.locator('[data-arrival-row]');
+	const line = await boxAround(page, ROUTE_COLOR);
+	const middle = line.y + line.height / 2;
+
+	await page.mouse.move(line.x + line.width * 0.75, middle);
+	await expect(row).toHaveAttribute('data-pointed');
+	await page.mouse.move(line.x + line.width * 0.75, middle + 100);
+	await expect(row).not.toHaveAttribute('data-pointed');
+
+	await row.hover();
+	await expect
+		.poll(async () => (await boxAround(page, ROUTE_COLOR)).height)
+		.toBeGreaterThan(line.height);
+	await page.mouse.move(line.x + line.width * 0.75, middle + 100);
+	await expect.poll(async () => (await boxAround(page, ROUTE_COLOR)).height).toBe(line.height);
+});
+
 test('shows a live bus and what it is doing', async ({ page }) => {
 	await openMap(page);
 	await page.getByRole('textbox', { name: 'Search' }).fill('10');

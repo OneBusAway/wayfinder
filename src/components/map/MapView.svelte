@@ -41,9 +41,11 @@
 	 * @property {Map<string, RouteColors>} [routeColors]
 	 * @property {import('$lib/stopVehicles').StopVehicle[]} [stopVehicles]
 	 * @property {string | null} [pointedVehicleKey] - The vehicle whose arrival the rider is pointing at
+	 * @property {string | null} [pointedRouteId] - The route the rider is pointing at, on the map or in the list
 	 * @property {string | null} [cardVehicleKey] - The vehicle whose card is open
 	 * @property {(vehicle: import('$lib/stopVehicles').StopVehicle) => void} [onVehicleSelect]
 	 * @property {(key: string | null) => void} [onVehiclePoint]
+	 * @property {(routeId: string | null) => void} [onRoutePoint]
 	 * @property {() => void} [onCardClose]
 	 * @property {() => Object} [getCardPadding] - The part of the map covered by panels
 	 * @property {boolean} [startInTripPlanMode] - Seeds the map's starting mode as trip-plan (not just the initial
@@ -75,9 +77,11 @@
 		routeColors = new Map(),
 		stopVehicles = [],
 		pointedVehicleKey = null,
+		pointedRouteId = null,
 		cardVehicleKey = null,
 		onVehicleSelect = undefined,
 		onVehiclePoint = undefined,
+		onRoutePoint = undefined,
 		onCardClose = undefined,
 		getCardPadding = undefined,
 		startInTripPlanMode = false,
@@ -735,9 +739,11 @@
 			{highlightedTripId}
 			{highlightedVehicleId}
 			{pointedVehicleKey}
+			{pointedRouteId}
 			{cardVehicleKey}
 			{onVehicleSelect}
 			{onVehiclePoint}
+			{onRoutePoint}
 			{onCardClose}
 			{getCardPadding}
 			bind:routeStopIds

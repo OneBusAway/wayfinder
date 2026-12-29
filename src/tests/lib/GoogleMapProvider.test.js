@@ -832,6 +832,17 @@ describe('createPolyline casing', () => {
 		expect(line._casing.options.zIndex).toBe(100);
 	});
 
+	test('reports the pointer coming onto a line and leaving it', () => {
+		const { PolylineMock } = setupGoogleMapsForPolylines();
+		const listeners = {};
+		PolylineMock.prototype.addListener = (event, listener) => (listeners[event] = listener);
+		const onPoint = vi.fn();
+		makeProvider().createPolyline('encoded', { color: '#b02a37', lane: true, onPoint });
+		listeners.mouseover();
+		listeners.mouseout();
+		expect(onPoint.mock.calls).toEqual([[true], [false]]);
+	});
+
 	// The casing must stay out of this.polylines or fitToPolylines,
 	// getPolylinesCount, and _getRoutePaths all double-count it.
 	test('does not track the casing in this.polylines', async () => {

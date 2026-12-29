@@ -69,10 +69,12 @@ const MAX_SEGMENT_METERS = 100_000;
 
 /** A line's casing is this much wider than the line. */
 export const LANE_CASING_EXTRA = 2;
-/** A thinner line has no room for a chevron. Only the opened route is ever this wide. */
+/** A thinner line has no room for a chevron. Only the opened and pointed routes are ever this wide. */
 const MIN_CHEVRON_WEIGHT = 7;
 /** The opened route, over the others. */
 export const OPENED_EXTRA_WEIGHT = 1.5;
+/** The route the rider is pointing at, over the others. */
+export const POINTED_EXTRA_WEIGHT = 3;
 export const FADED_OPACITY = 0.32;
 
 /** An open chevron pointing along +x and centered on the line, in pixels. */

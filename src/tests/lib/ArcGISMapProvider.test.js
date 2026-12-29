@@ -1027,6 +1027,36 @@ describe('ArcGISMapProvider', () => {
 		await vi.waitFor(() => expect(onPoint.mock.calls).toEqual([[true], [false]]));
 	});
 
+	test('reports the pointer on a line that asks, under any vehicle, until it is removed', async () => {
+		const provider = await initializedProvider();
+		const onPoint = vi.fn();
+		const line = provider.createPolyline(SHAPE, { lane: true, color: '#b02a37', onPoint });
+		const move = provider.view.on.mock.calls.find(([name]) => name === 'pointer-move')[1];
+		const at = { x: -122.3, y: 47.6 };
+
+		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: line }] });
+		await move(at);
+		expect(onPoint.mock.calls).toEqual([[true]]);
+		expect(provider.view.container.style.cursor).toBe('');
+
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3
+		);
+		provider.view.hitTest.mockResolvedValue({
+			results: [{ graphic: marker.graphic }, { graphic: line }]
+		});
+		await move(at);
+		expect(onPoint.mock.calls).toEqual([[true], [false]]);
+		expect(provider.view.container.style.cursor).toBe('pointer');
+
+		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: line }] });
+		await move(at);
+		provider.removePolyline(line);
+		expect(onPoint.mock.calls).toEqual([[true], [false], [true], [false]]);
+	});
+
 	test('a press on the cone ahead of a vehicle goes to what is under it', async () => {
 		const provider = await initializedProvider();
 		const onSelect = vi.fn();
