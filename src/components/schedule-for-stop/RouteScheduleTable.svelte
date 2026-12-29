@@ -2,6 +2,7 @@
 	import type { RouteSchedule } from '$lib/scheduleForStop';
 	import { t, isLoading } from 'svelte-i18n';
 	import { convert24HourTo12Hour } from '$lib/dateTimeFormat';
+	import { randomUUID } from '$lib/randomUUID';
 
 	interface Props {
 		schedule: RouteSchedule;
@@ -11,7 +12,7 @@
 
 	/** Unique per instance so multiple expanded route tables don't share one */
 	/** caption id (aria-labelledby would otherwise resolve to the first table). */
-	const captionId = `schedule-table-caption-${crypto.randomUUID()}`;
+	const captionId = `schedule-table-caption-${randomUUID()}`;
 
 	let scheduleData = $derived(renderScheduleTable(schedule));
 	let hasShortLines = $derived(
