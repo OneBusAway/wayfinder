@@ -5,13 +5,11 @@ import { expect, test, vi } from 'vitest';
 import { aboutPlugin, renderAbout } from '../../../scripts/aboutPlugin';
 
 /** What `virtual:about` holds with `ABOUT_MARKDOWN_FILE` set to `path`. */
-function load(path: string, root = tmpdir()) {
+function load(path: string) {
 	const plugin = aboutPlugin(path) as unknown as {
-		configResolved(config: { root: string }): void;
 		resolveId(id: string): string;
 		load(id: string): string;
 	};
-	plugin.configResolved({ root });
 	const context = {
 		addWatchFile: vi.fn(),
 		error: (message: string) => {
@@ -25,10 +23,10 @@ test('is empty when no file is named', () => {
 	expect(load('')).toBe(`export default '';`);
 });
 
-test("reads the file from the project's folder", () => {
-	const root = mkdtempSync(join(tmpdir(), 'about-'));
-	writeFileSync(join(root, 'about.md'), '## Hello');
-	expect(load('about.md', root)).toBe('export default "<h2>Hello</h2>";');
+test('has the file as HTML', () => {
+	const file = join(mkdtempSync(join(tmpdir(), 'about-')), 'about.md');
+	writeFileSync(file, '## Hello');
+	expect(load(file)).toBe('export default "<h2>Hello</h2>";');
 });
 
 test('fails the build when the file is missing', () => {

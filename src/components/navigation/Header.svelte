@@ -14,14 +14,12 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
-	import { serverSetting } from '$lib/pocket/mode';
+	import { siteName } from '$lib/pocket/mode';
 
 	const showRegionName = __SHOW_REGION_NAME_IN_NAV_BAR__;
 	const region = useCurrentRegion();
-	// Where there are many regions, the picker names the current one and this the site.
-	const siteName = $derived(
-		region.pocketMode ? serverSetting('PUBLIC_OBA_REGION_NAME') || 'OneBusAway' : region.name
-	);
+	// Where there are many regions, the picker names the current one.
+	const name = $derived(region.pocketMode ? siteName() : region.name);
 
 	let isDarkMode = $state(false);
 
@@ -53,7 +51,7 @@
 		PUBLIC_NAV_BAR_LINKS ? JSON.parse(PUBLIC_NAV_BAR_LINKS) : {}
 	).map(([key, value]) => ({ key, value }));
 
-	// What the logo and the language switcher leave.
+	// What the rest of the bar leaves.
 	let linksWidth = $state(0);
 	let linkWidths = $state<number[]>([]);
 
@@ -106,7 +104,7 @@
 <header
 	class="relative z-9999 flex h-14 flex-none items-center gap-2 border-b border-black/25 bg-brand-accent ps-4 pe-1.5 text-brand-accent-foreground md:gap-4 dark:border-border dark:bg-surface-dark dark:text-surface-foreground-dark"
 >
-	{#if logoUrl || siteName}
+	{#if logoUrl || name}
 		<!-- FIXME: navigation path not built with resolve() -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
@@ -131,20 +129,21 @@
 					src={logoUrl}
 				/>
 			{/if}
-			{#if siteName}
+			{#if name}
 				<!-- Its own direction, so that a name cut short loses its end and not its start. -->
 				<span
 					dir="auto"
-					class={cn(
-						'shrink-3 truncate text-[1.0625rem] font-bold tracking-tight md:text-lg',
-						// On a phone, a word to a line leaves room for the region beside it. The
-						// smallest have none for either word.
-						region.pocketMode &&
-							'max-[359px]:sr-only max-md:line-clamp-2 max-md:w-min max-md:text-sm max-md:leading-tight max-md:whitespace-normal',
-						!showRegionName && 'sr-only'
-					)}
+					class={showRegionName
+						? cn(
+								'shrink-3 truncate text-[1.0625rem] font-bold tracking-tight md:text-lg',
+								// On a phone, a word to a line leaves room for the region beside it. The
+								// smallest have none for either word.
+								region.pocketMode &&
+									'max-[359px]:sr-only max-md:line-clamp-2 max-md:w-min max-md:text-sm max-md:leading-tight max-md:whitespace-normal'
+							)
+						: 'sr-only'}
 				>
-					{siteName}
+					{name}
 				</span>
 			{/if}
 		</a>

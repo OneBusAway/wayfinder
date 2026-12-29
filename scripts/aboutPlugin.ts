@@ -20,7 +20,7 @@ const markdown = new Marked({
 
 /** Markdown as HTML. Its own HTML is kept: only whoever builds the site writes it. */
 export function renderAbout(source: string): string {
-	return (markdown.parse(source, { async: false }) as string).trim();
+	return markdown.parse(source, { async: false }).trim();
 }
 
 /**
@@ -28,12 +28,9 @@ export function renderAbout(source: string): string {
  * HTML, or an empty string without one. A file that can't be read fails the build.
  */
 export function aboutPlugin(path?: string): Plugin {
-	let file: string | null = null;
+	const file = path?.trim() ? resolve(path.trim()) : null;
 	return {
 		name: 'wayfinder-about',
-		configResolved({ root }) {
-			file = path?.trim() ? resolve(root, path.trim()) : null;
-		},
 		resolveId(id) {
 			return id === MODULE_ID ? RESOLVED_ID : undefined;
 		},
