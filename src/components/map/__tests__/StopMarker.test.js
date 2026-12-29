@@ -136,11 +136,15 @@ describe('StopMarker emphasis', () => {
 		expect(screen.queryByText('C')).not.toBeInTheDocument();
 	});
 
-	test('disables the marker button when not interactive', () => {
-		renderMarker({ isInteractive: () => false });
+	test('a marker that is not interactive cannot be pressed or tabbed to', () => {
+		const onClick = vi.fn();
+		renderMarker({ isInteractive: () => false, onClick });
 
 		const button = screen.getByRole('button', { name: stop.name });
-		expect(button).toBeDisabled();
+		expect(button).toHaveAttribute('aria-disabled', 'true');
+		expect(button).toHaveAttribute('tabindex', '-1');
+		button.click();
+		expect(onClick).not.toHaveBeenCalled();
 	});
 
 	test('removes the routes label from the tab order when not interactive', () => {
