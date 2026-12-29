@@ -70,6 +70,13 @@ describe('swiping the content of a sheet', () => {
 		expect(snap).toBe('full');
 	});
 
+	test('a flick counts in one move after the finger has paused', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 550, 200);
+		touch('touchend', row, 200, 550, 210);
+		expect(snap).toBe('full');
+	});
+
 	test('a short swipe that comes to rest goes back', () => {
 		swipe([600, 590, 575, 560], { rest: 200 });
 		expect(snap).toBe('half');

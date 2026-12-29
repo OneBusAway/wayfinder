@@ -63,9 +63,12 @@ export class SheetDrag {
 	/** Where a flick was heading, or the closest. */
 	#restingSnap(at: number): SheetSnap {
 		const last = this.#trail.at(-1)!;
-		const first = this.#trail.find((point) => last.at - point.at <= FLICK_WINDOW_MS)!;
+		// A finger that doesn't move reports nothing, so the last point from before the
+		// window is where it still was when the window began.
+		const first =
+			this.#trail.findLast((point) => last.at - point.at >= FLICK_WINDOW_MS) ?? this.#trail[0];
 		const up = first.y - last.y;
-		const pxPerMs = up / Math.max(last.at - first.at, 1);
+		const pxPerMs = up / Math.max(Math.min(last.at - first.at, FLICK_WINDOW_MS), 1);
 		const hasRested = at - last.at > FLICK_WINDOW_MS;
 		// A finger rolls a little as it lifts, which is fast but isn't a flick.
 		if (hasRested || Math.abs(up) < SWIPE_THRESHOLD_PX || Math.abs(pxPerMs) < FLICK_PX_PER_MS) {
