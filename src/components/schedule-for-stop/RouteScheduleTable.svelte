@@ -9,9 +9,10 @@
 
 	let { schedule }: Props = $props();
 
+	const uid = $props.id();
 	/** Unique per instance so multiple expanded route tables don't share one */
 	/** caption id (aria-labelledby would otherwise resolve to the first table). */
-	const captionId = `schedule-table-caption-${crypto.randomUUID()}`;
+	const captionId = `schedule-table-caption-${uid}`;
 
 	let scheduleData = $derived(renderScheduleTable(schedule));
 	let hasShortLines = $derived(

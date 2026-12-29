@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
+import { randomUUID } from '$lib/randomUUID';
 
 const MAX_RECENT_TRIPS = 3;
 const STORAGE_KEY = 'wayfinder_recent_trips';
@@ -44,7 +45,7 @@ function createRecentTripsStore() {
 				// Create a simplified trip object for storage
 				// We store minimal data needed to reconstruct the search
 				const newTrip = {
-					id: crypto.randomUUID(),
+					id: randomUUID(),
 					timestamp: Date.now(),
 					fromPlace: trip.fromPlace,
 					toPlace: trip.toPlace,

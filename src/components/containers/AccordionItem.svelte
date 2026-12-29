@@ -14,7 +14,7 @@
 	/** @type {Props} */
 	let { data = null, header, children } = $props();
 
-	const id = crypto.randomUUID();
+	const id = $props.id();
 	/** @type {import('$lib/types').AccordionContext} */
 	const { registerItem } = getContext('accordion');
 	const { isActive, skipAnimation, activate } = registerItem(id);
