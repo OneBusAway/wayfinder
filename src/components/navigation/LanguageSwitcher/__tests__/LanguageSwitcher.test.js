@@ -99,6 +99,14 @@ vi.mock('$env/dynamic/public', () => ({
 	}
 }));
 
+function stubViewport({ isPhone }) {
+	vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+		matches: isPhone && query === '(max-width: 767px)',
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn()
+	}));
+}
+
 describe('LanguageSwitcher', () => {
 	beforeEach(async () => {
 		// Get reference to the mocked locale
@@ -114,6 +122,7 @@ describe('LanguageSwitcher', () => {
 			PUBLIC_LANGUAGE_SWITCHER_MENU_FORMAT: undefined
 		};
 		vi.clearAllMocks();
+		stubViewport({ isPhone: false });
 		localStorage.clear();
 	});
 
@@ -139,6 +148,32 @@ describe('LanguageSwitcher', () => {
 			const { container } = render(LanguageSwitcher);
 			const button = container.querySelector('button');
 			expect(button).toBeNull();
+		});
+	});
+
+	describe('On a phone', () => {
+		beforeEach(() => stubViewport({ isPhone: true }));
+
+		test('lists the languages in a sheet that can be closed', async () => {
+			const user = userEvent.setup();
+			const { button } = renderLanguageSwitcher();
+			await openLanguageSwitcher(user, button);
+
+			expect(screen.getByRole('dialog', { name: 'Available languages' })).toBeInTheDocument();
+			await waitFor(() => expect(screen.getByRole('option', { selected: true })).toHaveFocus());
+
+			await user.click(screen.getByRole('button', { name: 'sheet.close' }));
+			await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+		});
+
+		test('changes the language and closes', async () => {
+			const user = userEvent.setup();
+			const { button } = renderLanguageSwitcher();
+			await openLanguageSwitcher(user, button);
+
+			await user.click(screen.getByRole('option', { name: 'Español (Spanish)' }));
+			expect(mockLocale.set).toHaveBeenCalledWith('es');
+			await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 		});
 	});
 
@@ -189,7 +224,8 @@ describe('LanguageSwitcher', () => {
 			const currentLanguageOption = await screen.findByRole('option', {
 				name: 'Español (Spanish)'
 			});
-			expect(currentLanguageOption).toHaveClass('bg-gray-100', 'dark:bg-gray-700');
+			expect(currentLanguageOption).toHaveAttribute('aria-selected', 'true');
+			await waitFor(() => expect(currentLanguageOption).toHaveFocus());
 		});
 
 		test('uses menu format from environment variable', async () => {

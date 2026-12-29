@@ -2,7 +2,7 @@
 	import { PUBLIC_OBA_LOGO_URL, PUBLIC_NAV_BAR_LINKS } from '$env/static/public';
 
 	import { browser } from '$app/environment';
-	import { onMount, untrack } from 'svelte';
+	import { page } from '$app/stores';
 	import { t } from 'svelte-i18n';
 	import OverflowMenu from './OverflowMenu.svelte';
 	import RegionPicker from './RegionPicker.svelte';
@@ -30,219 +30,45 @@
 		isDarkMode && __OBA_LOGO_URL_DARK__ ? __OBA_LOGO_URL_DARK__ : PUBLIC_OBA_LOGO_URL
 	);
 
-	interface MeasuredLink {
-		key: string;
-		value: string;
-		width: number;
-	}
+	// As laid out below: gap-1, and the overflow button at its largest.
+	const LINK_GAP = 4;
+	const OVERFLOW_BUTTON_WIDTH = 44;
+	const PHONE_MAX_WIDTH = 767;
 
-	let languageSwitcherEl: HTMLDivElement | undefined;
-	let logoEl = $state<HTMLImageElement>();
-	let navContainerEl: HTMLElement | undefined;
+	const links = Object.entries<string>(
+		PUBLIC_NAV_BAR_LINKS ? JSON.parse(PUBLIC_NAV_BAR_LINKS) : {}
+	).map(([key, value]) => ({ key, value }));
 
-	const EXTRA_PADDING = 32;
-	const GAP_WIDTH = 16; // 1rem = 16px (gap-x-4)
-	const OVERFLOW_BUTTON_WIDTH = 42; // size="sm" Button
-	const DEFAULT_LOGO_HEIGHT = 40; // h-10
-	const MIN_LOGO_HEIGHT = 24; // h-6
+	let headerWidth = $state(0);
+	// What the logo and the language switcher leave.
+	let linksWidth = $state(0);
+	let linkWidths = $state<number[]>([]);
 
-	let headerLinks = $state<Record<string, string> | null>(null);
-	let linkWidths = $state<MeasuredLink[]>([]);
-	let visibleLinks = $state<MeasuredLink[]>([]);
-	let overflowLinks = $state<MeasuredLink[]>([]);
-	let logoHeight = $state(DEFAULT_LOGO_HEIGHT);
-	let baseLogoWidth = 0; // Logo width at default height
-	let languageSwitcherWidth = $state(0);
-
-	if (PUBLIC_NAV_BAR_LINKS) {
-		headerLinks = JSON.parse(PUBLIC_NAV_BAR_LINKS);
-	}
-
-	function measureLinkWidths() {
-		if (!headerLinks) return;
-
-		linkWidths = [];
-		Object.entries(headerLinks).forEach(([key, value]) => {
-			const tempDiv = document.createElement('div');
-			tempDiv.style.cssText =
-				'position:absolute;visibility:hidden;padding:0 0.75rem;font-size:0.875rem;font-weight:500;white-space:nowrap;';
-			tempDiv.textContent = $t(key, { default: key });
-			document.body.appendChild(tempDiv);
-			// Add border width (1px each side) to the measurement
-			linkWidths.push({ key, value, width: tempDiv.offsetWidth + 2 });
-			document.body.removeChild(tempDiv);
-		});
-	}
-
-	// Space left for nav links: the nav width minus the logo container, the
-	// padding, and the language switcher with its gap. Every recalculation in
-	// checkOverflow() goes through here so none of them drops the switcher.
-	function computeAvailableWidth(
-		navWidth: number,
-		logoContainerWidth: number,
-		switcherWidth: number
-	): number {
-		const switcherGap = switcherWidth > 0 ? GAP_WIDTH : 0;
-		return navWidth - logoContainerWidth - EXTRA_PADDING - switcherWidth - switcherGap;
-	}
-
-	function checkOverflow() {
-		if (!navContainerEl || linkWidths.length === 0) return;
-
-		const navWidth = navContainerEl.clientWidth;
-		const logoContainer = navContainerEl.querySelector('.logo-container');
-		const logoContainerPadding = 16; // px-2 py-2 = 8px each side horizontal
-
-		// Calculate logo container width (logo + region name if shown + gaps + padding)
-		const regionNameEl = logoContainer?.querySelector<HTMLElement>('.region-name');
-		const regionNameWidth = regionNameEl?.offsetWidth || 0;
-		const logoContainerGap = regionNameWidth > 0 ? 8 : 0; // gap-x-2
-
-		// Calculate available width with current logo height
-		const currentLogoWidth =
-			logoHeight === DEFAULT_LOGO_HEIGHT
-				? baseLogoWidth
-				: (baseLogoWidth * logoHeight) / DEFAULT_LOGO_HEIGHT;
-		const logoContainerWidth =
-			currentLogoWidth + regionNameWidth + logoContainerGap + logoContainerPadding;
-		let availableWidth = computeAvailableWidth(navWidth, logoContainerWidth, languageSwitcherWidth);
-
-		const newVisibleLinks: MeasuredLink[] = [];
-		const newOverflowLinks: MeasuredLink[] = [];
-		let usedWidth = 0;
-
-		// First link must always be visible - shrink logo if needed
-		if (linkWidths.length > 0) {
-			const firstLink = linkWidths[0];
-			const hasMoreLinks = linkWidths.length > 1;
-			const firstLinkSpace =
-				firstLink.width + (hasMoreLinks ? OVERFLOW_BUTTON_WIDTH + GAP_WIDTH : 0);
-
-			if (firstLinkSpace > availableWidth && baseLogoWidth > 0) {
-				// Need to shrink logo to fit first link
-				const spaceNeeded = firstLinkSpace - availableWidth;
-				const logoShrinkNeeded = spaceNeeded;
-				const newLogoWidth = Math.max(
-					currentLogoWidth - logoShrinkNeeded,
-					(baseLogoWidth * MIN_LOGO_HEIGHT) / DEFAULT_LOGO_HEIGHT
-				);
-				const newHeight = Math.max(
-					(newLogoWidth / baseLogoWidth) * DEFAULT_LOGO_HEIGHT,
-					MIN_LOGO_HEIGHT
-				);
-
-				if (newHeight !== logoHeight) {
-					logoHeight = newHeight;
-					// Recalculate available width with new logo size
-					const shrunkLogoWidth = (baseLogoWidth * logoHeight) / DEFAULT_LOGO_HEIGHT;
-					const newLogoContainerWidth =
-						shrunkLogoWidth + regionNameWidth + logoContainerGap + logoContainerPadding;
-					availableWidth = computeAvailableWidth(
-						navWidth,
-						newLogoContainerWidth,
-						languageSwitcherWidth
-					);
-				}
-			} else if (availableWidth > firstLinkSpace + 50 && logoHeight < DEFAULT_LOGO_HEIGHT) {
-				// Room to grow logo back
-				logoHeight = DEFAULT_LOGO_HEIGHT;
-				const newLogoContainerWidth =
-					baseLogoWidth + regionNameWidth + logoContainerGap + logoContainerPadding;
-				availableWidth = computeAvailableWidth(
-					navWidth,
-					newLogoContainerWidth,
-					languageSwitcherWidth
-				);
-			}
-		}
-
-		for (let i = 0; i < linkWidths.length; i++) {
-			const link = linkWidths[i];
-			const remainingLinks = linkWidths.length - i;
-			const gapNeeded = newVisibleLinks.length > 0 ? GAP_WIDTH : 0;
-			const widthNeeded = link.width + gapNeeded;
-
-			// Reserve space for overflow button if we might need it
-			const mightNeedOverflow = remainingLinks > 1;
-			const reserveForButton = mightNeedOverflow ? OVERFLOW_BUTTON_WIDTH + GAP_WIDTH : 0;
-
-			// First link always visible
-			if (i === 0 || usedWidth + widthNeeded + reserveForButton <= availableWidth) {
-				newVisibleLinks.push(link);
-				usedWidth += widthNeeded;
-			} else {
-				// This link and all remaining go to overflow
-				newOverflowLinks.push(...linkWidths.slice(i));
-				break;
-			}
-		}
-
-		visibleLinks = newVisibleLinks;
-		overflowLinks = newOverflowLinks;
-	}
-
-	$effect(() => {
-		void $t; // re-run when the language changes
-		void region.name; // or the region's name, which takes up room too
-		untrack(() => {
-			measureLinkWidths();
-			checkOverflow();
-		});
+	const fitting = $derived.by(() => {
+		const widthOf = (count: number) =>
+			linkWidths.slice(0, count).reduce((sum, width) => sum + width + LINK_GAP, -LINK_GAP);
+		// Until they're measured, and on the server, there's no telling.
+		if (!linksWidth || linkWidths.length < links.length) return 0;
+		if (widthOf(links.length) <= linksWidth) return links.length;
+		// One link beside a menu of the rest is only clutter on a phone.
+		if (headerWidth <= PHONE_MAX_WIDTH) return 0;
+		let count = links.length - 1;
+		while (count > 0 && widthOf(count) + LINK_GAP + OVERFLOW_BUTTON_WIDTH > linksWidth) count--;
+		return count;
 	});
+	const isMeasured = $derived(linksWidth > 0);
 
-	onMount(() => {
-		measureLinkWidths();
-
-		// Measure base logo width after image loads
-		if (logoEl) {
-			if (logoEl.complete) {
-				baseLogoWidth = logoEl.offsetWidth;
-			} else {
-				logoEl.onload = () => {
-					baseLogoWidth = logoEl?.offsetWidth ?? 0;
-					checkOverflow();
-				};
-			}
-		}
-
-		// Measure language switcher width
-		if (languageSwitcherEl) {
-			languageSwitcherWidth = languageSwitcherEl.offsetWidth || 0;
-		}
-
-		// Initial overflow check (after all measurements)
-		checkOverflow();
-
-		const headerResizeObserver = new ResizeObserver(() => {
-			// Re-measure language switcher on resize
-			if (languageSwitcherEl) {
-				languageSwitcherWidth = languageSwitcherEl.offsetWidth || 0;
-			}
-			checkOverflow();
-		});
-
-		if (navContainerEl) {
-			headerResizeObserver.observe(navContainerEl);
-		}
-
-		// Also observe language switcher element directly to catch width changes
-		// (e.g., when locale changes and button text changes)
-		const languageSwitcherResizeObserver = new ResizeObserver(() => {
-			if (languageSwitcherEl) {
-				languageSwitcherWidth = languageSwitcherEl.offsetWidth || 0;
-				checkOverflow();
-			}
-		});
-
-		if (languageSwitcherEl) {
-			languageSwitcherResizeObserver.observe(languageSwitcherEl);
-		}
-
-		return () => {
-			headerResizeObserver.disconnect();
-			languageSwitcherResizeObserver.disconnect();
-		};
-	});
+	// The map is the home page, and has an address for each stop opened on it.
+	const pathOf = (url: URL) => url.pathname.replace(/^\/map\/.*/, '/').replace(/(?!^)\/$/, '');
+	const shownLinks = $derived(
+		links.map((link) => {
+			const url = URL.canParse(link.value, $page.url) ? new URL(link.value, $page.url) : null;
+			return {
+				...link,
+				current: url?.origin === $page.url.origin && pathOf(url) === pathOf($page.url)
+			};
+		})
+	);
 
 	function handleHomeClick(e: MouseEvent) {
 		if (!browser) return;
@@ -257,21 +83,24 @@
 </script>
 
 <header
-	class="relative z-9999 flex items-center justify-between border-b border-gray-500 bg-brand-accent/80 backdrop-blur-md [--ring:var(--foreground)] md:flex-row md:px-3 dark:bg-surface-dark"
-	bind:this={navContainerEl}
+	class="relative z-9999 flex h-14 flex-none items-center gap-2 border-b border-black/25 bg-brand-accent ps-4 pe-1.5 text-nav-foreground md:gap-4 dark:border-border dark:bg-surface-dark dark:text-surface-foreground-dark"
+	bind:clientWidth={headerWidth}
 >
 	{#if logoUrl || region.name}
-		<div class="logo-container flex items-center gap-2 px-4 py-1 md:gap-4 md:px-2 md:py-2">
+		<div class="flex min-w-0 items-center gap-1">
 			<!-- FIXME: navigation path not built with resolve() -->
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a href="/" onclick={handleHomeClick} class="flex items-center justify-center gap-x-2">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a
+				href="/"
+				onclick={handleHomeClick}
+				class="flex h-11 min-w-0 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3"
+			>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{#if logoUrl}
 					<img
-						bind:this={logoEl}
 						alt=""
-						class="rounded-xs"
+						class="h-9 w-auto min-w-9 rounded-xs object-contain object-left rtl:object-right"
 						src={logoUrl}
-						style="height: {logoHeight}px"
 					/>
 				{/if}
 				{#if region.pocketMode}
@@ -279,7 +108,7 @@
 				{:else if region.name}
 					<span
 						class={showRegionName
-							? 'region-name block text-xl font-extrabold text-brand-foreground'
+							? 'region-name truncate text-[1.0625rem] font-bold tracking-tight md:text-lg'
 							: 'sr-only'}
 					>
 						{region.name}
@@ -292,24 +121,44 @@
 		</div>
 	{/if}
 
-	<div class="flex-1"></div>
-
 	<nav
 		aria-label={$t('navigation.main_navigation')}
-		class="flex items-center gap-x-2 px-2 py-1 md:gap-x-4 md:px-2 md:py-2"
+		class="flex flex-1 items-center justify-end gap-1 {links.length ? 'min-w-11' : 'min-w-0'}"
+		bind:clientWidth={linksWidth}
 	>
-		{#each visibleLinks as { key, value } (key)}
-			<Button href={value} size="sm" variant="outline">
+		{#each shownLinks.slice(0, fitting) as { key, value, current } (key)}
+			<Button
+				href={value}
+				size="nav"
+				variant="nav"
+				aria-current={current ? 'page' : undefined}
+				class="relative aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-3 aria-[current=page]:after:-bottom-1.5 aria-[current=page]:after:h-0.75 aria-[current=page]:after:rounded-t-full aria-[current=page]:after:bg-current md:aria-[current=page]:after:-bottom-2.5"
+			>
 				{$t(key, { default: key })}
 			</Button>
 		{/each}
 
-		{#if overflowLinks.length > 0}
-			<OverflowMenu links={overflowLinks} />
+		{#if isMeasured && fitting < links.length}
+			<OverflowMenu links={shownLinks.slice(fitting)} />
 		{/if}
-
-		<div class="flex-shrink-0" bind:this={languageSwitcherEl}>
-			<LanguageSwitcher />
-		</div>
 	</nav>
+
+	<!-- The same buttons, never seen, to know how wide each link would be. -->
+	{#if links.length}
+		<div aria-hidden="true" class="invisible absolute start-0 top-0 h-0 w-0 overflow-hidden" inert>
+			<div class="flex w-max">
+				{#each links as { key }, i (key)}
+					<span
+						class="inline-flex border border-transparent px-2.5 text-sm font-medium whitespace-nowrap md:px-3"
+						bind:offsetWidth={linkWidths[i]}
+					>
+						{$t(key, { default: key })}
+					</span>
+				{/each}
+			</div>
+		</div>
+		<span aria-hidden="true" class="hidden h-5 w-px flex-none bg-current/30 md:block"></span>
+	{/if}
+
+	<LanguageSwitcher />
 </header>

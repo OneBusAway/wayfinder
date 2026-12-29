@@ -44,7 +44,7 @@ export const APP_ENV: Record<string, string> = {
 	PUBLIC_DISTANCE_UNIT: 'imperial',
 	PUBLIC_LANGUAGE_SWITCHER_ENABLED: 'false',
 	PUBLIC_NAV_BAR_LINKS: '{}',
-	PUBLIC_OBA_LOGO_URL: '/favicon.png',
+	PUBLIC_OBA_LOGO_URL: '/oba-logo.svg',
 	PUBLIC_OBA_MAP_PROVIDER: 'arcgis',
 	PUBLIC_OBA_REGION_CENTER_LAT: String(CENTER.lat),
 	PUBLIC_OBA_REGION_CENTER_LNG: String(CENTER.lon),
