@@ -88,6 +88,11 @@
 		return { width, height: 4 * scale - top, left: -width / 2, top };
 	});
 
+	/** @param {MouseEvent} event */
+	function handleClick(event) {
+		if (interactive) onClick(event);
+	}
+
 	/**
 	 * @param {Event} event
 	 */
@@ -124,15 +129,18 @@
 	{#if resolvedEmphasis !== 'hidden'}
 		<!-- A dot can be pressed well beyond its edge: on its own it would be under
 		     the WCAG 2.5.8 minimum, and unusable by touch. -->
+		<!-- Not `disabled`: opening a stop changes every marker at once, and each change
+		     to that has Safari check the page against every :has(:disabled) again. -->
 		<button
 			class="marker-hit-area"
 			style:width="{press.width}px"
 			style:height="{press.height}px"
 			style:left="{press.left}px"
 			style:top="{press.top}px"
-			onclick={onClick}
+			onclick={handleClick}
+			tabindex={interactive ? 0 : -1}
 			aria-label={stop.name}
-			disabled={!interactive}
+			aria-disabled={!interactive}
 		>
 			{#if resolvedEmphasis === 'routeDot'}
 				<span class="emphasis-dot route-dot" style={dotColor ? `border-color: ${dotColor};` : ''}
@@ -267,8 +275,9 @@
 		padding: 0;
 	}
 
-	.marker-hit-area:not(:disabled):hover {
-		cursor: pointer;
+	/* The app gives every button that isn't `disabled` a pointer. */
+	.marker-hit-area[aria-disabled='true'] {
+		cursor: default;
 	}
 
 	.drawing {
@@ -281,7 +290,7 @@
 		pointer-events: none;
 	}
 
-	.marker-hit-area:not(:disabled):hover + .stop-dot {
+	.marker-hit-area:not([aria-disabled='true']):hover + .stop-dot {
 		scale: 1.25;
 		transform-origin: 0 0;
 	}

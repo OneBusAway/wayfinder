@@ -527,6 +527,22 @@ describe('addStopRouteMarker — does not clobber an existing stop-emphasis hand
 		expect(markerObj.props.emphasis).toBe('routeDot');
 		expect(markerObj.props.dotColor).toBe('#b02a37');
 	});
+
+	test.each(['removeMarker', 'clearAllStopMarkers'])('%s unmounts the stop it drew', (method) => {
+		const component = {};
+		mount.mockReturnValueOnce(component);
+		unmount.mockClear();
+		const markerObj = provider.addMarker({
+			stop: STOP,
+			position: { lat: STOP.lat, lng: STOP.lon }
+		});
+
+		provider[method](markerObj);
+
+		expect(unmount).toHaveBeenCalledOnce();
+		expect(unmount).toHaveBeenCalledWith(component);
+		expect(provider.hasMarker(STOP.id)).toBe(false);
+	});
 });
 
 describe('setBasemapDimmed / setTheme composition', () => {
@@ -1075,6 +1091,14 @@ describe('getBoundingBox', () => {
 	test('returns null without a map', () => {
 		expect(new GoogleMapProvider('key', vi.fn()).getBoundingBox()).toBeNull();
 	});
+});
+
+test('looks for stops again when the map is resized, which leaves its center alone', () => {
+	const provider = new GoogleMapProvider('test-key', vi.fn());
+	const map = { addListener: vi.fn() };
+	const onMove = vi.fn();
+	provider.eventListeners(map, onMove);
+	expect(map.addListener).toHaveBeenCalledWith('bounds_changed', onMove);
 });
 
 describe('a map that could not be loaded', () => {

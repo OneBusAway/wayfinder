@@ -678,6 +678,20 @@ describe('ArcGISMapProvider', () => {
 		expect(provider.getCenter()).toBeNull();
 	});
 
+	test('says how much is in view when that is more than the whole world', async () => {
+		const provider = await initializedProvider();
+		const world = 2 * Math.PI * 6378137;
+		provider.view.extent = new Extent({
+			xmin: -world,
+			ymin: -1e7,
+			xmax: world / 2,
+			ymax: 1e7,
+			spatialReference: { wkid: 102100 }
+		});
+		const { east, west } = provider.getBoundingBox();
+		expect(east - west).toBeCloseTo(540);
+	});
+
 	test('converts real Web Mercator extents to WGS84 and handles unavailable bounds', async () => {
 		const provider = await initializedProvider();
 		const geographic = new Extent({

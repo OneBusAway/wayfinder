@@ -1483,8 +1483,10 @@ export default class ArcGISMapProvider {
 		let geographic = extent;
 		try {
 			if (!extent.spatialReference?.isWGS84) {
+				// Linear, so longitudes can count past 180: brought back within it, both edges
+				// of a view wider than the world would describe some other, narrower one.
 				geographic = extent.spatialReference?.isWebMercator
-					? this.webMercatorUtils.webMercatorToGeographic(extent)
+					? this.webMercatorUtils.webMercatorToGeographic(extent, true)
 					: this.projection.project(extent, { wkid: 4326 });
 			}
 		} catch {

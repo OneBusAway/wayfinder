@@ -66,6 +66,17 @@ describe('OnDemandZonesLayer', () => {
 		});
 	});
 
+	it.each([
+		['panned past the antimeridian', { east: 283.2, west: 282.6 }, -77.1, 0.6],
+		['across the antimeridian', { east: -179.5, west: 179.7 }, -179.9, 0.8]
+	])('asks for zones the server can find on a map %s', async (_, edges, lon, lonSpan) => {
+		setup({ ...REGION, ...edges });
+		await flush();
+		expect(fetchServicesForViewport).toHaveBeenCalledWith(
+			expect.objectContaining({ lon: expect.closeTo(lon), lonSpan: expect.closeTo(lonSpan) })
+		);
+	});
+
 	it('does not push history again when the open service zone is tapped', async () => {
 		const { provider } = setup(REGION);
 		await flush();
