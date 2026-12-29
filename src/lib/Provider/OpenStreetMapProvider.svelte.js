@@ -49,6 +49,7 @@ import {
 	vehicleZIndex
 } from '$lib/mapPanes.js';
 import { quietBasemap } from '$lib/MapHelpers/quietBasemap';
+import { syncBasemapLayers } from '$lib/MapHelpers/syncedBasemap';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
@@ -174,6 +175,7 @@ export default class OpenStreetMapProvider {
 		if (this._destroyed) return;
 
 		this.L = leaflet.default;
+		syncBasemapLayers(this.L);
 
 		// Leaflet's CSS is bundled via the top-of-file import 'leaflet/dist/leaflet.css'
 		// rather than injected from a CDN at runtime, so the map's core styles aren't a
@@ -899,8 +901,9 @@ export default class OpenStreetMapProvider {
 		if (this.maplibreLayer) this.map.removeLayer(this.maplibreLayer);
 		this.maplibreLayer = this.L.maplibreGL({
 			attribution: BASEMAP_ATTRIBUTION,
-			interactive: true,
-			dragRotate: false
+			// Leaflet handles the wheel, drags and taps. MapLibre would act on them too, and
+			// move the streets away from the stops.
+			interactive: false
 		}).addTo(this.map);
 
 		const isThemed = basemap === 'light' || basemap === 'dark';
@@ -1306,9 +1309,7 @@ export default class OpenStreetMapProvider {
 			center = this.map.unproject(point, zoom);
 		}
 
-		// Pass `{ animate: false }` to reposition instantly. An animated zoom
-		// desyncs the MapLibre GL basemap from SVG overlays (e.g. a displayed
-		// route), making the route flicker/float until the move settles.
+		// Pass `{ animate: false }` to reposition instantly.
 		this.map.flyTo(center, zoom, { animate: options.animate ?? true });
 	}
 
@@ -1438,11 +1439,7 @@ export default class OpenStreetMapProvider {
 		// one's moveend/fallback fired) can detect it's stale and skip drawing.
 		const token = ++this._fitToken;
 
-		// The MapLibre GL basemap lags behind Leaflet's coordinate space during
-		// a zoom animation, so the streets slide under the (correctly placed)
-		// SVG route and it appears misaligned. Hide the route while the camera
-		// glides, then draw it once the basemap has settled so it always lands
-		// perfectly aligned.
+		// Hide the route while the camera glides, then draw it once that has settled.
 		this._setPolylinesVisible(false);
 
 		return new Promise((resolve) => {

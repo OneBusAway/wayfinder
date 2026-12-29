@@ -555,7 +555,11 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 
 		expect(removeLayer).toHaveBeenCalledWith({ existing: true });
 		expect(provider.L.maplibreGL).toHaveBeenCalledWith(
-			expect.objectContaining({ attribution: expect.stringContaining('OpenStreetMap') })
+			expect.objectContaining({
+				attribution: expect.stringContaining('OpenStreetMap'),
+				// Or MapLibre would zoom the streets by itself, away from the stops.
+				interactive: false
+			})
 		);
 		const [url, { transformStyle }] = setStyle.mock.lastCall;
 		expect(url).toBe('https://tiles.openfreemap.org/styles/positron');
