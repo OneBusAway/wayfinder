@@ -600,6 +600,40 @@ describe('LanguageSwitcher', () => {
 			const spanishOption = await screen.findByRole('option', { name: 'Español (Spanish)' });
 			expect(spanishOption).not.toHaveAttribute('aria-selected');
 		});
+		test('marks the base language as selected for regional variants like en-IN', async () => {
+			currentLocale = 'en-IN';
+			const user = userEvent.setup();
+			const { button } = renderLanguageSwitcher();
+
+			await openLanguageSwitcher(user, button);
+
+			expect(
+				await screen.findByRole('option', { name: 'English', selected: true })
+			).toHaveAttribute('aria-selected', 'true');
+
+			const spanishOption = await screen.findByRole('option', { name: 'Español (Spanish)' });
+			expect(spanishOption).not.toHaveAttribute('aria-selected');
+		});
+
+		test('keeps exact variant matches for zh-CN and zh-TW', async () => {
+			currentLocale = 'zh-CN';
+			const user = userEvent.setup();
+			const { button } = renderLanguageSwitcher();
+
+			await openLanguageSwitcher(user, button);
+
+			expect(
+				await screen.findByRole('option', {
+					name: '简体中文 (Chinese (Simplified))',
+					selected: true
+				})
+			).toHaveAttribute('aria-selected', 'true');
+
+			const traditionalChinese = await screen.findByRole('option', {
+				name: '繁體中文 (Chinese (Traditional))'
+			});
+			expect(traditionalChinese).not.toHaveAttribute('aria-selected');
+		});
 	});
 
 	describe('Locale Subscription', () => {
