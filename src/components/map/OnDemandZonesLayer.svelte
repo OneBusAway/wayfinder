@@ -16,6 +16,7 @@
 	import { zoneLevel, zoneStyle } from '$lib/onDemand/zones.js';
 	import { assignZoneColors } from '$lib/onDemand/colors.js';
 	import { drawableAreas } from '$lib/onDemand/models.js';
+	import { longitudeSpan, normalizeLongitude } from '$lib/MapHelpers/nearView';
 	import { openOnDemandService } from '$lib/onDemand/navigation.js';
 
 	/** @typedef {NonNullable<ReturnType<import('$lib/types').MapProvider['createPolygon']>>} PolygonHandle */
@@ -66,11 +67,12 @@
 			services = [];
 			return;
 		}
+		const lonSpan = longitudeSpan(bounds);
 		const result = await fetchServicesForViewport({
 			lat: (bounds.north + bounds.south) / 2,
-			lon: (bounds.east + bounds.west) / 2,
+			lon: normalizeLongitude(bounds.west + lonSpan / 2),
 			latSpan: bounds.north - bounds.south,
-			lonSpan: bounds.east - bounds.west
+			lonSpan
 		});
 		if (seq !== requestSeq) return;
 		level = nextLevel;

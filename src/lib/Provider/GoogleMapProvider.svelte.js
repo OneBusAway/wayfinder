@@ -161,6 +161,8 @@ export default class GoogleMapProvider {
 		mapInstance.addListener('dragend', debouncedLoadMarkers);
 		mapInstance.addListener('zoom_changed', debouncedLoadMarkers);
 		mapInstance.addListener('center_changed', debouncedLoadMarkers);
+		// A resized map shows more without its center moving.
+		mapInstance.addListener('bounds_changed', debouncedLoadMarkers);
 	}
 
 	addMarker(options) {
@@ -184,12 +186,10 @@ export default class GoogleMapProvider {
 				placement: this._signLayout.initialPlacement
 			});
 
-			const marker = mount(StopMarker, {
+			const component = mount(StopMarker, {
 				target: container,
 				props
 			});
-
-			this.markersMap.set(options.stop.id, marker);
 
 			const overlay = new google.maps.OverlayView();
 			overlay.onAdd = function () {
@@ -206,11 +206,11 @@ export default class GoogleMapProvider {
 				container.style.zIndex = String(1000 + Math.round(position.y));
 			};
 			overlay.onRemove = function () {
-				container.parentNode.removeChild(container);
+				container.remove();
 			};
 			overlay.setMap(this.map);
 
-			const markerObj = { overlay, element: container, props };
+			const markerObj = { overlay, element: container, props, component };
 			this.markersMap.set(options.stop.id, markerObj);
 			this._signLayout.request();
 
@@ -224,6 +224,7 @@ export default class GoogleMapProvider {
 	removeMarker(markerObj) {
 		if (!markerObj) return;
 
+		if (markerObj.component) unmount(markerObj.component);
 		if (markerObj.marker) {
 			markerObj.marker.setMap(null);
 		}
@@ -234,12 +235,8 @@ export default class GoogleMapProvider {
 			markerObj.element.parentNode.removeChild(markerObj.element);
 		}
 
-		for (const [stopId, storedMarker] of this.markersMap.entries()) {
-			if (storedMarker === markerObj) {
-				this.markersMap.delete(stopId);
-				break;
-			}
-		}
+		const stopId = markerObj.props?.stop.id;
+		if (this.markersMap.get(stopId) === markerObj) this.markersMap.delete(stopId);
 	}
 
 	hasMarker(stopId) {

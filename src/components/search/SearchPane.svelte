@@ -32,6 +32,7 @@
 		type SheetSnap
 	} from '$lib/sheetDrag.svelte';
 	import { reportSheetInset } from '$lib/sheetInset';
+	import { panel } from '$lib/panelTransition';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { favorites } from '$stores/favoritesStore';
 	import { useHydrated } from '$lib/hydrated.svelte';
@@ -166,6 +167,14 @@
 		minHeight: PEEK_HEIGHT
 	});
 	const isSheet = $derived(mode === 'home' && !isExpanded);
+
+	// On a wide screen, whether the open panel starts below the search field. Back
+	// home it stays as it was, so that the panel leaves from where it is.
+	let wasBeside = true;
+	const isAbovePanel = $derived.by(() => {
+		if (mode !== 'home') wasBeside = mode === 'beside';
+		return wasBeside;
+	});
 	$effect(() => {
 		// A route can open mid-drag. That takes away the handle, which then never
 		// hears the finger lift.
@@ -746,15 +755,14 @@
 	role="presentation"
 	onkeydown={handleKeydown}
 	class={cn(
-		'pointer-events-auto flex flex-col overflow-hidden bg-background text-foreground',
+		'pointer-events-auto flex flex-col overflow-hidden bg-background text-foreground md:pointer-events-none md:overflow-visible md:bg-transparent',
 		isExpanded
 			? 'max-md:absolute max-md:inset-0 max-md:z-20'
 			: mode === 'home'
 				? 'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[calc(var(--sheet-height)+env(safe-area-inset-bottom))] max-md:max-h-full max-md:rounded-t-2xl max-md:shadow-[0_-8px_24px_rgba(0,0,0,.18)]'
 				: 'max-md:hidden',
-		mode === 'home' && 'md:m-4 md:max-h-[calc(100%-2rem)] md:w-92 md:rounded-xl md:shadow-lg',
-		mode === 'beside' && (query ? 'md:min-h-0 md:flex-1' : 'md:flex-none'),
-		mode === 'hidden' && 'md:hidden'
+		!isAbovePanel && 'md:absolute md:inset-0',
+		mode === 'beside' && query ? 'md:min-h-0 md:flex-1' : 'md:flex-none'
 	)}
 	style:--sheet-height={containerHeight ? `${drag.height}px` : HOME_HALF_CSS}
 	style:transition={isSheet && !drag.isDragging ? 'height .28s cubic-bezier(0,0,.2,1)' : 'none'}
@@ -774,10 +782,17 @@
 			<SheetHandle {snap} onkeydown={drag.onkeydown} />
 		</div>
 	{/if}
+	<!-- On a wide screen this is laid out where it goes beside a panel, and only moved
+	     into the home card, so that it can glide between the two. -->
 	<div
-		class="flex flex-none items-center gap-1 px-(--panel-padding) pb-3 {isSheet
-			? 'pt-1'
-			: 'pt-3'} {mode === 'home' ? 'md:pt-5' : ''}"
+		data-testid="search-header"
+		class={cn(
+			'flex flex-none items-center gap-1 px-(--panel-padding) pb-3 md:pointer-events-auto md:relative md:z-3 md:pt-3 md:transition-[translate,opacity,visibility] md:duration-(--motion-enter) md:ease-(--motion-ease) md:motion-reduce:transition-[opacity,visibility] md:motion-reduce:duration-(--motion-exit)',
+			isSheet ? 'pt-1' : 'pt-3',
+			mode !== 'beside' &&
+				'md:w-(--home-card-width) md:translate-x-(--home-card-inset) md:translate-y-[calc(var(--home-card-inset)+0.5rem)] md:rtl:-translate-x-(--home-card-inset)',
+			mode === 'hidden' && 'md:pointer-events-none md:invisible md:opacity-0'
+		)}
 	>
 		{#if isExpanded}
 			<Button
@@ -812,84 +827,105 @@
 		{/if}
 	</div>
 
-	<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-		<!-- Always mounted, so a screen reader announces the message when it appears. -->
-		<div aria-live="polite">
-			{#if hasNoResults}
-				<PanelNote
-					title={$t('search.no_results', { values: { query } })}
-					hint={$t('search.no_results_hint')}
-				/>
-			{/if}
+	{#if mode === 'home'}
+		<!-- On a wide screen, a card. Its top padding is the height of the search
+		     field's row, and the 0.5rem that is moved down by. -->
+		<div
+			data-testid="home-card"
+			class="flex min-h-0 flex-1 flex-col md:pointer-events-auto md:absolute md:start-(--home-card-inset) md:top-(--home-card-inset) md:max-h-[calc(100%-2*var(--home-card-inset))] md:w-(--home-card-width) md:overflow-hidden md:rounded-xl md:bg-background md:pt-19 md:shadow-lg"
+			transition:panel
+		>
+			<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+				{@render results()}
+				{#if !query}
+					<div class="flex gap-2 px-(--panel-padding) pb-2">
+						{#if canPlanTrips}
+							{@render opener($t('tabs.plan_trip'), Route, openTripPlanner, !mapLoaded)}
+						{/if}
+						{@render opener(
+							$t('search.all_routes'),
+							List,
+							() => leaveFor(handleViewAllRoutes),
+							!hydrated.current
+						)}
+					</div>
+					<SavedPlaces
+						items={savedItems}
+						isLoading={!hydrated.current}
+						isWaiting={!mapLoaded}
+						onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
+						onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
+						onSeeAll={() => leaveFor(handleViewFavorites)}
+					/>
+					<NearbyStops
+						{mapCenter}
+						{isFindingPlace}
+						excludedIds={savedStopIds}
+						onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
+					/>
+				{/if}
+			</div>
 		</div>
+	{:else}
+		<div
+			class={cn(
+				'min-h-0 flex-1 overflow-y-auto overscroll-contain md:pointer-events-auto md:relative md:z-2',
+				mode === 'hidden' && 'md:hidden'
+			)}
+			transition:panel
+		>
+			{@render results()}
+		</div>
+	{/if}
+</div>
 
-		{#if routes?.length}
-			<PanelHeading text={$t('routes')} />
-			{#each routes as route (route.id)}
-				<RouteItem {route} onclick={pickRoute} />
-			{/each}
-		{/if}
-		{#if stops?.length}
-			<PanelHeading text={$t('search.stops')} />
-			{#each stops as stop (stop.id)}
-				<ListRow
-					title={stop.name}
-					subtitle={stopSubtitle(stop, $t)}
-					onclick={() => handleStopClick(stop)}
-				>
-					{#snippet leading()}
-						<Signpost class="size-5" />
-					{/snippet}
-				</ListRow>
-			{/each}
-		{/if}
-		{#if location}
-			{@const place = location}
-			<PanelHeading text={$t('search.places')} />
-			<ListRow title={place.formatted_address} onclick={() => handleLocationClick(place)}>
-				{#snippet leading()}
-					<MapPin class="size-5" />
-				{/snippet}
-			</ListRow>
-		{/if}
-
-		{#if !query}
-			{#if mode !== 'hidden' && !isSurveyAnswered && $surveyStore}
-				<div class="px-(--panel-padding) pb-3">
-					{@render childContent()}
-				</div>
-			{/if}
-
-			{#if mode === 'home'}
-				<div class="flex gap-2 px-(--panel-padding) pb-2">
-					{#if canPlanTrips}
-						{@render opener($t('tabs.plan_trip'), Route, openTripPlanner, !mapLoaded)}
-					{/if}
-					{@render opener(
-						$t('search.all_routes'),
-						List,
-						() => leaveFor(handleViewAllRoutes),
-						!hydrated.current
-					)}
-				</div>
-				<SavedPlaces
-					items={savedItems}
-					isLoading={!hydrated.current}
-					isWaiting={!mapLoaded}
-					onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
-					onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
-					onSeeAll={() => leaveFor(handleViewFavorites)}
-				/>
-				<NearbyStops
-					{mapCenter}
-					{isFindingPlace}
-					excludedIds={savedStopIds}
-					onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
-				/>
-			{/if}
+{#snippet results()}
+	<!-- Always mounted, so a screen reader announces the message when it appears. -->
+	<div aria-live="polite">
+		{#if hasNoResults}
+			<PanelNote
+				title={$t('search.no_results', { values: { query } })}
+				hint={$t('search.no_results_hint')}
+			/>
 		{/if}
 	</div>
-</div>
+
+	{#if routes?.length}
+		<PanelHeading text={$t('routes')} />
+		{#each routes as route (route.id)}
+			<RouteItem {route} onclick={pickRoute} />
+		{/each}
+	{/if}
+	{#if stops?.length}
+		<PanelHeading text={$t('search.stops')} />
+		{#each stops as stop (stop.id)}
+			<ListRow
+				title={stop.name}
+				subtitle={stopSubtitle(stop, $t)}
+				onclick={() => handleStopClick(stop)}
+			>
+				{#snippet leading()}
+					<Signpost class="size-5" />
+				{/snippet}
+			</ListRow>
+		{/each}
+	{/if}
+	{#if location}
+		{@const place = location}
+		<PanelHeading text={$t('search.places')} />
+		<ListRow title={place.formatted_address} onclick={() => handleLocationClick(place)}>
+			{#snippet leading()}
+				<MapPin class="size-5" />
+			{/snippet}
+		</ListRow>
+	{/if}
+
+	{#if !query && mode !== 'hidden' && !isSurveyAnswered && $surveyStore}
+		<div class="px-(--panel-padding) pb-3">
+			{@render childContent()}
+		</div>
+	{/if}
+{/snippet}
 
 {#snippet opener(
 	text: string,

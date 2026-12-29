@@ -43,6 +43,9 @@ import { t } from 'svelte-i18n';
 
 const DEFAULT_BASEMAP = 'streets-navigation-vector';
 const DARK_BASEMAP = 'dark-gray-vector';
+const INITIAL_ZOOM = 14;
+// Esri's basemaps have tiles this wide, in pixels, which sets how far in each level is.
+const ESRI_TILE_SIZE = 512;
 
 function toArcGISPadding(padding) {
 	if (padding == null) return { top: 50, right: 50, bottom: 50, left: 50 };
@@ -141,6 +144,7 @@ export default class ArcGISMapProvider {
 			import('@arcgis/core/Basemap.js'),
 			import('@arcgis/core/layers/VectorTileLayer.js'),
 			import('@arcgis/core/layers/GraphicsLayer.js'),
+			import('@arcgis/core/layers/support/TileInfo.js'),
 			import('@arcgis/core/Graphic.js'),
 			import('@arcgis/core/geometry/Point.js'),
 			import('@arcgis/core/geometry/Polyline.js'),
@@ -163,6 +167,7 @@ export default class ArcGISMapProvider {
 			{ default: this.Basemap },
 			{ default: this.VectorTileLayer },
 			{ default: this.GraphicsLayer },
+			{ default: this.TileInfo },
 			{ default: this.Graphic },
 			{ default: this.Point },
 			{ default: this.Polyline },
@@ -211,7 +216,7 @@ export default class ArcGISMapProvider {
 				map: this.map,
 				background: this._viewBackground(),
 				center: [options.lng, options.lat],
-				zoom: 14,
+				zoom: INITIAL_ZOOM,
 				ui: { components: ['attribution'] },
 				// The default popup docks itself on narrow map views. Wayfinder's map can
 				// be narrow while the browser is not (for example beside the trip pane),
@@ -240,6 +245,7 @@ export default class ArcGISMapProvider {
 			});
 			await this.view.when();
 			if (this._destroyed) return;
+			this._keepZoomLevels(options);
 			this._ensureOverlayContainer();
 			this._registerSharedHandles();
 			this.addZoomControl();
@@ -248,6 +254,25 @@ export default class ArcGISMapProvider {
 			this.destroy();
 			throw error;
 		}
+	}
+
+	/**
+	 * Holds on to the basemap's zoom levels, since the view has none while no basemap
+	 * can be reached, not even after a theme change in the middle of an outage. A view
+	 * that starts out that way shows the whole world, so it is given what Esri's
+	 * basemaps would have brought, and they can still appear on it later.
+	 */
+	_keepZoomLevels({ lat, lng }) {
+		const { view } = this;
+		const lods = view.constraints.effectiveLODs;
+		if (lods) {
+			view.constraints.lods = lods;
+			return;
+		}
+		view.spatialReference = { wkid: 3857 };
+		view.constraints.lods = this.TileInfo.create({ size: ESRI_TILE_SIZE }).lods;
+		view.center = [lng, lat];
+		view.zoom = INITIAL_ZOOM;
 	}
 
 	/** Resolves once the map can be seen. */
@@ -1483,8 +1508,10 @@ export default class ArcGISMapProvider {
 		let geographic = extent;
 		try {
 			if (!extent.spatialReference?.isWGS84) {
+				// Linear, so longitudes can count past 180: brought back within it, both edges
+				// of a view wider than the world would describe some other, narrower one.
 				geographic = extent.spatialReference?.isWebMercator
-					? this.webMercatorUtils.webMercatorToGeographic(extent)
+					? this.webMercatorUtils.webMercatorToGeographic(extent, true)
 					: this.projection.project(extent, { wkid: 4326 });
 			}
 		} catch {

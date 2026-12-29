@@ -848,12 +848,8 @@ export default class OpenStreetMapProvider {
 		this._unmountMarker(marker);
 		this.map?.removeLayer(marker);
 
-		for (const [stopId, storedMarker] of this.markersMap.entries()) {
-			if (storedMarker === marker) {
-				this.markersMap.delete(stopId);
-				break;
-			}
-		}
+		const stopId = marker.props?.stop.id;
+		if (this.markersMap.get(stopId) === marker) this.markersMap.delete(stopId);
 	}
 
 	clearAllStopMarkers() {

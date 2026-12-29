@@ -68,6 +68,9 @@ export default [
 	{
 		ignores: [
 			'build/',
+			'build-e2e/',
+			'playwright-report/',
+			'test-results/',
 			'.svelte-kit/',
 			'dist/',
 			'src/lib/googleMaps.js',

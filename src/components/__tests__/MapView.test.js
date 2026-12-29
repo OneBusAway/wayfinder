@@ -68,7 +68,18 @@ function makeProvider() {
 	};
 }
 
-// Flushes the requestAnimationFrame callback batchAddMarkers defers marker
+// One that remembers which stops it has markers for.
+function makeTrackingProvider() {
+	const markers = new Map();
+	const mapProvider = makeProvider();
+	mapProvider.hasMarker.mockImplementation((id) => markers.has(id));
+	mapProvider.getMarker.mockImplementation((id) => markers.get(id));
+	mapProvider.addMarker.mockImplementation(({ stop }) => markers.set(stop.id, { stop }));
+	mapProvider.removeMarker.mockImplementation(({ stop }) => markers.delete(stop.id));
+	return { mapProvider, markers };
+}
+
+// Flushes the requestAnimationFrame callback syncMarkers defers marker
 // creation into. A bare timer (setTimeout/vi.advanceTimersByTime) would be
 // flushing the wrong queue — jsdom's rAF is real, not timer-backed here.
 function flushRaf() {
@@ -193,12 +204,7 @@ test("redraws the open stop's pin once its routes are known", async () => {
 		ok: true,
 		json: async () => ({ data: { list: [], references: { routes: [] } } })
 	});
-	const markers = new Map();
-	const mapProvider = makeProvider();
-	mapProvider.hasMarker.mockImplementation((id) => markers.has(id));
-	mapProvider.getMarker.mockImplementation((id) => markers.get(id));
-	mapProvider.addMarker.mockImplementation(({ stop }) => markers.set(stop.id, { stop }));
-	mapProvider.removeMarker.mockImplementation(({ stop }) => markers.delete(stop.id));
+	const { mapProvider, markers } = makeTrackingProvider();
 	const favorite = { id: '1_1', name: 'Ferry dock', lat: 47.6, lon: -122.3 };
 	const { rerender } = render(MapView, {
 		props: { handleStopMarkerSelect: vi.fn(), mapProvider, stop: favorite }
@@ -215,12 +221,8 @@ test("redraws the open stop's pin once its routes are known", async () => {
 test("redraws a closed stop's pin once its routes are known", async () => {
 	let finishRequest;
 	global.fetch = vi.fn(() => new Promise((resolve) => (finishRequest = resolve)));
-	const markers = new Map();
-	const mapProvider = makeProvider();
-	mapProvider.hasMarker.mockImplementation((id) => markers.has(id));
-	mapProvider.getMarker.mockImplementation((id) => markers.get(id));
-	mapProvider.addMarker.mockImplementation(({ stop }) => markers.set(stop.id, { stop }));
-	mapProvider.removeMarker.mockImplementation(({ stop }) => markers.delete(stop.id));
+	const { mapProvider, markers } = makeTrackingProvider();
+	mapProvider.getBoundingBox.mockReturnValue({ north: 48, south: 47, east: -122, west: -123 });
 	const favorite = { id: '1_1', name: 'Ferry dock', lat: 47.6, lon: -122.3 };
 	const { rerender } = render(MapView, {
 		props: { handleStopMarkerSelect: vi.fn(), mapProvider, stop: favorite }
@@ -607,6 +609,27 @@ describe('MapView map mode', () => {
 		});
 		await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
 	});
+
+	test('keeps the pin that search drew for a stop opened over a route', async () => {
+		const { mapProvider, markers } = makeTrackingProvider();
+		mapProvider.clearAllStopMarkers = vi.fn(() => markers.clear());
+		const { rerender } = render(MapView, {
+			props: {
+				handleStopMarkerSelect: vi.fn(),
+				mapProvider,
+				selectedRoute: { id: 'route_1' },
+				isRouteSelected: true
+			}
+		});
+		await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
+		await vi.waitFor(() => expect(mapProvider.eventListeners).toHaveBeenCalled());
+		await tick();
+
+		const stop = { id: 'stop_1', name: 'Pine St', lat: 47.6, lon: -122.3 };
+		mapProvider.addMarker({ stop });
+		await rerender({ stop, selectedRoute: null, isRouteSelected: false });
+		expect(markers.has(stop.id)).toBe(true);
+	});
 });
 
 describe('stop selection layer', () => {
@@ -813,6 +836,7 @@ describe('addMarker emphasis seeding', () => {
 
 	test('seeds routeDot, hidden, and full emphasis onto newly created markers', async () => {
 		const mapProvider = makeProvider();
+		mapProvider.getBoundingBox.mockReturnValue({ north: 48, south: 47, east: -122, west: -123 });
 		let resolveFetch;
 		global.fetch = vi.fn(
 			() =>
@@ -831,7 +855,7 @@ describe('addMarker emphasis seeding', () => {
 			}
 		});
 
-		// Wire the ring-dot map before the stop list lands, so batchAddMarkers'
+		// Wire the ring-dot map before the stop list lands, so syncMarkers'
 		// rAF-deferred addMarker calls see it — exactly the ordering addMarker's
 		// own comment (about seeding at creation time, not patching after) exists
 		// to protect against.
@@ -875,6 +899,61 @@ describe('addMarker emphasis seeding', () => {
 		expect(selected.emphasis).toBe('full');
 		expect(selected.isHighlighted).toBe(true);
 		expect(selected.dotColor).toBeNull();
+	});
+});
+
+describe('stops the rider has left behind', () => {
+	const SEATTLE = { id: '1_1', name: 'Pine St', lat: 47.6, lon: -122.3, routeIds: [] };
+	const TACOMA = { id: '3_1', name: 'Pacific Ave', lat: 47.25, lon: -122.44, routeIds: [] };
+	const SEATTLE_VIEW = { north: 47.61, south: 47.59, east: -122.29, west: -122.31 };
+	const TACOMA_VIEW = { north: 47.26, south: 47.24, east: -122.43, west: -122.45 };
+
+	async function openSeattle() {
+		const { mapProvider, markers } = makeTrackingProvider();
+		mapProvider.getBoundingBox.mockReturnValue(SEATTLE_VIEW);
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => ({ data: { list: [SEATTLE, TACOMA], references: { routes: [] } } })
+		});
+		const view = render(MapView, { props: { handleStopMarkerSelect: vi.fn(), mapProvider } });
+		await vi.waitFor(() => expect([...markers.keys()]).toEqual([SEATTLE.id]));
+		const moveTo = (bounds) => {
+			mapProvider.getBoundingBox.mockReturnValue(bounds);
+			mapProvider.eventListeners.mock.calls[0][1]();
+		};
+		return { ...view, markers, moveTo };
+	}
+
+	test('are taken off the map, and come back with it, without waiting for the server', async () => {
+		const { markers, moveTo } = await openSeattle();
+		global.fetch = vi.fn(() => new Promise(() => {}));
+
+		moveTo(TACOMA_VIEW);
+		await vi.waitFor(() => expect([...markers.keys()]).toEqual([TACOMA.id]));
+
+		moveTo(SEATTLE_VIEW);
+		await vi.waitFor(() => expect([...markers.keys()]).toEqual([SEATTLE.id]));
+	});
+
+	test('stay while they are open', async () => {
+		const { markers, moveTo, rerender } = await openSeattle();
+		await rerender({ stop: SEATTLE });
+
+		moveTo(TACOMA_VIEW);
+		await vi.waitFor(() => expect(markers.has(TACOMA.id)).toBe(true));
+		expect(markers.has(SEATTLE.id)).toBe(true);
+
+		await rerender({ stop: null });
+		await vi.waitFor(() => expect(markers.has(SEATTLE.id)).toBe(false));
+	});
+
+	test('are not drawn late by a frame asked for before the map moved on', async () => {
+		const { markers, moveTo } = await openSeattle();
+		moveTo(TACOMA_VIEW);
+		moveTo({ north: 1, south: 0, east: 1, west: 0 });
+		await flushRaf();
+		await flushRaf();
+		expect(markers.size).toBe(0);
 	});
 });
 

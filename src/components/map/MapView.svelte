@@ -10,6 +10,7 @@
 	import { followMap, stopFollowing, useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import { cn } from '$lib/utils/shadcn';
+	import { longitudeSpan, nearView, normalizeLongitude } from '$lib/MapHelpers/nearView';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
@@ -141,8 +142,10 @@
 	/** @type {import('$lib/types').MapProvider | null} */
 	let mapInstance = $state(null);
 	let mapElement = $state();
+	// Every stop loaded so far. Raw: only ever replaced whole, and gone through each
+	// time the map moves.
 	/** @type {import('$lib/types').Stop[]} */
-	let allStops = $state([]);
+	let allStops = $state.raw([]);
 	// O(1) lookup for existing stops
 	/** @type {Map<string, import('$lib/types').Stop>} */
 	// bookkeeping, not read reactively
@@ -164,7 +167,7 @@
 	/** @type {ReturnType<typeof setTimeout> | null} */
 	let modeChangeTimeout = null;
 	/** @type {number | null} */
-	let pendingMarkerBatch = null;
+	let pendingMarkerSync = null;
 	/** @type {ReturnType<typeof debounce> | null} */
 	let debouncedLoadMarkers = null;
 	let isDestroyed = false;
@@ -234,10 +237,13 @@
 	$effect(() => {
 		if (!mapInstance) return;
 		const mode = mapMode;
-		// Read allStops synchronously so this effect keeps re-rendering markers as
-		// the list grows on subsequent map pans, regardless of which branch runs.
-		const stops = allStops;
+		// What syncMarkers draws by, which it reads too late to be tracked: the list
+		// grows as the map is panned.
+		void allStops;
 		if (mode === Modes.NORMAL) {
+			// Only here: search pins a stop just before it opens, and leaving a route takes
+			// a moment, in which that pin would be cleared.
+			void stop;
 			// Returning from route/trip mode: the map may have moved far from
 			// where stops were last loaded (e.g. opening a shared trip link
 			// recenters the map), and stop loading is skipped while off NORMAL.
@@ -247,7 +253,7 @@
 				// empty, e.g. a shared trip link that skipped the initial load) so
 				// the map isn't left blank for the duration of the refresh below.
 				// The refresh corrects this once the current viewport's stops land.
-				batchAddMarkers(stops);
+				syncMarkers();
 
 				// The refresh replaces any load that failed before the rider left.
 				failedStopLoads = 0;
@@ -255,7 +261,7 @@
 					if (!isDestroyed) reportView();
 				});
 			} else {
-				batchAddMarkers(stops);
+				syncMarkers();
 			}
 		} else {
 			clearAllMarkers();
@@ -314,12 +320,6 @@
 	}
 
 	/**
-	 * A map panned around the world counts past 180, which the server turns away.
-	 * @param {number} lng
-	 */
-	const normalizeLng = (lng) => (((lng % 360) + 540) % 360) - 180;
-
-	/**
 	 * @param {number} lat
 	 * @param {number} lng
 	 * @param {number} zoomLevel
@@ -327,7 +327,7 @@
 	 * @returns {Promise<import('onebusaway-sdk/resources/stops-for-location').StopsForLocationListResponse | null>}
 	 */
 	async function loadStopsForLocation(lat, lng, zoomLevel, firstCall = false) {
-		const normalizedLng = normalizeLng(lng);
+		const normalizedLng = normalizeLongitude(lng);
 		const boundingBox = getBoundingBox();
 		if (!boundingBox && firstCall) {
 			const response = await fetch(
@@ -345,10 +345,7 @@
 			return null;
 		}
 		const latSpan = boundingBox.north - boundingBox.south;
-		const lngSpan =
-			boundingBox.east < boundingBox.west
-				? 360 + boundingBox.east - boundingBox.west
-				: boundingBox.east - boundingBox.west;
+		const lngSpan = longitudeSpan(boundingBox);
 		const key = cacheKey(zoomLevel, boundingBox);
 
 		if (stopsCache.has(key)) {
@@ -417,7 +414,11 @@
 
 			// Before the first stops load, which can take a while: a move made meanwhile,
 			// to a shared stop or another region, must not be missed.
-			mapProvider.eventListeners(mapInstance, debouncedLoadMarkers);
+			mapProvider.eventListeners(mapInstance, () => {
+				// Stops already loaded needn't wait for the map to settle.
+				syncMarkers();
+				debouncedLoadMarkers?.();
+			});
 
 			// Shared trip links enter trip-plan mode immediately; loading region-center
 			// stops here would race with the itinerary and leave stray markers on the map.
@@ -473,7 +474,7 @@
 		// The bit extra is for whole levels that ArcGIS works out as a hair less.
 		const isClose = mapInstance.getScaleZoom() + 0.1 >= MIN_NEARBY_ZOOM;
 		const center = isClose ? mapInstance.getCenter() : null;
-		onViewSettled(center ? { lat: center.lat, lng: normalizeLng(center.lng) } : null);
+		onViewSettled(center ? { lat: center.lat, lng: normalizeLongitude(center.lng) } : null);
 	}
 
 	/** Loads the stops in the current view. */
@@ -529,56 +530,49 @@
 	}
 
 	function clearAllMarkers() {
-		if (pendingMarkerBatch !== null) {
-			cancelAnimationFrame(pendingMarkerBatch);
-			pendingMarkerBatch = null;
+		if (pendingMarkerSync !== null) {
+			cancelAnimationFrame(pendingMarkerSync);
+			pendingMarkerSync = null;
 		}
 		if (mapInstance && mapInstance.clearAllStopMarkers) {
 			mapInstance.clearAllStopMarkers();
 		}
 	}
 
-	// Batch operation to add multiple markers efficiently
-	/** @param {import('$lib/types').Stop[]} stops */
-	function batchAddMarkers(stops) {
-		if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) {
-			return;
-		}
+	/**
+	 * Draws the stops in or near the view, and takes away the rest. Opening or closing a
+	 * stop redraws every marker there is, so those left behind everywhere the rider has
+	 * been would hold up the answer to a click: in Safari, a thousand of them for over
+	 * a second.
+	 *
+	 * Done once, before the next paint, however often it's asked for: Google's map does
+	 * all the way through a pan.
+	 */
+	function syncMarkers() {
+		pendingMarkerSync ??= requestAnimationFrame(() => {
+			pendingMarkerSync = null;
+			// The mode may have changed since, and other modes have no stops.
+			if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) return;
+			const activeMap = mapInstance;
 
-		const activeMap = mapInstance;
-		if (!activeMap) return;
-
-		// The open stop always gets a pin, even when the server left it out of a
-		// crowded area's stops or a shared link opened it before they loaded.
-		const wanted = stop && !allStopsMap.has(stop.id) ? [...stops, stop] : stops;
-
-		// A saved favorite opens before its routes are known. Redraw its pin once they
-		// are, since they pick its icon. The stop may have been closed by then.
-		for (const id of pinsWithoutRoutes) {
-			const known = allStopsMap.get(id) ?? (stop?.id === id ? stop : null);
-			if (known?.routes?.length) {
-				activeMap.removeMarker(activeMap.getMarker(id));
-				pinsWithoutRoutes.delete(id);
+			// A saved favorite opens before its routes are known. Redraw its pin once they
+			// are, since they pick its icon. The stop may have been closed by then.
+			for (const id of pinsWithoutRoutes) {
+				const known = allStopsMap.get(id) ?? (stop?.id === id ? stop : null);
+				if (known?.routes?.length) {
+					activeMap.removeMarker(activeMap.getMarker(id));
+					pinsWithoutRoutes.delete(id);
+				}
 			}
-		}
-		const stopsToAdd = wanted.filter((s) => !activeMap.hasMarker(s.id));
 
-		if (stopsToAdd.length === 0) {
-			return;
-		}
-
-		if (pendingMarkerBatch !== null) {
-			cancelAnimationFrame(pendingMarkerBatch);
-		}
-
-		// Group DOM operations to minimize reflows/repaints. Re-check map mode when
-		// the frame runs so a pending batch cannot repaint stops after trip mode clears them.
-		pendingMarkerBatch = requestAnimationFrame(() => {
-			pendingMarkerBatch = null;
-			if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) {
-				return;
+			// The open stop always gets a pin, even when the server left it out of a
+			// crowded area's stops or a shared link opened it before they loaded.
+			const candidates = stop && !allStopsMap.has(stop.id) ? [...allStops, stop] : allStops;
+			const isNear = nearView(activeMap.getBoundingBox());
+			for (const s of candidates) {
+				if (s.id === stop?.id || isNear(s)) addMarker(s);
+				else if (activeMap.hasMarker(s.id)) activeMap.removeMarker(activeMap.getMarker(s.id));
 			}
-			stopsToAdd.forEach((s) => addMarker(s));
 		});
 	}
 
@@ -596,7 +590,7 @@
 		const shouldHighlight = stop && s.id === stop.id;
 		const isInteractive = () => !stop || stop.id === s.id;
 
-		// Seeded here rather than patched after batchAddMarkers, which defers creation
+		// Seeded here rather than patched after syncMarkers, which defers creation
 		// into a rAF — a later setStopEmphasis() would iterate a markersMap that doesn't
 		// hold these markers yet, and stops panned in mid-selection would stay full pins.
 		const tier = stop
@@ -707,9 +701,9 @@
 			clearTimeout(modeChangeTimeout);
 		}
 
-		if (pendingMarkerBatch !== null) {
-			cancelAnimationFrame(pendingMarkerBatch);
-			pendingMarkerBatch = null;
+		if (pendingMarkerSync !== null) {
+			cancelAnimationFrame(pendingMarkerSync);
+			pendingMarkerSync = null;
 		}
 
 		clearAllMarkers();

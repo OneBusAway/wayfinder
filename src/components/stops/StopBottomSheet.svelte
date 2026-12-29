@@ -8,6 +8,7 @@
 
 <script>
 	// @ts-check
+	import { onDestroy } from 'svelte';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import ArrivalsUpdated from '$components/stops/ArrivalsUpdated.svelte';
 	import StopPane from '$components/stops/StopPane.svelte';
@@ -80,6 +81,16 @@
 	export function openArrivalOf(vehicleKey) {
 		stopPane?.openArrivalOf(vehicleKey);
 	}
+
+	export function collapseArrival() {
+		stopPane?.collapseArrival();
+	}
+
+	// Not as soon as the stop closes: the panel still shows them while it leaves, and
+	// needs them if it's reopened before it's gone.
+	onDestroy(() => {
+		arrivalsAndDeparturesResponse = null;
+	});
 
 	function handleEscape() {
 		if (onEscape() || stopPane?.collapseArrival()) return;

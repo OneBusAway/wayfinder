@@ -13,6 +13,7 @@ npm run test             # Run tests in watch mode
 npm run test:coverage    # Run tests with coverage report
 npm run test:ui          # Run tests with Vitest UI
 npm run test:components  # Run only component tests (src/components)
+npm run test:e2e         # Run browser tests (first time: npx playwright install chromium)
 
 # Code quality
 npm run lint             # Check formatting and linting
@@ -95,6 +96,7 @@ Configured in `src/lib/i18n.js`. English loaded synchronously as fallback; 24 ot
 - Test files: `src/tests/` and `src/lib/__tests__/`
 - Setup file: `vitest-setup.js` (mocks for env vars, i18n, SvelteKit stores, browser APIs)
 - Coverage threshold: 70% for branches, functions, lines, statements
+- Browser tests: `e2e/`, with Playwright. They build the app into `build-e2e/` with the settings in `e2e/env.ts` (your `.env` is ignored) and draw the map with the real ArcGIS SDK. Nothing reaches the network: `e2e/upstream.ts` stands in for the OBA and OTP servers and `e2e/basemaps.ts` for the map hosts. Each basemap there is one flat color, so a test tells which are drawn from a pixel.
 
 When writing tests, the setup file already mocks `$env/static/public`, `$env/static/private`, `$env/dynamic/public`, `svelte-i18n`, `$app/stores`, and common browser APIs (ResizeObserver, IntersectionObserver, geolocation, localStorage, matchMedia). Tests that need to mutate dynamic env values should declare their own `vi.mock('$env/dynamic/public', ...)` with a getter pattern (see `LanguageSwitcher.test.js`, `src/tests/api/events.test.js`, or `src/tests/lib/Insights/Insights.test.js` for examples).
 
