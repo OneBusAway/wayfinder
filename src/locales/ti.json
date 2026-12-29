@@ -13,13 +13,7 @@
 		"tomorrow": "ፅባሕ",
 		"plan_your_trip": "መገሻኻ ውጠን",
 		"itinerary": "መስመር መገሻ",
-		"duration": "ንውሓት ግዜ",
-		"start_time": "ናይ ጅማሮ ሰዓት",
-		"end_time": "ናይ መወዳእታ ሰዓት",
 		"minutes": "ደቂቕ",
-		"distance": "ርሕቀት:",
-		"end": "መወዳእታ",
-		"start": "ጅማሮ",
 		"meters": "ሜትሮ",
 		"no_itineraries_found": "መስመር መገሻ ኣይተረኽበን",
 		"loading": "ይጽዕን ኣሎ",
@@ -27,13 +21,11 @@
 		"from": "ካብ",
 		"to": "ናብ",
 		"search_for_a_place": "ቦታ ድለ",
-		"trip_itineraries": "መስመራት መገሻ",
 		"show_steps": "ስጉምትታት ኣርኢ",
 		"hide_steps": "ስጉምትታት ሕባእ",
 		"options": "ኣማራጺታት",
 		"trip_options": "ኣማራጺታት መገሻ",
 		"cancel": "ሰርዝ",
-		"done": "ወዲአ",
 		"reset_to_defaults": "ናብ ንቡር ኣቀማምጣ መልስ",
 		"departure_time": "ሰዓት ምብጋስ",
 		"departure_date": "ዕለት ምብጋስ",
@@ -47,7 +39,6 @@
 		"fastest_trip": "ዝቐልጠፈ መገሻ",
 		"fewest_transfers": "ዝወሓደ ምቕያር",
 		"stay_on_board": "ኣብ ውሽጢ ተሽከርካሪ ጽናሕ። እዚ መገሻ ከም መስመር {route} ኮይኑ ይቕጽል።",
-		"walking_distance": "ብእግሪ ዝኽየድ ርሕቀት",
 		"max_walking_distance": "ዝለዓለ ብእግሪ ዝኽየድ ርሕቀት",
 		"distance_unit": "ኣሃዱ ርሕቀት",
 		"unit_auto": "ባዕሉ ይለሊ",
@@ -55,57 +46,63 @@
 		"unit_imperial": "ኢምፐርያል (ማይል፣ ጫማ)",
 		"swap_locations": "ናይ ካብን ናብን ቦታታት ቀያይር",
 		"error_code": "ኮድ ጌጋ",
-		"remove_recent_trip": "ናይ ቀረባ ግዜ መገሻ ኣወግድ",
-		"recent_trip": "ካብ {from} ናብ {to} ዝነበረ ናይ ቀረባ ግዜ መገሻ ተጠቐም",
+		"remove_recent_trip": "ናይ ቀረባ ግዜ መገሻ ካብ {from} ናብ {to} ኣወግድ",
 		"recent_searches": "ናይ ቀረባ ግዜ ድልያታት",
-		"clear_recent_searches": "ናይ ቀረባ ግዜ ድልያታት ደምስስ",
 		"clear_recent_searches_confirmation": "ኩሉ ናይ ቀረባ ግዜ ድልያታት ክትድምስስ ርግጸኛ ዲኻ?",
-		"recents": "ናይ ቀረባ ግዜ",
 		"clear_all": "ኩሉ ደምስስ",
 		"request_failed": "ናብ ኣገልግሎት ውጥን መገሻ ክንበጽሕ ኣይከኣልናን። በጃኻ ደጊምካ ፈትን።",
 		"select_location_from_results": "ቅድሚ ጉዕዞኻ ምድላው፡ ካብ ውጽኢት ምድላው ቦታ ምረጽ።",
 		"location_selection_failed": "ነቲ ቦታ ከነረጋግጾ ኣይከኣልናን። በጃኻ ካልእ ውጽኢት ምድላው ምረጽ።",
 		"no_matches": "ዝሰማማዕ ውጽኢት ኣይተረኽበን። ካልእ ምድላው ፈትን።",
-		"invalid_shared_link": "እዚ ዝተማቐለ መላግቦ መገሻ ዝተበላሸወ እዩ ዝመስል። መገሻኻ ደጊምካ ውጠን።"
+		"invalid_shared_link": "እዚ ዝተማቐለ መላግቦ መገሻ ዝተበላሸወ እዩ ዝመስል። መገሻኻ ደጊምካ ውጠን።",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "ካብ {place}",
+		"time_range": "ካብ {start} ክሳብ {end}",
+		"walk_minutes": "ናይ {n} ደቂቕ ጉዕዞ ብእግሪ",
+		"walk": "{n} ደቂቕ ብእግርኻ ኪድ",
+		"walk_to": "ናብ {place} {n} ደቂቕ ብእግርኻ ኪድ",
+		"ride": "{n} ደቂቕ ተሳፊርካ ኪድ",
+		"ride_to": "ክሳብ {place} {n} ደቂቕ ተሳፊርካ ኪድ",
+		"toward": "ናብ {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "መዕረፊታትን መደበራትን",
 		"plan_trip": "መገሻ ውጠን"
 	},
 	"favorites": {
 		"title": "ተፈተውቲ",
 		"add": "ናብ ተፈተውቲ ወስኽ",
 		"remove": "ካብ ተፈተውቲ ኣወግድ",
-		"clear_all": "ኩሉ ደምስስ",
-		"open_panel": "ተፈተውቲ ክፈት",
-		"close_panel": "ተፈተውቲ ዕጸው",
-		"empty": "ገና ተፈተውቲ የለዉን። ኣብ መዕረፊ ወይ መስመር ዘሎ ኮኾብ ጠዊቕካ ኣብዚ ኣቐምጦ።",
-		"stop_code": "ኮድ",
-		"open_item": "{name} ክፈት",
-		"remove_item": "{name} ካብ ተፈተውቲ ኣወግድ"
+		"empty": "ገና ተፈተውቲ የለዉን",
+		"remove_item": "{name} ካብ ተፈተውቲ ኣወግድ",
+		"empty_hint": "ኣብ መዕረፊ ወይ መስመር ዘሎ ኮኾብ ጠዊቕካ ኣብዚ ኣቐምጦ።",
+		"see_all": "ኩሉ ርአ"
 	},
 	"search": {
 		"placeholder": "መዕረፊታት፣ መስመራትን ቦታታትን ድለ",
-		"results_for": "ውጽኢት ድልያ ንኣብ",
-		"clear_results": "ውጽኢት ደምስስ",
 		"search": "ድለ",
-		"click_here": "ኣብዚ ጠውቕ",
-		"for_a_list_of_available_routes": "ዝርዝር ዘለዉ መስመራት ንምርኣይ",
-		"search_for_routes": "መስመራት ድለ...",
+		"search_for_routes": "መስመራት ድለ",
 		"no_routes_found": "መስመር ኣይተረኽበን",
 		"no_results": "ምስ \"{query}\" ዝሰማማዕ መዕረፊ፣ መስመር ወይ ቦታ ኣይተረኽበን።",
 		"no_results_hint": "ኣጸሓሕፋኡ ኣረጋግጽ፣ ወይ ቁጽሪ መዕረፊ፣ መስመር ወይ ስም ጎደና ፈትን።",
 		"retry": "ደጊምካ ፈትን",
 		"all_routes": "ኩሎም መስመራት",
 		"clear": "ደምስስ",
-		"collapse": "ድልያ ጽመቕ"
+		"collapse": "ድልያ ጽመቕ",
+		"routes_load_failed": "መስመራት ክጽዓኑ ኣይከኣሉን።",
+		"title": "መዕረፊኻ ድለ",
+		"stops": "መዕረፊታት",
+		"places": "ቦታታት",
+		"no_routes_hint": "ቁጽሪ መስመር ወይ እቲ መስመር ዝበጽሖ ቦታ ፈትን።",
+		"nearby": "ኣብ ቀረባ"
 	},
 	"sheet": {
 		"close": "ዕጸው",
 		"resize_handle": "ዓቐን ናይዚ ክፍሊ ቀይር",
 		"snap_full": "ምሉእ ቁመት",
 		"snap_half": "ፍርቂ ቁመት",
-		"snap_peek": "ዝተጸመቐ"
+		"snap_peek": "ዝተጸመቐ",
+		"back": "ተመለስ"
 	},
 	"survey": {
 		"required_question": "ግድን ዝምለስ ሕቶ",
@@ -119,7 +116,9 @@
 		"cancel": "ሰርዝ",
 		"skip": "ሕለፍ",
 		"submitted": "መጽናዕቲ ተሰዲዱ",
-		"thank_you": "ኣብቲ መጽናዕቲ ስለ ዝተሳተፍኩም የቐንየልና!"
+		"thank_you": "ኣብቲ መጽናዕቲ ስለ ዝተሳተፍኩም የቐንየልና!",
+		"new": "ሓድሽ መጽናዕቲ",
+		"take": "መጽናዕቲ ምላእ"
 	},
 	"header": {
 		"home": "መበገሲ",
@@ -161,11 +160,14 @@
 		"update_failed": "ምብጻሓት ክሕደስ ኣይከኣለን።",
 		"may_be_outdated": "እዞም ሰዓታት እዚኦም ዘይተሓደሱ ክኾኑ ይኽእሉ።",
 		"last_updated": "ንመወዳእታ ግዜ ዝተሓደሰ፦ {time}።",
-		"map_route_limit": "እቲ ካርታ ካብ {total} መስመራት {shown} የርኢ። መስመሩ ንምርኣይ ሓደ ምብጻሕ ክፈት።"
+		"map_route_limit": "እቲ ካርታ ካብ {total} መስመራት {shown} የርኢ። መስመሩ ንምርኣይ ሓደ ምብጻሕ ክፈት።",
+		"updated": "ዝተሓደሰ {time}",
+		"updating": "ይሕደስ ኣሎ",
+		"check_connection": "ናይ ኢንተርነት ርክብካ ኣረጋግጽ፣ ድሕሪኡ ደጊምካ ፈትን።",
+		"check_schedule": "ንዝመጽእ ኣገልግሎት መደብ ርአ።",
+		"ends_here": "ኣብዚ ይውድእ"
 	},
 	"arrivals_and_departures": "ምብጻሕን ምብጋስን",
-	"show_more": "ተወሳኺ ኣርኢ",
-	"show_less": "ውሑድ ኣርኢ",
 	"load_more_arrivals": "ተወሳኺ ምብጻሓት ጽዓን",
 	"refresh": "ኣሓድስ",
 	"no_arrivals_found_in_next_minutes": "ኣብ ዝመጽእ {minutes} ደቓይቕ ዝኾነ ምብጻሕ ኣይተረኽበን",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "ኣብ ዝመጽእ {minutes} ደቓይቕ ዝኾነ ተወሳኺ ምብጻሕ የለን",
 	"no_more_arrivals_in_next_hours": "ኣብ ዝመጽእ {hours, plural, one {# ሰዓት} other {# ሰዓታት}} ዝኾነ ተወሳኺ ምብጻሕ የለን",
 	"stop": "መዕረፊ",
-	"direction_bound": "ናብ {direction} ዝኸይድ",
 	"routes": "መስመራት",
 	"route": "መስመር",
 	"route_modal_title": "መስመር {name}",
@@ -181,6 +182,8 @@
 		"route_load_failed": "እዚ መስመር ክጽዓን ኣይከኣለን።",
 		"route_shape_failed": "እዚ መስመር ኣብ ካርታ ክስኣል ኣይከኣለን።",
 		"route_shape_partial": "ክፋል እዚ መስመር ክስኣል ኣይከኣለን። ኣብ ካርታ ሓደ ክፋል ጎዲሉ ክኸውን ይኽእል።",
+		"route_line_failed": "መስመር {route} ኣብ ካርታ ክስኣል ኣይከኣለን።",
+		"route_lines_failed": "እዞም መስመራት ኣብ ካርታ ክስኣሉ ኣይከኣሉን፦ {routes}።",
 		"search_failed": "እቲ ምድላይ ክዛዘም ኣይከኣለን።",
 		"stops_load_failed": "መዕረፊታት ኣብ ካርታ ክጽዓን ኣይከኣለን።",
 		"favorite_saved": "ናብ ተፈተውቲ ተቐሚጡ።",
@@ -190,21 +193,25 @@
 	},
 	"loading": "ይጽዕን ኣሎ",
 	"arrives": "ይበጽሕ",
-	"NA": "የለን",
 	"time": {
 		"ago": "ቅድሚ",
 		"now": "ሕጂ",
 		"sec": "ካልኢት",
 		"secs": "ካልኢታት",
 		"min": "ደቂቕ",
-		"mins": "ደቃይቕ",
-		"minutes": "ደቃይቕ",
-		"min_compact": "{n} ደቂቕ"
+		"mins": "ደቃይቕ"
 	},
 	"vehicle": {
-		"no_real_time_data": "ብቐጥታ ዝኾነ ሓበሬታ ናይዚ ተሽከርካሪ ሕጂ የብልናን።",
 		"label": "ተሽከርካሪ",
-		"to_headsign": "ናብ {headsign} ዝኸይድ ተሽከርካሪ"
+		"bus": "ኣውቶቡስ",
+		"train": "ባቡር",
+		"ferry": "ጃልባ",
+		"bus_number": "ኣውቶቡስ {number}",
+		"train_number": "ባቡር {number}",
+		"ferry_number": "ጃልባ {number}",
+		"toward": "{vehicle} ናብ {headsign}",
+		"minutes_away": "{n} ደቂቕ ይተርፎ",
+		"arriving_now": "ሕጂ ይበጽሕ ኣሎ"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "ምብጻሕን ምብጋስን"
@@ -242,12 +249,7 @@
 		"service_alerts": "ናይ ኣገልግሎት ምልክታታት",
 		"service_alert": "ናይ ኣገልግሎት ምልክታ",
 		"advice": "ምኽሪ",
-		"no_summary": "ንዚ ምልክታ ጽማቝ ሓበሬታ የለን",
 		"no_description": "ንዚ ምልክታ ዝርዝር መግለጺ የለን",
-		"page": "ገጽ",
-		"show": "ኣርኢ",
-		"hide": "ሕባእ",
-		"open_alert": "{severity} — ዝርዝር ናይ ኣገልግሎት ምልክታ ክፈት: {summary}",
 		"affects_this_stop": "ነዚ መዕረፊ ይትንክፍ",
 		"other_alerts": "ካልኦት ምልክታታት",
 		"severity_severe": "ከቢድ",
@@ -286,7 +288,8 @@
 		"effect_unknown": "ዘይተፈልጠ ሳዕቤን",
 		"effect_stop_moved": "መዕረፊ ቦታኡ ተቐይሩ",
 		"effect_no_effect": "ሳዕቤን የለን",
-		"effect_accessibility": "ናይ ተበጻሕነት ጸገም"
+		"effect_accessibility": "ናይ ተበጻሕነት ጸገም",
+		"count": "{count, plural, one {# ናይ ኣገልግሎት ምልክታ} other {# ናይ ኣገልግሎት ምልክታታት}}"
 	},
 	"view_stop_information": "ሓበሬታ መዕረፊ ርአ",
 	"stop_details": {
@@ -301,7 +304,15 @@
 		"find_my_location": "ቦታይ ፈልጥ",
 		"zoom_in": "ኣዕቢ",
 		"zoom_out": "ኣንእስ",
-		"zoom_in_for_all_stops": "ኩሎም መዕረፊታት ንምርኣይ ኣዕቢ"
+		"zoom_in_for_all_stops": "ኩሎም መዕረፊታት ንምርኣይ ኣዕቢ",
+		"vehicle_distance": "{vehicle} ኣብ ርሕቀት {distance} ኣሎ",
+		"show_on_map": "ኣብ ካርታ ኣርኢ",
+		"back_to_stop": "ናብ መዕረፊ ተመለስ",
+		"location_failed": "ዘለኻዮ ቦታ ክርከብ ኣይከኣለን።",
+		"loading_slow": "ካብ ልሙድ ንላዕሊ ግዜ ይወስድ ኣሎ",
+		"reload": "ደጊምካ ጽዓን",
+		"load_failed": "ካርታ ክጽዓን ኣይከኣለን",
+		"loaded": "ካርታ ተጻዒኑ"
 	},
 	"context-menu": {
 		"start_here": "ካብዚ ጀምር",
@@ -328,11 +339,39 @@
 		"go_back": "ንድሕሪት ተመለስ"
 	},
 	"trip_details": {
-		"route": "መስመር",
-		"no_stops": "ነዚ መገሻ ናይ መዕረፊ ሰዓታት የለን።",
 		"loading": "ዝርዝር መገሻ ይጽዕን ኣሎ...",
-		"live_vehicle": "ብቐጥታ · ተሽከርካሪ {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# መዕረፊ} other {# መዕረፊታት}}"
+		"collapsed_stops": "{count, plural, one {# መዕረፊ} other {# መዕረፊታት}}",
+		"load_failed": "ዝርዝር ናይዚ መገሻ ክጽዓን ኣይከኣለን።",
+		"live": "ብቐጥታ",
+		"near": "ኣብ ጥቓ {stop}",
+		"next_stop": "ዝቕጽል መዕረፊ፦ {stop}",
+		"stops_away": "{count, plural, one {# መዕረፊ ይተርፎ} other {# መዕረፊታት ይተርፍዎ}}",
+		"on_its_way": "ኣብ መንገዲ ኣሎ",
+		"previous_trip": "ቅድሚኡ ዝነበረ መገሻ ይዛዝም ኣሎ",
+		"no_live_location": "ናይ ቀጥታ ቦታ የለን",
+		"from_schedule": "እዚ ሰዓት እዚ ካብ መደብ ዝተወስደ እዩ",
+		"arrives_here": "ኣብዚ ብ{time} ይበጽሕ",
+		"departs_here": "ካብዚ ብ{time} ይብገስ",
+		"scheduled_time": "ዝተመደበ {time}",
+		"minutes_ago": "ቅድሚ {n} ደቂቕ"
 	},
-	"skip_to_main_content": "ናብ ቀንዲ ትሕዝቶ ዝሕለፍ"
+	"skip_to_main_content": "ናብ ቀንዲ ትሕዝቶ ዝሕለፍ",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "መዕረፊ {code}",
+		"code_direction": "መዕረፊ {code}፣ {direction}",
+		"N": "ናብ ሰሜን",
+		"NE": "ናብ ሰሜን-ምብራቕ",
+		"E": "ናብ ምብራቕ",
+		"SE": "ናብ ደቡብ-ምብራቕ",
+		"S": "ናብ ደቡብ",
+		"SW": "ናብ ደቡብ-ምዕራብ",
+		"W": "ናብ ምዕራብ",
+		"NW": "ናብ ሰሜን-ምዕራብ"
+	},
+	"route_view": {
+		"direction": "ኣንፈት",
+		"see_arrivals": "ምብጻሓት ርአ"
+	}
 }

@@ -7,11 +7,11 @@ import { ROUTE_PANE } from '$lib/mapPanes.js';
 import { FADED_OPACITY, OPENED_EXTRA_WEIGHT, laneStyle } from '$lib/routeLanes';
 
 vi.mock('$lib/routeNotifications', () => ({
-	notifyPartialRouteShape: vi.fn(() => 'toast-id')
+	notifyRouteLinesFailed: vi.fn(() => 'toast-id')
 }));
 
 import { createLayerBindings } from './support/layerBindings.svelte.js';
-import { notifyPartialRouteShape } from '$lib/routeNotifications';
+import { notifyRouteLinesFailed } from '$lib/routeNotifications';
 
 // One downtown street, which every mocked route runs along.
 const STREET = [
@@ -38,6 +38,8 @@ function makeProvider(overrides = {}) {
 		hasPolyline: vi.fn(() => true),
 		hasVehicleMarker: vi.fn(() => true),
 		removeVehicleMarker: vi.fn(),
+		openVehiclePopup: vi.fn(),
+		closeVehiclePopup: vi.fn(),
 		...overrides
 	};
 }
@@ -62,8 +64,8 @@ function flush(ms = 0) {
 }
 
 const routes = [
-	{ id: 'r_c', shortName: 'C Line', type: 3, tripId: 't_c', gtfsColor: 'b02a37' },
-	{ id: 'r_22', shortName: '22', type: 3, tripId: 't_22', gtfsColor: 'e0a021' }
+	{ id: 'r_c', name: 'C Line', type: 3, tripId: 't_c', gtfsColor: 'b02a37' },
+	{ id: 'r_22', name: '22', type: 3, tripId: 't_22', gtfsColor: 'e0a021' }
 ];
 const colors = new Map([
 	['r_c', { line: '#b02a37', badgeBg: 'b02a37', badgeFg: 'ffffff' }],
@@ -167,7 +169,7 @@ describe('StopRoutesLayer', () => {
 				failedTripIds: ['t_stale']
 			})
 		);
-		expect(notifyPartialRouteShape).not.toHaveBeenCalled();
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 		consoleWarnSpy.mockRestore();
 	});
 
@@ -225,7 +227,7 @@ describe('StopRoutesLayer', () => {
 				tripIds: ['t_bad_1', 't_bad_2', 't_bad_3']
 			})
 		);
-		expect(notifyPartialRouteShape).not.toHaveBeenCalled();
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 		consoleWarnSpy.mockRestore();
 	});
 
@@ -402,10 +404,126 @@ describe('StopRoutesLayer', () => {
 			'r_22',
 			expect.any(Error)
 		);
-		expect(notifyPartialRouteShape).toHaveBeenCalledTimes(1);
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 
 		unmount();
 		consoleErrorSpy.mockRestore();
+	});
+
+	describe('when the server is struggling', () => {
+		const RETRY_MS = 30_000;
+		const requests = (part) => global.fetch.mock.calls.filter(([url]) => url.includes(part));
+		const failingFetch = (status) => vi.fn(async () => ({ ok: false, status }));
+		const renderLayer = (mapProvider, activeRoutes = routes) =>
+			render(StopRoutesLayer, { props: { mapProvider, activeRoutes, routeColors: colors } });
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.spyOn(console, 'warn').mockImplementation(() => {});
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		});
+
+		test('asks for two routes at a time, soonest arrival first', async () => {
+			const answers = [];
+			global.fetch = vi.fn(() => new Promise((resolve) => answers.push(resolve)));
+			const many = ['a', 'b', 'c', 'd'].map((id) => ({
+				id: `r_${id}`,
+				name: id,
+				tripId: `t_${id}`
+			}));
+			renderLayer(makeProvider(), many);
+			await vi.advanceTimersByTimeAsync(0);
+			const asked = () => requests('/trip-details/').map(([url]) => url.match(/t_\w/)[0]);
+			expect(asked()).toEqual(['t_a', 't_b']);
+
+			answers[0]({ ok: false, status: 502 });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(asked()).toEqual(['t_a', 't_b', 't_c']);
+		});
+
+		test('asks for nothing more about a route the server refused, until the retry', async () => {
+			global.fetch = failingFetch(502);
+			const tripCandidates = [{ id: 't_1' }, { id: 't_2' }];
+			renderLayer(makeProvider(), [{ ...routes[0], tripCandidates }]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS - 1);
+			expect(global.fetch).toHaveBeenCalledTimes(1);
+
+			await vi.advanceTimersByTimeAsync(1);
+			expect(requests('/trip-details/')).toHaveLength(3);
+			expect(requests('/stops-for-route/')).toHaveLength(1);
+		});
+
+		test('quietly draws a failed route on the retry', async () => {
+			global.fetch = failingFetch(502);
+			const mapProvider = makeProvider();
+			renderLayer(mapProvider);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(mapProvider.createPolyline).not.toHaveBeenCalled();
+
+			mockShapeFetches();
+			await vi.advanceTimersByTimeAsync(RETRY_MS);
+			expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+		});
+
+		test('names the routes still missing after the retry, once', async () => {
+			mockShapeFetches({ failRouteId: 'r_22' });
+			renderLayer(makeProvider());
+			await vi.advanceTimersByTimeAsync(0);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+
+			global.fetch = failingFetch(502);
+			await vi.advanceTimersByTimeAsync(RETRY_MS);
+			expect(notifyRouteLinesFailed.mock.calls).toEqual([[['22']]]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+			expect(notifyRouteLinesFailed).toHaveBeenCalledOnce();
+		});
+
+		test('retries on time even as other routes come and go', async () => {
+			mockShapeFetches();
+			const answer = global.fetch;
+			global.fetch = vi.fn((url) =>
+				url.includes('t_bad') ? Promise.resolve({ ok: false, status: 502 }) : answer(url)
+			);
+			const mapProvider = makeProvider();
+			const failing = { ...routes[0], tripCandidates: [{ id: 't_bad' }, { id: 't_c' }] };
+			const { rerender } = renderLayer(mapProvider, [failing]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS - 5000);
+			await rerender({ activeRoutes: [failing, routes[1]] });
+			expect(requests('t_c')).toHaveLength(0);
+
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(requests('/trip-details/t_c')).toHaveLength(1);
+			expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
+		});
+
+		test('asks again about a route that failed only just before the retry', async () => {
+			global.fetch = failingFetch(500);
+			const mapProvider = makeProvider();
+			const { rerender } = renderLayer(mapProvider, [routes[0]]);
+			await vi.advanceTimersByTimeAsync(RETRY_MS - 5000);
+			await rerender({ activeRoutes: routes });
+			await vi.advanceTimersByTimeAsync(0);
+
+			mockShapeFetches();
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(mapProvider.createPolyline).toHaveBeenCalledTimes(2);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+		});
+
+		test('forgets the retry once the stop is closed', async () => {
+			global.fetch = failingFetch(502);
+			const { unmount } = renderLayer(makeProvider());
+			await vi.advanceTimersByTimeAsync(0);
+			unmount();
+			await vi.advanceTimersByTimeAsync(RETRY_MS);
+			expect(global.fetch).toHaveBeenCalledTimes(2);
+			expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
+		});
 	});
 
 	test('tears down its own polylines and vehicles on destroy', async () => {
@@ -695,7 +813,7 @@ describe('StopRoutesLayer', () => {
 		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalled());
 		await flush(20);
 
-		expect(notifyPartialRouteShape).toHaveBeenCalledTimes(1);
+		expect(notifyRouteLinesFailed).not.toHaveBeenCalled();
 
 		expect(consoleErrorSpy).toHaveBeenCalledWith(
 			'StopRoutesLayer: could not create polyline',
@@ -896,12 +1014,12 @@ describe('StopRoutesLayer — vehicles', () => {
 	});
 	afterEach(() => vi.useRealTimers());
 
-	// provider.*VehicleMarker(…, status, trip, routeType, isHighlighted, color)
-	const highlightsById = (mock) =>
+	// provider.*VehicleMarker(…, status, trip, routeType, emphasis, color[, handlers])
+	const emphasisById = (mock) =>
 		Object.fromEntries(
 			mock.mock.calls.map((call) => {
-				const [status, , , highlighted] = call.slice(-5);
-				return [status.vehicleId, highlighted];
+				const at = call.findIndex((arg) => arg?.position);
+				return [call[at].vehicleId, call[at + 3]];
 			})
 		);
 
@@ -921,8 +1039,9 @@ describe('StopRoutesLayer — vehicles', () => {
 			v1.status,
 			v1.trip,
 			3,
-			false,
-			'#b02a37'
+			'normal',
+			'#b02a37',
+			{ onSelect: expect.any(Function), onPoint: expect.any(Function) }
 		);
 		expect(global.fetch.mock.calls.some(([url]) => url.includes('trips-for-route'))).toBe(false);
 	});
@@ -948,10 +1067,10 @@ describe('StopRoutesLayer — vehicles', () => {
 		const { rerender } = renderVehicles(mapProvider, {
 			vehicles: [vehicle('v1', 'r_c', ['t_c', 't_c_later']), vehicle('v2', 'r_22', ['t_22'])]
 		});
-		expect(highlightsById(mapProvider.addVehicleMarker)).toEqual({ v1: false, v2: false });
+		expect(emphasisById(mapProvider.addVehicleMarker)).toEqual({ v1: 'normal', v2: 'normal' });
 
 		await rerender({ highlightedTripId: 't_c_later' });
-		expect(highlightsById(mapProvider.updateVehicleMarker)).toEqual({ v1: true, v2: false });
+		expect(emphasisById(mapProvider.updateVehicleMarker)).toEqual({ v1: 'selected', v2: 'faded' });
 	});
 
 	test('highlights only the opened vehicle when several share a trip', () => {
@@ -961,7 +1080,104 @@ describe('StopRoutesLayer — vehicles', () => {
 			highlightedTripId: 't_c',
 			highlightedVehicleId: 'v2'
 		});
-		expect(highlightsById(mapProvider.addVehicleMarker)).toEqual({ v1: false, v2: true });
+		expect(emphasisById(mapProvider.addVehicleMarker)).toEqual({ v1: 'faded', v2: 'selected' });
+	});
+
+	test('points out the vehicle whose arrival the rider is pointing at', async () => {
+		const mapProvider = makeProvider();
+		const { rerender } = renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c']), vehicle('v2', 'r_22', ['t_22'])],
+			pointedVehicleKey: 'v1'
+		});
+		expect(emphasisById(mapProvider.addVehicleMarker)).toEqual({ v1: 'pointed', v2: 'normal' });
+
+		await rerender({ highlightedTripId: 't_c' });
+		expect(emphasisById(mapProvider.updateVehicleMarker)).toEqual({ v1: 'selected', v2: 'faded' });
+	});
+
+	test('reports the vehicle a rider picks or points at, as it is now', async () => {
+		const mapProvider = makeProvider();
+		const onVehicleSelect = vi.fn();
+		const onVehiclePoint = vi.fn();
+		const { rerender } = renderVehicles(mapProvider, {
+			vehicles: [vehicle('v1', 'r_c', ['t_c'])],
+			onVehicleSelect,
+			onVehiclePoint
+		});
+		const handlers = mapProvider.addVehicleMarker.mock.calls[0][5];
+		await rerender({ vehicles: [vehicle('v1', 'r_c', ['t_next'])] });
+
+		handlers.onSelect();
+		expect(onVehicleSelect).toHaveBeenCalledWith(expect.objectContaining({ tripIds: ['t_next'] }));
+		handlers.onPoint(true);
+		expect(onVehiclePoint).toHaveBeenLastCalledWith('v1');
+		handlers.onPoint(false);
+		expect(onVehiclePoint).toHaveBeenLastCalledWith(null);
+	});
+
+	describe('card', () => {
+		const v1 = vehicle('v1', 'r_c', ['t_c']);
+		const v2 = vehicle('v2', 'r_22', ['t_22']);
+
+		test('opens on the chosen vehicle, moves to another, and closes', async () => {
+			const mapProvider = makeProvider();
+			const { rerender } = renderVehicles(mapProvider, { vehicles: [v1, v2] });
+			expect(mapProvider.openVehiclePopup).not.toHaveBeenCalled();
+
+			await rerender({ cardVehicleKey: 'v1' });
+			expect(mapProvider.openVehiclePopup).toHaveBeenLastCalledWith(
+				{ vehicleId: 'v1' },
+				expect.anything()
+			);
+			await rerender({ cardVehicleKey: 'v2' });
+			expect(mapProvider.closeVehiclePopup).toHaveBeenLastCalledWith({ vehicleId: 'v1' });
+			expect(mapProvider.openVehiclePopup).toHaveBeenLastCalledWith(
+				{ vehicleId: 'v2' },
+				expect.anything()
+			);
+			await rerender({ cardVehicleKey: null });
+			expect(mapProvider.closeVehiclePopup).toHaveBeenLastCalledWith({ vehicleId: 'v2' });
+		});
+
+		test('stays put when the arrivals update', async () => {
+			const mapProvider = makeProvider();
+			const { rerender } = renderVehicles(mapProvider, {
+				vehicles: [v1, v2],
+				cardVehicleKey: 'v1'
+			});
+			await rerender({ vehicles: [v2, v1] });
+			expect(mapProvider.openVehiclePopup).toHaveBeenCalledTimes(1);
+			expect(mapProvider.closeVehiclePopup).not.toHaveBeenCalled();
+		});
+
+		test('tells its owner when the rider or the map closes it, but not when it was asked to', async () => {
+			const mapProvider = makeProvider();
+			const onCardClose = vi.fn();
+			const { rerender } = renderVehicles(mapProvider, {
+				vehicles: [v1, v2],
+				cardVehicleKey: 'v1',
+				onCardClose
+			});
+			const [first] = mapProvider.openVehiclePopup.mock.calls;
+			await rerender({ cardVehicleKey: 'v2' });
+			first[1].onClose();
+			expect(onCardClose).not.toHaveBeenCalled();
+
+			mapProvider.openVehiclePopup.mock.calls.at(-1)[1].onClose();
+			expect(onCardClose).toHaveBeenCalledOnce();
+		});
+
+		test('closes with its vehicle', async () => {
+			const mapProvider = makeProvider();
+			const onCardClose = vi.fn();
+			const { rerender } = renderVehicles(mapProvider, {
+				vehicles: [v1, v2],
+				cardVehicleKey: 'v1',
+				onCardClose
+			});
+			await rerender({ vehicles: [v2] });
+			expect(onCardClose).toHaveBeenCalledOnce();
+		});
 	});
 
 	test('refreshes markers between arrivals updates, so a silent vehicle can fade', () => {

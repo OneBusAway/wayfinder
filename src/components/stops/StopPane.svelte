@@ -3,15 +3,13 @@
 	// @ts-check
 	import ArrivalDeparture from '$components/ArrivalDeparture.svelte';
 	import TripDetailsPane from '$components/oba/TripDetailsPane.svelte';
-	import Accordion from '$components/containers/SingleSelectAccordion.svelte';
-	import AccordionItem from '$components/containers/AccordionItem.svelte';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
 	import ServiceAlerts from '$components/service-alerts/ServiceAlerts.svelte';
 	import OnDemandStopCard from '$components/stops/OnDemandStopCard.svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { env } from '$env/dynamic/public';
 	import '$lib/i18n.js';
-	import { isLoading, t } from 'svelte-i18n';
+	import { t } from 'svelte-i18n';
 	import { submitHeroQuestion, skipSurvey } from '$lib/Surveys/surveyUtils';
 	import { surveyStore, markSurveyAnswered } from '$stores/surveyStore';
 	import { getUserId } from '$lib/utils/user';
@@ -22,10 +20,15 @@
 	import { routeShortNamesForStop } from '$lib/utils';
 	import { makeKey, visibleArrivals } from '$lib/arrivalFiltering';
 	import { fade } from 'svelte/transition';
-	import * as Alert from '$components/ui/alert';
+	import * as Accordion from '$components/ui/accordion';
+	import PanelNote from '$components/PanelNote.svelte';
 	import { Button } from '$components/ui/button';
+	import SkeletonRows from '$components/SkeletonRows.svelte';
 	import { CircleAlert, RefreshCw } from '@lucide/svelte';
 	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { getArrivalTimes } from '$lib/arrivalTimes';
+	import { isolate } from '$lib/bidi';
+	import { arrivalVehicleKey } from '$lib/stopVehicles';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
 	/**
@@ -49,6 +52,10 @@
 	 * @property {boolean} [loading]
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Set when the map beside this pane leaves routes out
 	 * @property {Map<string, RouteColors> | null} [routeColors]
+	 * @property {Set<string> | null} [drawnRouteIds] - The routes on the map beside this pane
+	 * @property {string | null} [pointedVehicleKey] - The vehicle the rider is pointing at on the map
+	 * @property {((vehicleKey: string | null) => void) | null} [onArrivalPoint] - The rider is pointing at this vehicle's arrival
+	 * @property {number | null} [lastUpdated] - Bindable: when the rows were fetched (ms)
 	 * @property {((id: string) => void) | null} [onOnDemandServiceSelect] - Open an on-demand service in place
 	 */
 
@@ -63,7 +70,11 @@
 		// reflect whether a fetch — initial, manual, or the 30s poll — is in flight.
 		loading = $bindable(false),
 		routeColors = null,
+		drawnRouteIds = null,
 		mapRouteCount = null,
+		pointedVehicleKey = null,
+		onArrivalPoint = null,
+		lastUpdated = $bindable(null),
 		onOnDemandServiceSelect = null
 	} = $props();
 
@@ -91,10 +102,30 @@
 	);
 	let hasArrivals = $derived((arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0);
 	const region = useCurrentRegion();
+	const staleHint = $derived(
+		[
+			$t('arrivals.may_be_outdated'),
+			lastUpdated &&
+				$t('arrivals.last_updated', {
+					values: {
+						time: isolate(msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone))
+					}
+				})
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
+	// One clock for the rows and the opened row's details, so they always agree. It
+	// also moves on with every refresh, even a failed one.
+	const CLOCK_TICK_MS = 10_000;
+	let now = $state(Date.now());
+	$effect(() => {
+		const clock = setInterval(() => (now = Date.now()), CLOCK_TICK_MS);
+		return () => clearInterval(clock);
+	});
 	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
 	let loadFailed = $state(false);
-	/** @type {number | null} When the rows on screen were fetched (ms) */
-	let lastUpdated = $state(arrivalsAndDeparturesResponse?.currentTime ?? null);
+	lastUpdated = arrivalsAndDeparturesResponse?.currentTime ?? null;
 	let autoExtending = $state(shouldAutoExtendOnSeed(arrivalsAndDeparturesResponse, stop));
 	// Seed alerts from the same server-rendered response so they show on first
 	// render instead of waiting for the initial client fetch to complete.
@@ -110,6 +141,11 @@
 	let isFlexOnlyStop = $derived(onDemandServices.length > 0 && !stop?.routeIds?.length);
 	let minutesAfter = $state(DEFAULT_MINUTES_AFTER);
 	let loadingMore = $state(false);
+	// Whether the last "load more" failed. Reported beside the button, because the
+	// alert above the list is scrolled out of view from there.
+	let loadMoreFailed = $state(false);
+	/** @type {HTMLElement | null} */
+	let loadMoreArea = $state(null);
 	let noMoreArrivals = $state(false);
 	// Skip fade-in on the first render so arrivals appear instantly; subsequent
 	// polls animate new/departed items via the keyed {#each} block.
@@ -211,11 +247,14 @@
 	 * widens `minutesAfter` and re-fetches (up to the configured maximum window) before
 	 * concluding that no arrivals are available.
 	 * @param {string} stopID
-	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean }} [options]
+	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean, isLoadMore?: boolean }} [options]
 	 * @returns {Promise<number|null>} the number of arrivals fetched, or `null`
 	 *     when the request was aborted or failed (count is then unknown).
 	 */
-	async function loadData(stopID, { allowAutoExtend = false, preserveWindow = false } = {}) {
+	async function loadData(
+		stopID,
+		{ allowAutoExtend = false, preserveWindow = false, isLoadMore = false } = {}
+	) {
 		// Do not let routine background polling abort an in-flight auto-extension loop
 		if (autoExtending && !allowAutoExtend) {
 			return null;
@@ -253,7 +292,8 @@
 				}
 
 				data = await response.json();
-				entry = withVisibleArrivals(data?.data?.entry, Date.now());
+				now = Date.now();
+				entry = withVisibleArrivals(data?.data?.entry, now);
 				count = entry?.arrivalsAndDepartures?.length ?? 0;
 
 				// Immediately commit the response for this stop so alerts, hero,
@@ -274,6 +314,7 @@
 						minutesAfter = currentMinutes;
 					}
 					loadFailed = false;
+					loadMoreFailed = false;
 					if (count === 0 && currentMinutes >= getMaxAutoExtendMinutes()) {
 						noMoreArrivals = true;
 						noMoreArrivalsBoundary = 0;
@@ -303,7 +344,9 @@
 			// @ts-expect-error Errors must be typechecked at runtime w/ `instanceof`
 			if (err.name !== 'AbortError') {
 				console.error('Error fetching arrivals:', err);
-				loadFailed = true;
+				now = Date.now();
+				if (isLoadMore) loadMoreFailed = true;
+				else loadFailed = true;
 			}
 			return null;
 		} finally {
@@ -320,11 +363,11 @@
 
 	/**
 	 * @param {string} stopID
-	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean }} [options]
+	 * @param {{ allowAutoExtend?: boolean, preserveWindow?: boolean, isLoadMore?: boolean }} [options]
 	 */
 	function resetDataFetchInterval(
 		stopID,
-		{ allowAutoExtend = false, preserveWindow = false } = {}
+		{ allowAutoExtend = false, preserveWindow = false, isLoadMore = false } = {}
 	) {
 		if (interval) {
 			clearInterval(interval);
@@ -332,7 +375,7 @@
 		}
 
 		const currentGen = ++fetchGeneration;
-		const promise = loadData(stopID, { allowAutoExtend, preserveWindow });
+		const promise = loadData(stopID, { allowAutoExtend, preserveWindow, isLoadMore });
 
 		// Once the fetch settles, schedule the 30s timer so subsequent polls
 		// are timed from the completion of the request
@@ -364,16 +407,24 @@
 
 		loadingMore = true;
 		noMoreArrivals = false;
-		minutesAfter += MINUTES_AFTER_INCREMENT;
+		// A retry asks again for the window that failed instead of widening past it.
+		if (!loadMoreFailed) minutesAfter += MINUTES_AFTER_INCREMENT;
+		loadMoreFailed = false;
 
 		// Reset the poll timer so a background refresh doesn't abort this request
 		// mid-flight (which would make us wrongly report "no more arrivals").
 		const count = await resetDataFetchInterval(stop.id, {
 			allowAutoExtend: false,
-			preserveWindow: true
+			preserveWindow: true,
+			isLoadMore: true
 		});
 
 		loadingMore = false;
+		if (loadMoreFailed) {
+			// The error makes this area taller, which can push the retry out of view.
+			await tick();
+			loadMoreArea?.scrollIntoView?.({ block: 'nearest' });
+		}
 		// Only conclude "no more arrivals" from a request that actually completed.
 		if (count !== null) {
 			const newFurthest = furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures);
@@ -400,6 +451,7 @@
 			noMoreArrivalsBoundary = 0;
 			isFirstLoad = true;
 			loadFailed = false;
+			loadMoreFailed = false;
 			if (arrivalsAndDepartures && arrivalsAndDepartures.stopId !== stopID) {
 				arrivalsAndDepartures = null;
 				arrivalsAndDeparturesResponse = null;
@@ -453,20 +505,53 @@
 		new Map((arrivalsAndDeparturesResponse?.data?.references?.routes ?? []).map((r) => [r.id, r]))
 	);
 
-	/**
-	 * @param {{ activeData: ArrivalsAndDeparture | null }} event
-	 */
-	function handleAccordionSelectionChanged(event) {
-		const data = event.activeData;
-		const show = !!data;
-		if (tripSelected) {
-			tripSelected({ detail: data });
-		}
-		if (handleUpdateRouteMap) {
-			handleUpdateRouteMap({ detail: { show } });
-		}
+	/** The key of the opened row, or '' when they're all closed. */
+	let openKey = $state('');
+	/** @type {HTMLElement | null} */
+	let list = $state(null);
+	let arrivals = $derived(arrivalsAndDepartures?.arrivalsAndDepartures ?? []);
+
+	/** @param {string} key */
+	function setOpenArrival(key) {
+		if (key === openKey) return;
+		openKey = key;
+		tripSelected?.({ detail: arrivals.find((arrival) => makeKey(arrival) === key) ?? null });
+		handleUpdateRouteMap?.({ detail: { show: Boolean(key) } });
+	}
+
+	/** @param {string} key */
+	function handleRowToggled(key) {
+		setOpenArrival(key);
 		analytics.reportArrivalClicked('Clicked on arrival/departure');
 	}
+
+	/**
+	 * Opens the soonest arrival a vehicle is behind, for a rider who picked it on the map.
+	 * @param {string} vehicleKey
+	 */
+	export async function openArrivalOf(vehicleKey) {
+		const arrival = arrivals.find((candidate) => arrivalVehicleKey(candidate) === vehicleKey);
+		if (!arrival) return;
+		setOpenArrival(makeKey(arrival));
+		await tick();
+		list
+			?.querySelector('[data-arrival-row][data-open]')
+			?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+	}
+
+	/** Closes the opened arrival. Returns whether there was one. */
+	export function collapseArrival() {
+		if (!openKey) return false;
+		setOpenArrival('');
+		return true;
+	}
+
+	// An opened arrival can leave the list, and its trip must leave the map with it.
+	$effect(() => {
+		if (openKey && !arrivals.some((arrival) => makeKey(arrival) === openKey)) {
+			untrack(collapseArrival);
+		}
+	});
 
 	/** @type {SurveyAnswer} */
 	let heroAnswer = '';
@@ -550,212 +635,229 @@
 	});
 </script>
 
-{#snippet skeletonList()}
-	<!-- First-load placeholder. Once real data arrives, `arrivalsAndDepartures`
-	     stays set, so background refreshes never bring this back. -->
-	<div class="space-y-4" role="status" aria-busy="true" aria-label={$t('loading')}>
-		{#each Array.from({ length: 4 }, (_, i) => i) as i (i)}
-			<div class="flex items-center gap-3 px-1">
-				<div class="h-14 w-14 shrink-0 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700"></div>
-				<div class="flex-1 space-y-2">
-					<div class="h-4 w-3/4 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-					<div class="h-3 w-1/2 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-				</div>
-				<div class="h-5 w-10 shrink-0 animate-pulse rounded bg-gray-200 dark:bg-gray-700"></div>
-			</div>
-		{/each}
-	</div>
-{/snippet}
-
-{#if $isLoading}
-	{@render skeletonList()}
-{:else}
-	<div>
-		{#if loadFailed}
-			<Alert.Root class="mt-2 mb-4">
-				<CircleAlert class="text-destructive" />
-				<Alert.Title>
-					{hasArrivals ? $t('arrivals.update_failed') : $t('arrivals.load_failed')}
-				</Alert.Title>
-				<Alert.Description>
-					{#if hasArrivals}
-						<div>
-							{$t('arrivals.may_be_outdated')}
-							{#if lastUpdated}
-								{$t('arrivals.last_updated', {
-									values: {
-										time: msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone)
-									}
-								})}
-							{/if}
-						</div>
+<div>
+	{#if loadFailed}
+		<!-- The words stay the same while loading: a screen reader reads the whole
+			     alert again when they change, so on every poll. -->
+		<div class="-mx-(--panel-padding) border-t border-border" role="alert">
+			<PanelNote
+				title={hasArrivals ? $t('arrivals.update_failed') : $t('arrivals.load_failed')}
+				hint={hasArrivals ? staleHint : $t('arrivals.check_connection')}
+			>
+				<Button onclick={refresh} size="lg" variant="outline">
+					{#if loading}
+						<RefreshCw class="motion-safe:animate-spin" />
 					{/if}
-					<!-- The label stays the same while loading: a screen reader reads the
-					     whole alert again when its text changes, so on every poll. -->
-					<Button class="mt-2" onclick={refresh} size="sm" variant="outline">
-						<RefreshCw class={loading ? 'animate-spin' : undefined} />
-						{$t('search.retry')}
-					</Button>
-				</Alert.Description>
-			</Alert.Root>
-		{/if}
-		{#if arrivalsAndDepartures}
-			<!-- No space-y here: the survey banner and the arrivals list must sit
+					{$t('search.retry')}
+				</Button>
+			</PanelNote>
+		</div>
+	{/if}
+	{#if arrivalsAndDepartures}
+		<!-- No space-y here: the survey banner and the arrivals list must sit
 			     flush against each other. Spacing is applied per-child instead. -->
-			<div>
-				{#if showHeroCard}
-					<div class="mb-4">
-						<div class="relative flex flex-col gap-y-1 rounded-lg bg-brand-accent p-4">
-							<h1 class="h1 mb-0 text-white">{stop.name}</h1>
-							{#if stopNumber(stop)}
-								<h2 class="h2 mb-0 text-white">
-									{$isLoading ? '' : $t('stop')} #{stopNumber(stop)}
-								</h2>
-							{/if}
-							{#if routeShortNames && routeShortNames.length > 0}
-								<h2 class="h2 mb-0 text-white">
-									{$isLoading ? '' : $t('routes')}: {routeShortNames.join(', ')}
-								</h2>
-							{/if}
+		<div>
+			{#if showHeroCard}
+				<div class="mb-4">
+					<div class="relative flex flex-col gap-y-1 rounded-lg bg-brand-accent p-4">
+						<h1 class="h1 mb-0 text-white">{stop.name}</h1>
+						{#if stopNumber(stop)}
+							<h2 class="h2 mb-0 text-white">
+								{$t('stop')} #{stopNumber(stop)}
+							</h2>
+						{/if}
+						{#if routeShortNames && routeShortNames.length > 0}
+							<h2 class="h2 mb-0 text-white">
+								{$t('routes')}: {routeShortNames.join(', ')}
+							</h2>
+						{/if}
 
-							{#if tripSelected}
-								<div class="mt-auto flex justify-end gap-2">
-									<!-- FIXME: navigation path not built with resolve() -->
-									<!-- eslint-disable svelte/no-navigation-without-resolve -->
-									<a
-										href={`/stops/${stop.id}`}
-										class="inline-block rounded-lg border border-brand-accent bg-brand-accent px-3 py-1 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand-accent-dark"
-									>
-										{$isLoading ? '' : $t('stop_details.view_details')}
-									</a>
-									<a
-										href={`/stops/${stop.id}/schedule`}
-										class="inline-block rounded-lg border border-brand-accent bg-brand-accent px-3 py-1 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand-accent-dark"
-									>
-										{$isLoading ? '' : $t('schedule_for_stop.view_schedule')}
-									</a>
-									<!-- eslint-enable svelte/no-navigation-without-resolve -->
-								</div>
-							{/if}
-						</div>
+						{#if tripSelected}
+							<div class="mt-auto flex justify-end gap-2">
+								<!-- FIXME: navigation path not built with resolve() -->
+								<!-- eslint-disable svelte/no-navigation-without-resolve -->
+								<a
+									href={`/stops/${stop.id}`}
+									class="inline-block rounded-lg border border-brand-accent bg-brand-accent px-3 py-1 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand-accent-dark"
+								>
+									{$t('stop_details.view_details')}
+								</a>
+								<a
+									href={`/stops/${stop.id}/schedule`}
+									class="inline-block rounded-lg border border-brand-accent bg-brand-accent px-3 py-1 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand-accent-dark"
+								>
+									{$t('schedule_for_stop.view_schedule')}
+								</a>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							</div>
+						{/if}
 					</div>
-				{/if}
+				</div>
+			{/if}
 
-				{#if serviceAlerts?.length}
-					<div class="mb-4">
-						<ServiceAlerts {serviceAlerts} stopId={stop.id} routeIds={stop.routeIds ?? []} />
-					</div>
-				{/if}
+			{#if serviceAlerts?.length}
+				<div class="-mx-(--panel-padding)">
+					<ServiceAlerts {serviceAlerts} stopId={stop.id} routeIds={stop.routeIds ?? []} />
+				</div>
+			{/if}
 
-				<OnDemandStopCard
-					{stop}
-					onSelectService={onOnDemandServiceSelect}
-					bind:services={onDemandServices}
-				/>
+			<OnDemandStopCard
+				{stop}
+				onSelectService={onOnDemandServiceSelect}
+				bind:services={onDemandServices}
+			/>
 
-				{#if showHeroQuestion && currentStopSurvey}
-					<!-- Keyed on the stop: StopBottomSheet is not remounted when the
+			{#if showHeroQuestion && currentStopSurvey}
+				<!-- Keyed on the stop: StopBottomSheet is not remounted when the
 					     user selects a different stop, so without this the previous
 					     stop's expanded/answer state would carry over. -->
-					{#key stop.id}
-						<SurveyBanner
-							onHeroQuestionChange={handleHeroQuestionChange}
-							onSkip={handleSkip}
-							onSubmit={handleSurveyButtonClick}
-							stopSurvey={currentStopSurvey}
-						/>
-					{/key}
-				{/if}
-				<SurveyModal
-					bind:open={surveyModalOpen}
-					{stop}
-					skipHeroQuestion={true}
-					surveyPublicId={surveyPublicIdentifier}
-				/>
+				{#key stop.id}
+					<SurveyBanner
+						onHeroQuestionChange={handleHeroQuestionChange}
+						onSkip={handleSkip}
+						onSubmit={handleSurveyButtonClick}
+						stopSurvey={currentStopSurvey}
+					/>
+				{/key}
+			{/if}
+			<SurveyModal
+				bind:open={surveyModalOpen}
+				{stop}
+				skipHeroQuestion={true}
+				surveyPublicId={surveyPublicIdentifier}
+			/>
 
-				{#snippet loadMoreButton(emptyResults = false)}
-					<div class="flex flex-col items-center gap-2">
-						{#if emptyResults}
-							{#if !autoExtending}
-								<p class="text-sm text-gray-600 dark:text-gray-400">
-									{isFlexOnlyStop
-										? $t('ondemand.flex_only_empty_arrivals')
-										: formatTimeWindowMessage(
-												'no_arrivals_found_in_next_hours',
-												'no_arrivals_found_in_next_minutes',
-												minutesAfter
-											)}
-								</p>
-							{/if}
-						{:else if noMoreArrivals}
-							<p class="text-sm text-gray-600 dark:text-gray-400">
-								{formatTimeWindowMessage(
-									'no_more_arrivals_in_next_hours',
-									'no_more_arrivals_in_next_minutes',
-									minutesAfter
-								)}
-							</p>
-						{/if}
-						<button
-							type="button"
-							onclick={loadMoreArrivals}
-							disabled={loadingMore || autoExtending}
-							class="inline-flex items-center gap-2 rounded-lg border border-brand-accent bg-brand-accent px-4 py-2 text-sm font-medium text-white shadow-md transition duration-200 ease-in-out hover:bg-brand disabled:cursor-not-allowed disabled:opacity-60"
+			{#snippet loadMoreButton()}
+				<div bind:this={loadMoreArea} class="-mx-(--panel-padding) scroll-mb-4">
+					{#if loadMoreFailed}
+						<p
+							role="alert"
+							class="flex items-center gap-1.5 px-(--panel-padding) pt-4 text-sm font-medium"
 						>
-							{loadingMore || autoExtending ? $t('loading') : $t('load_more_arrivals')}
-						</button>
-					</div>
-				{/snippet}
-
-				{#if arrivalsAndDepartures.arrivalsAndDepartures.length === 0}
-					<div class="mt-4 flex flex-col items-center justify-center gap-3 first:mt-0">
-						{@render loadMoreButton(true)}
-					</div>
-				{:else}
-					{#if mapRouteCount}
-						<p class="mb-2 text-sm text-muted-foreground">
-							{$t('arrivals.map_route_limit', { values: mapRouteCount })}
+							<CircleAlert class="size-4 shrink-0 text-destructive" aria-hidden="true" />
+							{$t('arrivals.load_failed')}
+						</p>
+					{:else if noMoreArrivals && hasArrivals}
+						<p class="px-(--panel-padding) pt-4 text-sm text-muted-foreground">
+							{formatTimeWindowMessage(
+								'no_more_arrivals_in_next_hours',
+								'no_more_arrivals_in_next_minutes',
+								minutesAfter
+							)}
 						</p>
 					{/if}
-					{#key arrivalsAndDepartures.stopId}
-						<Accordion {handleAccordionSelectionChanged}>
-							{#each arrivalsAndDepartures.arrivalsAndDepartures as arrival (makeKey(arrival))}
-								<div in:fade={{ duration: isFirstLoad ? 0 : 300 }} out:fade={{ duration: 200 }}>
-									<AccordionItem data={arrival} fullBleed hideChevron>
-										{#snippet header(isActive)}
-											<!-- min-w-0 lets this flex child shrink below its content width so the
-											     card's headsign wraps/clamps instead of pushing the ETA off-screen.
-											     ArrivalDeparture renders the chevron itself (stacked under the ETA),
-											     so the built-in AccordionItem chevron is hidden. -->
-											<span class="block min-w-0 flex-1">
-												<ArrivalDeparture
-													arrivalDeparture={arrival}
-													route={routeById.get(arrival.routeId)}
-													routeColors={routeColors?.get(arrival.routeId) ?? null}
-													expanded={isActive}
-													stale={loadFailed}
-												/>
-											</span>
-										{/snippet}
-										<TripDetailsPane
-											{stop}
-											tripId={arrival.tripId}
-											serviceDate={arrival.serviceDate}
-											vehicleId={arrival.vehicleId}
-											stopSequence={arrival.stopSequence}
-										/>
-									</AccordionItem>
-								</div>
-							{/each}
-						</Accordion>
-					{/key}
-					<div class="mt-4 flex justify-center first:mt-0">
-						{@render loadMoreButton()}
+					<Button
+						variant="ghost"
+						size="lg"
+						onclick={loadMoreArrivals}
+						disabled={loadingMore || autoExtending}
+						class="h-13 w-full rounded-none font-semibold text-link"
+					>
+						{#if loadingMore || autoExtending}
+							{$t('loading')}
+						{:else if loadMoreFailed}
+							{$t('search.retry')}
+						{:else}
+							{$t('load_more_arrivals')}
+						{/if}
+					</Button>
+				</div>
+			{/snippet}
+
+			{#if arrivalsAndDepartures.arrivalsAndDepartures.length === 0}
+				{#if !loadMoreFailed && !autoExtending}
+					<div class="-mx-(--panel-padding) border-y border-border">
+						{#if isFlexOnlyStop}
+							<PanelNote title={$t('ondemand.flex_only_empty_arrivals')} />
+						{:else}
+							<PanelNote
+								title={formatTimeWindowMessage(
+									'no_arrivals_found_in_next_hours',
+									'no_arrivals_found_in_next_minutes',
+									minutesAfter
+								)}
+								hint={$t('arrivals.check_schedule')}
+							>
+								<Button href={`/stops/${stop.id}/schedule`} size="lg" variant="outline">
+									{$t('schedule_for_stop.view_schedule')}
+								</Button>
+							</PanelNote>
+						{/if}
 					</div>
 				{/if}
-			</div>
-		{:else if !loadFailed}
-			{@render skeletonList()}
-		{/if}
-	</div>
-{/if}
+				{@render loadMoreButton()}
+			{:else}
+				{#if mapRouteCount}
+					<p
+						class="-mx-(--panel-padding) border-t border-border px-(--panel-padding) py-3 text-sm text-muted-foreground"
+					>
+						{$t('arrivals.map_route_limit', { values: mapRouteCount })}
+					</p>
+				{/if}
+				{#key arrivalsAndDepartures.stopId}
+					<Accordion.Root
+						type="single"
+						class="-mx-(--panel-padding) w-auto border-b border-border"
+						bind:ref={list}
+						bind:value={() => openKey, handleRowToggled}
+					>
+						{#each arrivals as arrival (makeKey(arrival))}
+							{@const key = makeKey(arrival)}
+							{@const vehicleKey = arrivalVehicleKey(arrival)}
+							{@const route = routeById.get(arrival.routeId)}
+							{@const colors = routeColors?.get(arrival.routeId)}
+							<div
+								in:fade={{ duration: isFirstLoad ? 0 : 300 }}
+								out:fade={{ duration: 200 }}
+								role="presentation"
+								class="scroll-my-2 border-t border-border transition-colors data-pointed:bg-accent data-open:bg-accent"
+								data-arrival-row
+								data-open={key === openKey ? '' : undefined}
+								data-pointed={vehicleKey === pointedVehicleKey ? '' : undefined}
+								onmouseenter={() => onArrivalPoint?.(vehicleKey)}
+								onmouseleave={() => onArrivalPoint?.(null)}
+							>
+								<Accordion.Item value={key} class="border-none">
+									<Accordion.Trigger variant="row">
+										<ArrivalDeparture
+											arrivalDeparture={arrival}
+											{now}
+											{route}
+											lineColor={drawnRouteIds?.has(arrival.routeId) ? colors?.line : null}
+											stale={loadFailed}
+										/>
+									</Accordion.Trigger>
+									<Accordion.Content class="px-(--panel-padding) pt-0.5 pb-4.5">
+										<!-- Closed content stays mounted, and each of these polls. The fade keeps
+											     this one until the row has closed. -->
+										{#if key === openKey}
+											<div out:fade={{ duration: 200 }}>
+												<TripDetailsPane
+													{stop}
+													tripId={arrival.tripId}
+													serviceDate={arrival.serviceDate}
+													vehicleId={arrival.vehicleId}
+													stopSequence={arrival.stopSequence}
+													riderTimes={arrival.tripStatus?.status === 'CANCELED'
+														? null
+														: getArrivalTimes(arrival, now)}
+													stale={loadFailed}
+													routeType={route?.type}
+													color={colors?.line ?? (route?.color ? `#${route.color}` : undefined)}
+												/>
+											</div>
+										{/if}
+									</Accordion.Content>
+								</Accordion.Item>
+							</div>
+						{/each}
+					</Accordion.Root>
+				{/key}
+				{@render loadMoreButton()}
+			{/if}
+		</div>
+	{:else if !loadFailed}
+		<!-- Only the first time: a refresh keeps the arrivals it has. -->
+		<div class="-mx-(--panel-padding)"><SkeletonRows count={4} /></div>
+	{/if}
+</div>

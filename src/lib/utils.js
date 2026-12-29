@@ -70,24 +70,26 @@ export function directionLabel(direction, translate) {
 	return translate(`direction.${direction}`, { default: direction });
 }
 
+const COMPASS_CODES = new Set(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
+
 /**
- * Builds the one-line subtitle shown under a stop's name wherever stops are
- * listed (search results, favorites), so the two lists read identically.
- * A stop with no code falls back to its id instead of showing "undefined",
- * except in Pocket mode, where an ID means nothing to riders (see `stopCode`).
+ * The line under a stop's name: its number and which way it faces. A stop with
+ * no code falls back to its id, except in Pocket mode, where an ID means nothing
+ * to riders (see `stopCode`).
  *
  * @param {Object} stop - Stop object with `direction`, `code` and `id`
  * @param {(id: string, options?: Object) => string} translate - svelte-i18n's `$t`
- * @returns {string} e.g. "Southwest · Code: 41242"
+ * @returns {string} e.g. "Stop 41242, southwestbound"
  */
 export function stopSubtitle(stop, translate) {
 	const code = stopCode(stop);
-	return [
-		directionLabel(stop.direction, translate),
-		code && `${translate('favorites.stop_code')}: ${code}`
-	]
-		.filter(Boolean)
-		.join(' · ');
+	if (!code) return directionLabel(stop.direction, translate) ?? '';
+	if (!COMPASS_CODES.has(stop.direction)) {
+		return translate('stop_subtitle.code', { values: { code } });
+	}
+	return translate('stop_subtitle.code_direction', {
+		values: { code, direction: translate(`stop_subtitle.${stop.direction}`) }
+	});
 }
 
 /**

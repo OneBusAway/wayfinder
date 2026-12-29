@@ -1,60 +1,100 @@
-<!-- eslint-disable svelte/block-lang -->
-<script>
-	/**
-	 * @typedef {Object} Props
-	 * @property {string} shortName - Route short name (e.g. "C Line", "21")
-	 * @property {string} [color] - Route color as a hex string without "#" (from references.routes)
-	 * @property {string} [textColor] - Route text color as a hex string without "#"
-	 */
+<!--
+	@component
+	A route's short name on its color. Flat, so it matches the route's line on the
+	map, and one width, so badges line up down a list.
+-->
+<script lang="ts">
+	import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
+	import { prioritizedRouteTypeForDisplay } from '$config/routeConfig';
+	import { contrastRatio, readableOn } from '$lib/colorUtils';
+	import { laneCasingColor } from '$lib/routeLanes';
+	import { isLongRouteName } from '$lib/routeUtils';
 
-	/** @type {Props} */
-	let { shortName, color = null, textColor = null } = $props();
+	interface Props {
+		shortName?: string | null;
+		/** Hex, with or without "#". */
+		color?: string | null;
+		textColor?: string | null;
+		/** GTFS route type, for the icon that stands in for a name too long to fit. */
+		routeType?: number;
+		/** That icon itself, when the route has no GTFS type. */
+		icon?: IconDefinition;
+		/** Writes a name too long to fit beside the badge, where nothing else gives it. */
+		writesLongName?: boolean;
+		/** What the map draws the route's line in, for a stripe under the badge. */
+		lineColor?: string | null;
+		/** Small ones fit their name, however long, for listing several at once. */
+		size?: 'default' | 'sm';
+	}
 
-	let bg = $derived(color ? `#${color}` : '#374151');
-	let fg = $derived(textColor ? `#${textColor}` : '#ffffff');
+	let {
+		shortName,
+		color = null,
+		textColor = null,
+		routeType,
+		icon,
+		writesLongName = false,
+		lineColor = null,
+		size = 'default'
+	}: Props = $props();
 
-	// Auto-size the label to fill the fixed badge box. Two constraints compete,
-	// and the smaller wins:
-	//   width  — the text wraps on spaces, so the longest unbreakable word caps
-	//            the type size (e.g. "First Hill Streetcar" is held to 10px by
-	//            "Streetcar").
-	//   height — each word roughly costs a line, so multi-word names shrink to
-	//            avoid overflowing vertically (e.g. two-line "C Line" -> 21px).
-	// Short codes ("60", "8") hit neither limit and grow to the 24px ceiling.
-	let words = $derived(
-		String(shortName ?? '')
-			.trim()
-			.split(/\s+/)
-			.filter(Boolean)
-	);
-	let longestWord = $derived(words.reduce((max, word) => Math.max(max, word.length), 1));
-	let lineCount = $derived(Math.max(1, words.length));
-	let fontSize = $derived(
-		Math.max(8, Math.min(24, Math.round(90 / longestWord), Math.round(42 / lineCount)))
+	const MIN_CONTRAST = 4.5;
+	const hex = (value: string) => `#${value.replace(/^#/, '')}`;
+
+	const name = $derived(shortName?.trim() ?? '');
+	const showsIcon = $derived(!name || isLongRouteName(name));
+	const background = $derived(color ? hex(color) : '#374151');
+	const foreground = $derived(
+		textColor && contrastRatio(hex(textColor), background) >= MIN_CONTRAST
+			? hex(textColor)
+			: readableOn(background)
 	);
 </script>
 
-<!-- The iOS-style gloss (top highlight -> transparent -> faint shade) and the
-	inset edge shadows are the same for every route, so they live in CSS; only the
-	route color and the fitted font size vary per badge. -->
-<div
-	class="route-badge flex h-14 w-16 shrink-0 items-center justify-center rounded-lg px-1 text-center leading-tight font-bold wrap-break-word"
-	style="background-color: {bg}; color: {fg}; font-size: {fontSize}px;"
->
-	{shortName}
-</div>
+{#snippet badge(hasNameBeside: boolean)}
+	<span
+		data-testid="route-badge"
+		class="flex h-8 w-14 flex-none items-center justify-center rounded-md px-1 leading-none font-bold whitespace-nowrap dark:ring-1 dark:ring-white/15 dark:ring-inset {name.length >
+		6
+			? 'text-xs'
+			: name.length > 4
+				? 'text-[13px]'
+				: 'text-[15px]'}"
+		style="background-color: {background}; color: {foreground};"
+	>
+		{#if showsIcon}
+			<FontAwesomeIcon
+				icon={icon ?? prioritizedRouteTypeForDisplay(routeType as number)}
+				class="size-4"
+			/>
+			{#if !hasNameBeside}<span class="sr-only">{name}</span>{/if}
+		{:else}
+			{name}
+		{/if}
+	</span>
+{/snippet}
 
-<style>
-	.route-badge {
-		background-image: linear-gradient(
-			to bottom,
-			rgba(255, 255, 255, 0.28) 0%,
-			rgba(255, 255, 255, 0.08) 42%,
-			rgba(255, 255, 255, 0) 55%,
-			rgba(0, 0, 0, 0.12) 100%
-		);
-		box-shadow:
-			inset 0 1px 0 rgba(255, 255, 255, 0.3),
-			inset 0 -1px 1px rgba(0, 0, 0, 0.12);
-	}
-</style>
+{#if size === 'sm'}
+	<span
+		data-testid="route-badge"
+		class="max-w-36 truncate rounded px-1.5 text-xs leading-5 font-bold dark:ring-1 dark:ring-white/15 dark:ring-inset"
+		style="background-color: {background}; color: {foreground};">{name}</span
+	>
+{:else if lineColor}
+	<span class="flex flex-none flex-col gap-[5px]">
+		{@render badge(false)}
+		<span
+			data-testid="line-color"
+			class="mx-px h-1 rounded-full"
+			style="background-color: {lineColor}; box-shadow: 0 0 0 1px {laneCasingColor(lineColor)};"
+		></span>
+	</span>
+{:else if writesLongName && isLongRouteName(name)}
+	<span class="flex min-w-0 items-center gap-2">
+		{@render badge(true)}
+		<span class="min-w-0 text-sm leading-snug font-medium">{name}</span>
+	</span>
+{:else}
+	{@render badge(false)}
+{/if}

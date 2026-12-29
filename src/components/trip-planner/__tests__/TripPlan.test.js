@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import TripPlan from '../TripPlan.svelte';
-import TripOptionsModal from '../TripOptionsModal.svelte';
 import * as navigation from '$app/navigation';
 import { recentTrips } from '$stores/recentTripsStore';
 import { tripOptions, DEFAULT_TRIP_OPTIONS } from '$stores/tripOptionsStore';
@@ -82,6 +81,19 @@ describe('TripPlan pin cleanup', () => {
 		expect(mapProvider.addPinMarker).toHaveBeenCalledTimes(2);
 
 		unmount();
+	});
+
+	it('calls an end by its name when it has one', async () => {
+		const { container } = render(TripPlan, { props });
+		window.dispatchEvent(
+			new CustomEvent('setTripPlanLocation', {
+				detail: { type: 'from', lat: 47.6, lng: -122.3, name: 'Denny Way & Stewart St' }
+			})
+		);
+		await tick();
+
+		expect(container.querySelector('#from-location-input').value).toBe('Denny Way & Stewart St');
+		expect(mapProvider.addPinMarker).toHaveBeenCalledOnce();
 	});
 
 	it('removes any active pins when the component unmounts (tab switch safety net)', async () => {
@@ -220,7 +232,11 @@ describe('TripPlan autocomplete dismissal', () => {
 		await vi.advanceTimersByTimeAsync(500);
 
 		expect(global.fetch).toHaveBeenCalledTimes(2);
-		expect(screen.getAllByRole('status')).toHaveLength(2);
+		// Only the field the rider is in says so, since both say it in the same place.
+		expect(screen.getAllByRole('status')).toHaveLength(1);
+		await fireEvent.focus(fromInput);
+		expect(screen.getAllByRole('status')).toHaveLength(1);
+		await fireEvent.focus(toInput);
 
 		resolveSuggestions[0]();
 		await vi.advanceTimersByTimeAsync(0);
@@ -341,6 +357,36 @@ describe('TripPlan autocomplete dismissal', () => {
 		await vi.advanceTimersByTimeAsync(500);
 
 		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
+	it('lists the matches of only the field the rider is in', async () => {
+		vi.useFakeTimers();
+		global.fetch = vi.fn((url) => {
+			const name = `${new URL(url, 'http://localhost').searchParams.get('query')} match`;
+			return Promise.resolve({
+				ok: true,
+				json: () => Promise.resolve({ suggestions: [{ name, displayText: name }] })
+			});
+		});
+		const { container, unmount } = render(TripPlan, { props });
+		const fromInput = container.querySelector('#from-location-input');
+		const toInput = container.querySelector('#to-location-input');
+		const matches = () =>
+			screen.queryAllByRole('option').map((option) => option.textContent.trim());
+
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(matches()).toEqual(['Capitol match']);
+
+		await fireEvent.input(toInput, { target: { value: 'Union' } });
+		expect(matches()).toEqual([]);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(matches()).toEqual(['Union match']);
+
+		// The other field's are still there to go back to.
+		await fireEvent.focus(fromInput);
+		expect(matches()).toEqual(['Capitol match']);
+		unmount();
 	});
 
 	it('does not strand a loading field when the other field is typed during its debounce', async () => {
@@ -618,21 +664,19 @@ describe('TripPlan shared URL round trip', () => {
 			unmount();
 		});
 
-		it("drops a link's wheelchair option when Trip Options is confirmed, without saving it", async () => {
+		it("drops a link's wheelchair option when it is turned off in Options, without saving it", async () => {
 			mockPlanSuccess();
-			const { unmount } = render(TripPlan, { props });
+			const { rerender, unmount } = render(TripPlan, { props });
 
 			openLink({ ...sharedTrip, options: { wheelchair: true } });
 			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
 			expect(screen.getByText('trip-planner.wheelchair')).toBeInTheDocument();
 
-			const modal = render(TripOptionsModal, { props: { open: true } });
-			await fireEvent.click(screen.getByText('trip-planner.done'));
-			// The dialog locks the page until it has closed, so wait before going on.
-			await waitFor(() => {
-				expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-				expect(document.body.style.pointerEvents).toBe('');
-			});
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.options' }));
+			const wheelchairSwitch = screen.getByRole('switch');
+			expect(wheelchairSwitch).toBeChecked();
+			await fireEvent.click(wheelchairSwitch);
+			await rerender({ isShowingOptions: false });
 
 			expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
 			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_wheelchair', 'true');
@@ -641,7 +685,6 @@ describe('TripPlan shared URL round trip', () => {
 			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
 			expect(planUrl().searchParams.get('wheelchair')).toBe('false');
 
-			modal.unmount();
 			unmount();
 		});
 
@@ -692,6 +735,111 @@ describe('TripPlan shared URL round trip', () => {
 			await user.click(screen.getAllByRole('button', { name: 'search.clear' })[0]);
 
 			expect(screen.queryByText('trip-planner.wheelchair')).not.toBeInTheDocument();
+
+			unmount();
+		});
+
+		it('writes optimize and walking distance to the shared URL, even when they are the defaults', async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			await selectFromAndTo(props.mapProvider);
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const url = navigation.replaceState.mock.calls.at(-1)[0];
+			expect(url.searchParams.get('optimize')).toBe('fastest');
+			expect(url.searchParams.get('maxWalkDistance')).toBe('1609');
+
+			unmount();
+		});
+
+		it("plans the shared trip with the link's optimize and walking distance, without saving them", async () => {
+			mockPlanSuccess();
+			tripOptions.set({ ...DEFAULT_TRIP_OPTIONS, distanceUnit: 'imperial' });
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { optimize: 'fewestTransfers', maxWalkDistance: 3219 } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			const params = planUrl().searchParams;
+			expect(params.get('transferPenalty')).toBe('600');
+			expect(params.get('maxWalkDistance')).toBe('3219');
+			expect(screen.getByText('trip-planner.fewest_transfers')).toBeInTheDocument();
+			expect(screen.getByText('2 units.miles')).toBeInTheDocument();
+			const url = navigation.replaceState.mock.calls.at(-1)[0];
+			expect(url.searchParams.get('optimize')).toBe('fewestTransfers');
+			expect(url.searchParams.get('maxWalkDistance')).toBe('3219');
+			// Opening a link must not overwrite the recipient's saved options.
+			expect(localStorage.setItem).not.toHaveBeenCalledWith(
+				'tripOptions_optimize',
+				'fewestTransfers'
+			);
+			expect(localStorage.setItem).not.toHaveBeenCalledWith('tripOptions_maxWalkDistance', '3219');
+			expect(get(tripOptions).optimize).toBe('fastest');
+			expect(get(tripOptions).maxWalkDistance).toBe(1609);
+
+			unmount();
+		});
+
+		it("keeps the recipient's optimize and walking distance when the link has none", async () => {
+			mockPlanSuccess();
+			tripOptions.set({
+				...DEFAULT_TRIP_OPTIONS,
+				optimize: 'fewestTransfers',
+				maxWalkDistance: 805
+			});
+			const { unmount } = render(TripPlan, { props });
+
+			openLink(sharedTrip);
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			const params = planUrl().searchParams;
+			expect(params.get('transferPenalty')).toBe('600');
+			expect(params.get('maxWalkDistance')).toBe('805');
+
+			unmount();
+		});
+
+		it("shows a link's default optimize and walking distance when they replace the recipient's own", async () => {
+			mockPlanSuccess();
+			tripOptions.set({
+				...DEFAULT_TRIP_OPTIONS,
+				optimize: 'fewestTransfers',
+				maxWalkDistance: 805,
+				distanceUnit: 'imperial'
+			});
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { optimize: 'fastest', maxWalkDistance: 1609 } });
+			await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+			expect(planUrl().searchParams.get('transferPenalty')).toBe('0');
+			expect(planUrl().searchParams.get('maxWalkDistance')).toBe('1609');
+			expect(screen.getByText('trip-planner.fastest_trip')).toBeInTheDocument();
+			expect(screen.getByText('1 units.mile')).toBeInTheDocument();
+			expect(screen.queryByText('trip-planner.fewest_transfers')).not.toBeInTheDocument();
+
+			unmount();
+		});
+
+		it("drops a link's option once the rider changes it in Options", async () => {
+			mockPlanSuccess();
+			const { unmount } = render(TripPlan, { props });
+
+			openLink({ ...sharedTrip, options: { optimize: 'fewestTransfers', maxWalkDistance: 805 } });
+			await waitFor(() => expect(navigation.replaceState).toHaveBeenCalled());
+
+			await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.options' }));
+			await fireEvent.click(screen.getByRole('radio', { name: 'trip-planner.fastest_trip' }));
+			await tick();
+			const changed = [...document.querySelectorAll('li')].map((item) => item.textContent);
+			expect(changed).not.toContain('trip-planner.fewest_transfers');
+			expect(changed).toContain('½ units.mile');
+			await fireEvent.submit(document.querySelector('form'));
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+			expect(planUrl().searchParams.get('transferPenalty')).toBe('0');
+			expect(planUrl().searchParams.get('maxWalkDistance')).toBe('805');
 
 			unmount();
 		});
@@ -813,6 +961,25 @@ describe('TripPlan shared URL round trip', () => {
 			data: { plan: { itineraries: [{ id: 'newer' }] } }
 		});
 		unmount();
+	});
+
+	it('drops a plan that resolves after the form is gone', async () => {
+		let resolvePlan;
+		global.fetch = vi.fn(() => new Promise((resolve) => (resolvePlan = resolve)));
+		const { unmount } = render(TripPlan, { props });
+		window.dispatchEvent(new CustomEvent('loadSharedTrip', { detail: sharedTrip }));
+		await waitFor(() => expect(global.fetch).toHaveBeenCalledOnce());
+		vi.mocked(navigation.replaceState).mockClear();
+
+		unmount();
+		resolvePlan({
+			ok: true,
+			json: () => Promise.resolve({ plan: { itineraries: [{ id: 'itin-1' }] } })
+		});
+
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(props.handleTripPlan).not.toHaveBeenCalled();
+		expect(navigation.replaceState).not.toHaveBeenCalled();
 	});
 
 	it('ignores a plan response that resolves after an input is cleared', async () => {
@@ -949,6 +1116,50 @@ describe('TripPlan shared URL round trip', () => {
 
 		setItemSpy.mockRestore();
 		unmount();
+	});
+});
+
+describe('TripPlan lists', () => {
+	const trip = {
+		fromPlace: 'Home',
+		toPlace: 'Work',
+		selectedFrom: { lat: 47.5, lng: -122.2 },
+		selectedTo: { lat: 47.8, lng: -122.5 }
+	};
+
+	beforeEach(() => {
+		recentTrips.clearAll();
+		recentTrips.addTrip(trip);
+		global.fetch = vi.fn(() => new Promise(() => {}));
+		render(TripPlan, {
+			props: {
+				handleTripPlan: vi.fn(),
+				clearTripItineraries: vi.fn(),
+				mapProvider: {
+					addPinMarker: vi.fn(),
+					removePinMarker: vi.fn(),
+					clearAllPolylines: vi.fn()
+				}
+			}
+		});
+	});
+
+	afterEach(() => {
+		recentTrips.clearAll();
+		delete global.fetch;
+	});
+
+	it('are in view without a button to open them', () => {
+		expect(screen.getByRole('button', { name: /^Work/ })).toBeVisible();
+		expect(screen.queryByRole('button', { name: /recents/ })).not.toBeInTheDocument();
+	});
+
+	it('make room while a place is being looked up', async () => {
+		const [fromInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Cap' } });
+		expect(screen.queryByRole('button', { name: /^Work/ })).not.toBeInTheDocument();
+		await fireEvent.input(fromInput, { target: { value: '' } });
+		expect(screen.getByRole('button', { name: /^Work/ })).toBeVisible();
 	});
 });
 
@@ -1255,6 +1466,21 @@ describe('TripPlan pending location selection', () => {
 		expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
 		expect(screen.getByText('trip-planner.select_location_from_results')).toBeInTheDocument();
 		expect(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' })).toBeDisabled();
+		unmount();
+	});
+
+	it('shows a selection hint when the rider moves on without picking a match', async () => {
+		vi.useFakeTimers();
+		const { unmount } = render(TripPlan, { props });
+
+		const [fromInput, toInput] = screen.getAllByRole('combobox');
+		await fireEvent.input(fromInput, { target: { value: 'Capitol' } });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(screen.getByRole('option', { name: 'Capitol Hill' })).toBeInTheDocument();
+		expect(screen.queryByText('trip-planner.select_location_from_results')).not.toBeInTheDocument();
+
+		await fireEvent.focus(toInput);
+		expect(screen.getByText('trip-planner.select_location_from_results')).toBeVisible();
 		unmount();
 	});
 
@@ -1771,8 +1997,7 @@ describe('TripPlan pending location selection', () => {
 		await vi.advanceTimersByTimeAsync(500);
 		await fireEvent.click(await screen.findByRole('option', { name: 'Capitol Hill' }));
 
-		await fireEvent.click(screen.getByRole('button', { name: /trip-planner\.recents/ }));
-		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.recent_trip' }));
+		await fireEvent.click(screen.getByRole('button', { name: /^Work/ }));
 		expect(global.fetch).toHaveBeenLastCalledWith(expect.stringContaining('/api/otp/plan'));
 
 		resolveGeocode();
@@ -1832,8 +2057,7 @@ describe('TripPlan pending location selection', () => {
 			selectedFrom: { lat: 47.5, lng: -122.2 },
 			selectedTo: { lat: 47.8, lng: -122.5 }
 		});
-		await fireEvent.click(await screen.findByRole('button', { name: /trip-planner\.recents/ }));
-		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.recent_trip' }));
+		await fireEvent.click(await screen.findByRole('button', { name: /^Work/ }));
 		await waitFor(() =>
 			expect(global.fetch).toHaveBeenLastCalledWith(expect.stringContaining('/api/otp/plan'))
 		);

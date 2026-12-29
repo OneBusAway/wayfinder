@@ -13,13 +13,7 @@
 		"tomorrow": "Tomorrow",
 		"plan_your_trip": "Plan Your Trip",
 		"itinerary": "Itinerary",
-		"duration": "Duration",
-		"start_time": "Start Time",
-		"end_time": "End Time",
 		"minutes": "min",
-		"distance": "Distance:",
-		"end": "End",
-		"start": "Start",
 		"meters": "meters",
 		"no_itineraries_found": "No itineraries found",
 		"loading": "Loading",
@@ -27,7 +21,6 @@
 		"from": "From",
 		"to": "To",
 		"search_for_a_place": "Search for a place",
-		"trip_itineraries": "Trip Itineraries",
 		"show_steps": "Show Steps",
 		"hide_steps": "Hide Steps",
 		"step": {
@@ -69,7 +62,6 @@
 		"options": "Options",
 		"trip_options": "Trip Options",
 		"cancel": "Cancel",
-		"done": "Done",
 		"reset_to_defaults": "Reset to defaults",
 		"departure_time": "Departure Time",
 		"departure_date": "Departure date",
@@ -83,7 +75,6 @@
 		"fastest_trip": "Fastest Trip",
 		"fewest_transfers": "Fewest Transfers",
 		"stay_on_board": "Remain on board. This trip continues as Route {route}.",
-		"walking_distance": "Walking Distance",
 		"max_walking_distance": "Maximum walking distance",
 		"distance_unit": "Distance Unit",
 		"unit_auto": "Auto-detect",
@@ -91,12 +82,9 @@
 		"unit_imperial": "Imperial (mi, ft)",
 		"swap_locations": "Swap From and To locations",
 		"error_code": "Error code",
-		"remove_recent_trip": "Remove recent trip",
-		"recent_trip": "Use recent trip from {from} to {to}",
+		"remove_recent_trip": "Remove recent trip from {from} to {to}",
 		"recent_searches": "Recent Searches",
-		"clear_recent_searches": "Clear recent searches",
 		"clear_recent_searches_confirmation": "Are you sure you want to clear all recent searches?",
-		"recents": "Recents",
 		"clear_all": "Clear All",
 		"request_failed": "We couldn't reach the trip planning service. Please try again.",
 		"select_location_from_results": "Choose a location from the search results before planning your trip.",
@@ -105,49 +93,53 @@
 		"invalid_shared_link": "This shared trip link looks broken. Try planning the trip again.",
 		"pinned_trips": "Pinned Trips",
 		"pin_trip": "Pin trip from {from} to {to}",
-		"remove_pinned_trip": "Remove pinned trip",
-		"pinned_trip": "Use pinned trip from {from} to {to}",
-		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first."
+		"pin_limit_reached": "You can only pin up to 20 trips. Please unpin a trip first.",
+		"from_place": "From {place}",
+		"time_range": "{start} to {end}",
+		"walk_minutes": "{n} min walk",
+		"walk": "Walk {n} min",
+		"walk_to": "Walk {n} min to {place}",
+		"ride": "Ride {n} min",
+		"ride_to": "Ride {n} min to {place}",
+		"toward": "Toward {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "Stops and Stations",
 		"plan_trip": "Plan a Trip"
 	},
 	"favorites": {
 		"title": "Favorites",
 		"add": "Add to favorites",
 		"remove": "Remove from favorites",
-		"clear_all": "Clear All",
-		"open_panel": "Open favorites",
-		"close_panel": "Close favorites",
-		"empty": "No favorites yet. Tap the star on a stop or route to save it here.",
-		"stop_code": "Code",
-		"open_item": "Open {name}",
-		"remove_item": "Remove {name} from favorites"
+		"empty": "No favorites yet",
+		"remove_item": "Remove {name} from favorites",
+		"empty_hint": "Tap the star on a stop or route to save it here.",
+		"see_all": "See All"
 	},
 	"search": {
-		"placeholder": "Search for stops, routes, and places",
-		"results_for": "Search results for",
-		"clear_results": "Clear results",
+		"placeholder": "Search stops, routes, places",
 		"search": "Search",
-		"click_here": "Click here",
-		"for_a_list_of_available_routes": "for a list of available routes",
-		"search_for_routes": "Search for routes...",
+		"search_for_routes": "Search for routes",
 		"no_routes_found": "No routes found",
 		"no_results": "No stops, routes or places match \"{query}\".",
 		"no_results_hint": "Check the spelling, or try a stop number, route or street name.",
-		"routes_load_failed": "Couldn't load routes. Please try again.",
-		"retry": "Try again",
+		"routes_load_failed": "Couldn't load routes.",
+		"retry": "Try Again",
 		"all_routes": "All Routes",
 		"clear": "Clear",
-		"collapse": "Collapse search"
+		"collapse": "Collapse search",
+		"title": "Find Your Stop",
+		"stops": "Stops",
+		"places": "Places",
+		"no_routes_hint": "Try a route number or a place it serves.",
+		"nearby": "Nearby"
 	},
 	"sheet": {
 		"close": "Close",
 		"resize_handle": "Resize panel",
 		"snap_full": "Full height",
 		"snap_half": "Half height",
-		"snap_peek": "Collapsed"
+		"snap_peek": "Collapsed",
+		"back": "Back"
 	},
 	"survey": {
 		"required_question": "Required question",
@@ -161,7 +153,9 @@
 		"cancel": "Cancel",
 		"skip": "Skip",
 		"submitted": "Survey Submitted",
-		"thank_you": "Thank you for taking the survey!"
+		"thank_you": "Thank you for taking the survey!",
+		"new": "New Survey",
+		"take": "Take Survey"
 	},
 	"header": {
 		"home": "Home",
@@ -170,7 +164,10 @@
 		"fares_and_tolls": "Fares & Tolls"
 	},
 	"navigation": {
-		"back_to_map": "Back to Map"
+		"back_to_map": "Back to Map",
+		"main_navigation": "Main navigation",
+		"more_options": "More navigation options",
+		"options": "Navigation options"
 	},
 	"status": {
 		"scheduled": "scheduled",
@@ -205,11 +202,14 @@
 		"update_failed": "Couldn't update arrivals.",
 		"may_be_outdated": "These times may be out of date.",
 		"last_updated": "Last updated {time}.",
-		"map_route_limit": "The map shows {shown} of {total} routes. Open an arrival to see its route."
+		"map_route_limit": "The map shows {shown} of {total} routes. Open an arrival to see its route.",
+		"updated": "Updated {time}",
+		"updating": "Updating",
+		"check_connection": "Check your connection, then try again.",
+		"check_schedule": "Check the schedule for later service.",
+		"ends_here": "Ends here"
 	},
 	"arrivals_and_departures": "Arrivals and departures",
-	"show_more": "Show more",
-	"show_less": "Show less",
 	"load_more_arrivals": "Load more arrivals",
 	"refresh": "Refresh",
 	"no_arrivals_found_in_next_minutes": "No arrivals found in the next {minutes} minutes",
@@ -217,7 +217,6 @@
 	"no_more_arrivals_in_next_minutes": "No more arrivals in the next {minutes} minutes",
 	"no_more_arrivals_in_next_hours": "No more arrivals in the next {hours, plural, one {# hour} other {# hours}}",
 	"stop": "Stop",
-	"direction_bound": "{direction} bound",
 	"routes": "Routes",
 	"route": "route",
 	"route_modal_title": "Route {name}",
@@ -233,6 +232,8 @@
 		"route_load_failed": "Couldn't load this route.",
 		"route_shape_failed": "Couldn't draw this route on the map.",
 		"route_shape_partial": "Part of this route couldn't be drawn. The map may be missing a segment.",
+		"route_line_failed": "Couldn't draw route {route} on the map.",
+		"route_lines_failed": "Couldn't draw these routes on the map: {routes}.",
 		"search_failed": "Couldn't complete your search.",
 		"stops_load_failed": "Couldn't load stops on the map.",
 		"favorite_saved": "Saved to favorites.",
@@ -242,31 +243,32 @@
 	},
 	"loading": "Loading",
 	"arrives": "arrives",
-	"NA": "N/A",
 	"time": {
 		"ago": "ago",
 		"now": "now",
 		"sec": "sec",
 		"secs": "secs",
 		"min": "min",
-		"mins": "mins",
-		"minutes": "minutes",
-		"min_compact": "{n}m"
+		"mins": "mins"
 	},
 	"vehicle": {
-		"no_real_time_data": "We don't have real-time data for this vehicle now.",
 		"next_stop_label": "Next stop",
-		"towards": "Towards",
-		"live": "Live",
 		"on_time": "On time",
 		"min_late": "{n} min late",
 		"min_early": "{n} min early",
 		"last_seen": "Last seen {time}",
 		"scheduled": "Scheduled",
-		"arriving": "Now",
 		"id": "Vehicle {id}",
 		"label": "Vehicle",
-		"to_headsign": "Vehicle to {headsign}"
+		"bus": "Bus",
+		"train": "Train",
+		"ferry": "Ferry",
+		"bus_number": "Bus {number}",
+		"train_number": "Train {number}",
+		"ferry_number": "Ferry {number}",
+		"toward": "{vehicle} toward {headsign}",
+		"minutes_away": "{n} min away",
+		"arriving_now": "Arriving now"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Arrivals and Departures"
@@ -312,14 +314,7 @@
 		"service_alerts": "Service Alerts",
 		"service_alert": "Service Alert",
 		"advice": "Advice",
-		"no_summary": "No summary available for this alert",
 		"no_description": "No detailed description available for this alert",
-		"page": "Page",
-		"previous_page": "Previous page",
-		"next_page": "Next page",
-		"show": "Show",
-		"hide": "Hide",
-		"open_alert": "Open {severity} service alert details: {summary}",
 		"affects_this_stop": "Affects this stop",
 		"other_alerts": "Other alerts",
 		"severity_severe": "Severe",
@@ -358,7 +353,8 @@
 		"effect_unknown": "Unknown effect",
 		"effect_stop_moved": "Stop moved",
 		"effect_no_effect": "No effect",
-		"effect_accessibility": "Accessibility issue"
+		"effect_accessibility": "Accessibility issue",
+		"count": "{count, plural, one {# service alert} other {# service alerts}}"
 	},
 	"arrives_at": "Arrives {time}",
 	"view_stop_information": "View Stop Information",
@@ -374,7 +370,16 @@
 		"find_my_location": "Find My Location",
 		"zoom_in": "Zoom In",
 		"zoom_out": "Zoom Out",
-		"zoom_in_for_all_stops": "Zoom in to see all stops"
+		"zoom_in_for_all_stops": "Zoom in to see all stops",
+		"vehicle_distance": "{vehicle} is {distance} away",
+		"show_on_map": "Show on Map",
+		"back_to_stop": "Back to Stop",
+		"location_failed": "Couldn't find your location.",
+		"loading_slow": "Taking longer than usual",
+		"reload": "Reload",
+		"load_failed": "Couldn't load the map",
+		"loaded": "Map loaded",
+		"needs_javascript": "Turn on JavaScript to see the map and arrivals"
 	},
 	"context-menu": {
 		"start_here": "Start Here",
@@ -401,11 +406,20 @@
 		"go_back": "Go back"
 	},
 	"trip_details": {
-		"route": "Route",
-		"no_stops": "No stop times available for this trip.",
 		"loading": "Loading trip details...",
-		"live_vehicle": "Live · vehicle {vehicleId}",
-		"previous_trip": "Vehicle is finishing a previous trip",
+		"load_failed": "Couldn't load this trip's details.",
+		"live": "Live",
+		"near": "Near {stop}",
+		"next_stop": "Next stop: {stop}",
+		"stops_away": "{count, plural, one {# stop away} other {# stops away}}",
+		"on_its_way": "On its way",
+		"previous_trip": "Finishing an earlier trip",
+		"no_live_location": "No live location",
+		"from_schedule": "This time comes from the schedule",
+		"arrives_here": "Arrives here {time}",
+		"departs_here": "Departs here {time}",
+		"scheduled_time": "Scheduled {time}",
+		"minutes_ago": "{n} min ago",
 		"collapsed_stops": "{count, plural, one {# stop} other {# stops}}"
 	},
 	"ondemand": {
@@ -446,5 +460,21 @@
 		"tomorrow_at": "tomorrow at {time}",
 		"yesterday_at": "yesterday at {time}"
 	},
-	"skip_to_main_content": "Skip to main content"
+	"skip_to_main_content": "Skip to main content",
+	"stop_subtitle": {
+		"code": "Stop {code}",
+		"code_direction": "Stop {code}, {direction}",
+		"N": "northbound",
+		"NE": "northeastbound",
+		"E": "eastbound",
+		"SE": "southeastbound",
+		"S": "southbound",
+		"SW": "southwestbound",
+		"W": "westbound",
+		"NW": "northwestbound"
+	},
+	"route_view": {
+		"direction": "Direction",
+		"see_arrivals": "See Arrivals"
+	}
 }

@@ -1,286 +1,291 @@
-<!-- eslint-disable svelte/block-lang -->
-<script>
-	import { _ } from 'svelte-i18n';
-	import { untrack } from 'svelte';
+<!--
+	@component
+	What opens under an arrival: where its vehicle is now, the stops it still has to
+	make, and when it gets to the rider's stop.
+-->
+<script lang="ts">
+	import { t } from 'svelte-i18n';
+	import { slide } from 'svelte/transition';
+	import { ChevronDown, Rss } from '@lucide/svelte';
+	import type { TripDetailRetrieveResponse } from 'onebusaway-sdk/resources/trip-details';
+	import VehicleGlyph from '$components/icons/VehicleGlyph.svelte';
+	import { Button } from '$components/ui/button';
+	import { Skeleton } from '$components/ui/skeleton';
+	import type { ArrivalTimes } from '$lib/arrivalTimes';
+	import { isolate } from '$lib/bidi';
+	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
-	import { Check, MapPin, RadioTower } from '@lucide/svelte';
-	import { FontAwesomeIcon } from '@fortawesome/svelte-fontawesome';
-	import { faBus } from '@fortawesome/free-solid-svg-icons';
-	import { formatScheduleTimeFromSeconds } from '$lib/dateTimeFormat';
-	import { routeLabel } from '$lib/stopNumber';
-	import {
-		resolveLiveState,
-		resolveVehicleStopIndex,
-		resolveRiderStopIndex,
-		buildStopSegments
-	} from '$lib/tripDetailsUtils';
+	import { resolveLiveState, vehicleProgress } from '$lib/tripDetailsUtils';
+	import { isStaleVehicle } from '$lib/vehicleFreshness';
+	import { vehicleName } from '$lib/vehicleName';
 
-	/**
-	 * @typedef {Object} Props
-	 * @property {import('$lib/types').Stop} stop
-	 * @property {string} tripId
-	 * @property {number | null} [serviceDate]
-	 * @property {string | null} [vehicleId]
-	 * @property {number | null} [stopSequence] the arrival's zero-based position in
-	 *   the trip's stop list; picks the right visit when a trip visits the stop twice
-	 */
+	interface Props {
+		stop: { id: string };
+		tripId: string;
+		serviceDate?: number | null;
+		vehicleId?: string | null;
+		/** The arrival's place in the trip, for trips that visit the stop twice. */
+		stopSequence?: number | null;
+		/** The arrival row's own times, so both always say the same. None if canceled. */
+		riderTimes?: ArrivalTimes | null;
+		/** The arrivals couldn't be refreshed, so nothing here can be called live. */
+		stale?: boolean;
+		routeType?: number;
+		/** The color of the route's line on the map. */
+		color?: string;
+	}
 
-	/** @type {Props} */
-	let { stop, tripId, serviceDate = null, vehicleId = null, stopSequence = null } = $props();
+	let {
+		stop,
+		tripId,
+		serviceDate = null,
+		vehicleId = null,
+		stopSequence = null,
+		riderTimes = null,
+		stale = false,
+		routeType,
+		color = '#374151'
+	}: Props = $props();
 
-	// Stop times are shown in the region's wall-clock time, matching the arrival cards.
+	const POLL_MS = 30_000;
+	const MS_IN_MINUTE = 60_000;
+
+	type TripDetails = TripDetailRetrieveResponse['data'];
+
 	const region = useCurrentRegion();
-	const regionTz = $derived(region.timezone);
+	let details = $state.raw<TripDetails | null>(null);
+	let failed = $state(false);
+	let attempt = $state(0);
+	let showsStops = $state(false);
+	let now = $state(Date.now());
 
-	let tripDetails = $state(null);
-	let routeInfo = $state(null);
-	let stopInfo = $state({});
-	let error = $state(null);
-	let latestRequestId = 0;
-	let liveState = $derived(resolveLiveState(tripDetails, tripId, vehicleId));
-	let busPosition = $derived(
-		liveState.isLive
-			? resolveVehicleStopIndex(tripDetails?.status, tripDetails?.schedule?.stopTimes)
-			: -1
-	);
-
-	// Rows to render for the segment from the vehicle's current position through
-	// the rider's selected stop: stops already passed and stops beyond the rider's
-	// stop are hidden, and a long run of stops in the middle is collapsed into a
-	// single "N stops" marker (mirroring the iOS trip view).
-	let stopSegments = $derived(
-		buildStopSegments(tripDetails?.schedule?.stopTimes, busPosition, stop.id, 3, stopSequence)
-	);
-
-	// The rider's own visit of the stop. A loop trip can pass the same stop twice,
-	// so only this index is marked as the rider's stop.
-	let riderIndex = $derived(
-		resolveRiderStopIndex(tripDetails?.schedule?.stopTimes, stop.id, stopSequence, busPosition)
-	);
+	// A vehicle can be assigned while the row is open. Only the next request needs it.
+	let currentVehicleId: string | null = null;
+	$effect.pre(() => {
+		currentVehicleId = vehicleId;
+	});
 
 	$effect(() => {
-		const selectedTripId = tripId;
-		const selectedServiceDate = serviceDate;
+		const url = `/api/oba/trip-details/${tripId}`;
+		const day = serviceDate;
 		const controller = new AbortController();
-		let timer;
-		let disposed = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		void attempt;
 
-		tripDetails = null;
-		routeInfo = null;
-		stopInfo = {};
-		error = null;
-
-		async function loadTripDetails() {
-			const requestId = ++latestRequestId;
-			const selectedVehicleId = untrack(() => vehicleId);
+		async function load() {
 			try {
 				const query = new URLSearchParams({
 					includeTrip: 'true',
 					includeSchedule: 'true',
 					includeStatus: 'true',
-					...(selectedServiceDate != null ? { serviceDate: String(selectedServiceDate) } : {}),
-					...(selectedVehicleId ? { vehicleId: selectedVehicleId } : {})
-				}).toString();
-
-				const response = await fetch(`/api/oba/trip-details/${selectedTripId}?${query}`, {
-					signal: controller.signal
+					...(day != null ? { serviceDate: String(day) } : {}),
+					...(currentVehicleId ? { vehicleId: currentVehicleId } : {})
 				});
+				const response = await fetch(`${url}?${query}`, { signal: controller.signal });
+				if (!response.ok) throw new Error(`trip-details responded with ${response.status}`);
 
-				if (!response.ok) {
-					throw new Error('Unable to fetch trip details');
+				const { data } = (await response.json()) as TripDetailRetrieveResponse;
+				if (controller.signal.aborted) return;
+				if (data?.entry?.tripId !== tripId || (day != null && data.entry.serviceDate !== day)) {
+					throw new Error(`trip-details answered about another trip than ${tripId}`);
 				}
-
-				const jsonBody = await response.json();
-				const data = jsonBody?.data;
-				const entry = data?.entry;
-				const status = entry?.status;
-
-				const tripIdMismatch = entry?.tripId !== selectedTripId;
-				const serviceDateMismatch =
-					selectedServiceDate != null && entry?.serviceDate !== selectedServiceDate;
-				if (tripIdMismatch || serviceDateMismatch) {
-					if (import.meta.env.DEV) {
-						console.warn('Trip details response did not match the selected trip', {
-							selected: {
-								tripId: selectedTripId,
-								serviceDate: selectedServiceDate
-							},
-							response: {
-								tripId: entry?.tripId ?? null,
-								serviceDate: entry?.serviceDate ?? null
-							}
-						});
-					}
-					throw new Error('Trip details response did not match the selected trip');
-				}
-
-				if (
-					selectedVehicleId != null &&
-					status?.vehicleId !== selectedVehicleId &&
-					import.meta.env.DEV
-				) {
-					console.warn('Trip details vehicle did not match the selected arrival', {
-						selectedVehicleId,
-						responseVehicleId: status?.vehicleId ?? null,
-						tripId: selectedTripId
-					});
-				}
-
-				if (requestId !== latestRequestId || controller.signal.aborted) return;
-
-				error = null;
-				tripDetails = entry;
-				routeInfo = data?.references?.routes?.find((route) => route.id === entry.routeId) ?? null;
-				stopInfo = (data?.references?.stops ?? []).reduce((acc, item) => {
-					acc[item.id] = item;
-					return acc;
-				}, {});
-			} catch (err) {
-				if (
-					requestId === latestRequestId &&
-					!controller.signal.aborted &&
-					!(err instanceof Error && err.name === 'AbortError')
-				) {
-					console.error('Error fetching trip details:', err);
-					error =
-						err instanceof Error &&
-						(err.message === 'Unable to fetch trip details' ||
-							err.message === 'Trip details response did not match the selected trip')
-							? err.message
-							: 'Error fetching trip details';
-				}
-			} finally {
-				if (!disposed && !controller.signal.aborted && requestId === latestRequestId) {
-					timer = setTimeout(loadTripDetails, 30000);
-				}
+				details = data;
+				failed = false;
+			} catch (error) {
+				if (controller.signal.aborted) return;
+				console.error('Error fetching trip details:', error);
+				failed = true;
 			}
+			// After a failure too: what's still shown is that much older.
+			now = Date.now();
+			timer = setTimeout(load, POLL_MS);
 		}
 
-		void loadTripDetails();
-
+		void load();
 		return () => {
-			disposed = true;
 			clearTimeout(timer);
 			controller.abort();
-			latestRequestId++;
 		};
 	});
+
+	// Nothing about one trip may linger under another.
+	$effect.pre(() => {
+		void [tripId, serviceDate];
+		details = null;
+		failed = false;
+		showsStops = false;
+	});
+
+	const entry = $derived(details?.entry);
+	const liveState = $derived(resolveLiveState(entry, tripId, vehicleId));
+	const progress = $derived(
+		vehicleProgress(entry?.status, entry?.schedule?.stopTimes, stop.id, stopSequence)
+	);
+	// The clock only has to move with the polls.
+	const isQuiet = $derived(isStaleVehicle(entry?.status ?? {}, now));
+
+	/**
+	 * The stops before the rider's: from the vehicle's next one or, when it isn't on
+	 * this trip yet, from the trip's first. Empty if the vehicle's place is unknown.
+	 */
+	const stopsBefore = $derived.by(() => {
+		const { riderIndex, stopsAway } = progress;
+		if (riderIndex < 0) return [];
+		const from = liveState === 'live' ? riderIndex - (stopsAway ?? 0) : 0;
+		return entry?.schedule?.stopTimes?.slice(from, riderIndex) ?? [];
+	});
+	/** A trip that runs every so often has no timetable: its stop times are a template's. */
+	const hasTimetable = $derived(!entry?.frequency);
+	/** A quiet vehicle may have passed some of them, so they aren't all "away". */
+	const stopsText = $derived(
+		$t(
+			liveState === 'live' && !isQuiet ? 'trip_details.stops_away' : 'trip_details.collapsed_stops',
+			{ values: { count: stopsBefore.length } }
+		)
+	);
+
+	const stopName = (id: string) =>
+		details?.references?.stops?.find((candidate) => candidate.id === id)?.name;
+	const time = (ms: number) => isolate(msToLocalArrivalDepartureTimeString(ms, region.timezone));
+
+	const place = $derived.by(() => {
+		const near = progress.nearStopId && stopName(progress.nearStopId);
+		if (near) return $t('trip_details.near', { values: { stop: isolate(near) } });
+		const next = progress.nextStopId && stopName(progress.nextStopId);
+		if (next) return $t('trip_details.next_stop', { values: { stop: isolate(next) } });
+		return $t('trip_details.on_its_way');
+	});
+	const lastSeen = $derived(
+		$t('vehicle.last_seen', {
+			values: {
+				time: $t('trip_details.minutes_ago', {
+					values: {
+						n: Math.floor((now - (entry?.status?.lastUpdateTime ?? 0)) / MS_IN_MINUTE)
+					}
+				})
+			}
+		})
+	);
 </script>
 
-<div class="trip-details-pane">
-	{#if error}
-		<p>{error}</p>
-	{:else if tripDetails}
-		{#if liveState.isLive}
-			<h2 class="flex items-center gap-2 text-sm font-semibold">
-				<RadioTower class="h-4 w-4 text-brand" />
-				{$_('trip_details.live_vehicle', { values: { vehicleId: tripDetails.status.vehicleId } })}
-			</h2>
-		{:else if liveState.state === 'previous-trip'}
-			<h2 class="text-sm font-semibold">{$_('trip_details.previous_trip')}</h2>
-		{:else if routeInfo}
-			<h2 class="text-sm font-semibold">
-				{$_('trip_details.route')}
-				{routeLabel(routeInfo)}
-			</h2>
+<div class="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3.5 text-sm">
+	<div class="relative flex justify-center" aria-hidden="true">
+		{#if riderTimes}
+			<span class="absolute top-3.5 bottom-0 w-[3px]" style:background-color={color}></span>
 		{/if}
-		{#if tripDetails.schedule?.stopTimes.length > 0}
-			<div>
-				{#each stopSegments as segment, i (segment.type === 'stop' ? `stop-${segment.index}` : 'collapsed')}
-					{@const isFirst = i === 0}
-					{@const isLast = i === stopSegments.length - 1}
-					{#if segment.type === 'collapsed'}
-						<div class="flex items-stretch">
-							<div class="relative flex w-8 shrink-0 justify-center">
-								<!-- Zig-zag connector standing in for the collapsed stops. It IS this
-								     row's rail segment, so it joins the straight rail above and below
-								     without needing an opaque mask. -->
-								<svg
-									class="text-neutral-400"
-									width="16"
-									height="56"
-									viewBox="0 0 16 56"
-									fill="none"
-									aria-hidden="true"
-								>
-									<path
-										d="M8 0 L8 8 L12 16 L4 24 L12 32 L4 40 L8 48 L8 56"
-										stroke="currentColor"
-										stroke-width="1.5"
-										stroke-linejoin="round"
-									/>
-								</svg>
-							</div>
-							<div class="ml-4 flex items-center text-sm text-gray-500 dark:text-gray-400">
-								{$_('trip_details.collapsed_stops', { values: { count: segment.count } })}
-							</div>
-						</div>
-					{:else}
-						{@const index = segment.index}
-						{@const tripStop = tripDetails.schedule.stopTimes[index]}
-						<div class="flex items-stretch">
-							<div class="relative flex w-8 shrink-0 justify-center">
-								<!-- Per-row rail line, centered on the marker. Trimmed to a half at
-								     the first and last rows so it never overshoots the endpoints. -->
-								{#if !(isFirst && isLast)}
-									<div
-										class="absolute w-px bg-neutral-400 {isFirst
-											? 'top-1/2 bottom-0'
-											: isLast
-												? 'top-0 h-1/2'
-												: 'inset-y-0'}"
-									></div>
-								{/if}
-								<div
-									class="relative my-2 flex size-8 items-center justify-center {index ===
-									busPosition
-										? 'rounded-md bg-neutral-800 dark:bg-neutral-200'
-										: ''}"
-								>
-									{#if index === busPosition}
-										<FontAwesomeIcon
-											icon={faBus}
-											class="text-sm text-white dark:text-neutral-900"
-										/>
-										{#if index === riderIndex}
-											<Check
-												class="absolute -top-1 -right-1 rounded-full border border-white bg-brand p-0.5 text-white"
-												size={14}
-											/>
-										{/if}
-									{:else if index === riderIndex}
-										<MapPin class="h-5 w-5 text-brand-accent" />
-									{:else}
-										<div
-											class="size-4 rounded-full border-2 border-neutral-400 bg-white dark:bg-neutral-800"
-										></div>
-									{/if}
-								</div>
-							</div>
-							<div class="ml-4 flex flex-1 items-center justify-between space-x-1">
-								<div
-									class="text-md dark:text-white {index === riderIndex
-										? 'font-bold'
-										: 'font-semibold'}"
-								>
-									{stopInfo[tripStop.stopId] ? stopInfo[tripStop.stopId].name : tripStop.stopId}
-								</div>
-								<div class="text-sm whitespace-nowrap text-gray-500 dark:text-gray-400">
-									{formatScheduleTimeFromSeconds(
-										tripStop.arrivalTime,
-										tripDetails.serviceDate ?? serviceDate,
-										regionTz
-									)}
-								</div>
-							</div>
-						</div>
-					{/if}
-				{/each}
+		<span
+			class="relative flex size-7 items-center justify-center rounded-full"
+			style:background-color={color}
+		>
+			<VehicleGlyph {routeType} {color} class="size-[15px]" />
+		</span>
+	</div>
+	<div class="flex min-h-14 flex-col items-start gap-0.5 pt-1 pb-4" aria-live="off">
+		{#if !details && failed}
+			<p>{$t('trip_details.load_failed')}</p>
+			<Button class="-ms-3 h-11 text-link" onclick={() => (attempt += 1)} size="sm" variant="ghost">
+				{$t('search.retry')}
+			</Button>
+		{:else if !details}
+			<div role="status" aria-label={$t('trip_details.loading')} class="space-y-2 py-1">
+				<Skeleton class="h-3.5 w-24" />
+				<Skeleton class="h-3 w-44" />
 			</div>
+		{:else if liveState === 'scheduled'}
+			<p class="font-semibold">{$t('trip_details.no_live_location')}</p>
+			{#if riderTimes && !riderTimes.isPredicted}
+				<p class="text-muted-foreground">{$t('trip_details.from_schedule')}</p>
+			{/if}
 		{:else}
-			<p class="text-black dark:text-white">{$_('trip_details.no_stops')}</p>
+			<p class="flex items-center gap-2 font-semibold">
+				<bdi>{vehicleName(routeType, entry?.status?.vehicleId, $t)}</bdi>
+				{#if liveState === 'live' && !isQuiet && !stale}
+					<span class="flex items-center gap-1 font-medium text-on-time">
+						<Rss class="size-3" aria-hidden="true" />
+						{$t('trip_details.live')}
+					</span>
+				{/if}
+			</p>
+			{#if liveState === 'previous-trip'}
+				<p class="text-muted-foreground">{$t('trip_details.previous_trip')}</p>
+			{:else}
+				<p class="text-muted-foreground">{place}</p>
+				{#if isQuiet}
+					<p class="text-muted-foreground">{lastSeen}</p>
+				{/if}
+			{/if}
 		{/if}
-	{:else}
-		<p class="text-black dark:text-white">{$_('trip_details.loading')}</p>
+
+		{#if stopsBefore.length > 0}
+			<div class="flex w-full items-center justify-between gap-3">
+				<Button
+					aria-expanded={showsStops}
+					class="-ms-2.5 h-9 px-2.5 text-link pointer-coarse:h-11"
+					onclick={() => (showsStops = !showsStops)}
+					variant="ghost"
+				>
+					{stopsText}
+					<ChevronDown class="size-4 transition-transform {showsStops ? 'rotate-180' : ''}" />
+				</Button>
+				{#if showsStops && hasTimetable}
+					<!-- The times below don't follow the vehicle's delay, unlike the rider's. -->
+					<span class="inline-block text-muted-foreground first-letter:uppercase">
+						{$t('status.scheduled')}
+					</span>
+				{/if}
+			</div>
+			{#if showsStops}
+				<!-- Reaches back over the line, to put a bead on it for each stop. -->
+				<ol
+					class="-ms-17.5 flex flex-col gap-2 self-stretch ps-17.5 pt-1"
+					transition:slide={{ duration: 200 }}
+				>
+					{#each stopsBefore as stopTime, i (progress.riderIndex - stopsBefore.length + i)}
+						<li class="relative flex items-baseline justify-between gap-3">
+							{#if riderTimes}
+								<span
+									aria-hidden="true"
+									class="absolute -start-[2.9375rem] top-[5px] size-2.5 rounded-full border-2 bg-white"
+									style:border-color={color}
+								></span>
+							{/if}
+							<bdi>{stopName(stopTime.stopId ?? '') ?? stopTime.stopId}</bdi>
+							{#if entry && hasTimetable && stopTime.arrivalTime != null}
+								<!-- Counted from the start of the service day, which also holds when the
+								     clocks change. -->
+								<bdi class="shrink-0 text-muted-foreground tabular-nums">
+									{msToLocalArrivalDepartureTimeString(
+										(entry.serviceDate ?? 0) + stopTime.arrivalTime * 1000,
+										region.timezone
+									)}
+								</bdi>
+							{/if}
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		{/if}
+	</div>
+
+	{#if riderTimes}
+		<div class="relative flex justify-center" aria-hidden="true">
+			<span class="absolute top-0 h-2.5 w-[3px]" style:background-color={color}></span>
+			<span
+				class="relative mt-[3px] size-3.5 rounded-full border-3 bg-white"
+				style:border-color={color}
+			></span>
+		</div>
+		<div class="flex flex-col gap-0.5">
+			<p class="font-semibold">
+				{$t(riderTimes.isArrival ? 'trip_details.arrives_here' : 'trip_details.departs_here', {
+					values: { time: time(riderTimes.displayTime) }
+				})}
+			</p>
+			{#if riderTimes.differsFromSchedule}
+				<p class="text-muted-foreground">
+					{$t('trip_details.scheduled_time', { values: { time: time(riderTimes.scheduled) } })}
+				</p>
+			{/if}
+		</div>
 	{/if}
 </div>

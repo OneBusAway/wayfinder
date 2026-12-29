@@ -49,7 +49,8 @@
 </script>
 
 <!-- aria-disabled, not disabled, so the focused button keeps focus at the zoom limit. -->
-<ButtonGroup.Root class="rounded-lg bg-background" orientation="vertical">
+<!-- A phone zooms by pinching, and has no room for them above a sheet. -->
+<ButtonGroup.Root class="rounded-lg bg-background max-md:hidden" orientation="vertical">
 	<Button
 		aria-disabled={!canZoomIn}
 		aria-label={$t('map.zoom_in')}

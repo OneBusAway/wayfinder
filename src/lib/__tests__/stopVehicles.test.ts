@@ -1,6 +1,6 @@
 import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
 import { describe, expect, test } from 'vitest';
-import { stopVehiclesFromArrivals } from '$lib/stopVehicles';
+import { arrivalVehicleKey, stopVehiclesFromArrivals } from '$lib/stopVehicles';
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -60,6 +60,36 @@ describe('stopVehiclesFromArrivals', () => {
 			tripIds: ['a'],
 			trip: { id: 'a', tripHeadsign: 'Downtown', routeShortName: '1', nextStopName: 'Pine St' }
 		});
+	});
+
+	test('says when each vehicle reaches the stop, and when it was due', () => {
+		const late = arrival('a', 5, { scheduledArrivalTime: NOW + MINUTE });
+		expect(vehiclesFor([late])[0].trip).toMatchObject({
+			arrivalTime: NOW + 5 * MINUTE,
+			scheduledArrivalTime: NOW + MINUTE
+		});
+	});
+
+	test('keeps the arrival time of a vehicle waiting at the stop', () => {
+		const waiting = arrival('a', -2, {
+			scheduledDepartureTime: NOW + 3 * MINUTE,
+			predictedDepartureTime: NOW + 3 * MINUTE
+		});
+		expect(vehiclesFor([waiting])[0].trip.arrivalTime).toBe(NOW - 2 * MINUTE);
+	});
+
+	// A bus can report its position with no prediction for this stop. Its scheduled
+	// time isn't evidence that it's on time.
+	test('has no due time to compare with when the arrival is not predicted', () => {
+		const unpredicted = arrival('a', 5, { predicted: false, predictedArrivalTime: 0 });
+		const { trip } = vehiclesFor([unpredicted])[0];
+		expect(trip.arrivalTime).toBe(NOW + 5 * MINUTE);
+		expect(trip.scheduledArrivalTime).toBeUndefined();
+	});
+
+	test('gives an arrival the same key as its vehicle', () => {
+		const listed = arrival('a', 3);
+		expect(arrivalVehicleKey(listed as never)).toBe(vehiclesFor([listed])[0].key);
 	});
 
 	test('leaves out buses that have already gone, and routes the map is not drawing', () => {

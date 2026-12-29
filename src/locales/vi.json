@@ -13,13 +13,7 @@
 		"tomorrow": "Ngày mai",
 		"plan_your_trip": "Lập kế hoạch hành trình",
 		"itinerary": "Lịch trình",
-		"duration": "Thời gian",
-		"start_time": "Thời gian bắt đầu",
-		"end_time": "Thời gian kết thúc",
 		"minutes": "phút",
-		"distance": "Khoảng cách",
-		"end": "Kết thúc",
-		"start": "Bắt đầu",
 		"meters": "mét",
 		"no_itineraries_found": "Không tìm thấy lịch trình",
 		"loading": "Đang tải...",
@@ -27,13 +21,11 @@
 		"from": "Từ",
 		"to": "Đến",
 		"search_for_a_place": "Tìm kiếm địa điểm",
-		"trip_itineraries": "Lịch trình chuyến đi",
 		"show_steps": "Hiện các bước",
 		"hide_steps": "Ẩn các bước",
 		"options": "Tùy chọn",
 		"trip_options": "Tùy chọn chuyến đi",
 		"cancel": "Hủy",
-		"done": "Xong",
 		"reset_to_defaults": "Đặt lại mặc định",
 		"departure_time": "Thời gian khởi hành",
 		"departure_date": "Ngày khởi hành",
@@ -47,7 +39,6 @@
 		"fastest_trip": "Chuyến đi nhanh nhất",
 		"fewest_transfers": "Ít lần chuyển tuyến nhất",
 		"stay_on_board": "Tiếp tục ở trên xe. Chuyến đi này tiếp tục với Tuyến đường {route}.",
-		"walking_distance": "Khoảng cách đi bộ",
 		"max_walking_distance": "Khoảng cách đi bộ tối đa",
 		"distance_unit": "Đơn vị khoảng cách",
 		"unit_auto": "Tự động phát hiện",
@@ -55,57 +46,63 @@
 		"unit_imperial": "Hệ Anh (mi, ft)",
 		"swap_locations": "Hoán đổi địa điểm Từ và Đến",
 		"error_code": "Mã lỗi",
-		"remove_recent_trip": "Xóa chuyến đi gần đây",
-		"recent_trip": "Dùng chuyến đi gần đây từ {from} đến {to}",
+		"remove_recent_trip": "Xóa chuyến đi gần đây từ {from} đến {to}",
 		"recent_searches": "Tìm kiếm gần đây",
-		"clear_recent_searches": "Xóa tìm kiếm gần đây",
 		"clear_recent_searches_confirmation": "Bạn có chắc muốn xóa tất cả tìm kiếm gần đây không?",
-		"recents": "Gần đây",
 		"clear_all": "Xóa tất cả",
 		"request_failed": "Không thể kết nối tới dịch vụ lập kế hoạch chuyến đi. Vui lòng thử lại.",
 		"select_location_from_results": "Hãy chọn một địa điểm trong kết quả tìm kiếm trước khi lên kế hoạch cho chuyến đi.",
 		"location_selection_failed": "Chúng tôi không thể xác nhận địa điểm đó. Vui lòng chọn một kết quả tìm kiếm khác.",
 		"no_matches": "Không tìm thấy kết quả phù hợp. Hãy thử tìm kiếm khác.",
-		"invalid_shared_link": "Liên kết chuyến đi được chia sẻ này có vẻ bị lỗi. Vui lòng lập kế hoạch lại chuyến đi."
+		"invalid_shared_link": "Liên kết chuyến đi được chia sẻ này có vẻ bị lỗi. Vui lòng lập kế hoạch lại chuyến đi.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "Từ {place}",
+		"time_range": "{start} đến {end}",
+		"walk_minutes": "{n} phút đi bộ",
+		"walk": "Đi bộ {n} phút",
+		"walk_to": "Đi bộ {n} phút đến {place}",
+		"ride": "Đi xe {n} phút",
+		"ride_to": "Đi xe {n} phút đến {place}",
+		"toward": "Hướng đi {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "Trạm dừng và nhà ga",
 		"plan_trip": "Lập kế hoạch chuyến đi"
 	},
 	"favorites": {
 		"title": "Yêu thích",
 		"add": "Thêm vào yêu thích",
 		"remove": "Xóa khỏi yêu thích",
-		"clear_all": "Xóa tất cả",
-		"open_panel": "Mở danh sách yêu thích",
-		"close_panel": "Đóng danh sách yêu thích",
-		"empty": "Chưa có mục yêu thích nào. Nhấn vào biểu tượng ngôi sao trên một trạm dừng hoặc tuyến đường để lưu vào đây.",
-		"stop_code": "Mã",
-		"open_item": "Mở {name}",
-		"remove_item": "Xóa {name} khỏi yêu thích"
+		"empty": "Chưa có mục yêu thích nào",
+		"remove_item": "Xóa {name} khỏi yêu thích",
+		"empty_hint": "Nhấn vào ngôi sao trên một trạm dừng hoặc tuyến đường để lưu vào đây.",
+		"see_all": "Xem tất cả"
 	},
 	"search": {
-		"placeholder": "Tìm kiếm trạm dừng, tuyến đường và địa điểm",
-		"results_for": "Kết quả tìm kiếm cho",
-		"clear_results": "Xóa kết quả",
+		"placeholder": "Tìm trạm dừng, tuyến đường, địa điểm",
 		"search": "Tìm kiếm",
-		"click_here": "Nhấn vào đây",
-		"for_a_list_of_available_routes": "cho danh sách các tuyến đường có sẵn",
-		"search_for_routes": "Tìm kiếm tuyến đường...",
+		"search_for_routes": "Tìm kiếm tuyến đường",
 		"no_routes_found": "Không tìm thấy tuyến đường",
 		"no_results": "Không có trạm dừng, tuyến đường hoặc địa điểm nào khớp với \"{query}\".",
 		"no_results_hint": "Hãy kiểm tra chính tả hoặc thử số trạm dừng, tuyến đường hay tên đường.",
 		"retry": "Thử lại",
 		"all_routes": "Tất cả các tuyến đường",
 		"clear": "Xóa",
-		"collapse": "Thu gọn tìm kiếm"
+		"collapse": "Thu gọn tìm kiếm",
+		"routes_load_failed": "Không thể tải các tuyến đường.",
+		"title": "Tìm trạm dừng của bạn",
+		"stops": "Trạm dừng",
+		"places": "Địa điểm",
+		"no_routes_hint": "Hãy thử số tuyến đường hoặc một địa điểm mà tuyến đi qua.",
+		"nearby": "Gần đây"
 	},
 	"sheet": {
 		"close": "Đóng",
 		"resize_handle": "Thay đổi kích thước bảng",
 		"snap_full": "Toàn màn hình",
 		"snap_half": "Nửa màn hình",
-		"snap_peek": "Thu gọn"
+		"snap_peek": "Thu gọn",
+		"back": "Quay lại"
 	},
 	"survey": {
 		"required_question": "Câu hỏi bắt buộc",
@@ -119,7 +116,9 @@
 		"cancel": "Hủy",
 		"skip": "Bỏ qua",
 		"submitted": "Đã gửi khảo sát",
-		"thank_you": "Cảm ơn bạn đã tham gia khảo sát!"
+		"thank_you": "Cảm ơn bạn đã tham gia khảo sát!",
+		"new": "Khảo sát mới",
+		"take": "Làm khảo sát"
 	},
 	"header": {
 		"home": "Trang chủ",
@@ -161,11 +160,14 @@
 		"update_failed": "Không thể cập nhật thông tin chuyến đến.",
 		"may_be_outdated": "Những giờ này có thể chưa được cập nhật.",
 		"last_updated": "Cập nhật lần cuối: {time}.",
-		"map_route_limit": "Bản đồ hiển thị {shown} trong số {total} tuyến đường. Mở một chuyến đến để xem tuyến đường của chuyến đó."
+		"map_route_limit": "Bản đồ hiển thị {shown} trong số {total} tuyến đường. Mở một chuyến đến để xem tuyến đường của chuyến đó.",
+		"updated": "Cập nhật lúc {time}",
+		"updating": "Đang cập nhật",
+		"check_connection": "Hãy kiểm tra kết nối rồi thử lại.",
+		"check_schedule": "Hãy xem lịch trình để biết các chuyến sau.",
+		"ends_here": "Kết thúc tại đây"
 	},
 	"arrivals_and_departures": "Đến và đi",
-	"show_more": "Xem thêm",
-	"show_less": "Ẩn bớt",
 	"load_more_arrivals": "Tải thêm chuyến đến",
 	"refresh": "Làm mới",
 	"no_arrivals_found_in_next_minutes": "Không tìm thấy chuyến đến trong {minutes} phút tới",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "Không có thêm chuyến đến trong {minutes} phút tới",
 	"no_more_arrivals_in_next_hours": "Không có thêm chuyến đến trong {hours, plural, other {# giờ}} tới",
 	"stop": "Trạm dừng",
-	"direction_bound": "Hướng {direction}",
 	"routes": "Tuyến đường",
 	"route": "Tuyến đường",
 	"route_modal_title": "Tuyến đường {name}",
@@ -181,6 +182,8 @@
 		"route_load_failed": "Không thể tải tuyến đường này.",
 		"route_shape_failed": "Không thể vẽ tuyến đường này trên bản đồ.",
 		"route_shape_partial": "Không thể vẽ một phần của tuyến đường này. Bản đồ có thể bị thiếu một đoạn.",
+		"route_line_failed": "Không thể vẽ tuyến {route} trên bản đồ.",
+		"route_lines_failed": "Không thể vẽ các tuyến này trên bản đồ: {routes}.",
 		"search_failed": "Không thể hoàn tất tìm kiếm.",
 		"stops_load_failed": "Không thể tải các trạm dừng trên bản đồ.",
 		"favorite_saved": "Đã lưu vào yêu thích.",
@@ -190,21 +193,25 @@
 	},
 	"loading": "Đang tải",
 	"arrives": "Đến",
-	"NA": "KAD",
 	"time": {
 		"ago": "trước",
 		"now": "bây giờ",
 		"sec": "giây",
 		"secs": "giây",
 		"min": "phút",
-		"mins": "phút",
-		"minutes": "phút",
-		"min_compact": "{n} phút"
+		"mins": "phút"
 	},
 	"vehicle": {
-		"no_real_time_data": "Hiện tại không có dữ liệu thời gian thực cho xe này.",
 		"label": "Xe",
-		"to_headsign": "Xe đi {headsign}"
+		"bus": "Xe buýt",
+		"train": "Tàu",
+		"ferry": "Phà",
+		"bus_number": "Xe buýt {number}",
+		"train_number": "Tàu {number}",
+		"ferry_number": "Phà {number}",
+		"toward": "{vehicle} đi {headsign}",
+		"minutes_away": "Đến sau {n} phút",
+		"arriving_now": "Đang đến trạm"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Lịch Đến và Đi"
@@ -242,12 +249,7 @@
 		"service_alerts": "Thông báo dịch vụ",
 		"service_alert": "Thông báo dịch vụ",
 		"advice": "Lời khuyên",
-		"no_summary": "Không có tóm tắt cho thông báo này",
 		"no_description": "Không có mô tả chi tiết cho thông báo này",
-		"page": "Trang",
-		"show": "Hiển thị",
-		"hide": "Ẩn",
-		"open_alert": "Mở chi tiết thông báo dịch vụ mức {severity}: {summary}",
 		"affects_this_stop": "Ảnh hưởng đến trạm dừng này",
 		"other_alerts": "Thông báo khác",
 		"severity_severe": "Nghiêm trọng",
@@ -286,7 +288,8 @@
 		"effect_unknown": "Ảnh hưởng không xác định",
 		"effect_stop_moved": "Trạm dừng đã di dời",
 		"effect_no_effect": "Không ảnh hưởng",
-		"effect_accessibility": "Vấn đề về khả năng tiếp cận"
+		"effect_accessibility": "Vấn đề về khả năng tiếp cận",
+		"count": "{count, plural, other {# thông báo dịch vụ}}"
 	},
 	"view_stop_information": "Xem thông tin trạm dừng",
 	"stop_details": {
@@ -301,7 +304,15 @@
 		"find_my_location": "Tìm vị trí của tôi",
 		"zoom_in": "Phóng to",
 		"zoom_out": "Thu nhỏ",
-		"zoom_in_for_all_stops": "Phóng to để xem tất cả trạm dừng"
+		"zoom_in_for_all_stops": "Phóng to để xem tất cả trạm dừng",
+		"vehicle_distance": "{vehicle} còn cách {distance}",
+		"show_on_map": "Hiện trên bản đồ",
+		"back_to_stop": "Quay lại trạm dừng",
+		"location_failed": "Không thể tìm thấy vị trí của bạn.",
+		"loading_slow": "Mất nhiều thời gian hơn bình thường",
+		"reload": "Tải lại",
+		"load_failed": "Không thể tải bản đồ",
+		"loaded": "Đã tải bản đồ"
 	},
 	"context-menu": {
 		"start_here": "Bắt đầu từ đây",
@@ -328,11 +339,39 @@
 		"go_back": "Quay lại"
 	},
 	"trip_details": {
-		"route": "Tuyến đường",
-		"no_stops": "Không có giờ dừng nào cho chuyến đi này.",
 		"loading": "Đang tải chi tiết chuyến đi...",
-		"live_vehicle": "Trực tiếp · xe {vehicleId}",
-		"collapsed_stops": "{count, plural, other {# trạm dừng}}"
+		"collapsed_stops": "{count, plural, other {# trạm dừng}}",
+		"load_failed": "Không thể tải chi tiết chuyến đi này.",
+		"live": "Thời gian thực",
+		"near": "Gần {stop}",
+		"next_stop": "Trạm dừng tiếp theo: {stop}",
+		"stops_away": "{count, plural, other {Cách # trạm dừng}}",
+		"on_its_way": "Đang trên đường đến",
+		"previous_trip": "Đang hoàn thành chuyến trước",
+		"no_live_location": "Không có vị trí thời gian thực",
+		"from_schedule": "Giờ này lấy từ lịch trình",
+		"arrives_here": "Đến đây lúc {time}",
+		"departs_here": "Rời đây lúc {time}",
+		"scheduled_time": "Theo lịch: {time}",
+		"minutes_ago": "{n} phút trước"
 	},
-	"skip_to_main_content": "Bỏ qua đến nội dung chính"
+	"skip_to_main_content": "Bỏ qua đến nội dung chính",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "Trạm dừng {code}",
+		"code_direction": "Trạm dừng {code}, {direction}",
+		"N": "hướng Bắc",
+		"NE": "hướng Đông Bắc",
+		"E": "hướng Đông",
+		"SE": "hướng Đông Nam",
+		"S": "hướng Nam",
+		"SW": "hướng Tây Nam",
+		"W": "hướng Tây",
+		"NW": "hướng Tây Bắc"
+	},
+	"route_view": {
+		"direction": "Hướng",
+		"see_arrivals": "Xem chuyến đến"
+	}
 }

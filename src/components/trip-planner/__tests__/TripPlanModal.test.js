@@ -29,6 +29,11 @@ function makeItinerary(legs, duration = 1200) {
 	return { duration, legs };
 }
 
+/** The rows of the list of itineraries, each opening its own steps. */
+function itineraryRows() {
+	return screen.getAllByRole('button', { name: /trip-planner\.time_range/ });
+}
+
 function makeMapProvider() {
 	let polylineId = 0;
 	return {
@@ -75,19 +80,17 @@ describe('TripPlanModal leg expansion', () => {
 		expect(screen.getByRole('button', { name: stops, expanded: true })).toBeInTheDocument();
 	}
 
-	it('collapses both leg types on tab changes and keeps them open on the active tab', async () => {
+	it('opens the first itinerary, and collapses its legs when another is opened', async () => {
 		const user = userEvent.setup();
 		render(TripPlanModal, {
 			props: { mapProvider: makeMapProvider(), itineraries: makeResults(), closePane: vi.fn() }
 		});
-		const firstTab = screen.getByRole('button', { name: /^10 time\.min/ });
-		const secondTab = screen.getByRole('button', { name: /^15 time\.min/ });
+		const firstTab = screen.getByRole('button', { name: /10 time\.min/ });
+		const secondTab = screen.getByRole('button', { name: /15 time\.min/ });
 
 		expectCollapsed();
+		expect(firstTab).toHaveAttribute('aria-expanded', 'true');
 		await expandLegs(user);
-		await user.click(firstTab);
-		expect(screen.getByRole('button', { name: hideSteps })).toBeInTheDocument();
-		expect(screen.getByRole('button', { name: stops, expanded: true })).toBeInTheDocument();
 
 		await user.click(secondTab);
 		expectCollapsed();
@@ -110,7 +113,7 @@ describe('TripPlanModal leg expansion', () => {
 					clearTripItineraries: vi.fn()
 				}
 			});
-			await user.click(screen.getByRole('button', { name: /^15 time\.min/ }));
+			await user.click(screen.getByRole('button', { name: /15 time\.min/ }));
 			await expandLegs(user);
 
 			if (clearFirst) {
@@ -119,8 +122,9 @@ describe('TripPlanModal leg expansion', () => {
 			}
 
 			await rerender({ itineraries: makeResults() });
-			expect(screen.getByRole('button', { name: /^10 time\.min/ })).toHaveClass(
-				'itinerary-tab--active'
+			expect(screen.getByRole('button', { name: /10 time\.min/ })).toHaveAttribute(
+				'aria-expanded',
+				'true'
 			);
 			expectCollapsed();
 		}
@@ -184,9 +188,7 @@ describe('TripPlanModal map fit', () => {
 
 		await vi.waitFor(() => expect(mapProvider.fitToPolylines).toHaveBeenCalledTimes(1));
 
-		const tabs = screen.getAllByRole('button', { name: /min/i });
-		// First button is the close control; itinerary tabs follow.
-		const itineraryTabs = tabs.filter((btn) => btn.classList.contains('itinerary-tab'));
+		const itineraryTabs = itineraryRows();
 		expect(itineraryTabs.length).toBe(2);
 
 		await user.click(itineraryTabs[1]);
@@ -230,9 +232,7 @@ describe('TripPlanModal map fit', () => {
 		// Wait until the first draw is blocked on createPolyline.
 		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(1));
 
-		const itineraryTabs = screen
-			.getAllByRole('button')
-			.filter((btn) => btn.classList.contains('itinerary-tab'));
+		const itineraryTabs = itineraryRows();
 		await userEvent.click(itineraryTabs[1]);
 
 		// Second draw starts and completes while the first is still pending.
@@ -277,7 +277,7 @@ describe('TripPlanModal map fit', () => {
 			expect(mapProvider.removePolyline).toHaveBeenCalledWith({ id: 'late-line' })
 		);
 		expect(mapProvider.fitToPolylines).not.toHaveBeenCalled();
-		expect(screen.getByRole('button', { name: 'sheet.close' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'sheet.back' })).toBeInTheDocument();
 
 		unmount();
 	});
@@ -520,9 +520,7 @@ describe('TripPlanModal partial-shape warnings', () => {
 
 		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(1));
 
-		const itineraryTabs = screen
-			.getAllByRole('button')
-			.filter((btn) => btn.classList.contains('itinerary-tab'));
+		const itineraryTabs = itineraryRows();
 		await userEvent.click(itineraryTabs[1]);
 
 		await vi.waitFor(() => expect(mapProvider.fitToPolylines).toHaveBeenCalled());
@@ -565,6 +563,44 @@ describe('TripPlanModal partial-shape warnings', () => {
 		unmount();
 
 		expect(get(notifications)?.id).toBe(otherId);
+	});
+});
+
+describe('TripPlanModal options', () => {
+	const props = () => ({
+		mapProvider: makeMapProvider(),
+		itineraries: [],
+		closePane: vi.fn(),
+		handleTripPlan: vi.fn(),
+		clearTripItineraries: vi.fn()
+	});
+
+	it('opens Options in the panel, and its one way back returns to the form', async () => {
+		const user = userEvent.setup();
+		const given = props();
+		render(TripPlanModal, { props: given });
+
+		await user.click(screen.getByRole('button', { name: 'trip-planner.options' }));
+		expect(screen.getByRole('heading', { name: 'trip-planner.trip_options' })).toBeInTheDocument();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+		expect(screen.queryByRole('combobox', { name: /from/ })).not.toBeInTheDocument();
+
+		await user.click(screen.getByRole('button', { name: 'sheet.back' }));
+		expect(given.closePane).not.toHaveBeenCalled();
+		expect(screen.getByRole('heading', { name: 'tabs.plan_trip' })).toBeInTheDocument();
+		expect(screen.getByRole('button', { name: 'trip-planner.options' })).toHaveFocus();
+	});
+
+	it('Escape leaves Options before it leaves the planner', async () => {
+		const user = userEvent.setup();
+		const given = props();
+		render(TripPlanModal, { props: given });
+		await user.click(screen.getByRole('button', { name: 'trip-planner.options' }));
+		await user.keyboard('{Escape}');
+		expect(screen.getByRole('heading', { name: 'tabs.plan_trip' })).toBeInTheDocument();
+		expect(given.closePane).not.toHaveBeenCalled();
+		await user.keyboard('{Escape}');
+		expect(given.closePane).toHaveBeenCalledOnce();
 	});
 });
 
@@ -616,6 +652,22 @@ describe('TripPlanModal showForm embedding', () => {
 		expect(mapProvider.fitToPolylines).not.toHaveBeenCalled();
 
 		unmount();
+	});
+
+	it("says what went wrong instead of 'no itineraries' when the request failed", () => {
+		render(TripPlanModal, {
+			props: {
+				mapProvider: makeMapProvider(),
+				itineraries: [],
+				closePane: vi.fn(),
+				tripPlanAttempted: true,
+				error: { id: 'REQUEST_FAILED', msg: 'Please try again.' },
+				handleTripPlan: vi.fn(),
+				clearTripItineraries: vi.fn()
+			}
+		});
+		expect(screen.getByRole('alert')).toHaveTextContent('Please try again.');
+		expect(screen.queryByText('trip-planner.no_itineraries_found')).not.toBeInTheDocument();
 	});
 
 	it('shows the empty state on mobile after a plan returns zero itineraries', async () => {

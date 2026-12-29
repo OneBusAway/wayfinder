@@ -2,6 +2,15 @@ import '@testing-library/jest-dom/vitest';
 import 'temporal-polyfill/global';
 import { vi } from 'vitest';
 
+// Default to en-US when no locale is given. LC_ALL in vite.config.js does this on Linux and
+// macOS, but Node on Windows ignores it and uses the system locale.
+const SystemDateTimeFormat = Intl.DateTimeFormat;
+Intl.DateTimeFormat = class extends SystemDateTimeFormat {
+	constructor(locales = 'en-US', options) {
+		super(locales, options);
+	}
+};
+
 // Mock ResizeObserver
 global.ResizeObserver = vi.fn(() => ({
 	observe: vi.fn(),

@@ -1,0 +1,117 @@
+import { render, screen, waitFor } from '@testing-library/svelte';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { userLocation } from '$src/stores/userLocationStore';
+import NearbyStops from '../NearbyStops.svelte';
+
+vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
+
+const stopAt = (id: string, lat: number) => ({
+	id,
+	name: `Pine ${id}`,
+	lat,
+	lon: -122,
+	routeIds: []
+});
+const list = [stopAt('d', 47.004), stopAt('b', 47.002), stopAt('a', 47.001), stopAt('c', 47.003)];
+const nearbyCalls = () =>
+	vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('stops-for-location'));
+const names = () => screen.queryAllByText(/^Pine [a-d]\s*$/).map((el) => el.textContent?.trim());
+
+beforeEach(() => {
+	userLocation.set({ lat: null, lng: null });
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (url: string) => ({
+			ok: true,
+			json: async () =>
+				url.includes('stops-for-location')
+					? { data: { list: url.includes('lat=10') ? [] : list, references: { routes: [] } } }
+					: { data: null }
+		}))
+	);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const props = { mapCenter: { lat: 47, lng: -122 }, excludedIds: ['b'], onStopClick: vi.fn() };
+
+test('lists the closest three to the middle of the map, but not those already listed', async () => {
+	render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toEqual(['Pine a', 'Pine c', 'Pine d']));
+	// How far they are from the middle of the map means nothing to a rider.
+	expect(screen.queryByText(/ (ft|m)$/)).not.toBeInTheDocument();
+});
+
+test('says how far they are from the rider, and stays with them as the map moves', async () => {
+	userLocation.set({ lat: 47, lng: -122 });
+	const { rerender } = render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3));
+	expect(screen.getAllByText(/ (ft|m|mile|miles|km)\s*$/)).toHaveLength(3);
+	await rerender({ ...props, mapCenter: { lat: 48, lng: -122 } });
+	expect(nearbyCalls()).toHaveLength(1);
+});
+
+test('goes by the map when there are no stops around the rider', async () => {
+	userLocation.set({ lat: 10, lng: 10 });
+	render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	expect(nearbyCalls().map(([url]) => String(url).match(/radius=\d+/)![0])).toEqual([
+		'radius=400',
+		'radius=1600',
+		'radius=400'
+	]);
+});
+
+test('goes by the map once it settles, when there are no stops around the rider', async () => {
+	userLocation.set({ lat: 10, lng: 10 });
+	const { rerender } = render(NearbyStops, { props: { ...props, mapCenter: null } });
+	await waitFor(() => expect(nearbyCalls()).toHaveLength(2), { timeout: 3000 });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	await rerender(props);
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+});
+
+test('is not there without a place to go by', () => {
+	render(NearbyStops, { props: { ...props, mapCenter: null } });
+	expect(screen.queryByRole('heading', { name: 'Nearby' })).not.toBeInTheDocument();
+});
+
+test('drops the list of the last place once the map is zoomed out, with none around the rider', async () => {
+	userLocation.set({ lat: 10, lng: 10 });
+	const { rerender } = render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	await rerender({ ...props, mapCenter: null });
+	await waitFor(() => expect(names()).toEqual([]));
+});
+
+test('ignores an answer that comes once the map is zoomed out', async () => {
+	const answer = vi.mocked(fetch).getMockImplementation()!;
+	let release: () => void;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	vi.mocked(fetch).mockImplementation(async (...args) => {
+		await held;
+		return answer(...args);
+	});
+	const { rerender } = render(NearbyStops, { props });
+	await waitFor(() => expect(nearbyCalls()).toHaveLength(1));
+	await rerender({ ...props, mapCenter: null });
+	release!();
+	await new Promise((resolve) => setTimeout(resolve, 50));
+	expect(names()).toEqual([]);
+});
+
+test('tries again when the server turns it away', async () => {
+	// Let the last test's turn in the queue end on the real clock.
+	await new Promise((resolve) => setTimeout(resolve, 350));
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	vi.spyOn(console, 'warn').mockReturnValue(undefined);
+	const answer = vi.mocked(fetch).getMockImplementation()!;
+	vi.mocked(fetch)
+		.mockImplementationOnce(async () => ({ ok: false, status: 502 }) as Response)
+		.mockImplementation(answer);
+	render(NearbyStops, { props });
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(names()).toEqual([]);
+	await vi.advanceTimersByTimeAsync(6000);
+	expect(names()).toHaveLength(3);
+	vi.useRealTimers();
+});

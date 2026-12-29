@@ -186,7 +186,11 @@ describe('ArcGISMapProvider', () => {
 		});
 		expect(provider.map.basemap.baseLayers[0].url).toBe('https://tiles.example.test/style.json');
 		expect(provider.overlayContainer.className).toBe('arcgis-overlay-container');
-		expect(provider.view.on).toHaveBeenCalledTimes(1);
+		expect(provider.view.on.mock.calls.map(([event]) => event)).toEqual([
+			'click',
+			'pointer-move',
+			'pointer-leave'
+		]);
 		// Viewport and popup handlers, plus the zoom buttons' own.
 		expect(sdk.reactiveUtils.watch).toHaveBeenCalledTimes(3);
 		expect(provider.view.popup.dockOptions).toEqual({ breakpoint: false, buttonEnabled: false });
@@ -213,13 +217,13 @@ describe('ArcGISMapProvider', () => {
 
 	test('flyTo centers south of the target by offsetY of the map height', async () => {
 		const provider = await initializedProvider();
-		Object.assign(provider.view, { height: 800, resolution: 4, zoom: 14 });
+		Object.assign(provider.view, { width: 1000, height: 800, resolution: 4, zoom: 14 });
 
 		provider.flyTo(0, -122.3, 16, { offsetY: 0.25, animate: false });
 
 		// 200px at 1 meter per pixel, two levels in. At the equator that is 200m of latitude.
 		const [{ center, zoom }, options] = provider.view.goTo.mock.lastCall;
-		expect(center[0]).toBe(-122.3);
+		expect(center[0]).toBeCloseTo(-122.3, 6);
 		expect(center[1]).toBeCloseTo(-200 / 111319.49, 6);
 		expect(zoom).toBe(16);
 		expect(options).toEqual({ animate: false });
@@ -228,9 +232,32 @@ describe('ArcGISMapProvider', () => {
 		expect(provider.view.goTo.mock.lastCall[0].center).toEqual([-122.3, 47.6]);
 	});
 
+	test('flyTo centers left of the target by offsetX of the map width', async () => {
+		const provider = await initializedProvider();
+		Object.assign(provider.view, { width: 1000, height: 800, resolution: 1, zoom: 16 });
+
+		provider.flyTo(0, 0, 16, { offsetX: 0.2 });
+
+		const [{ center }] = provider.view.goTo.mock.lastCall;
+		expect(center[0]).toBeCloseTo(-200 / 111319.49, 6);
+		expect(center[1]).toBeCloseTo(0, 6);
+	});
+
+	test('a stop no longer open loses its highlight', async () => {
+		const provider = await initializedProvider();
+		const marker = { props: {} };
+		provider.markersMap.set('stop_1', marker);
+		provider.highlightMarker('stop_1');
+		expect(marker.props.isHighlighted).toBe(true);
+		provider.unHighlightMarker('stop_1');
+		expect(marker.props.isHighlighted).toBe(false);
+		provider.markersMap.delete('stop_1');
+	});
+
 	test('flyTo converts offsetY for a basemap measured in feet', async () => {
 		const provider = await initializedProvider();
 		Object.assign(provider.view, {
+			width: 1000,
 			height: 800,
 			resolution: 1 / 0.3048,
 			zoom: 16,
@@ -367,20 +394,23 @@ describe('ArcGISMapProvider', () => {
 				{ vehicleId, lastUpdateTime, position: { lat: 47.6, lon: -122.3 }, predicted: true },
 				{ tripHeadsign: 'Downtown' },
 				3,
-				false,
+				'normal',
 				'#ffb74d'
 			);
 		const icon = (marker) => decodeURIComponent(marker.graphic.symbol.url);
 		const live = vehicle('live', Date.now());
 		const stale = vehicle('stale', 1);
-		const backing = (fill) => `r="16" fill="${fill}"`;
-		expect(icon(live)).toContain(backing('#000000'));
+		const part = (marker, name) =>
+			new DOMParser()
+				.parseFromString(icon(marker).split(/,(.*)/s)[1], 'image/svg+xml')
+				.querySelector(`[data-part="${name}"]`);
+		expect(part(stale, 'body').getAttribute('fill')).toBe('#ffffff');
 
 		provider.setTheme('dark');
 
-		for (const marker of [live, stale]) expect(icon(marker)).toContain(backing('#ffffff'));
-		expect(icon(live)).not.toContain('opacity=');
-		expect(icon(stale)).toContain('opacity=');
+		// A stale vehicle is hollow.
+		expect(part(live, 'body').getAttribute('fill')).toBe('#ffb74d');
+		expect(part(stale, 'body').getAttribute('fill')).toBe('#16191c');
 	});
 
 	test('loads a portal item link as a portal item so its style is applied', async () => {
@@ -610,6 +640,18 @@ describe('ArcGISMapProvider', () => {
 		expect(layers.find((layer) => layer.type === 'CIMVectorMarker').enable).toBe(withArrow);
 	});
 
+	test('keeps what was fitted in place when the padding goes', async () => {
+		const provider = await initializedProvider();
+		const middle = { longitude: -122.4, latitude: 47.6 };
+		Object.assign(provider.view, { width: 1000, height: 800, toMap: vi.fn(() => middle) });
+		provider.polylines = [{}];
+
+		await provider.fitToPolylines({ padding: { top: 48, right: 48, bottom: 48, left: 448 } });
+
+		expect(provider.view.toMap).toHaveBeenCalledWith({ x: 500, y: 400 });
+		expect(provider.view.center).toBe(middle);
+	});
+
 	test('restores view padding when fitting fails', async () => {
 		const provider = await initializedProvider();
 		provider.polylines = [{}];
@@ -762,13 +804,13 @@ describe('ArcGISMapProvider', () => {
 		const line = provider.createPolyline(SHAPE, {
 			color: '#b02a37',
 			lane: true,
-			weight: 6
+			weight: 7
 		});
 		const [truePath] = provider._getRoutePaths();
 		const layers = () => line.symbol.data.symbol.symbolLayers;
 		expect(layers()[0].enable).toBe(true);
 		// Points, not pixels: lanes a set number of pixels apart must not overlap.
-		expect(layers()[1].width).toBe(4.5);
+		expect(layers()[1].width).toBe(5.25);
 
 		const path = [...truePath].reverse();
 		provider.setLane(line, { path, weight: 8, opacity: 0.5 });
@@ -858,6 +900,25 @@ describe('ArcGISMapProvider', () => {
 		expect(polyline.symbol.color.toHex()).toBe('#112233');
 	});
 
+	test('leaves a vehicle icon that looks the same alone, so its pulse does not start over', async () => {
+		const provider = await initializedProvider();
+		const vehicle = {
+			vehicleId: 'vehicle-1',
+			position: { lat: 47.6, lon: -122.3 },
+			orientation: 0,
+			predicted: true,
+			lastUpdateTime: Date.now()
+		};
+		const marker = provider.addVehicleMarker(vehicle, {}, 3, 'selected');
+		const drawn = marker.graphic.symbol;
+
+		provider.updateVehicleMarker(marker, vehicle, {}, 3, 'selected');
+		expect(marker.graphic.symbol).toBe(drawn);
+
+		provider.updateVehicleMarker(marker, vehicle, {}, 3, 'faded');
+		expect(marker.graphic.symbol).not.toBe(drawn);
+	});
+
 	test('uses the latest vehicle data for a shared hit-test popup and clears popup components on close', async () => {
 		const provider = await initializedProvider();
 		const marker = provider.addVehicleMarker(
@@ -889,7 +950,7 @@ describe('ArcGISMapProvider', () => {
 
 		const clickHandler = provider.view.on.mock.calls[0][1];
 		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: marker.graphic }] });
-		await clickHandler({});
+		await clickHandler({ x: -122.31, y: 47.61 });
 		expect(provider.view.openPopup).toHaveBeenCalledWith(
 			expect.objectContaining({ location: marker.graphic.geometry })
 		);
@@ -901,6 +962,95 @@ describe('ArcGISMapProvider', () => {
 		expect(provider.activePopupComponent).not.toBeNull();
 		popupWatch(false, true);
 		expect(provider.activePopupComponent).toBeNull();
+	});
+
+	test('hands a picked or pointed-at vehicle to the caller', async () => {
+		const provider = await initializedProvider();
+		const onSelect = vi.fn();
+		const onPoint = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onSelect, onPoint }
+		);
+		const listener = (event) => provider.view.on.mock.calls.find(([name]) => name === event)[1];
+		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: marker.graphic }] });
+		const onDisc = { x: -122.3, y: 47.6 };
+		await listener('click')(onDisc);
+		expect(onSelect).toHaveBeenCalledOnce();
+		expect(provider.view.openPopup).not.toHaveBeenCalled();
+
+		await listener('pointer-move')(onDisc);
+		await listener('pointer-move')(onDisc);
+		listener('pointer-leave')();
+		await vi.waitFor(() => expect(onPoint.mock.calls).toEqual([[true], [false]]));
+	});
+
+	test('a press on the cone ahead of a vehicle goes to what is under it', async () => {
+		const provider = await initializedProvider();
+		const onSelect = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onSelect }
+		);
+		const click = provider.view.on.mock.calls.find(([name]) => name === 'click')[1];
+		provider.view.hitTest.mockResolvedValue({ results: [{ graphic: marker.graphic }] });
+		await click({ x: -122.3 + 30, y: 47.6 });
+		expect(onSelect).not.toHaveBeenCalled();
+	});
+
+	test('ends on the last place pointed at, however slow the hit tests are', async () => {
+		const provider = await initializedProvider();
+		const onPoint = vi.fn();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3,
+			'normal',
+			undefined,
+			{ onPoint }
+		);
+		const listener = (event) => provider.view.on.mock.calls.find(([name]) => name === event)[1];
+		const onVehicle = { results: [{ graphic: marker.graphic }] };
+		const pending = [];
+		provider.view.hitTest.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
+
+		// Off the vehicle before the first test is done.
+		listener('pointer-move')({ x: -121, y: 47 });
+		listener('pointer-move')({ x: -120, y: 47 });
+		pending[0](onVehicle);
+		await vi.waitFor(() => expect(pending).toHaveLength(2));
+		pending[1]({ results: [] });
+		await vi.waitFor(() => expect(onPoint.mock.calls).toEqual([[true], [false]]));
+
+		// Off the map before the test is done.
+		onPoint.mockClear();
+		listener('pointer-move')({ x: -121, y: 47 });
+		await vi.waitFor(() => expect(pending).toHaveLength(3));
+		listener('pointer-leave')();
+		pending[2](onVehicle);
+		await vi.waitFor(() => expect(provider._isHitTesting).toBe(false));
+		expect(onPoint).not.toHaveBeenCalled();
+	});
+
+	test('says when a vehicle card closes', async () => {
+		const provider = await initializedProvider();
+		const marker = provider.addVehicleMarker(
+			{ vehicleId: 'v1', position: { lat: 47.6, lon: -122.3 }, predicted: true },
+			{},
+			3
+		);
+		const onClose = vi.fn();
+		provider.openVehiclePopup(marker, { onClose });
+		provider.removeVehicleMarker(marker);
+		expect(onClose).toHaveBeenCalledOnce();
 	});
 
 	test('hides off-screen HTML markers, catches hit-test errors, and safely destroys twice', async () => {

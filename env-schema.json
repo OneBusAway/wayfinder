@@ -256,7 +256,7 @@
 	"PUBLIC_COLOR_VEHICLE_HIGHLIGHT": {
 		"required": false,
 		"type": "color",
-		"description": "Glow color for the selected/highlighted vehicle marker (hex)"
+		"description": "Color that pulses around the selected vehicle (hex). Defaults to its route's color."
 	},
 	"PUBLIC_ANALYTICS_DOMAIN": {
 		"required": false,
@@ -303,7 +303,7 @@
 	"PUBLIC_MAPLIBRE_STYLE": {
 		"required": false,
 		"type": "string",
-		"description": "OpenFreeMap style the OSM map boots with. Defaults to positron. The light (positron) and dark (fiord) themes replace it at runtime"
+		"description": "OpenFreeMap style the OSM map boots with. Defaults to positron. The app's light and dark themes, both made from positron, replace it at runtime"
 	},
 	"PUBLIC_METRICS_ENABLED": {
 		"required": false,

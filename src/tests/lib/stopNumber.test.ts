@@ -46,11 +46,11 @@ test('a route without a short name goes by its long one, not its ID, in Pocket m
 });
 
 test("a stop's subtitle never shows its ID in Pocket mode", () => {
-	const translate = (id: string) =>
-		({ 'direction.S': 'South', 'favorites.stop_code': 'Code' })[id] ?? id;
+	const translate = (id: string, options?: { values?: { code?: string } }) =>
+		({ 'direction.S': 'South', 'stop_subtitle.code': `Stop ${options?.values?.code}` })[id] ?? id;
 	mocks.env = POCKET_ENV;
 	const stop = { id: 'wa-seattle_p167591', code: '', direction: 'S' };
 	expect(stopSubtitle(stop, translate)).toBe('South');
 	expect(stopSubtitle({ ...stop, direction: '' }, translate)).toBe('');
-	expect(stopSubtitle({ ...stop, code: '101' }, translate)).toBe('South · Code: 101');
+	expect(stopSubtitle({ ...stop, direction: '', code: '101' }, translate)).toBe('Stop 101');
 });

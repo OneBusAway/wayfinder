@@ -13,13 +13,7 @@
 		"tomorrow": "Demen",
 		"plan_your_trip": "Planifye Vwayaj Ou",
 		"itinerary": "Itinerè",
-		"duration": "Dire",
-		"start_time": "Lè Kòmanse",
-		"end_time": "Lè Fini",
 		"minutes": "min",
-		"distance": "Distans:",
-		"end": "Fen",
-		"start": "Kòmanse",
 		"meters": "mèt",
 		"no_itineraries_found": "Pa jwenn okenn itinerè",
 		"loading": "Ap chaje",
@@ -27,13 +21,11 @@
 		"from": "Soti",
 		"to": "Ale",
 		"search_for_a_place": "Chèche yon kote",
-		"trip_itineraries": "Itinerè Vwayaj",
 		"show_steps": "Montre etap yo",
 		"hide_steps": "Kache etap yo",
 		"options": "Opsyon",
 		"trip_options": "Opsyon Vwayaj",
 		"cancel": "Anile",
-		"done": "Fini",
 		"reset_to_defaults": "Remete valè pa defo yo",
 		"departure_time": "Lè Depa",
 		"departure_date": "Dat depa",
@@ -47,7 +39,6 @@
 		"fastest_trip": "Vwayaj Pi Rapid",
 		"fewest_transfers": "Mwens Transfè",
 		"stay_on_board": "Rete nan machin nan. Vwayaj sa a kontinye kòm Wout {route}.",
-		"walking_distance": "Distans Mache",
 		"max_walking_distance": "Distans maksimòm pou mache",
 		"distance_unit": "Inite Distans",
 		"unit_auto": "Detekte otomatik",
@@ -55,57 +46,63 @@
 		"unit_imperial": "Enperyal (mi, ft)",
 		"swap_locations": "Chanje plas Soti ak Ale",
 		"error_code": "Kòd erè",
-		"remove_recent_trip": "Retire vwayaj resan an",
-		"recent_trip": "Sèvi ak vwayaj resan an soti nan {from} pou ale nan {to}",
+		"remove_recent_trip": "Retire vwayaj resan soti {from} ale {to}",
 		"recent_searches": "Rechèch Resan",
-		"clear_recent_searches": "Efase Rechèch Resan",
 		"clear_recent_searches_confirmation": "Èske ou sèten ou vle efase tout rechèch resan yo?",
-		"recents": "Resan yo",
 		"clear_all": "Efase Tout",
 		"request_failed": "Nou pa t rive kontakte sèvis planifikasyon vwayaj la. Tanpri eseye ankò.",
 		"select_location_from_results": "Chwazi yon kote nan rezilta rechèch yo anvan ou planifye vwayaj ou.",
 		"location_selection_failed": "Nou pa t kapab konfime kote sa a. Tanpri chwazi yon lòt rezilta rechèch.",
 		"no_matches": "Pa gen rezilta. Eseye yon lòt rechèch.",
-		"invalid_shared_link": "Lyen vwayaj pataje sa a sanble kase. Eseye planifye vwayaj la ankò."
+		"invalid_shared_link": "Lyen vwayaj pataje sa a sanble kase. Eseye planifye vwayaj la ankò.",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "Soti {place}",
+		"time_range": "{start} jiska {end}",
+		"walk_minutes": "{n} min a pye",
+		"walk": "Mache {n} min",
+		"walk_to": "Mache {n} min jiska {place}",
+		"ride": "Vwayaje {n} min",
+		"ride_to": "Vwayaje {n} min jiska {place}",
+		"toward": "Direksyon {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "Estasyon ak Arè",
 		"plan_trip": "Planifye yon Vwayaj"
 	},
 	"favorites": {
 		"title": "Favori yo",
 		"add": "Ajoute nan favori yo",
 		"remove": "Retire nan favori yo",
-		"clear_all": "Efase Tout",
-		"open_panel": "Louvri favori yo",
-		"close_panel": "Fèmen favori yo",
-		"empty": "Poko gen favori. Peze zetwal la sou yon arè oswa yon wout pou anrejistre l isit la.",
-		"stop_code": "Kòd",
-		"open_item": "Louvri {name}",
-		"remove_item": "Retire {name} nan favori yo"
+		"empty": "Poko gen favori",
+		"remove_item": "Retire {name} nan favori yo",
+		"empty_hint": "Peze zetwal la sou yon arè oswa yon wout pou anrejistre l isit la.",
+		"see_all": "Wè tout"
 	},
 	"search": {
-		"placeholder": "Chèche arè, wout, ak kote",
-		"results_for": "Rezilta rechèch pou",
-		"clear_results": "Efase rezilta",
+		"placeholder": "Chèche arè, wout, kote",
 		"search": "Chèche",
-		"click_here": "Klike la",
-		"for_a_list_of_available_routes": "pou yon lis wout ki disponib",
-		"search_for_routes": "Chèche wout...",
+		"search_for_routes": "Chèche wout",
 		"no_routes_found": "Pa jwenn okenn wout",
 		"no_results": "Pa gen okenn arè, wout oswa kote ki koresponn ak \"{query}\".",
 		"no_results_hint": "Verifye òtograf la, oswa eseye yon nimewo arè, yon wout oswa non yon lari.",
 		"retry": "Eseye ankò",
 		"all_routes": "Tout Wout",
 		"clear": "Efase",
-		"collapse": "Fèmen rechèch la"
+		"collapse": "Fèmen rechèch la",
+		"routes_load_failed": "Nou pa t ka chaje wout yo.",
+		"title": "Jwenn Arè Ou",
+		"stops": "Arè",
+		"places": "Kote",
+		"no_routes_hint": "Eseye yon nimewo wout oswa yon kote li pase.",
+		"nearby": "Toupre"
 	},
 	"sheet": {
 		"close": "Fèmen",
 		"resize_handle": "Chanje gwosè panèl la",
 		"snap_full": "Wotè konplè",
 		"snap_half": "Mwatye wotè",
-		"snap_peek": "Wotè minimòm"
+		"snap_peek": "Wotè minimòm",
+		"back": "Tounen"
 	},
 	"survey": {
 		"required_question": "Kesyon obligatwa",
@@ -119,7 +116,9 @@
 		"cancel": "Anile",
 		"skip": "Sote",
 		"submitted": "Sondaj la voye",
-		"thank_you": "Mèsi paske w te reponn sondaj la!"
+		"thank_you": "Mèsi paske w te reponn sondaj la!",
+		"new": "Nouvo Sondaj",
+		"take": "Reponn Sondaj la"
 	},
 	"header": {
 		"home": "Akèy",
@@ -161,11 +160,14 @@
 		"update_failed": "Nou pa t ka mete arive yo ajou.",
 		"may_be_outdated": "Lè sa yo gendwa pa ajou.",
 		"last_updated": "Dènye mizajou: {time}.",
-		"map_route_limit": "Kat la montre {shown} nan {total} wout yo. Louvri yon arive pou wè wout li."
+		"map_route_limit": "Kat la montre {shown} nan {total} wout yo. Louvri yon arive pou wè wout li.",
+		"updated": "Mizajou: {time}",
+		"updating": "Ap mete ajou",
+		"check_connection": "Verifye koneksyon ou, epi eseye ankò.",
+		"check_schedule": "Gade orè a pou wè sèvis ki vini pita.",
+		"ends_here": "Fini isit la"
 	},
 	"arrivals_and_departures": "Arive ak depa",
-	"show_more": "Montre plis",
-	"show_less": "Montre mwens",
 	"load_more_arrivals": "Chaje plis arive",
 	"refresh": "Aktyalize",
 	"no_arrivals_found_in_next_minutes": "Pa gen arive nan {minutes} minit kap vini yo",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "Pa gen plis arive nan {minutes} minit kap vini yo",
 	"no_more_arrivals_in_next_hours": "Pa gen plis arive nan {hours, plural, one {# lè} other {# lè}} kap vini yo",
 	"stop": "Arè",
-	"direction_bound": "Direksyon {direction}",
 	"routes": "Wout",
 	"route": "wout",
 	"route_modal_title": "Wout {name}",
@@ -181,6 +182,8 @@
 		"route_load_failed": "Nou pa t ka chaje wout sa a.",
 		"route_shape_failed": "Nou pa t ka trase wout sa a sou kat la.",
 		"route_shape_partial": "Nou pa t ka trase yon pati nan wout sa a. Petèt gen yon segman ki manke sou kat la.",
+		"route_line_failed": "Nou pa t ka trase wout {route} sou kat la.",
+		"route_lines_failed": "Nou pa t ka trase wout sa yo sou kat la: {routes}.",
 		"search_failed": "Nou pa t ka fini rechèch la.",
 		"stops_load_failed": "Nou pa t ka chaje arè yo sou kat la.",
 		"favorite_saved": "Anrejistre nan favori yo.",
@@ -190,21 +193,25 @@
 	},
 	"loading": "Ap chaje",
 	"arrives": "rive",
-	"NA": "Pa disponib",
 	"time": {
 		"ago": "pase",
 		"now": "kounye a",
 		"sec": "sek",
 		"secs": "sek",
 		"min": "min",
-		"mins": "min",
-		"minutes": "minit",
-		"min_compact": "{n} min"
+		"mins": "min"
 	},
 	"vehicle": {
-		"no_real_time_data": "Nou pa gen done an tan reyèl pou machin sa a kounye a.",
 		"label": "Machin",
-		"to_headsign": "Machin pou {headsign}"
+		"bus": "Bis",
+		"train": "Tren",
+		"ferry": "Feri",
+		"bus_number": "Bis {number}",
+		"train_number": "Tren {number}",
+		"ferry_number": "Feri {number}",
+		"toward": "{vehicle}, direksyon {headsign}",
+		"minutes_away": "Ap rive nan {n} min",
+		"arriving_now": "Ap rive kounye a"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "Arive ak Depa"
@@ -242,12 +249,7 @@
 		"service_alerts": "Avètisman Sèvis",
 		"service_alert": "Avètisman Sèvis",
 		"advice": "Konsèy",
-		"no_summary": "Pa gen rezime disponib pou avètisman sa a",
 		"no_description": "Pa gen deskripsyon detaye disponib pou avètisman sa a",
-		"page": "Paj",
-		"show": "Montre",
-		"hide": "Kache",
-		"open_alert": "Louvri detay avètisman sèvis la ({severity}): {summary}",
 		"affects_this_stop": "Afekte arè sa a",
 		"other_alerts": "Lòt avètisman",
 		"severity_severe": "Grav",
@@ -286,7 +288,8 @@
 		"effect_unknown": "Efè enkoni",
 		"effect_stop_moved": "Arè deplase",
 		"effect_no_effect": "Pa gen efè",
-		"effect_accessibility": "Pwoblèm aksesibilite"
+		"effect_accessibility": "Pwoblèm aksesibilite",
+		"count": "{count, plural, one {# avètisman sèvis} other {# avètisman sèvis}}"
 	},
 	"view_stop_information": "Gade Enfòmasyon Arè",
 	"stop_details": {
@@ -301,7 +304,15 @@
 		"find_my_location": "Jwenn kote mwen ye",
 		"zoom_in": "Agrandi",
 		"zoom_out": "Diminye",
-		"zoom_in_for_all_stops": "Agrandi pou wè tout arè yo"
+		"zoom_in_for_all_stops": "Agrandi pou wè tout arè yo",
+		"vehicle_distance": "{vehicle} nan yon distans {distance}",
+		"show_on_map": "Montre sou Kat la",
+		"back_to_stop": "Retounen nan Arè a",
+		"location_failed": "Nou pa t ka jwenn kote ou ye.",
+		"loading_slow": "Sa ap pran plis tan pase dabitid",
+		"reload": "Rechaje",
+		"load_failed": "Nou pa t ka chaje kat la",
+		"loaded": "Kat la chaje"
 	},
 	"context-menu": {
 		"start_here": "Kòmanse isit",
@@ -328,11 +339,39 @@
 		"go_back": "Tounen"
 	},
 	"trip_details": {
-		"route": "Wout",
-		"no_stops": "Pa gen lè arè disponib pou vwayaj sa a.",
 		"loading": "Ap chaje detay vwayaj la...",
-		"live_vehicle": "An tan reyèl · machin {vehicleId}",
-		"collapsed_stops": "{count, plural, one {# arè} other {# arè}}"
+		"collapsed_stops": "{count, plural, one {# arè} other {# arè}}",
+		"load_failed": "Nou pa t ka chaje detay vwayaj sa a.",
+		"live": "An tan reyèl",
+		"near": "Toupre {stop}",
+		"next_stop": "Pwochen arè: {stop}",
+		"stops_away": "{count, plural, one {Rete # arè} other {Rete # arè}}",
+		"on_its_way": "Li sou wout",
+		"previous_trip": "Ap fini yon vwayaj anvan",
+		"no_live_location": "Pa gen pozisyon an tan reyèl",
+		"from_schedule": "Lè sa a soti nan orè a",
+		"arrives_here": "Rive isit la: {time}",
+		"departs_here": "Pati isit la: {time}",
+		"scheduled_time": "Pwograme: {time}",
+		"minutes_ago": "Sa gen {n} min"
 	},
-	"skip_to_main_content": "Sote nan kontni prensipal la"
+	"skip_to_main_content": "Sote nan kontni prensipal la",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "Arè {code}",
+		"code_direction": "Arè {code}, {direction}",
+		"N": "direksyon nò",
+		"NE": "direksyon nòdès",
+		"E": "direksyon lès",
+		"SE": "direksyon sidès",
+		"S": "direksyon sid",
+		"SW": "direksyon sidwès",
+		"W": "direksyon lwès",
+		"NW": "direksyon nòdwès"
+	},
+	"route_view": {
+		"direction": "Direksyon",
+		"see_arrivals": "Gade Arive yo"
+	}
 }

@@ -1,7 +1,8 @@
 /* eslint-disable no-restricted-syntax */
 import { render, screen } from '@testing-library/svelte';
 import { describe, test, expect, vi } from 'vitest';
-import { faBus } from '@fortawesome/free-solid-svg-icons';
+import { faBus, faFerry } from '@fortawesome/free-solid-svg-icons';
+import { ROOMY } from '$lib/MapHelpers/signPlacement';
 import StopMarker from '../StopMarker.svelte';
 
 const stop = {
@@ -18,10 +19,44 @@ function renderMarker(props = {}) {
 }
 
 describe('StopMarker emphasis', () => {
-	test('renders the full pin by default', () => {
-		const { container } = renderMarker();
-		expect(container.querySelector('.custom-marker')).toBeInTheDocument();
-		expect(container.querySelector('.emphasis-dot')).not.toBeInTheDocument();
+	test.each([
+		['bus', faBus],
+		['ferry', faFerry]
+	])('a %s stop is a sign that points the way it goes', (_, icon) => {
+		const outline = (direction) => {
+			const { container } = renderMarker({ icon, stop: { ...stop, direction } });
+			expect(container.querySelector('[data-part="glyph"]')).toBeInTheDocument();
+			return container.querySelector('.stop-sign [data-part="sign"]').getAttribute('d');
+		};
+		// The point is an outline of its own, after the sign's.
+		expect(outline('SE').match(/M/g)).toHaveLength(2);
+		expect(outline('SE')).not.toBe(outline('N'));
+		expect(outline(undefined).match(/M/g)).toHaveLength(1);
+	});
+
+	test('a crowded stop gets a longer pole', () => {
+		const foot = (rise) =>
+			renderMarker({ placement: { ...ROOMY, rise } })
+				.container.querySelector('[data-part="pole"]')
+				.getAttribute('d');
+		expect(foot(0)).toContain('V-29.5');
+		expect(foot(10)).toContain('V-39.5');
+	});
+
+	test('without room for a sign, a stop is a dot that still points the way it goes', () => {
+		const placement = { ...ROOMY, rise: null };
+		const { container } = renderMarker({ placement, stop: { ...stop, direction: 'SE' } });
+		expect(container.querySelector('.stop-sign')).not.toBeInTheDocument();
+		expect(container.querySelector('.stop-dot [data-part="point"]')).toHaveAttribute(
+			'transform',
+			'rotate(135)'
+		);
+	});
+
+	test('shows a station by name where there is room', () => {
+		const { container } = renderMarker({ placement: { ...ROOMY, label: { x: 15, y: -40 } } });
+		expect(container.querySelector('.station-label')).toHaveTextContent(stop.name);
+		expect(renderMarker().container.querySelector('.station-label')).toBeNull();
 	});
 
 	test('renders a route-colored ring dot for routeDot', () => {
@@ -29,13 +64,21 @@ describe('StopMarker emphasis', () => {
 		const dot = container.querySelector('.emphasis-dot.route-dot');
 		expect(dot).toBeInTheDocument();
 		expect(dot).toHaveStyle('border-color: #b02a37');
-		expect(container.querySelector('.bus-icon')).not.toBeInTheDocument();
+		expect(container.querySelector('.stop-sign, .stop-dot')).not.toBeInTheDocument();
 	});
 
-	test('renders a quiet gray dot for muted', () => {
-		const { container } = renderMarker({ emphasis: 'muted' });
-		expect(container.querySelector('.emphasis-dot.muted-dot')).toBeInTheDocument();
-		expect(container.querySelector('.bus-icon')).not.toBeInTheDocument();
+	test('draws nothing, and offers nothing to press, for hidden', () => {
+		const { container } = renderMarker({ emphasis: 'hidden' });
+		expect(container.querySelector('button, svg, .emphasis-dot')).toBeNull();
+	});
+
+	test('the selected stop is a sign, however crowded, with its name', () => {
+		const { container } = renderMarker({
+			isHighlighted: true,
+			placement: { ...ROOMY, rise: null }
+		});
+		expect(container.querySelector('.selected-sign')).toBeInTheDocument();
+		expect(container.querySelector('.selected-label')).toHaveTextContent(stop.name);
 	});
 
 	// The selected stop is always in the ring-dot set (those are the trips that
@@ -47,37 +90,22 @@ describe('StopMarker emphasis', () => {
 			dotColor: '#b02a37',
 			isHighlighted: true
 		});
-		expect(container.querySelector('.custom-marker.highlight')).toBeInTheDocument();
+		expect(container.querySelector('.selected-sign')).toBeInTheDocument();
 		expect(container.querySelector('.emphasis-dot')).not.toBeInTheDocument();
 	});
 
-	// jsdom doesn't load component <style> blocks (no `css: true` in the vitest
-	// config), so @apply-generated Tailwind utilities never resolve here and a
-	// getComputedStyle assertion would be meaningless either way. What actually
-	// makes `:global(.dark) .highlight .direction-arrow { @apply text-brand; }`
-	// win is the caret's <svg> staying classless: an element's own directly
-	// matching class (e.g. a `dark:text-white` class landing on
-	// the rendered <svg>) always beats a rule inherited from an ancestor,
-	// regardless of the ancestor's specificity. Lock down that markup contract.
-	test('highlighted caret svg has no color class of its own, so it inherits from .direction-arrow', () => {
-		const { container } = renderMarker({ isHighlighted: true });
-		const directionArrow = container.querySelector('.direction-arrow');
-		expect(directionArrow).toHaveClass('dark:text-white');
-		const caretSvg = directionArrow.querySelector('svg');
-		expect(caretSvg).not.toHaveClass('dark:text-white');
-		expect(caretSvg.getAttribute('class') ?? '').not.toMatch(/text-/);
+	test.each([
+		['sign', { emphasis: 'full' }],
+		['dot', { emphasis: 'full', placement: { ...ROOMY, rise: null } }],
+		['bead', { emphasis: 'routeDot', dotColor: '#b02a37' }]
+	])('a %s is a named button at least 24px either way', (_, props) => {
+		renderMarker(props);
+		const { width, height } = screen.getByRole('button', { name: stop.name }).style;
+		expect(parseFloat(width)).toBeGreaterThanOrEqual(24);
+		expect(parseFloat(height)).toBeGreaterThanOrEqual(24);
 	});
 
-	test.each(['full', 'routeDot', 'muted'])(
-		'keeps an accessible 32px button in the %s tier',
-		(emphasis) => {
-			renderMarker({ emphasis, dotColor: '#b02a37' });
-			const button = screen.getByRole('button', { name: stop.name });
-			expect(button).toHaveClass('marker-hit-area', 'h-8', 'w-8');
-		}
-	);
-
-	test.each(['routeDot', 'muted'])('hides the routes label in the %s tier', (emphasis) => {
+	test.each(['routeDot', 'hidden'])('hides the routes label in the %s tier', (emphasis) => {
 		const withRoutes = { ...stop, routes: [{ shortName: 'C' }, { shortName: '22' }] };
 		render(StopMarker, {
 			props: { stop: withRoutes, icon: faBus, onClick: vi.fn(), showRoutesLabel: true, emphasis }
@@ -97,6 +125,15 @@ describe('StopMarker emphasis', () => {
 			}
 		});
 		expect(screen.getByText('C, 22')).toBeInTheDocument();
+	});
+
+	test('leaves out the routes label where it would cover other stops', () => {
+		renderMarker({
+			stop: { ...stop, routes: [{ shortName: 'C' }] },
+			showRoutesLabel: true,
+			placement: { ...ROOMY, hasRoutesRoom: false }
+		});
+		expect(screen.queryByText('C')).not.toBeInTheDocument();
 	});
 
 	test('disables the marker button when not interactive', () => {

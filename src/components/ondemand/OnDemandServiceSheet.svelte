@@ -15,9 +15,11 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { Clock, Info, Phone, SquareArrowOutUpRight, X } from '@lucide/svelte';
 	import { locale, t } from 'svelte-i18n';
+	import PanelNote from '$components/PanelNote.svelte';
+	import { Button } from '$components/ui/button';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import { keybinding } from '$lib/keybinding';
-	import { panelFitPadding } from '$lib/mapFitPadding.js';
+	import { sheetFitPadding } from '$lib/mapFitPadding.js';
 	import {
 		fetchService,
 		onDemandState,
@@ -72,10 +74,7 @@
 	function frame(service, provider) {
 		const bounds = serviceBounds(service);
 		if (!bounds || !provider.fitToBounds) return;
-		const padding = panelFitPadding(sheetElement?.getBoundingClientRect(), {
-			width: window.innerWidth,
-			height: window.innerHeight
-		});
+		const padding = sheetFitPadding(sheetElement);
 		provider.fitToBounds(bounds, { padding });
 	}
 
@@ -161,86 +160,74 @@
 
 <BottomSheet bind:snap bind:element={sheetElement}>
 	{#snippet header()}
-		<div class="-mx-3.5 border-b border-gray-200 px-3.5 pb-3 dark:border-gray-700">
-			<div class="flex items-start gap-2.5">
-				<h2 class="min-w-0 flex-1 text-xl font-bold text-black dark:text-white">
-					{service?.name ?? ''}
-				</h2>
-				<button
-					type="button"
-					onclick={closePane}
-					use:keybinding={{ code: 'Escape' }}
+		<div class="flex items-start gap-1 px-(--panel-padding) pb-3 md:pt-1.5">
+			<h2 class="min-w-0 flex-1 text-xl leading-6.5 font-bold text-balance">
+				{service?.name ?? ''}
+			</h2>
+			<div class="-me-2.5 -mt-2 flex" use:keybinding={{ code: 'Escape', callback: closePane }}>
+				<Button
 					aria-label={$t('ondemand.close')}
-					class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-200 text-sm text-black hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600"
+					class="text-muted-foreground"
+					onclick={closePane}
+					size="icon-lg"
+					variant="ghost"
 				>
-					<X class="h-4 w-4" />
-				</button>
+					<X class="size-5" />
+				</Button>
 			</div>
 		</div>
 	{/snippet}
 
 	<div class="space-y-5 py-3">
 		{#if loadState.kind === 'notFound'}
-			<p class="text-sm text-gray-600 dark:text-gray-400">{$t('ondemand.not_available')}</p>
+			<div class="-mx-(--panel-padding)">
+				<PanelNote title={$t('ondemand.not_available')} />
+			</div>
 		{:else if loadState.kind === 'error'}
-			<div class="flex flex-col items-start gap-2">
-				<p class="text-sm text-gray-600 dark:text-gray-400">{$t('ondemand.load_failed')}</p>
-				<button
-					type="button"
-					onclick={() => (retryCount += 1)}
-					class="rounded-lg bg-brand-accent px-4 py-2 text-sm font-medium text-white hover:bg-brand"
-				>
-					{$t('ondemand.retry')}
-				</button>
+			<div class="-mx-(--panel-padding)">
+				<PanelNote title={$t('ondemand.load_failed')}>
+					<Button onclick={() => (retryCount += 1)} size="lg" variant="outline">
+						{$t('ondemand.retry')}
+					</Button>
+				</PanelNote>
 			</div>
 		{:else if service}
 			<section class="space-y-2">
 				{#if tagKey}
 					<span
-						class="inline-block rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-900 dark:bg-green-900/40 dark:text-green-100"
+						class="inline-block rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-on-time"
 					>
 						{$t(tagKey)}
 					</span>
 				{/if}
 				{#if service.description}
-					<p class="text-sm text-gray-700 dark:text-gray-300">{service.description}</p>
+					<p class="text-sm text-foreground">{service.description}</p>
 				{/if}
 				{#if statusLine}
-					<p
-						data-testid="ondemand-status"
-						class="text-sm font-medium text-gray-900 dark:text-white"
-					>
+					<p data-testid="ondemand-status" class="text-sm font-medium">
 						{statusLine}
 					</p>
 				{/if}
 				{#if contact?.phoneNumber}
-					<a
-						href={`tel:${contact.phoneNumber}`}
-						class="inline-flex h-11 items-center gap-2 rounded-full bg-brand-accent px-5 text-sm font-semibold text-white hover:bg-brand"
-					>
+					<Button href={`tel:${contact.phoneNumber}`} class="px-5" size="lg">
 						<Phone class="h-4 w-4" />
 						{$t('ondemand.call', { values: { phone: contact.phoneNumber } })}
-					</a>
+					</Button>
 				{:else if bookingUrl}
-					<!-- external URL -->
-					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a
+					<Button
 						href={bookingUrl}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="inline-flex h-11 items-center gap-2 rounded-full bg-brand-accent px-5 text-sm font-semibold text-white hover:bg-brand"
+						class="px-5"
+						size="lg"
 					>
 						{$t('ondemand.book_online')}
-					</a>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					</Button>
 				{/if}
 			</section>
 
 			{#if deadlineLine}
-				<p
-					data-testid="ondemand-deadline"
-					class="flex items-start gap-2 text-sm text-gray-900 dark:text-white"
-				>
+				<p data-testid="ondemand-deadline" class="flex items-start gap-2 text-sm">
 					<Clock class="mt-0.5 h-4 w-4 shrink-0" />
 					<span>{deadlineLine}</span>
 				</p>
@@ -248,15 +235,15 @@
 
 			{#if where?.show}
 				<section>
-					<h3 class="mb-1 text-sm font-semibold text-gray-900 dark:text-white">
+					<h3 class="mb-1 text-sm font-semibold">
 						{$t('ondemand.where')}
 					</h3>
 					<dl class="space-y-1 text-sm">
 						<div>
-							<dt class="font-medium text-gray-900 dark:text-white">
+							<dt class="font-medium">
 								{$t('ondemand.service_area')}
 							</dt>
-							<dd class="text-gray-600 dark:text-gray-400">
+							<dd class="text-muted-foreground">
 								{where.serviceAreaNames.length
 									? where.serviceAreaNames.join(', ')
 									: $t('ondemand.zone_count', { values: { count: where.serviceAreaCount } })}
@@ -264,8 +251,8 @@
 						</div>
 						{#if where.dropOffNames?.length}
 							<div>
-								<dt class="font-medium text-gray-900 dark:text-white">{$t('ondemand.drop_off')}</dt>
-								<dd class="text-gray-600 dark:text-gray-400">{where.dropOffNames.join(', ')}</dd>
+								<dt class="font-medium">{$t('ondemand.drop_off')}</dt>
+								<dd class="text-muted-foreground">{where.dropOffNames.join(', ')}</dd>
 							</div>
 						{/if}
 					</dl>
@@ -274,14 +261,14 @@
 
 			{#if hours.length}
 				<section>
-					<h3 class="mb-1 text-sm font-semibold text-gray-900 dark:text-white">
+					<h3 class="mb-1 text-sm font-semibold">
 						{$t('ondemand.when')}
 					</h3>
 					<dl class="space-y-1 text-sm">
 						{#each hours as row, index (index)}
 							<div
 								class="flex justify-between gap-4 {row.kind === 'noService'
-									? 'text-gray-500 dark:text-gray-400'
+									? 'text-muted-foreground'
 									: ''}"
 							>
 								<dt>{row.days}</dt>
@@ -293,8 +280,8 @@
 			{/if}
 
 			<section class="space-y-2 text-sm">
-				<h3 class="font-semibold text-gray-900 dark:text-white">{$t('ondemand.how_to_book')}</h3>
-				<p class="flex items-start gap-2 text-gray-700 dark:text-gray-300">
+				<h3 class="font-semibold">{$t('ondemand.how_to_book')}</h3>
+				<p class="flex items-start gap-2 text-foreground">
 					<Clock class="mt-0.5 h-4 w-4 shrink-0" />
 					<span>{bookingLine}</span>
 				</p>
@@ -305,7 +292,7 @@
 						href={serviceUrl}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="flex items-center gap-2 text-brand-accent hover:underline dark:text-brand"
+						class="flex items-center gap-2 text-link hover:underline"
 					>
 						<SquareArrowOutUpRight class="h-4 w-4" />
 						{$t('ondemand.open_agency_website')}
@@ -319,7 +306,7 @@
 						href={moreInfoUrl}
 						target="_blank"
 						rel="noopener noreferrer"
-						class="flex items-center gap-2 text-brand-accent hover:underline dark:text-brand"
+						class="flex items-center gap-2 text-link hover:underline"
 					>
 						<Info class="h-4 w-4" />
 						{$t('ondemand.more_information')}
@@ -329,7 +316,7 @@
 			</section>
 
 			{#if messages.length}
-				<footer class="space-y-1 text-xs text-gray-600 dark:text-gray-400">
+				<footer class="space-y-1 text-xs text-muted-foreground">
 					{#each messages as message, index (index)}
 						<p>{message}</p>
 					{/each}

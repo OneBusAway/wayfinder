@@ -11,12 +11,16 @@ const messages = {
 	en: {
 		'header.home': 'Home',
 		'header.about': 'About',
-		'header.contact': 'Contact'
+		'header.contact': 'Contact',
+		'navigation.more_options': 'More navigation options',
+		'navigation.options': 'Navigation options'
 	},
 	es: {
 		'header.home': 'Inicio',
 		'header.about': 'Acerca de',
-		'header.contact': 'Contacto'
+		'header.contact': 'Contacto',
+		'navigation.more_options': 'Más opciones de navegación',
+		'navigation.options': 'Opciones de navegación'
 	}
 };
 
@@ -60,7 +64,9 @@ describe('OverflowMenu', () => {
 
 	function renderOverflowMenu(props) {
 		const result = render(OverflowMenu, props);
-		const button = screen.getByRole('button', { name: 'More navigation options' });
+		const button = screen.getByRole('button', {
+			name: messages[currentLocale]['navigation.more_options']
+		});
 		stubLayoutBox(button);
 		return { ...result, button };
 	}
@@ -167,8 +173,12 @@ describe('OverflowMenu', () => {
 		const user = userEvent.setup();
 		const { button } = renderOverflowMenu({ links: mockLinks });
 
+		expect(button).toHaveAccessibleName('Más opciones de navegación');
 		await user.click(button);
 
+		expect(
+			await screen.findByRole('dialog', { name: 'Opciones de navegación' })
+		).toBeInTheDocument();
 		expect(await screen.findByRole('link', { name: 'Acerca de' })).toBeInTheDocument();
 		expect(await screen.findByRole('link', { name: 'Contacto' })).toBeInTheDocument();
 		expect(await screen.findByRole('link', { name: 'GitHub' })).toBeInTheDocument();

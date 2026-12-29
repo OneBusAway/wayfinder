@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { Button } from '$components/ui/button';
-	import * as ButtonGroup from '$components/ui/button-group';
 	import * as InputGroup from '$components/ui/input-group';
-	import { ArrowRight, LoaderCircle, Search, X } from '@lucide/svelte';
+	import { LoaderCircle, Search, X } from '@lucide/svelte';
 	import type { FormEventHandler } from 'svelte/elements';
 	import type { SearchResults } from '$lib/types';
 	import analytics from '$lib/Insights';
@@ -14,9 +12,12 @@
 	interface Props {
 		handleSearchResults: (results: SearchResults) => void;
 		value?: string | null;
+		onfocus?: () => void;
+		/** The rider emptied the field. */
+		onClear?: () => void;
 	}
 
-	let { handleSearchResults, value = $bindable('') }: Props = $props();
+	let { handleSearchResults, value = $bindable(''), onfocus, onClear }: Props = $props();
 
 	// Id of the toast this field raised, so it only ever clears its own.
 	let notificationId: number | null = null;
@@ -101,14 +102,22 @@
 		handleSearch(query);
 	}
 
-	// Clearing only empties the field: results already on screen stay until the
-	// rider uses "Clear results", as on most search pages.
-	function handleClear() {
+	export function focus() {
+		inputRef?.focus();
+	}
+
+	/** Empties the field, and drops a search under way for what was in it. */
+	export function reset() {
 		// A search in flight is for the text being cleared, so cancel it.
 		cancelSearch();
 		notifications.dismiss(notificationId);
 		notificationId = null;
 		value = '';
+	}
+
+	function handleClear() {
+		reset();
+		onClear?.();
 		// Clearing removes the clear button, so move focus back to the field rather
 		// than letting it fall to the document.
 		inputRef?.focus();
@@ -122,47 +131,50 @@
 	};
 </script>
 
-<form class="pt-1" onsubmit={onHandleSearch}>
+<form class="min-w-0 flex-1" onsubmit={onHandleSearch}>
 	<label for="query" class="sr-only">{$t('search.search')}</label>
-	<ButtonGroup.Root class="w-full">
-		<InputGroup.Root class="bg-background">
-			<InputGroup.Input
-				id="query"
-				name="query"
-				placeholder={$t('search.placeholder')}
-				bind:ref={inputRef}
-				bind:value
-				oninput={handleInput}
-			/>
-			<InputGroup.Addon>
-				<Search />
+	<InputGroup.Root
+		class="h-11 border-transparent bg-muted has-disabled:bg-muted has-disabled:opacity-100 dark:bg-muted dark:has-disabled:bg-muted"
+	>
+		<InputGroup.Input
+			id="query"
+			name="query"
+			autocomplete="off"
+			class="text-base"
+			enterkeyhint="search"
+			placeholder={$t('search.placeholder')}
+			bind:ref={inputRef}
+			bind:value
+			{onfocus}
+			oninput={handleInput}
+		/>
+		<InputGroup.Addon class="ps-2.5">
+			<!-- While the unchanged query is in flight the button is aria-disabled rather
+			     than disabled: a disabled button drops keyboard focus to the document, and
+			     onHandleSearch already ignores that repeat submit. -->
+			<InputGroup.Button
+				aria-busy={isSearching}
+				aria-disabled={isRepeatSubmit}
+				class="disabled:opacity-100 aria-disabled:cursor-not-allowed"
+				disabled={!(value || '').trim()}
+				size="icon-sm"
+				type="submit"
+			>
+				{#if isSearching}
+					<LoaderCircle class="size-4.5 motion-safe:animate-spin" />
+					<span class="sr-only">{$t('loading')}</span>
+				{:else}
+					<Search class="size-4.5" />
+					<span class="sr-only">{$t('search.search')}</span>
+				{/if}
+			</InputGroup.Button>
+		</InputGroup.Addon>
+		{#if value}
+			<InputGroup.Addon align="inline-end">
+				<InputGroup.Button aria-label={$t('search.clear')} onclick={handleClear} size="icon-sm">
+					<X />
+				</InputGroup.Button>
 			</InputGroup.Addon>
-			{#if value}
-				<InputGroup.Addon align="inline-end">
-					<InputGroup.Button aria-label={$t('search.clear')} onclick={handleClear} size="icon-sm">
-						<X />
-					</InputGroup.Button>
-				</InputGroup.Addon>
-			{/if}
-		</InputGroup.Root>
-		<!-- While the unchanged query is in flight the button is aria-disabled rather
-		     than disabled: a disabled button drops keyboard focus to the document, and
-		     onHandleSearch already ignores that repeat submit. -->
-		<Button
-			aria-busy={isSearching}
-			aria-disabled={isRepeatSubmit}
-			class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-			disabled={!(value || '').trim()}
-			type="submit"
-			variant="outline"
-		>
-			{#if isSearching}
-				<LoaderCircle class="size-4 animate-spin" />
-				<span class="sr-only">{$t('loading')}</span>
-			{:else}
-				<ArrowRight class="rotate-rtl" />
-				<span class="sr-only">{$t('search.search')}</span>
-			{/if}
-		</Button>
-	</ButtonGroup.Root>
+		{/if}
+	</InputGroup.Root>
 </form>

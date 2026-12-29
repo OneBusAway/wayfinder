@@ -43,31 +43,6 @@ vi.mock('$components/oba/TripDetailsPane.svelte', () => ({
 	})
 }));
 
-// Keep the accordion test double local to this file and render every item body
-// without creating Svelte context that could leak into other mounted tests.
-vi.mock('$components/containers/SingleSelectAccordion.svelte', () => ({
-	default: vi.fn((anchor, props) => {
-		props.children?.(anchor);
-		return {
-			$set: vi.fn(),
-			$destroy: vi.fn(),
-			$on: vi.fn()
-		};
-	})
-}));
-
-vi.mock('$components/containers/AccordionItem.svelte', () => ({
-	default: vi.fn((anchor, props) => {
-		props.header?.(anchor, () => false);
-		props.children?.(anchor);
-		return {
-			$set: vi.fn(),
-			$destroy: vi.fn(),
-			$on: vi.fn()
-		};
-	})
-}));
-
 // Stub card: sets its bound `services` only when a test opts in via onDemandStub.
 const onDemandStub = vi.hoisted(() => ({ services: [] }));
 vi.mock('$components/stops/OnDemandStopCard.svelte', () => ({
@@ -159,6 +134,8 @@ vi.mock('svelte-i18n', () => ({
 					'arrivals.update_failed': "Couldn't update arrivals.",
 					'arrivals.last_updated': 'Last updated {time}.',
 					'arrivals.map_route_limit': 'The map shows {shown} of {total} routes.',
+					'arrivals.check_connection': 'Check your connection, then try again.',
+					'arrivals.check_schedule': 'Check the schedule for later service.',
 					'search.retry': 'Try again',
 					no_arrivals_found_in_next_minutes: 'No arrivals found in the next {minutes} minutes',
 					no_arrivals_found_in_next_hours:
@@ -322,6 +299,7 @@ describe('StopPane', () => {
 
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent("Couldn't load arrivals.");
+		expect(alert).toHaveTextContent('Check your connection, then try again.');
 		expect(alert).not.toHaveTextContent('Last updated');
 
 		global.fetch.mockResolvedValue({
@@ -343,7 +321,7 @@ describe('StopPane', () => {
 		global.fetch.mockReturnValue(new Promise(() => {}));
 		await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-		await waitFor(() => expect(alert.querySelector('.animate-spin')).toBeInTheDocument());
+		await waitFor(() => expect(alert.querySelector('[class*="animate-spin"]')).toBeInTheDocument());
 		expect(alert.textContent).toBe(text);
 	});
 
@@ -363,8 +341,36 @@ describe('StopPane', () => {
 		const alert = await screen.findByRole('alert');
 		expect(alert).toHaveTextContent("Couldn't update arrivals.");
 		expect(alert).toHaveTextContent('arrivals.may_be_outdated');
-		expect(alert).toHaveTextContent(/Last updated \d/);
+		expect(alert).toHaveTextContent(/Last updated \u2068\d/);
 		expect(screen.getByText('Load more arrivals')).toBeInTheDocument();
+	});
+
+	test('a failed load-more is reported beside the button, and a retry asks for the same window', async () => {
+		const ok = {
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		};
+		global.fetch.mockResolvedValue(ok);
+		render(StopPane, { props: defaultProps });
+		const button = await screen.findByRole('button', { name: 'Load more arrivals' });
+
+		global.fetch.mockRejectedValue(new Error('Offline'));
+		await userEvent.click(button);
+
+		const alert = await screen.findByRole('alert');
+		expect(alert).toHaveTextContent("Couldn't load arrivals.");
+		// Beside the button, not in the alert above the list.
+		expect(alert.parentElement).toContainElement(button);
+		expect(button).toHaveAccessibleName('Try again');
+
+		global.fetch.mockClear();
+		global.fetch.mockResolvedValue(ok);
+		await userEvent.click(button);
+
+		await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+		expect(global.fetch.mock.calls[0][0]).toContain('minutesAfter=65');
+		expect(button).toHaveAccessibleName('Load more arrivals');
 	});
 
 	test('displays empty arrivals message when no arrivals after auto-extending', async () => {
@@ -375,7 +381,7 @@ describe('StopPane', () => {
 			json: async () => mockEmptyArrivalsAndDeparturesResponse
 		});
 
-		render(StopPane, { props: defaultProps });
+		render(StopPane, { props: { ...defaultProps, showHeroCard: false } });
 
 		await waitFor(() => {
 			expect(screen.getByText('No arrivals found in the next 12 hours')).toBeInTheDocument();
@@ -384,6 +390,10 @@ describe('StopPane', () => {
 		expect(global.fetch).toHaveBeenCalledTimes(9);
 		const button = screen.getByRole('button', { name: 'Load more arrivals' });
 		expect(button).toBeEnabled();
+		expect(screen.getByRole('link', { name: 'View Schedule' })).toHaveAttribute(
+			'href',
+			`/stops/${mockStopData.id}/schedule`
+		);
 	});
 
 	test('tells riders at a flex-only stop that on-demand service is available', async () => {
@@ -394,12 +404,15 @@ describe('StopPane', () => {
 			json: async () => mockEmptyArrivalsAndDeparturesResponse
 		});
 
-		render(StopPane, { props: { ...defaultProps, stop: { ...mockStopData, routeIds: [] } } });
+		render(StopPane, {
+			props: { ...defaultProps, showHeroCard: false, stop: { ...mockStopData, routeIds: [] } }
+		});
 
 		await waitFor(() => {
 			expect(screen.getByText('ondemand.flex_only_empty_arrivals')).toBeInTheDocument();
 		});
 		expect(screen.queryByText(/No arrivals found in the next/)).not.toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: 'View Schedule' })).not.toBeInTheDocument();
 		expect(global.fetch).toHaveBeenCalledTimes(1);
 	});
 
@@ -501,7 +514,7 @@ describe('StopPane', () => {
 		expect(screen.queryByText('View Schedule')).not.toBeInTheDocument();
 	});
 
-	test('passes each arrival trip identity to its own trip details pane', async () => {
+	test('asks about a trip only once its arrival is opened', async () => {
 		const arrivals = mockArrivalsAndDeparturesResponse.data.entry.arrivalsAndDepartures.map(
 			(arrival, index) => ({
 				...arrival,
@@ -530,26 +543,23 @@ describe('StopPane', () => {
 
 		render(StopPane, { props: defaultProps });
 
-		await waitFor(() => {
-			expect(tripDetailsPaneMock.instances).toHaveLength(arrivals.length);
+		const rows = await waitFor(() => {
+			const found = [...document.querySelectorAll('[data-arrival-row] button')];
+			expect(found).toHaveLength(arrivals.length);
+			return found;
 		});
+		expect(tripDetailsPaneMock.instances).toHaveLength(0);
 
-		expect(
-			tripDetailsPaneMock.instances.map(({ tripId, serviceDate, vehicleId }) => ({
-				tripId,
-				serviceDate,
-				vehicleId
-			}))
-		).toEqual(
-			arrivals.map(({ tripId, serviceDate, vehicleId }) => ({
-				tripId,
-				serviceDate,
-				vehicleId
-			}))
-		);
-		expect(
-			tripDetailsPaneMock.instances.every((instance) => !('scheduledArrivalTime' in instance))
-		).toBe(true);
+		await userEvent.click(rows[1]);
+
+		expect(tripDetailsPaneMock.instances).toHaveLength(1);
+		const shown = tripDetailsPaneMock.instances[0];
+		const arrival = arrivals.find(({ tripId }) => tripId === shown.tripId);
+		expect(arrival).toBeDefined();
+		expect(shown).toMatchObject({
+			serviceDate: arrival.serviceDate,
+			vehicleId: arrival.vehicleId
+		});
 	});
 
 	test('keys a refreshed arrival by its trip identity instead of reusing the row at its index', async () => {
@@ -666,25 +676,6 @@ describe('StopPane', () => {
 				expect.any(Object)
 			);
 		});
-	});
-
-	test('handles accordion selection change', async () => {
-		global.fetch.mockResolvedValueOnce({
-			ok: true,
-			status: 200,
-			json: async () => mockArrivalsAndDeparturesResponse
-		});
-
-		render(StopPane, { props: defaultProps });
-
-		await waitFor(() => {
-			expect(screen.getByText('Pine St & 3rd Ave')).toBeInTheDocument();
-		});
-
-		// Since the accordion component is mocked, we can test that the props are set up correctly
-		// The actual accordion functionality would be tested in the accordion component's own tests
-		expect(defaultProps.tripSelected).toBeDefined();
-		expect(defaultProps.handleUpdateRouteMap).toBeDefined();
 	});
 
 	test('sets up polling interval for data refresh', async () => {

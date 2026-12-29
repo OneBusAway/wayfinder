@@ -4,7 +4,7 @@
 @config '../tailwind.config.js';
 
 /* Use :is() (not :where()) so dark: keeps specificity and can beat light utilities
-   on the same node — e.g. modal-pane's dark:bg-surface-dark vs bg-white/80. */
+   on the same node — e.g. dark:bg-surface-dark vs bg-white/80. */
 @custom-variant dark (&:is(.dark, .dark *));
 
 /* shadcn-svelte theme. Each token maps onto a color from tailwind.config.js so
@@ -19,17 +19,27 @@
 	--popover-foreground: theme(colors.surface-foreground);
 	--primary: theme(colors.brand-accent);
 	--primary-foreground: theme(colors.white);
-	--secondary: theme(colors.gray.200);
-	--secondary-foreground: theme(colors.gray.800);
-	--muted: theme(colors.gray.100);
-	--muted-foreground: theme(colors.gray.500);
-	--accent: theme(colors.gray.100);
-	--accent-foreground: theme(colors.gray.900);
+	--secondary: #e6e9e5;
+	--secondary-foreground: #14181a;
+	--muted: #eef0ee;
+	--muted-foreground: #535c63;
+	--accent: #f3f5f2;
+	--accent-foreground: #14181a;
 	--destructive: theme(colors.red.600);
-	--border: theme(colors.gray.200);
-	--input: theme(colors.gray.300);
-	--ring: theme(colors.brand-accent);
+	--border: #e3e6e2;
+	--input: #87908a;
+	--ring: theme(colors.brand-link);
+	--link: theme(colors.brand-link);
 	--radius: 0.5rem;
+	color-scheme: light;
+	/* A trip's status. The words carry the meaning; color only backs them up. */
+	--on-time: #1c6b36;
+	--late: #5b2fc4;
+	--early: #b3261e;
+	/* What stands in for the map while it loads, close to the basemap's own colors. */
+	--map-ground: #f2f3f0;
+	--map-street: #e9ebe7;
+	--map-street-major: #dfe2dc;
 }
 
 .dark {
@@ -37,23 +47,51 @@
 	--foreground: theme(colors.surface-foreground-dark);
 	--card: theme(colors.surface-dark);
 	--card-foreground: theme(colors.surface-foreground-dark);
-	--popover: theme(colors.gray.800);
+	--popover: #1f2429;
 	--popover-foreground: theme(colors.surface-foreground-dark);
-	--primary: theme(colors.brand-accent);
-	--primary-foreground: theme(colors.white);
-	--secondary: theme(colors.gray.700);
-	--secondary-foreground: theme(colors.gray.200);
-	--muted: theme(colors.gray.800);
-	--muted-foreground: theme(colors.gray.400);
-	--accent: theme(colors.gray.700);
-	--accent-foreground: theme(colors.white);
+	--primary: theme(colors.brand-fill-dark);
+	--primary-foreground: theme(colors.brand-fill-dark-foreground);
+	--secondary: #2c3238;
+	--secondary-foreground: #f3f5f6;
+	--muted: #22272c;
+	--muted-foreground: #a9b1b9;
+	--accent: #1f2429;
+	--accent-foreground: #f3f5f6;
 	--destructive: theme(colors.red.500);
-	--border: theme(colors.gray.700);
-	--input: theme(colors.gray.600);
-	--ring: theme(colors.brand);
+	color-scheme: dark;
+	--border: #2c3238;
+	--input: #717b85;
+	--ring: theme(colors.brand-link-dark);
+	--link: theme(colors.brand-link-dark);
+	--on-time: #9bdcae;
+	--late: #c9b8ff;
+	--early: #ffaaa5;
+	--map-ground: #1d2125;
+	--map-street: #262b30;
+	--map-street-major: #2f363c;
+}
+
+:root {
+	/* From a panel's edge to its content. Full-width rows undo it. */
+	--panel-padding: 1rem;
+}
+
+@media (min-width: 768px) {
+	:root {
+		--panel-padding: 1.25rem;
+		/* The panel beside the map. clearOfPanel.ts has it too. */
+		--panel-width: 400px;
+	}
 }
 
 @theme inline {
+	--color-link: var(--link);
+	--color-on-time: var(--on-time);
+	--color-late: var(--late);
+	--color-early: var(--early);
+	--color-map-ground: var(--map-ground);
+	--color-map-street: var(--map-street);
+	--color-map-street-major: var(--map-street-major);
 	--color-ring: var(--ring);
 	--color-input: var(--input);
 	--color-border: var(--border);
@@ -110,11 +148,6 @@
 		@apply mb-2 text-lg font-semibold dark:text-surface-foreground-dark;
 	}
 
-	.modal-pane {
-		@apply rounded-lg border-gray-500 bg-surface/90 px-3 shadow-lg dark:bg-surface-dark dark:text-surface-foreground-dark dark:shadow-lg dark:shadow-gray-200/10;
-		@apply md:px-4;
-	}
-
 	.tab-container {
 		@apply flex border-b border-gray-300 dark:border-gray-700;
 	}
@@ -141,7 +174,7 @@
 	/* Both wait 100ms before showing, so a page that loads quickly never flashes the bar. */
 	.tab-container__item--pending::before {
 		@apply inset-x-0 bg-brand-accent/20 dark:bg-brand/20;
-		animation: tab-pending-delay 0s 100ms backwards;
+		animation: hidden-until-start 0s 100ms backwards;
 	}
 
 	.tab-container__item--pending::after {
@@ -151,33 +184,10 @@
 		animation: tab-pending 1.2s ease-in-out 100ms infinite backwards;
 	}
 
-	/* Pill-style itinerary tabs */
-	.itinerary-tabs {
-		@apply flex gap-2 overflow-x-auto px-1 py-3;
-		scrollbar-width: none;
-		-ms-overflow-style: none;
-	}
-
-	.itinerary-tabs::-webkit-scrollbar {
-		display: none;
-	}
-
-	.itinerary-tab {
-		@apply flex flex-shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 whitespace-nowrap;
-		@apply bg-gray-100 text-sm font-medium text-gray-700;
-		@apply transition-all duration-200 ease-out;
-		@apply hover:bg-gray-200;
-		@apply dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700;
-	}
-
-	.itinerary-tab:active {
-		@apply scale-95;
-	}
-
-	.itinerary-tab--active {
-		@apply bg-brand-accent text-white shadow-md;
-		@apply hover:bg-brand-accent-dark;
-		@apply dark:bg-brand-accent dark:text-white dark:hover:bg-brand-accent-dark;
+	/* For what only matters when loading drags on. In CSS so that it works even if the
+	   page's code is what hasn't arrived. */
+	.shown-when-slow {
+		animation: hidden-until-start 0s 8s backwards;
 	}
 
 	.rtl {
@@ -189,30 +199,8 @@
 		transform: rotate(180deg);
 	}
 
-	.rtl .ml-3 {
-		margin-right: 0.75rem;
-	}
-
 	.rtl .mr-3 {
 		margin-left: 0.75rem;
-	}
-
-	.rtl .space-x-4 {
-		margin-left: 1rem;
-	}
-
-	.rtl .space-x-reverse {
-		margin-right: 1rem;
-	}
-
-	.rtl .border-l-4 {
-		border-left-width: 0;
-		border-right-width: 4px;
-	}
-
-	.rtl .left-5 {
-		left: auto;
-		right: 1.25rem;
 	}
 }
 
@@ -227,8 +215,8 @@
 	}
 }
 
-/* Keeps the pending tab's track hidden until the bar's first sweep starts. */
-@keyframes tab-pending-delay {
+/* Keeps something hidden until its animation's delay is over. */
+@keyframes hidden-until-start {
 	from {
 		visibility: hidden;
 	}

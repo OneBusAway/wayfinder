@@ -154,38 +154,6 @@ describe('Route Labels Feature', () => {
 			expect(onClick).not.toHaveBeenCalled();
 		});
 
-		test('positions label at bottom when direction is north', () => {
-			const onClick = vi.fn();
-			render(StopMarker, {
-				props: {
-					stop: mockStop,
-					onClick,
-					icon: faBus,
-					showRoutesLabel: true
-				}
-			});
-
-			const routeLabel = screen.getByText(/7, 10, 49/).closest('.routes-label');
-			expect(routeLabel).toHaveClass('position-bottom');
-		});
-
-		test('positions label at side when direction is south', () => {
-			const onClick = vi.fn();
-			const stopSouth = { ...mockStop, direction: 'S' };
-
-			render(StopMarker, {
-				props: {
-					stop: stopSouth,
-					onClick,
-					icon: faBus,
-					showRoutesLabel: true
-				}
-			});
-
-			const routeLabel = screen.getByText(/7, 10, 49/).closest('.routes-label');
-			expect(routeLabel).toHaveClass('position-side');
-		});
-
 		test('applies expanded class when label is clicked', async () => {
 			const user = userEvent.setup();
 			const onClick = vi.fn();

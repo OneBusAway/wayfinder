@@ -1,187 +1,163 @@
-<!-- eslint-disable svelte/block-lang -->
-<script>
+<!--
+	@component
+	The rider's pinned trips and latest searches, each a tap away from running again.
+-->
+<script lang="ts">
+	import { Pin, X } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import ListRow from '$components/ListRow.svelte';
+	import { Button } from '$components/ui/button';
+	import type { SavedTrip } from '$lib/types';
+	import { isMatch, pinnedTrips } from '$stores/pinnedTripsStore';
 	import { recentTrips } from '$stores/recentTripsStore';
-	import { pinnedTrips, isMatch } from '$stores/pinnedTripsStore';
-	import { openClearRecentSearchesDialog } from '$stores/clearRecentSearchesDialogStore';
-	import { History, X, Pin } from '@lucide/svelte';
 
-	let { onSelect } = $props();
-	let clearAllButton = $state();
-	let listContainer = $state();
-	let pinLimitReached = $state(false);
+	interface Props {
+		onSelect: (trip: SavedTrip) => void;
+	}
 
-	let unpinnedRecentTrips = $derived(
-		$recentTrips.filter((tripItem) => !$pinnedTrips.some((pt) => isMatch(pt, tripItem)))
+	let { onSelect }: Props = $props();
+
+	const id = $props.id();
+	let isPinLimitReached = $state(false);
+	let isConfirmingClear = $state(false);
+	let list = $state<HTMLElement>();
+	let clearAllButton = $state<HTMLElement | null>(null);
+	let cancelButton = $state<HTMLElement | null>(null);
+
+	const pinned = $derived($pinnedTrips as SavedTrip[]);
+	const recent = $derived(
+		($recentTrips as SavedTrip[]).filter((trip) => !pinned.some((other) => isMatch(other, trip)))
 	);
+	const placesOf = (trip: SavedTrip) => ({ from: trip.fromPlace, to: trip.toPlace });
 
-	function openClearConfirmation() {
-		openClearRecentSearchesDialog({
-			onConfirm: () => recentTrips.clearAll(),
-			returnFocusTo: clearAllButton
-		});
-	}
-
-	function handleTripClick(trip) {
-		onSelect?.(trip);
-	}
-
-	function handleDeleteRecent(e, tripId) {
-		e.stopPropagation();
-		recentTrips.removeTrip(tripId);
-	}
-
-	function handleDeletePinned(e, tripId) {
-		e.stopPropagation();
-		pinnedTrips.removeTrip(tripId);
-		pinLimitReached = false;
-	}
-
-	async function handleTogglePin(e, trip) {
-		e.stopPropagation();
-		const result = pinnedTrips.togglePin(trip);
-		if (result === 'invalid') {
-			return;
-		}
-		if (result === 'limit') {
-			pinLimitReached = true;
-			return;
-		}
-		pinLimitReached = false;
+	async function togglePin(trip: SavedTrip) {
+		isPinLimitReached = pinnedTrips.togglePin(trip) === 'limit';
+		// The trip moves to the other list, and focus goes with it.
 		await tick();
-		const target =
-			listContainer?.querySelector(`[data-pinned-id="${trip.id}"]`) ??
-			listContainer?.querySelector('[data-pinned-id]');
-		target?.focus();
+		list?.querySelector<HTMLElement>(`[data-pin="${CSS.escape(trip.id)}"]`)?.focus();
+	}
+
+	async function removeRecent(trip: SavedTrip) {
+		recentTrips.removeTrip(trip.id);
+		await tick();
+		list?.querySelector('button')?.focus();
+	}
+
+	async function askToClear() {
+		isConfirmingClear = true;
+		await tick();
+		cancelButton?.focus();
+	}
+
+	async function cancelClear() {
+		isConfirmingClear = false;
+		await tick();
+		clearAllButton?.focus();
+	}
+
+	function clearAll() {
+		isConfirmingClear = false;
+		recentTrips.clearAll();
+	}
+
+	function handleConfirmKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		// Not for the panel, which Escape would close.
+		event.preventDefault();
+		cancelClear();
 	}
 </script>
 
-{#if $pinnedTrips.length > 0 || unpinnedRecentTrips.length > 0}
-	<div bind:this={listContainer} class="mt-4 flex flex-col gap-6">
-		{#if $pinnedTrips.length > 0}
-			<div>
-				<h2
-					class="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-700 dark:text-gray-300"
+{#snippet row(trip: SavedTrip, isPinned: boolean)}
+	{#snippet action()}
+		<Button
+			aria-label={$t('trip-planner.pin_trip', { values: placesOf(trip) })}
+			aria-pressed={isPinned}
+			class={isPinned ? 'text-link' : 'text-muted-foreground'}
+			data-pin={trip.id}
+			onclick={() => togglePin(trip)}
+			size="icon-lg"
+			variant="ghost"
+		>
+			<Pin class="size-4.5" fill={isPinned ? 'currentColor' : 'none'} />
+		</Button>
+		{#if !isPinned}
+			<Button
+				aria-label={$t('trip-planner.remove_recent_trip', { values: placesOf(trip) })}
+				class="text-muted-foreground"
+				onclick={() => removeRecent(trip)}
+				size="icon-lg"
+				variant="ghost"
+			>
+				<X class="size-4.5" />
+			</Button>
+		{/if}
+	{/snippet}
+	<ListRow
+		title={trip.toPlace}
+		subtitle={$t('trip-planner.from_place', { values: { place: trip.fromPlace } })}
+		{action}
+		onclick={() => onSelect(trip)}
+	/>
+{/snippet}
+
+<div bind:this={list} class="-mx-(--panel-padding)">
+	{#if isPinLimitReached}
+		<p role="alert" class="px-(--panel-padding) pt-3 text-sm text-destructive">
+			{$t('trip-planner.pin_limit_reached')}
+		</p>
+	{/if}
+
+	{#if pinned.length > 0}
+		<h3 class="px-(--panel-padding) pt-5 pb-2 text-sm font-semibold text-muted-foreground">
+			{$t('trip-planner.pinned_trips')}
+		</h3>
+		{#each pinned as trip (trip.id)}
+			{@render row(trip, true)}
+		{/each}
+	{/if}
+
+	{#if recent.length > 0}
+		<div class="flex items-end justify-between gap-3 ps-(--panel-padding) pe-1.5 pt-1.5 md:pe-2.5">
+			<h3 class="pt-3.5 pb-2 text-sm font-semibold text-muted-foreground">
+				{$t('trip-planner.recent_searches')}
+			</h3>
+			{#if !isConfirmingClear}
+				<Button
+					bind:ref={clearAllButton}
+					class="h-11 px-2.5 font-semibold text-link"
+					onclick={askToClear}
+					variant="ghost"
 				>
-					<Pin class="h-3.5 w-3.5 fill-current" />
-					{$t('trip-planner.pinned_trips')}
-				</h2>
-				{#if pinLimitReached}
-					<p role="alert" class="mb-2 text-xs text-red-600 dark:text-red-400">
-						{$t('trip-planner.pin_limit_reached')}
-					</p>
-				{/if}
-				<div class="space-y-2">
-					{#each $pinnedTrips as trip (trip.id)}
-						<div
-							class="border-brand-primary/30 bg-brand-primary/5 dark:border-brand-primary/50 group relative rounded-lg border shadow-xs transition-all hover:shadow-md dark:bg-gray-800"
-						>
-							<button
-								type="button"
-								data-pinned-id={trip.id}
-								aria-label={$t('trip-planner.pinned_trip', {
-									values: { from: trip.fromPlace, to: trip.toPlace }
-								})}
-								class="flex w-full items-center rounded-lg p-2.5 text-left"
-								onclick={() => handleTripClick(trip)}
-							>
-								<div class="text-brand-primary mr-3">
-									<Pin class="h-3.5 w-3.5 fill-current" />
-								</div>
-								<div class="min-w-0 flex-1 pr-10 text-left [@media(pointer:coarse)]:pr-12">
-									<div class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
-										{trip.fromPlace}
-									</div>
-									<div class="truncate text-xs text-gray-500 dark:text-gray-400">
-										{trip.toPlace}
-									</div>
-								</div>
-							</button>
-							<button
-								type="button"
-								aria-label={$t('trip-planner.remove_pinned_trip')}
-								class="absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1.5 text-gray-400 opacity-100 transition-opacity hover:bg-gray-200 hover:text-red-500 focus-visible:opacity-100 dark:hover:bg-gray-600 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(pointer:coarse)]:p-2.5"
-								onclick={(e) => handleDeletePinned(e, trip.id)}
-							>
-								<X class="h-3.5 w-3.5" />
-							</button>
-						</div>
-					{/each}
+					{$t('trip-planner.clear_all')}
+				</Button>
+			{/if}
+		</div>
+		{#if isConfirmingClear}
+			<!-- Listens for Escape from the buttons inside it. -->
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			<div
+				role="group"
+				aria-labelledby="{id}-clear"
+				class="border-t border-border bg-muted px-(--panel-padding) py-3.5"
+				onkeydown={handleConfirmKeydown}
+			>
+				<p id="{id}-clear" class="text-base">
+					{$t('trip-planner.clear_recent_searches_confirmation')}
+				</p>
+				<div class="mt-3 flex gap-2">
+					<Button class="h-11 px-4" onclick={clearAll} variant="destructive">
+						{$t('search.clear')}
+					</Button>
+					<Button bind:ref={cancelButton} class="h-11 px-4" onclick={cancelClear} variant="outline">
+						{$t('trip-planner.cancel')}
+					</Button>
 				</div>
 			</div>
 		{/if}
-
-		{#if unpinnedRecentTrips.length > 0}
-			<div>
-				<div class="mb-2 flex items-center justify-between">
-					<h2
-						class="flex items-center gap-1.5 text-sm font-semibold text-gray-500 dark:text-gray-400"
-					>
-						<History class="h-3.5 w-3.5" />
-						{$t('trip-planner.recent_searches')}
-					</h2>
-					<button
-						bind:this={clearAllButton}
-						type="button"
-						class="text-xs text-gray-600 transition-colors hover:text-red-500 dark:text-gray-400"
-						onclick={openClearConfirmation}
-					>
-						{$t('trip-planner.clear_all')}
-					</button>
-				</div>
-				<div class="space-y-2">
-					{#each unpinnedRecentTrips as trip (trip.id)}
-						<div
-							class="dark:hover:bg-gray-750 group relative rounded-lg border border-gray-200 bg-white shadow-xs transition-all hover:bg-gray-50 hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
-						>
-							<button
-								type="button"
-								aria-label={$t('trip-planner.recent_trip', {
-									values: { from: trip.fromPlace, to: trip.toPlace }
-								})}
-								class="flex w-full items-center rounded-lg p-2.5 text-left"
-								onclick={() => handleTripClick(trip)}
-							>
-								<div class="mr-3 text-gray-400">
-									<History class="h-3.5 w-3.5" />
-								</div>
-								<div class="min-w-0 flex-1 pr-16 text-left [@media(pointer:coarse)]:pr-24">
-									<div class="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
-										{trip.fromPlace}
-									</div>
-									<div class="truncate text-xs text-gray-500 dark:text-gray-400">
-										{trip.toPlace}
-									</div>
-								</div>
-							</button>
-
-							<div
-								class="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-0.5 opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 [@media(pointer:coarse)]:gap-2"
-							>
-								<button
-									type="button"
-									aria-label={$t('trip-planner.pin_trip', {
-										values: { from: trip.fromPlace, to: trip.toPlace }
-									})}
-									onclick={(e) => handleTogglePin(e, trip)}
-									class="rounded-full p-1.5 text-gray-400 hover:bg-gray-200 hover:text-brand-accent dark:hover:bg-gray-600 [@media(pointer:coarse)]:p-2.5"
-								>
-									<Pin class="h-3.5 w-3.5" />
-								</button>
-								<button
-									type="button"
-									aria-label={$t('trip-planner.remove_recent_trip')}
-									onclick={(e) => handleDeleteRecent(e, trip.id)}
-									class="rounded-full p-1.5 text-gray-400 hover:bg-gray-200 hover:text-red-500 dark:hover:bg-gray-600 [@media(pointer:coarse)]:p-2.5"
-								>
-									<X class="h-3.5 w-3.5" />
-								</button>
-							</div>
-						</div>
-					{/each}
-				</div>
-			</div>
-		{/if}
-	</div>
-{/if}
+		{#each recent as trip (trip.id)}
+			{@render row(trip, false)}
+		{/each}
+	{/if}
+</div>

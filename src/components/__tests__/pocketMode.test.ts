@@ -41,10 +41,9 @@ let mapProps: Record<string, unknown> | null = null;
 let isMapMade = true;
 let searchProps: {
 	handleRouteSelected: (route: unknown) => void;
-	handleTripPlan: (result: unknown) => void;
 	handleViewAllRoutes: () => void;
 } | null = null;
-let closeRoute: (() => void) | null = null;
+let tripProps: { closePane: () => void; handleTripPlan: (result: unknown) => void } | null = null;
 const provider = {
 	cleanupInfoWindow: vi.fn(),
 	clearAllPolylines: vi.fn(),
@@ -73,21 +72,21 @@ vi.mock('$components/search/SearchPane.svelte', () => ({
 		return {};
 	}
 }));
-vi.mock('$components/trip-planner/TripPlanModal.svelte', () => ({ default: () => ({}) }));
-vi.mock('$components/routes/RouteModal.svelte', () => ({
-	default: (_anchor: unknown, props: { closePane: () => void }) => {
-		closeRoute = props.closePane;
+vi.mock('$components/trip-planner/TripPlanModal.svelte', () => ({
+	default: (_anchor: unknown, props: typeof tripProps) => {
+		tripProps = props;
 		return {};
 	}
 }));
-vi.mock('$components/favorites/FavoritesFloatingControl.svelte', () => ({ default: () => ({}) }));
+vi.mock('$components/routes/RouteModal.svelte', () => ({ default: () => ({}) }));
+vi.mock('$components/favorites/FavoritesSheet.svelte', () => ({ default: () => ({}) }));
 vi.mock('$components/stops/StopBottomSheet.svelte', () => ({ default: () => ({}) }));
 vi.mock('$components/navigation/AlertsModal.svelte', () => ({ default: () => ({}) }));
 
 import MapExperience from '../MapExperience.svelte';
 import SearchField from '../search/SearchField.svelte';
 import ViewAllRoutesModal from '../routes/ViewAllRoutesModal.svelte';
-import ItineraryDetails from '../trip-planner/ItineraryDetails.svelte';
+import LegDetails from '../trip-planner/LegDetails.svelte';
 import TripPlan from '../trip-planner/TripPlan.svelte';
 import {
 	resetCurrentRegionForTesting,
@@ -193,42 +192,16 @@ describe('the map page', () => {
 		expect(mapProps?.initialCoords).toBeNull();
 	});
 
-	test("a trip planned under an open stop leaves the stop's region until it closes", async () => {
-		const pointRequests = () => requests('/api/pocket/region?lat=');
-		fetchMock.mockImplementation(async (url: string) =>
-			url.startsWith('/api/pocket/region') ? regionResponse(TAMPA) : { ok: false, status: 204 }
-		);
+	test('an open trip keeps its region until the rider leaves the planner', async () => {
 		render(MapExperience);
-		const stopData = { id: 'wa-seattle_1', lat: 47.6, lon: -122.3, name: 'Pine' };
-		openPage('https://example.com/', { stopData });
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
 		await tick();
-		const from = { lat: 27.9, lon: -82.4 };
-		searchProps?.handleTripPlan({ data: { plan: { itineraries: [{ legs: [{ from }] }] } } });
-		await tick();
-		expect(pointRequests()).toHaveLength(0);
-		expect(useCurrentRegion().id).toBe('wa-seattle');
-
-		openPage();
-		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
-		expect(pointRequests()).toHaveLength(1);
-	});
-
-	test('the region follows the map again once a route opened over a trip is closed', async () => {
-		render(MapExperience);
+		expect(mapProps?.followRegion).toBe(true);
 		const from = { lat: 47.6, lon: -122.3 };
-		searchProps?.handleTripPlan({ data: { plan: { itineraries: [{ legs: [{ from }] }] } } });
+		tripProps?.handleTripPlan({ data: { plan: { itineraries: [{ legs: [{ from }] }] } } });
 		await tick();
 		expect(mapProps?.followRegion).toBe(false);
-		// A favorite route: the trip's results give way to it, and don't come back.
-		searchProps?.handleRouteSelected({
-			route: { id: 'wa-seattle_7' },
-			polylines: [],
-			stops: [],
-			currentIntervalId: null
-		});
-		await tick();
-		expect(mapProps?.followRegion).toBe(false);
-		closeRoute?.();
+		tripProps?.closePane();
 		await tick();
 		expect(mapProps?.followRegion).toBe(true);
 	});
@@ -382,11 +355,12 @@ test('picking a region drops a trip still being planned, even once its form is g
 test('times follow the region', async () => {
 	useCurrentRegion();
 	const startTime = Date.UTC(2026, 0, 15, 20, 0);
-	const { container } = render(ItineraryDetails, {
+	const { container } = render(LegDetails, {
 		expandedSteps: {},
-		itinerary: { duration: 600, startTime, endTime: startTime + 600_000, legs: [] },
+		index: 0,
+		leg: { distance: 100, duration: 600, mode: 'WALK', startTime },
 		toggleSteps: vi.fn()
-	} as never);
+	});
 	expect(container).toHaveTextContent('12:00');
 	setCurrentRegion(TAMPA);
 	await tick();

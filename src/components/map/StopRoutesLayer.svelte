@@ -19,6 +19,12 @@
     @prop {StopVehicle[]} vehicles - the buses behind the listed arrivals (see stopVehicles.ts)
     @prop {string|null} highlightedTripId - the expanded arrival's trip; its vehicle glows
     @prop {string|null} highlightedVehicleId - the expanded arrival's vehicle, if it has one
+    @prop {string|null} pointedVehicleKey - the vehicle whose arrival the rider is pointing at
+    @prop {string|null} cardVehicleKey - the vehicle whose card is open
+    @prop {(vehicle: StopVehicle) => void} onVehicleSelect
+    @prop {(key: string|null) => void} onVehiclePoint
+    @prop {() => void} onCardClose - the rider closed the card, or its vehicle has gone
+    @prop {() => Object} getCardPadding - the part of the map covered by panels
     @prop {Map<string,string>} routeStopIds - bindable out: stop id -> ring-dot color
 -->
 <script>
@@ -36,7 +42,7 @@
 		laneStyle,
 		layOutLanes
 	} from '$lib/routeLanes';
-	import { notifyPartialRouteShape } from '$lib/routeNotifications';
+	import { notifyRouteLinesFailed } from '$lib/routeNotifications';
 	import { notifications } from '$stores/notificationStore';
 
 	let {
@@ -47,6 +53,12 @@
 		promotedRouteId = null,
 		highlightedTripId = null,
 		highlightedVehicleId = null,
+		pointedVehicleKey = null,
+		cardVehicleKey = null,
+		onVehicleSelect = null,
+		onVehiclePoint = null,
+		onCardClose = null,
+		getCardPadding = null,
 		routeStopIds = $bindable(new Map())
 	} = $props();
 
@@ -59,6 +71,12 @@
 	// indefinitely and failures briefly, so redraws do not repeat healthy requests
 	// or hammer an unhealthy upstream forever.
 	const SHAPE_FAILURE_CACHE_MS = 30_000;
+	// A failed route gets one more try, once its failures have left the cache.
+	const RETRY_DELAY_MS = SHAPE_FAILURE_CACHE_MS;
+	// OneBusAway servers turn away an app that asks for much at once.
+	const MAX_ROUTES_AT_ONCE = 2;
+	// What our API answers when the OneBusAway server refuses it or is down.
+	const UPSTREAM_REFUSED = 502;
 
 	// How often markers are redrawn between arrivals updates, so a vehicle that
 	// goes quiet fades even when the arrivals themselves stop loading.
@@ -95,6 +113,10 @@
 	// The zoom the lanes were last drawn at.
 	let lanesZoom = null;
 
+	/** An error that remembers the response's status. */
+	const responseError = (what, { status }) =>
+		Object.assign(new Error(`${what}: ${status}`), { status });
+
 	function cachedShapeRequest(cache, key, load) {
 		const cached = cache.get(key);
 		if (cached && cached.expiresAt > Date.now()) return cached.promise;
@@ -106,6 +128,15 @@
 		});
 		cache.set(key, entry);
 		return entry.promise;
+	}
+
+	/** So that a retry asks again, even about a route that failed only just before it. */
+	function forgetFailures() {
+		for (const cache of [tripShapeCache, routeShapeCache]) {
+			for (const [key, { expiresAt }] of cache) {
+				if (Number.isFinite(expiresAt)) cache.delete(key);
+			}
+		}
 	}
 
 	function fetchTripShape(candidate) {
@@ -122,7 +153,7 @@
 				`/api/oba/trip-details/${encodeURIComponent(candidate.id)}?${query}`
 			);
 			if (!tripResponse.ok) {
-				throw new Error(`trip-details ${tripResponse.status} for trip ${candidate.id}`);
+				throw responseError(`trip-details for trip ${candidate.id}`, tripResponse);
 			}
 			const tripData = await tripResponse.json();
 
@@ -137,7 +168,7 @@
 
 			const shapeResponse = await fetch(`/api/oba/shape/${encodeURIComponent(shapeId)}`);
 			if (!shapeResponse.ok) {
-				throw new Error(`shape ${shapeResponse.status} for shape ${shapeId}`);
+				throw responseError(`shape ${shapeId}`, shapeResponse);
 			}
 			const shapeData = await shapeResponse.json();
 			const points = shapeData?.data?.entry?.points;
@@ -155,7 +186,7 @@
 		return cachedShapeRequest(routeShapeCache, route.id, async () => {
 			const response = await fetch(`/api/oba/stops-for-route/${encodeURIComponent(route.id)}`);
 			if (!response.ok) {
-				throw new Error(`stops-for-route ${response.status} for route ${route.id}`);
+				throw responseError(`stops-for-route for route ${route.id}`, response);
 			}
 			const data = await response.json();
 			const stopIds = (data?.data?.references?.stops ?? []).map((stop) => stop.id).filter(Boolean);
@@ -178,7 +209,7 @@
 		});
 	}
 
-	async function fetchRouteShapes(route) {
+	async function fetchRouteShapes(route, drawn, isRetry) {
 		const candidates = (
 			route.tripCandidates?.length
 				? route.tripCandidates
@@ -192,6 +223,8 @@
 		// remaining boardable trips for the same route in arrival order first, so
 		// the successful shape still represents a direction the rider can board.
 		for (const candidate of candidates) {
+			// The rider has moved on, so there's nothing left to look for.
+			if (!isCurrent(route, drawn)) return [];
 			try {
 				const shape = await fetchTripShape(candidate);
 				if (failures.length > 0) {
@@ -207,6 +240,9 @@
 				}
 				return [shape];
 			} catch (error) {
+				// Asking a struggling server for more only makes it refuse more. The retry
+				// does go on, in case it's only this trip that the server can't answer.
+				if (error.status === UPSTREAM_REFUSED && !isRetry) throw error;
 				failures.push(error);
 			}
 		}
@@ -214,6 +250,7 @@
 		// Last-resort degraded view: route-level geometry may include more than one
 		// direction, but is preferable to showing a live vehicle with no line at
 		// all. SearchPane already uses this endpoint for its route overview.
+		if (!isCurrent(route, drawn)) return [];
 		let shapes;
 		try {
 			shapes = await fetchRouteFallback(route);
@@ -230,6 +267,8 @@
 	}
 
 	let notificationId = null;
+	/** Set while failed routes wait for their retry. */
+	let retryTimer = null;
 
 	/**
 	 * Brings the map in line with `routes`, touching only the ones that changed.
@@ -242,8 +281,10 @@
 		const wanted = new Map(routes.map((route) => [route.id, colors.get(route.id)?.line]));
 		let removed = false;
 		for (const [routeId, drawn] of drawnRoutes) {
-			// A route that failed gets another try whenever the set changes.
-			if (drawn.failed || isWiped(drawn) || !wanted.has(routeId)) {
+			// A route whose retry failed too gets another try whenever the set changes.
+			// One still waiting for its retry keeps it, or a set that changes often
+			// would put that off for good.
+			if ((drawn.failed && retryTimer === null) || isWiped(drawn) || !wanted.has(routeId)) {
 				removeRoute(routeId);
 				removed = true;
 			} else if (wanted.get(routeId) !== drawn.color) {
@@ -270,21 +311,49 @@
 				drawnRoutes.set(route.id, drawn);
 				return { route, drawn };
 			});
-		await Promise.all(added.map(({ route, drawn }) => drawRoute(route, drawn)));
+		const failed = await drawRoutes(added);
+		if (failed.length > 0) retryTimer ??= setTimeout(retryFailedRoutes, RETRY_DELAY_MS);
+	}
 
-		// Only for routes still wanted: a stop closed meanwhile has nothing to report.
-		if (added.some(({ route, drawn }) => drawn.failed && drawnRoutes.get(route.id) === drawn)) {
-			notificationId = notifyPartialRouteShape();
+	/** The rider hears of a missing line only if this doesn't bring it back. */
+	async function retryFailedRoutes() {
+		retryTimer = null;
+		const retried = activeRoutes
+			.map((route) => ({ route, drawn: drawnRoutes.get(route.id) }))
+			.filter(({ drawn }) => drawn?.failed);
+		for (const { drawn } of retried) drawn.failed = false;
+		forgetFailures();
+
+		const failed = await drawRoutes(retried, { isRetry: true });
+		if (failed.length > 0) {
+			notificationId = notifyRouteLinesFailed(failed.map(({ route }) => route.name));
 		}
 	}
 
-	async function drawRoute(route, drawn) {
-		// False once the route has been removed, or removed and drawn again.
-		const isCurrent = () => drawnRoutes.get(route.id) === drawn;
+	/**
+	 * Draws a few routes at a time, in the order given.
+	 * @returns {Promise<{ route: Object, drawn: DrawnRoute }[]>} those that failed
+	 */
+	async function drawRoutes(entries, { isRetry = false } = {}) {
+		const waiting = [...entries];
+		async function drawWaiting() {
+			while (waiting.length > 0) {
+				const { route, drawn } = waiting.shift();
+				if (isCurrent(route, drawn)) await drawRoute(route, drawn, isRetry);
+			}
+		}
+		await Promise.all(Array.from({ length: MAX_ROUTES_AT_ONCE }, drawWaiting));
+		// Only routes still wanted: a stop closed meanwhile has nothing to report.
+		return entries.filter(({ route, drawn }) => drawn.failed && isCurrent(route, drawn));
+	}
 
+	/** False once the route has been removed, or removed and drawn again. */
+	const isCurrent = (route, drawn) => drawnRoutes.get(route.id) === drawn;
+
+	async function drawRoute(route, drawn, isRetry) {
 		let shapes;
 		try {
-			shapes = await fetchRouteShapes(route);
+			shapes = await fetchRouteShapes(route, drawn, isRetry);
 		} catch (error) {
 			// Exhausting every trip plus the route-level fallback degrades only
 			// this route; neighboring routes still draw.
@@ -292,7 +361,7 @@
 			drawn.failed = true;
 			return;
 		}
-		if (!isCurrent()) return;
+		if (!isCurrent(route, drawn)) return;
 
 		const isPromoted = promotedRouteId != null && route.id === promotedRouteId;
 		const color = drawn.color;
@@ -312,7 +381,7 @@
 				continue;
 			}
 
-			if (!isCurrent()) {
+			if (!isCurrent(route, drawn)) {
 				// Google creates polylines asynchronously. If the route was dropped
 				// meanwhile, remove every segment this call attached before returning.
 				if (polyline) mapProvider.removePolyline(polyline);
@@ -395,12 +464,18 @@
 		}
 	}
 
-	/** A stop on several routes takes the color of the first in lane order. */
+	/**
+	 * A stop on several routes takes the color of the opened one, or else of the
+	 * first in lane order.
+	 */
 	function publishStopIds() {
 		// local to this function
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const next = new Map();
-		for (const [, { stopIds, color }] of inLaneOrder().reverse()) {
+		const routes = inLaneOrder().reverse();
+		const opened = drawnRoutes.get(currentlyPromotedRouteId);
+		if (opened) routes.push([currentlyPromotedRouteId, opened]);
+		for (const [, { stopIds, color }] of routes) {
 			for (const stopId of stopIds) next.set(stopId, color);
 		}
 		routeStopIds = next;
@@ -418,6 +493,7 @@
 	// handleRouteSelected, which closes the sheet — and therefore unmounts this
 	// layer — *after* SearchPane has already drawn the newly selected route).
 	function teardown() {
+		clearTimeout(retryTimer);
 		notifications.dismiss(notificationId);
 		// mapProvider can be null: a cold deep-link whose arrivals land before
 		// initMap() resolves mounts this layer with no provider yet.
@@ -425,6 +501,7 @@
 		for (const routeId of [...drawnRoutes.keys()]) removeRoute(routeId);
 		for (const marker of vehicleMarkers.values()) mapProvider.removeVehicleMarker(marker);
 		vehicleMarkers.clear();
+		openCardKey = null;
 	}
 
 	// Lines still cross, and close up when zoomed out. Which is on top must not depend
@@ -438,22 +515,55 @@
 		);
 	}
 
+	// The vehicle whose card is on the map, so an arrivals update leaves it alone.
+	let openCardKey = null;
+
+	function syncCard() {
+		if (!mapProvider) return;
+		if (openCardKey && openCardKey !== cardVehicleKey) {
+			const key = openCardKey;
+			openCardKey = null;
+			mapProvider.closeVehiclePopup(vehicleMarkers.get(key));
+		}
+		if (!cardVehicleKey || openCardKey) return;
+
+		const key = cardVehicleKey;
+		const marker = vehicleMarkers.get(key);
+		if (!marker) {
+			onCardClose?.();
+			return;
+		}
+		openCardKey = key;
+		mapProvider.openVehiclePopup(marker, {
+			padding: getCardPadding?.(),
+			// Runs however the card closes, including by syncCard itself.
+			onClose: () => {
+				if (openCardKey !== key) return;
+				openCardKey = null;
+				onCardClose?.();
+			}
+		});
+	}
+
 	function syncVehicles() {
 		if (!mapProvider) return;
 
 		const listed = new Set(vehicles.map((vehicle) => vehicle.key));
 		for (const [key, marker] of vehicleMarkers) {
 			if (listed.has(key)) continue;
+			// syncCard reports it.
+			if (openCardKey === key) openCardKey = null;
 			mapProvider.removeVehicleMarker(marker);
 			vehicleMarkers.delete(key);
 		}
 
+		const hasSelection = vehicles.some(isHighlighted);
 		for (const vehicle of vehicles) {
 			const args = [
 				vehicle.status,
 				vehicle.trip,
 				vehicle.routeType,
-				isHighlighted(vehicle),
+				emphasisOf(vehicle, hasSelection),
 				routeColors.get(vehicle.routeId)?.line
 			];
 			// One bad vehicle must not cost the rider the rest.
@@ -464,13 +574,22 @@
 				if (marker && mapProvider.hasVehicleMarker(marker)) {
 					mapProvider.updateVehicleMarker(marker, ...args);
 				} else {
-					const added = mapProvider.addVehicleMarker(...args);
+					const added = mapProvider.addVehicleMarker(...args, {
+						onSelect: () => onVehicleSelect?.(vehicles.find(({ key }) => key === vehicle.key)),
+						onPoint: (isPointedAt) => onVehiclePoint?.(isPointedAt ? vehicle.key : null)
+					});
 					if (added) vehicleMarkers.set(vehicle.key, added);
 				}
 			} catch (error) {
 				console.error('StopRoutesLayer: could not draw vehicle', vehicle.key, error);
 			}
 		}
+	}
+
+	function emphasisOf(vehicle, hasSelection) {
+		if (isHighlighted(vehicle)) return 'selected';
+		if (vehicle.key === pointedVehicleKey) return 'pointed';
+		return hasSelection ? 'faded' : 'normal';
 	}
 
 	function isHighlighted(vehicle) {
@@ -535,6 +654,7 @@
 			currentlyPromotedRouteId = promoted;
 			drawLanes();
 			stackLines();
+			publishStopIds();
 		});
 	});
 
@@ -550,7 +670,14 @@
 	// must not decide when this runs.
 	$effect(() => {
 		void [mapProvider, vehicles, routeColors, highlightedTripId, highlightedVehicleId];
+		void pointedVehicleKey;
 		untrack(syncVehicles);
+	});
+
+	// After the vehicles, so a card has its marker to open on.
+	$effect(() => {
+		void [mapProvider, vehicles, cardVehicleKey];
+		untrack(syncCard);
 	});
 
 	$effect(() => {

@@ -13,13 +13,7 @@
 		"tomorrow": "明天",
 		"plan_your_trip": "規劃您的行程",
 		"itinerary": "行程路線",
-		"duration": "行程時間",
-		"start_time": "出發時間",
-		"end_time": "抵達時間",
 		"minutes": "分鐘",
-		"distance": "距離：",
-		"end": "終點",
-		"start": "起點",
 		"meters": "公尺",
 		"no_itineraries_found": "找不到行程路線",
 		"loading": "載入中",
@@ -27,13 +21,11 @@
 		"from": "從",
 		"to": "到",
 		"search_for_a_place": "搜尋地點",
-		"trip_itineraries": "行程方案",
 		"show_steps": "顯示步驟",
 		"hide_steps": "隱藏步驟",
 		"options": "選項",
 		"trip_options": "行程選項",
 		"cancel": "取消",
-		"done": "完成",
 		"reset_to_defaults": "重設為預設值",
 		"departure_time": "出發時間",
 		"departure_date": "出發日期",
@@ -47,7 +39,6 @@
 		"fastest_trip": "最快行程",
 		"fewest_transfers": "最少轉乘",
 		"stay_on_board": "請留在車上。本班車將以路線 {route} 繼續行駛。",
-		"walking_distance": "步行距離",
 		"max_walking_distance": "最長步行距離",
 		"distance_unit": "距離單位",
 		"unit_auto": "自動偵測",
@@ -55,57 +46,63 @@
 		"unit_imperial": "英制 (mi, ft)",
 		"swap_locations": "交換起點與終點",
 		"error_code": "錯誤代碼",
-		"remove_recent_trip": "移除最近的行程",
-		"recent_trip": "使用最近的行程：從 {from} 到 {to}",
+		"remove_recent_trip": "移除從 {from} 到 {to} 的最近行程",
 		"recent_searches": "最近搜尋",
-		"clear_recent_searches": "清除最近搜尋",
 		"clear_recent_searches_confirmation": "確定要清除所有最近搜尋嗎？",
-		"recents": "最近紀錄",
 		"clear_all": "全部清除",
 		"request_failed": "無法連線至行程規劃服務。請再試一次。",
 		"select_location_from_results": "規劃行程前，請從搜尋結果中選擇一個地點。",
 		"location_selection_failed": "無法確認該地點，請選擇其他搜尋結果。",
 		"no_matches": "找不到相符項目，請嘗試其他搜尋。",
-		"invalid_shared_link": "此行程分享連結似乎已失效。請重新規劃行程。"
+		"invalid_shared_link": "此行程分享連結似乎已失效。請重新規劃行程。",
+		"step": {},
+		"step_no_street": {},
+		"from_place": "從 {place} 出發",
+		"time_range": "{start} 至 {end}",
+		"walk_minutes": "步行 {n} 分鐘",
+		"walk": "步行 {n} 分鐘",
+		"walk_to": "步行 {n} 分鐘到 {place}",
+		"ride": "搭乘 {n} 分鐘",
+		"ride_to": "搭乘 {n} 分鐘到 {place}",
+		"toward": "往 {headsign}"
 	},
 	"tabs": {
-		"stops-and-stations": "站牌與車站",
 		"plan_trip": "規劃行程"
 	},
 	"favorites": {
 		"title": "我的最愛",
 		"add": "加入我的最愛",
 		"remove": "從我的最愛移除",
-		"clear_all": "全部清除",
-		"open_panel": "開啟我的最愛",
-		"close_panel": "關閉我的最愛",
-		"empty": "尚未加入我的最愛。點選站牌或路線上的星號即可儲存於此。",
-		"stop_code": "編號",
-		"open_item": "開啟 {name}",
-		"remove_item": "將 {name} 從我的最愛移除"
+		"empty": "尚未加入我的最愛",
+		"remove_item": "將 {name} 從我的最愛移除",
+		"empty_hint": "點選站牌或路線上的星號即可儲存於此。",
+		"see_all": "查看全部"
 	},
 	"search": {
 		"placeholder": "搜尋站牌、路線和地點",
-		"results_for": "搜尋結果",
-		"clear_results": "清除結果",
 		"search": "搜尋",
-		"click_here": "點擊這裡",
-		"for_a_list_of_available_routes": "查看可用路線列表",
-		"search_for_routes": "搜尋路線...",
+		"search_for_routes": "搜尋路線",
 		"no_routes_found": "找不到路線",
 		"no_results": "找不到符合「{query}」的站牌、路線或地點。",
 		"no_results_hint": "請檢查拼字，或嘗試輸入站牌編號、路線或街道名稱。",
 		"retry": "再試一次",
 		"all_routes": "所有路線",
 		"clear": "清除",
-		"collapse": "收合搜尋"
+		"collapse": "收合搜尋",
+		"routes_load_failed": "無法載入路線。",
+		"title": "尋找站牌",
+		"stops": "站牌",
+		"places": "地點",
+		"no_routes_hint": "請嘗試輸入路線編號或沿線地點。",
+		"nearby": "附近"
 	},
 	"sheet": {
 		"close": "關閉",
 		"resize_handle": "調整面板大小",
 		"snap_full": "完整高度",
 		"snap_half": "一半高度",
-		"snap_peek": "已收合"
+		"snap_peek": "已收合",
+		"back": "返回"
 	},
 	"survey": {
 		"required_question": "必答題",
@@ -119,7 +116,9 @@
 		"cancel": "取消",
 		"skip": "略過",
 		"submitted": "問卷已提交",
-		"thank_you": "感謝您參與問卷調查！"
+		"thank_you": "感謝您參與問卷調查！",
+		"new": "新問卷",
+		"take": "填寫問卷"
 	},
 	"header": {
 		"home": "首頁",
@@ -161,11 +160,14 @@
 		"update_failed": "無法更新到站資訊。",
 		"may_be_outdated": "這些時間可能不是最新資訊。",
 		"last_updated": "上次更新：{time}。",
-		"map_route_limit": "地圖顯示 {total} 條路線中的 {shown} 條。展開到站班次即可查看其路線。"
+		"map_route_limit": "地圖顯示 {total} 條路線中的 {shown} 條。展開到站班次即可查看其路線。",
+		"updated": "{time} 更新",
+		"updating": "更新中",
+		"check_connection": "請檢查網路連線，然後再試一次。",
+		"check_schedule": "請查看時刻表了解後續班次。",
+		"ends_here": "終點站"
 	},
 	"arrivals_and_departures": "到站與發車",
-	"show_more": "顯示更多",
-	"show_less": "顯示較少",
 	"load_more_arrivals": "載入更多到站班次",
 	"refresh": "重新整理",
 	"no_arrivals_found_in_next_minutes": "未來 {minutes} 分鐘內沒有到站班次",
@@ -173,7 +175,6 @@
 	"no_more_arrivals_in_next_minutes": "未來{minutes}分鐘內沒有更多到站班次",
 	"no_more_arrivals_in_next_hours": "未來{hours, plural, other {#小時}}內沒有更多到站班次",
 	"stop": "站牌",
-	"direction_bound": "往 {direction}",
 	"routes": "路線",
 	"route": "路線",
 	"route_modal_title": "路線 {name}",
@@ -181,6 +182,8 @@
 		"route_load_failed": "無法載入此路線。",
 		"route_shape_failed": "無法在地圖上繪製此路線。",
 		"route_shape_partial": "此路線有部分無法繪製，地圖上可能缺少部分路段。",
+		"route_line_failed": "無法在地圖上繪製路線 {route}。",
+		"route_lines_failed": "無法在地圖上繪製以下路線：{routes}。",
 		"search_failed": "無法完成搜尋。",
 		"stops_load_failed": "無法在地圖上載入站牌。",
 		"favorite_saved": "已加入我的最愛。",
@@ -190,21 +193,25 @@
 	},
 	"loading": "載入中",
 	"arrives": "到達",
-	"NA": "無資料",
 	"time": {
 		"ago": "前",
 		"now": "現在",
 		"sec": "秒",
 		"secs": "秒",
 		"min": "分鐘",
-		"mins": "分鐘",
-		"minutes": "分鐘",
-		"min_compact": "{n} 分"
+		"mins": "分鐘"
 	},
 	"vehicle": {
-		"no_real_time_data": "目前沒有此車輛的即時資料。",
 		"label": "車輛",
-		"to_headsign": "開往 {headsign} 的車輛"
+		"bus": "公車",
+		"train": "列車",
+		"ferry": "渡輪",
+		"bus_number": "公車 {number}",
+		"train_number": "列車 {number}",
+		"ferry_number": "渡輪 {number}",
+		"toward": "往 {headsign} 的{vehicle}",
+		"minutes_away": "{n} 分鐘後到站",
+		"arriving_now": "即將到站"
 	},
 	"arrivals_and_departures_for_stop": {
 		"title": "到站與發車"
@@ -242,12 +249,7 @@
 		"service_alerts": "服務公告",
 		"service_alert": "服務公告",
 		"advice": "建議",
-		"no_summary": "此公告無摘要",
 		"no_description": "此公告無詳細說明",
-		"page": "頁",
-		"show": "顯示",
-		"hide": "隱藏",
-		"open_alert": "開啟服務公告詳細資訊（{severity}）：{summary}",
 		"affects_this_stop": "影響此站牌",
 		"other_alerts": "其他公告",
 		"severity_severe": "嚴重",
@@ -286,7 +288,8 @@
 		"effect_unknown": "影響不明",
 		"effect_stop_moved": "站牌遷移",
 		"effect_no_effect": "無影響",
-		"effect_accessibility": "無障礙設施問題"
+		"effect_accessibility": "無障礙設施問題",
+		"count": "{count, plural, other {# 則服務公告}}"
 	},
 	"view_stop_information": "查看站牌資訊",
 	"stop_details": {
@@ -301,7 +304,15 @@
 		"find_my_location": "尋找我的位置",
 		"zoom_in": "放大",
 		"zoom_out": "縮小",
-		"zoom_in_for_all_stops": "放大以查看所有站牌"
+		"zoom_in_for_all_stops": "放大以查看所有站牌",
+		"vehicle_distance": "{vehicle}距本站 {distance}",
+		"show_on_map": "在地圖上顯示",
+		"back_to_stop": "返回站牌",
+		"location_failed": "找不到您的位置。",
+		"loading_slow": "載入時間比平常久",
+		"reload": "重新載入",
+		"load_failed": "無法載入地圖",
+		"loaded": "地圖已載入"
 	},
 	"context-menu": {
 		"start_here": "從這裡出發",
@@ -328,11 +339,39 @@
 		"go_back": "返回"
 	},
 	"trip_details": {
-		"route": "路線",
-		"no_stops": "此班次沒有停靠站時刻資料。",
 		"loading": "正在載入班次詳細資訊...",
-		"live_vehicle": "即時 · 車輛 {vehicleId}",
-		"collapsed_stops": "{count, plural, other {# 站}}"
+		"collapsed_stops": "{count, plural, other {# 站}}",
+		"load_failed": "無法載入本班次的詳細資訊。",
+		"live": "即時",
+		"near": "在 {stop} 附近",
+		"next_stop": "下一站：{stop}",
+		"stops_away": "{count, plural, other {還有 # 站}}",
+		"on_its_way": "正在駛來",
+		"previous_trip": "正在完成前一班次",
+		"no_live_location": "沒有即時位置",
+		"from_schedule": "此時間來自時刻表",
+		"arrives_here": "{time} 到達本站",
+		"departs_here": "{time} 從本站發車",
+		"scheduled_time": "預定 {time}",
+		"minutes_ago": "{n} 分鐘前"
 	},
-	"skip_to_main_content": "跳至主要內容"
+	"skip_to_main_content": "跳至主要內容",
+	"regions": {},
+	"ondemand": {},
+	"stop_subtitle": {
+		"code": "站牌 {code}",
+		"code_direction": "站牌 {code}，{direction}",
+		"N": "往北",
+		"NE": "往東北",
+		"E": "往東",
+		"SE": "往東南",
+		"S": "往南",
+		"SW": "往西南",
+		"W": "往西",
+		"NW": "往西北"
+	},
+	"route_view": {
+		"direction": "方向",
+		"see_arrivals": "查看到站資訊"
+	}
 }

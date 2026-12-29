@@ -257,11 +257,11 @@
 </script>
 
 <header
-	class="relative z-9999 flex items-center justify-between border-b border-gray-500 bg-brand-accent/80 backdrop-blur-md [--ring:var(--foreground)] md:flex-row md:px-8 dark:bg-surface-dark"
+	class="relative z-9999 flex items-center justify-between border-b border-gray-500 bg-brand-accent/80 backdrop-blur-md [--ring:var(--foreground)] md:flex-row md:px-3 dark:bg-surface-dark"
 	bind:this={navContainerEl}
 >
 	{#if logoUrl || region.name}
-		<div class="logo-container flex items-center gap-2 px-1 py-1 md:gap-4 md:px-2 md:py-2">
+		<div class="logo-container flex items-center gap-2 px-4 py-1 md:gap-4 md:px-2 md:py-2">
 			<!-- FIXME: navigation path not built with resolve() -->
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 			<a href="/" onclick={handleHomeClick} class="flex items-center justify-center gap-x-2">
@@ -295,8 +295,8 @@
 	<div class="flex-1"></div>
 
 	<nav
-		aria-label="Main navigation"
-		class="flex items-center gap-x-2 px-1 py-1 md:gap-x-4 md:px-2 md:py-2"
+		aria-label={$t('navigation.main_navigation')}
+		class="flex items-center gap-x-2 px-2 py-1 md:gap-x-4 md:px-2 md:py-2"
 	>
 		{#each visibleLinks as { key, value } (key)}
 			<Button href={value} size="sm" variant="outline">

@@ -53,8 +53,11 @@ export const MARKER_Z_INDEX = {
 	HIGHLIGHTED_VEHICLE: 30_000
 };
 
-export function vehicleZIndex(isHighlighted) {
-	return isHighlighted ? MARKER_Z_INDEX.HIGHLIGHTED_VEHICLE : MARKER_Z_INDEX.VEHICLE;
+/** @param {import('$lib/MapHelpers/vehicleIcon').VehicleEmphasis} emphasis */
+export function vehicleZIndex(emphasis) {
+	return emphasis === 'selected' || emphasis === 'pointed'
+		? MARKER_Z_INDEX.HIGHLIGHTED_VEHICLE
+		: MARKER_Z_INDEX.VEHICLE;
 }
 
 /**
@@ -63,3 +66,10 @@ export function vehicleZIndex(isHighlighted) {
  */
 export const ZONE_PANE = 'obaZones';
 export const ZONE_PANE_Z_INDEX = 401;
+
+/**
+ * The rider's own location, which Leaflet draws as a shape and so would put under
+ * the route lines. Above all of those, and below the markers.
+ */
+export const USER_LOCATION_PANE = 'obaUserLocation';
+export const USER_LOCATION_PANE_Z_INDEX = 450;

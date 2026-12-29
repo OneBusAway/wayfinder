@@ -1,18 +1,16 @@
 <!--
     @component
-    Lists every route in the region inside a draggable bottom sheet so the map
-    stays visible behind it, at every viewport width. The condensed header (title
-    + close action) lives in the drag-handle row; the search field and route list
-    scroll in the sheet body.
+    Lists every route in the region, with a field to narrow it down.
 -->
 <script lang="ts">
 	import { Button } from '$components/ui/button';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
-	import LoadingSpinner from '$components/LoadingSpinner.svelte';
+	import PanelHeader from '$components/navigation/PanelHeader.svelte';
+	import PanelNote from '$components/PanelNote.svelte';
 	import RouteItem from '$components/RouteItem.svelte';
+	import { Skeleton } from '$components/ui/skeleton';
 	import * as InputGroup from '$components/ui/input-group';
 	import { Search, X } from '@lucide/svelte';
-	import { keybinding } from '$lib/keybinding';
 	import { tick, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { filterAndSortRoutes } from '$lib/routeUtils';
@@ -31,7 +29,7 @@
 	}
 
 	interface Props {
-		// Called when the close button is tapped (or Escape is pressed)
+		// Called when the rider goes back
 		closePane: () => void;
 		// Called when a route row is tapped
 		handleModalRouteClick: (route: Route) => void;
@@ -132,45 +130,22 @@
 
 <BottomSheet bind:snap>
 	{#snippet header()}
-		<div class="flex items-center gap-2.5" use:keybinding={{ code: 'Escape', callback: closePane }}>
-			<p class="min-w-0 flex-1 truncate text-base font-semibold text-black dark:text-white">
-				{$t('search.all_routes')}
-			</p>
-			<Button aria-label={$t('sheet.close')} onclick={closePane} size="icon-sm" variant="secondary">
-				<X class="h-4 w-4" />
-			</Button>
-		</div>
-	{/snippet}
-
-	{#if loading}
-		<LoadingSpinner />
-	{:else if loadError}
-		<div
-			role="alert"
-			class="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-6 text-center dark:border-red-900/50 dark:bg-red-950/30"
-		>
-			<p class="text-sm font-medium text-red-800 dark:text-red-200">
-				{$t('search.routes_load_failed')}
-			</p>
-			<Button type="button" variant="outline" bind:ref={retryButton} onclick={handleRetry}>
-				{$t('search.retry')}
-			</Button>
-		</div>
-	{:else if routes.length > 0}
-		<div>
-			<div class="sticky top-0 z-10 bg-surface py-2 dark:bg-surface-dark">
+		<PanelHeader title={$t('search.all_routes')} onBack={closePane} />
+		{#if routes.length > 0 && !loading}
+			<div class="px-(--panel-padding) pb-3.5">
 				<label for="route-query" class="sr-only">{$t('search.search_for_routes')}</label>
-				<InputGroup.Root class="bg-background">
+				<InputGroup.Root class="h-11 border-transparent bg-muted dark:bg-muted">
 					<InputGroup.Input
 						id="route-query"
 						bind:ref={queryInput}
+						class="text-base"
 						placeholder={$t('search.search_for_routes')}
 						bind:value={query}
 						oninput={handleSearch}
 						onkeydown={handleSearchKeydown}
 					/>
-					<InputGroup.Addon>
-						<Search />
+					<InputGroup.Addon class="ps-3.5">
+						<Search class="size-4.5" />
 					</InputGroup.Addon>
 					{#if query}
 						<InputGroup.Addon align="inline-end">
@@ -185,26 +160,47 @@
 					{/if}
 				</InputGroup.Root>
 			</div>
+		{/if}
+	{/snippet}
 
-			<div>
-				{#if filteredRoutes.length > 0}
-					{#each filteredRoutes as route (route.id)}
-						<RouteItem {route} {handleModalRouteClick} />
-					{/each}
-				{:else}
-					<div class="flex h-full items-center justify-center text-gray-400 dark:text-gray-500">
-						{$t('search.no_routes_found')}
+	<div class="-mx-(--panel-padding)">
+		{#if loading}
+			<div role="status">
+				<span class="sr-only">{$t('loading')}</span>
+				{#each Array(8), index (index)}
+					<div
+						class="flex min-h-14 items-center gap-3.5 border-t border-border px-(--panel-padding)"
+						aria-hidden="true"
+					>
+						<Skeleton class="h-8 w-14" />
+						<Skeleton class="h-4 w-1/2" />
 					</div>
-				{/if}
+				{/each}
 			</div>
-		</div>
-	{:else}
-		<div
-			bind:this={emptyStateEl}
-			tabindex="-1"
-			class="flex items-center justify-center p-6 text-center text-sm text-gray-500 outline-none dark:text-gray-400"
-		>
-			{$t('search.no_routes_found')}
-		</div>
-	{/if}
+		{:else if loadError}
+			<div role="alert" class="border-t border-border">
+				<PanelNote title={$t('search.routes_load_failed')}>
+					<Button bind:ref={retryButton} onclick={handleRetry} size="lg" variant="outline">
+						{$t('search.retry')}
+					</Button>
+				</PanelNote>
+			</div>
+		{:else}
+			{#each filteredRoutes as route (route.id)}
+				<RouteItem {route} onclick={handleModalRouteClick} />
+			{:else}
+				<div
+					bind:this={emptyStateEl}
+					tabindex="-1"
+					role="status"
+					class="border-t border-border outline-none"
+				>
+					<PanelNote
+						title={$t('search.no_routes_found')}
+						hint={query ? $t('search.no_routes_hint') : undefined}
+					/>
+				</div>
+			{/each}
+		{/if}
+	</div>
 </BottomSheet>
