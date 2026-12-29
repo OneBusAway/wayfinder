@@ -6,7 +6,7 @@
     fills that ancestor instead, as part of the side panel, which has the background. Content behind it stays
     visible and interactive. Drag the handle row (including the header) to resize;
     on the grab handle, arrow keys step between snap points and Home/End jump to
-    the extremes.
+    the extremes. On a touch screen, a swipe anywhere on the sheet resizes it too.
 
     @prop {('peek'|'half'|'full')} snap - Bindable current snap point
     @prop {HTMLElement | null} element - Bindable reference to the sheet DOM node (for measuring occlusion)
@@ -43,6 +43,7 @@
 <div class="pointer-events-none absolute inset-0" bind:clientHeight={containerHeight}>
 	<div
 		bind:this={element}
+		use:drag.swipe
 		use:reportSheetInset
 		class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-(--sheet-height) flex-col overflow-hidden rounded-t-2xl bg-background text-foreground shadow-[0_-8px_24px_rgba(0,0,0,.18)] md:h-full md:rounded-none md:bg-transparent md:shadow-none"
 		style:--sheet-height={containerHeight ? `${drag.height}px` : HALF_CSS}

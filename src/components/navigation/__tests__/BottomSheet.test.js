@@ -133,6 +133,30 @@ describe('BottomSheet', () => {
 		expect(sheet.style.transition).not.toBe('none');
 	});
 
+	test('a drag the phone takes over puts the sheet back', async () => {
+		render(BottomSheet, { props: defaultProps });
+		const handle = screen.getByRole('slider');
+
+		await fireEvent.pointerDown(handle, { clientY: 400 });
+		await fireEvent.pointerMove(handle, { clientY: 300 });
+		await fireEvent.pointerCancel(handle);
+
+		expect(handle).toHaveAttribute('aria-valuetext', 'sheet.snap_half');
+		expect(screen.getByTestId('bottom-sheet').style.transition).not.toBe('none');
+	});
+
+	test('a swipe that starts on its content drags it on a phone', async () => {
+		vi.stubGlobal('innerWidth', 390);
+		render(BottomSheet, { props: defaultProps });
+		const body = screen.getByText('Sheet Body');
+
+		await fireEvent.touchStart(body, { touches: [{ clientX: 200, clientY: 400 }] });
+		await fireEvent.touchMove(body, { touches: [{ clientX: 200, clientY: 440 }] });
+
+		expect(screen.getByTestId('bottom-sheet').style.transition).toBe('none');
+		vi.unstubAllGlobals();
+	});
+
 	test('pointerdown on a search field in the header does not start a drag', async () => {
 		const header = createRawSnippet(() => ({
 			render: () => '<div data-slot="input-group"><input aria-label="Search" /><i>icon</i></div>'

@@ -407,6 +407,16 @@ describe('SearchPane', () => {
 			vi.unstubAllGlobals();
 		});
 
+		test('a swipe that starts on its content drags it on a phone', async () => {
+			vi.stubGlobal('innerWidth', 390);
+			render(SearchPane, { props: mockProps });
+			const content = screen.getByRole('textbox');
+			await fireEvent.touchStart(content, { touches: [{ clientX: 200, clientY: 400 }] });
+			await fireEvent.touchMove(content, { touches: [{ clientX: 200, clientY: 440 }] });
+			expect(screen.getByTestId('search-pane').style.transition).toBe('none');
+			vi.unstubAllGlobals();
+		});
+
 		test('forgets a drag that something opening cut short', async () => {
 			const { rerender } = render(SearchPane, { props: mockProps });
 			const pane = screen.getByTestId('search-pane');
