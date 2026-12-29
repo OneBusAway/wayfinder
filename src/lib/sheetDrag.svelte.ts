@@ -17,7 +17,7 @@ export const HOME_HALF_CSS = `min(${HOME_HALF_HEIGHT}px, ${HALF_CSS})`;
 const SWIPE_THRESHOLD_PX = 6;
 /** Let go faster than this, the sheet goes on to the next snap point. */
 const FLICK_PX_PER_MS = 0.3;
-/** How far back that speed is measured, so that one that rested first isn't a flick. */
+/** How far back that speed is measured, and how long a finger can rest and still be flicking. */
 const FLICK_WINDOW_MS = 100;
 
 interface SheetDragOptions {
@@ -37,7 +37,7 @@ export class SheetDrag {
 	/** Where the finger has just been, for telling a flick. */
 	#trail: { y: number; at: number }[] = [];
 	/** Where a finger went down on the sheet's content, unless it turned out to be scrolling. */
-	#touch: { x: number; y: number } | null = null;
+	#touch: { x: number; y: number; at: number } | null = null;
 
 	constructor(options: SheetDragOptions) {
 		this.#options = options;
@@ -62,11 +62,13 @@ export class SheetDrag {
 
 	/** Where a flick was heading, or the closest. */
 	#restingSnap(at: number): SheetSnap {
-		const recent = this.#trail.filter((point) => at - point.at <= FLICK_WINDOW_MS);
-		const up = recent.length > 1 ? recent[0].y - recent.at(-1)!.y : 0;
-		const pxPerMs = up / Math.max(at - (recent[0]?.at ?? at), 1);
+		const last = this.#trail.at(-1)!;
+		const first = this.#trail.find((point) => last.at - point.at <= FLICK_WINDOW_MS)!;
+		const up = first.y - last.y;
+		const pxPerMs = up / Math.max(last.at - first.at, 1);
+		const hasRested = at - last.at > FLICK_WINDOW_MS;
 		// A finger rolls a little as it lifts, which is fast but isn't a flick.
-		if (Math.abs(up) < SWIPE_THRESHOLD_PX || Math.abs(pxPerMs) < FLICK_PX_PER_MS) {
+		if (hasRested || Math.abs(up) < SWIPE_THRESHOLD_PX || Math.abs(pxPerMs) < FLICK_PX_PER_MS) {
 			return this.#nearestSnap(this.height);
 		}
 		const heights = this.#options.heights();
@@ -124,8 +126,8 @@ export class SheetDrag {
 	 * An action for the whole sheet, so that a swipe anywhere on it moves it. Its
 	 * content scrolls once the sheet is full, and until it's back at its top.
 	 *
-	 * Touch events, because a swipe starts on something that scrolls: preventing the
-	 * first `touchmove` is how to keep the browser from scrolling it instead.
+	 * Touch events, because a swipe starts on something that scrolls: preventing a
+	 * `touchmove` before it does is how to keep the browser from scrolling it instead.
 	 */
 	readonly swipe = (sheet: HTMLElement) => {
 		const onEnd = (event: TouchEvent) => {
@@ -146,7 +148,7 @@ export class SheetDrag {
 				if (node.scrollTop > 0) return;
 			}
 			const [{ clientX: x, clientY: y }] = event.touches;
-			this.#touch = { x, y };
+			this.#touch = { x, y, at: event.timeStamp };
 			// On the target itself: a refresh can take it off the page mid-swipe, and what
 			// happens to it then no longer reaches the sheet.
 			target.addEventListener('touchmove', onDetachedMove as EventListener, { passive: false });
@@ -169,17 +171,17 @@ export class SheetDrag {
 			}
 			const across = Math.abs(clientX - this.#touch.x);
 			const up = this.#touch.y - clientY;
-			// Not a direction yet, and claiming it could cost a full sheet its scroll.
-			if (up === 0 && across === 0) return;
+			// Still a tap, perhaps. Claimed, Safari would neither click nor scroll for it.
+			if (Math.max(across, Math.abs(up)) < SWIPE_THRESHOLD_PX) return;
 			const isScroll = up > 0 && this.#options.getSnap() === 'full';
 			if (isScroll || across > Math.abs(up) || !event.cancelable) {
-				// The first pixels of a swipe can point anywhere, so they don't rule it out.
-				const isClear = Math.max(across, Math.abs(up)) >= SWIPE_THRESHOLD_PX;
-				if (isClear || !event.cancelable) this.#touch = null;
+				this.#touch = null;
 				return;
 			}
 			event.preventDefault();
-			if (Math.abs(up) >= SWIPE_THRESHOLD_PX) this.#start(clientY, event.timeStamp);
+			// From where the finger went down, as a quick flick can be over in a move or two.
+			this.#start(this.#touch.y, this.#touch.at);
+			this.#move(clientY, event.timeStamp);
 		};
 
 		const onDetachedMove = (event: TouchEvent) => {

@@ -65,13 +65,19 @@ describe('swiping the content of a sheet', () => {
 		expect(snap).toBe('peek');
 	});
 
+	test('a flick counts in one move, and though the lift is reported late', () => {
+		swipe([600, 550], { rest: 45 });
+		expect(snap).toBe('full');
+	});
+
 	test('a short swipe that comes to rest goes back', () => {
 		swipe([600, 590, 575, 560], { rest: 200 });
 		expect(snap).toBe('half');
 	});
 
 	test('a tap leaves it alone', () => {
-		swipe([600, 598]);
+		// Safari doesn't click after a move that was prevented.
+		expect(swipe([600, 599, 597]).some((move) => move.defaultPrevented)).toBe(false);
 		expect(snap).toBe('half');
 	});
 
@@ -86,6 +92,13 @@ describe('swiping the content of a sheet', () => {
 	test('a move that goes nowhere is not claimed before a full sheet scrolls', () => {
 		snap = 'full';
 		expect(swipe([600, 600, 580, 500]).some((move) => move.defaultPrevented)).toBe(false);
+	});
+
+	test('a full sheet scrolls though the finger dips first', () => {
+		snap = 'full';
+		const moves = swipe([600, 602, 595, 560, 500]);
+		expect(moves.some((move) => move.defaultPrevented)).toBe(false);
+		expect(snap).toBe('full');
 	});
 
 	test('a list that is scrolled goes on scrolling', () => {
@@ -115,7 +128,7 @@ describe('swiping the content of a sheet', () => {
 		touch('touchmove', row, 200, 590, 16);
 		row.remove();
 		expect(touch('touchmove', row, 200, 340, 32).defaultPrevented).toBe(true);
-		expect(drag.height).toBe(650);
+		expect(drag.height).toBe(660);
 		touch('touchend', row, 200, 340, 300);
 		expect(snap).toBe('full');
 	});
@@ -150,7 +163,7 @@ describe('swiping the content of a sheet', () => {
 		const press = { target: row.parentElement, currentTarget: list, clientY: 300, timeStamp: 40 };
 		drag.onpointerdown(press as unknown as PointerEvent & { currentTarget: HTMLElement });
 		drag.onpointermove({ ...press, clientY: 200 } as unknown as PointerEvent);
-		expect(drag.height).toBe(430);
+		expect(drag.height).toBe(440);
 		drag.onpointerup(press as unknown as PointerEvent);
 		expect(drag.isDragging).toBe(true);
 	});
