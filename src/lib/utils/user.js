@@ -1,4 +1,5 @@
 /* eslint-disable no-restricted-syntax */
+import { randomUUID } from '$lib/randomUUID';
 const MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 /*
 @param {string} name
@@ -15,7 +16,7 @@ export function getCookie(name) {
 export function getUserId() {
 	let userId = getCookie('userId');
 	if (!userId) {
-		userId = crypto.randomUUID();
+		userId = randomUUID();
 		//! Set cookie for 1 year
 		document.cookie = `userId=${userId}; path=/; max-age=${MAX_AGE}`;
 	}

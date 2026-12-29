@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { writable } from 'svelte/store';
+import { randomUUID } from '$lib/randomUUID';
 
 const STORAGE_KEY = 'wayfinder_pinned_trips';
 const MAX_PINNED = 20;
@@ -72,7 +73,7 @@ function createPinnedTripsStore() {
 
 				const newTrip = {
 					...trip,
-					id: trip.id || crypto.randomUUID()
+					id: trip.id || randomUUID()
 				};
 				const updated = [newTrip, ...trips];
 				saveToStorage(updated);

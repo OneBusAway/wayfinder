@@ -3,6 +3,7 @@
 	// @ts-check
 	import { getContext } from 'svelte';
 	import { slide } from 'svelte/transition';
+	import { randomUUID } from '$lib/randomUUID';
 
 	/**
 	 * @typedef {Object} Props
@@ -14,7 +15,7 @@
 	/** @type {Props} */
 	let { data = null, header, children } = $props();
 
-	const id = crypto.randomUUID();
+	const id = randomUUID();
 	/** @type {import('$lib/types').AccordionContext} */
 	const { registerItem } = getContext('accordion');
 	const { isActive, skipAnimation, activate } = registerItem(id);

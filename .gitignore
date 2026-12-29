@@ -5,6 +5,11 @@ node_modules
 .vercel
 /.svelte-kit
 /build
+/build-e2e
+
+# Playwright
+/test-results
+/playwright-report
 
 # OS
 .DS_Store

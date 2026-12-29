@@ -85,10 +85,13 @@ const sdk = vi.hoisted(() => {
 	}
 	class MapView {
 		static whenResult = Promise.resolve();
+		// What the basemap brought, or null if none could be reached.
+		static basemapLODs = [{ level: 0 }];
 		constructor(properties) {
 			Object.assign(this, properties);
 			this.center = { latitude: properties.center[1], longitude: properties.center[0] };
 			this.zoom = properties.zoom;
+			this.constraints = { ...properties.constraints, effectiveLODs: MapView.basemapLODs };
 			this.extent = {
 				xmin: -123,
 				ymin: 47,
@@ -175,6 +178,7 @@ async function initializedProvider({ apiKey = 'key', customBasemap } = {}) {
 describe('ArcGISMapProvider', () => {
 	beforeEach(() => {
 		sdk.MapView.whenResult = Promise.resolve();
+		sdk.MapView.basemapLODs = [{ level: 0 }];
 		sdk.reactiveUtils.watch.mockClear();
 		sdk.projection.load.mockClear();
 		delete sdk.arcgisConfig.apiKey;
@@ -200,6 +204,26 @@ describe('ArcGISMapProvider', () => {
 			closeButton: true
 		});
 		expect(sdk.arcgisConfig.apiKey).toBe('key');
+	});
+
+	test('keeps the zoom levels of the basemap, whatever its projection', async () => {
+		const provider = await initializedProvider();
+
+		expect(provider.view.constraints.lods).toBe(sdk.MapView.basemapLODs);
+		expect(provider.view.constraints.rotationEnabled).toBe(false);
+		expect(provider.view.spatialReference).toBeUndefined();
+	});
+
+	test('starts at the same place and scale when no basemap can be reached', async () => {
+		sdk.MapView.basemapLODs = null;
+		const provider = await initializedProvider();
+
+		const { center, constraints, spatialReference, zoom } = provider.view;
+		expect(spatialReference).toEqual({ wkid: 3857 });
+		expect(center).toEqual([-122.3, 47.6]);
+		expect(zoom).toBe(14);
+		// The scale of Esri's own level 14.
+		expect(constraints.lods[14].scale).toBeCloseTo(18055.95, 1);
 	});
 
 	test('replaces the built-in zoom buttons with the shared ones until destroyed', async () => {
