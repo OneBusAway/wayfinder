@@ -18,6 +18,7 @@
 	import '$lib/i18n.js';
 	import { t } from 'svelte-i18n';
 	import { useHydrated } from '$lib/hydrated.svelte';
+	import { stopPagePath } from '$lib/stopPage';
 	import { stopSubtitle } from '$lib/utils';
 
 	/**
@@ -132,7 +133,7 @@
 				/>
 				<Button
 					class="-me-3 px-3 font-semibold text-link"
-					href={`/stops/${stop.id}`}
+					href={stopPagePath(stop.id)}
 					size="lg"
 					variant="ghost"
 				>

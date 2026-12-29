@@ -831,7 +831,7 @@ describe('StopPane', () => {
 			render(StopPane, { props: { ...defaultProps, routeId: '1_other' } });
 
 			expect(
-				await screen.findByText('No arrivals found in the next 35 minutes')
+				await screen.findByText(/^No arrivals found in the next 12 hours/)
 			).toBeInTheDocument();
 			expect(rowCount()).toBe(0);
 			expect(
@@ -839,6 +839,26 @@ describe('StopPane', () => {
 					.getAllByRole('link', { name: 'View Schedule' })
 					.some((link) => link.getAttribute('href')?.endsWith('/schedule?route=1_other'))
 			).toBe(true);
+		});
+
+		test('looks further ahead for a picked route with nothing soon', async () => {
+			const { rerender } = render(StopPane, { props: defaultProps });
+			await waitFor(() => expect(rowCount()).toBe(2));
+			const later = structuredClone(mockArrivalsAndDeparturesResponse);
+			later.data.entry.arrivalsAndDepartures[0].routeId = '1_other';
+			global.fetch.mockClear();
+			global.fetch
+				.mockResolvedValueOnce({
+					ok: true,
+					status: 200,
+					json: async () => mockArrivalsAndDeparturesResponse
+				})
+				.mockResolvedValue({ ok: true, status: 200, json: async () => later });
+
+			await rerender({ routeId: '1_other' });
+
+			await waitFor(() => expect(rowCount()).toBe(1));
+			expect(global.fetch.mock.calls.map(([url]) => url.split('=').at(-1))).toEqual(['35', '95']);
 		});
 
 		test("reports no more of its arrivals until another route's are shown", async () => {

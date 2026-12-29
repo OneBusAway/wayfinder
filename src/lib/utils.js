@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { compareRoutes, removeAgencyPrefix } from './routeUtils';
-import { routeLabel, stopCode } from './stopNumber';
+import { routeBadgeName, stopCode } from './stopNumber';
 
 export { removeAgencyPrefix };
 
@@ -48,7 +48,7 @@ export function routeShortNamesForStop(arrivalsAndDeparturesResponse, stop) {
 			.filter((r) => stopRouteIds.has(r.id))
 			.sort(compareRoutes)
 			// the route id will always be present, so if the name is missing, fall back to the id without its agency prefix
-			.map((r) => routeLabel(r) || removeAgencyPrefix(r.id))
+			.map((r) => routeBadgeName(r))
 	);
 }
 

@@ -103,7 +103,9 @@
 	let arrivalsAndDepartures = $state(
 		withVisibleArrivals(arrivalsAndDeparturesResponse?.data?.entry)
 	);
-	let hasArrivals = $derived((arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0);
+	/** The rows to list: every arrival, or only the picked route's. */
+	const arrivals = $derived(listed(arrivalsAndDepartures));
+	const hasArrivals = $derived(arrivals.length > 0);
 	const region = useCurrentRegion();
 	const staleHint = $derived(
 		[
@@ -206,6 +208,15 @@
 	}
 
 	/**
+	 * @param {ArrivalsEntry | null} [entry]
+	 * @returns {ArrivalsAndDeparture[]}
+	 */
+	function listed(entry) {
+		const all = entry?.arrivalsAndDepartures ?? [];
+		return routeId ? all.filter((arrival) => arrival.routeId === routeId) : all;
+	}
+
+	/**
 	 * Returns true if the server-rendered seed response is empty for a stop with routes,
 	 * indicating the client should auto-extend upon mounting.
 	 * @param {ArrivalAndDepartureListResponse | null} response
@@ -214,7 +225,7 @@
 	function shouldAutoExtendOnSeed(response, currentStop) {
 		return Boolean(
 			response?.data?.entry &&
-				(response?.data?.entry?.arrivalsAndDepartures?.length ?? 0) === 0 &&
+				listed(response.data.entry).length === 0 &&
 				(currentStop?.routeIds?.length ?? 0) > 0
 		);
 	}
@@ -273,10 +284,7 @@
 		loading = true;
 		try {
 			const isExhaustedEmpty =
-				!allowAutoExtend &&
-				!preserveWindow &&
-				noMoreArrivals &&
-				(arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) === 0;
+				!allowAutoExtend && !preserveWindow && noMoreArrivals && !hasArrivals;
 			let currentMinutes = isExhaustedEmpty ? DEFAULT_MINUTES_AFTER : minutesAfter;
 			let data;
 			let entry;
@@ -297,7 +305,7 @@
 				data = await response.json();
 				now = Date.now();
 				entry = withVisibleArrivals(data?.data?.entry, now);
-				count = entry?.arrivalsAndDepartures?.length ?? 0;
+				count = listed(entry).length;
 
 				// Immediately commit the response for this stop so alerts, hero,
 				// and stop info reflect the current stop, and previous stop arrivals
@@ -384,9 +392,7 @@
 				if (interval) clearInterval(interval);
 				interval = setInterval(() => {
 					const shouldAutoExtend =
-						!noMoreArrivals &&
-						(arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) === 0 &&
-						(stop?.routeIds?.length ?? 0) > 0;
+						!noMoreArrivals && !hasArrivals && (stop?.routeIds?.length ?? 0) > 0;
 					loadData(stopID, { allowAutoExtend: shouldAutoExtend });
 				}, 30000);
 			}
@@ -490,6 +496,22 @@
 		});
 	});
 
+	// Another route is another question: how far ahead to look, and whether there's any
+	// more, starts over.
+	let previousRouteId = untrack(() => routeId);
+	$effect(() => {
+		if (routeId === previousRouteId) return;
+		previousRouteId = routeId;
+		untrack(() => {
+			minutesAfter = DEFAULT_MINUTES_AFTER;
+			noMoreArrivals = false;
+			noMoreArrivalsBoundary = 0;
+			loadMoreFailed = false;
+			autoExtending = !hasArrivals && hasRouteIds;
+			resetDataFetchInterval(currentStopID, { allowAutoExtend: true });
+		});
+	});
+
 	onDestroy(() => {
 		isDestroyed = true;
 		if (interval) clearInterval(interval);
@@ -509,20 +531,6 @@
 	let openKey = $state('');
 	/** @type {HTMLElement | null} */
 	let list = $state(null);
-	let arrivals = $derived(
-		(arrivalsAndDepartures?.arrivalsAndDepartures ?? []).filter(
-			(arrival) => !routeId || arrival.routeId === routeId
-		)
-	);
-
-	// Having no more of one route's arrivals says nothing about another's.
-	$effect(() => {
-		void routeId;
-		untrack(() => {
-			if (hasArrivals) noMoreArrivals = false;
-			loadMoreFailed = false;
-		});
-	});
 	const schedulePath = $derived(stopPagePath(stop.id, { page: 'schedule', routeId }));
 
 	/** @param {string} key */

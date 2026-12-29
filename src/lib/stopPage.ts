@@ -15,14 +15,3 @@ export function pickedRouteId(url: URL, stopRouteIds: string[] = []): string | n
 	// An old link can name a route that no longer stops here.
 	return routeId && stopRouteIds.includes(routeId) ? routeId : null;
 }
-
-/** What a stop page needs of a route from OneBusAway's references. */
-export interface StopPageRoute {
-	id: string;
-	shortName?: string;
-	longName?: string;
-	description?: string;
-	color?: string;
-	textColor?: string;
-	type?: number;
-}

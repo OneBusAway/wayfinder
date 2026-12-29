@@ -54,15 +54,13 @@ export function departuresOf(schedule: RouteSchedule): Departure[] {
 /** Splits a day's departures, soonest first, into the four parts riders think of a day in. */
 export function dayParts(departures: Departure[]): DayPart[] {
 	return PARTS.map(({ name, from, to }) => {
-		const first = departures.findIndex(({ minute }) => minute >= from * 60);
-		const end = departures.findIndex(({ minute }) => minute >= to * 60);
-		const last = end === -1 ? departures.length : end;
-		const mine = first === -1 ? [] : departures.slice(first, last);
+		const mine = departures.filter(({ minute }) => minute >= from * 60 && minute < to * 60);
+		const following = departures.find(({ minute }) => minute >= to * 60);
 		return {
 			name,
 			departures: mine,
 			// The wait after a part's last departure is for the first of the next part.
-			frequency: frequencyOf(mine, departures[last]),
+			frequency: frequencyOf(mine, following),
 			hours: byHour(mine)
 		};
 	});

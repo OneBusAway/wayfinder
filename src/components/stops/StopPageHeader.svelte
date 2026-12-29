@@ -13,9 +13,9 @@
 	import StopRoutePicker from '$components/stops/StopRoutePicker.svelte';
 	import { Button } from '$components/ui/button';
 	import { mapStopPath } from '$lib/mapStopUrl.js';
-	import { compareRoutes, removeAgencyPrefix } from '$lib/routeUtils';
-	import { routeLabel } from '$lib/stopNumber';
-	import type { StopPageRoute } from '$lib/stopPage';
+	import type { ListedRoute } from '$lib/routeHeading';
+	import { compareRoutes } from '$lib/routeUtils';
+	import { routeBadgeName } from '$lib/stopNumber';
 	import { stopSubtitle } from '$lib/utils';
 
 	interface Props {
@@ -29,14 +29,16 @@
 			routeIds?: string[];
 		};
 		/** From the response's references, which can have other stops' routes too. */
-		routes?: StopPageRoute[];
+		routes?: ListedRoute[];
 		/** The route being shown, or null for all of them. */
 		routeId?: string | null;
+		/** The address of this page for one of the routes, or for all of them. */
+		routeHref: (routeId: string | null) => string;
 		/** Beside the way back to the map. */
 		actions?: Snippet;
 	}
 
-	let { stop, routes = [], routeId = null, actions }: Props = $props();
+	let { stop, routes = [], routeId = null, routeHref, actions }: Props = $props();
 
 	// In the same order as the rest of the app.
 	const stopRoutes = $derived(
@@ -83,7 +85,7 @@
 		{#if onlyRoute}
 			<span class="me-1 flex text-foreground">
 				<RouteBadge
-					shortName={routeLabel(onlyRoute) || removeAgencyPrefix(onlyRoute.id)}
+					shortName={routeBadgeName(onlyRoute)}
 					color={onlyRoute.color}
 					textColor={onlyRoute.textColor}
 					routeType={onlyRoute.type}
@@ -99,5 +101,5 @@
 {/if}
 
 {#if stopRoutes.length > 1}
-	<StopRoutePicker routes={stopRoutes} {routeId} />
+	<StopRoutePicker routes={stopRoutes} {routeId} {routeHref} />
 {/if}

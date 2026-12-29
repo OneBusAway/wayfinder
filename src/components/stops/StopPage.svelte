@@ -11,12 +11,14 @@
 	import TabLink from '$components/tabs/TabLink.svelte';
 	import { stopPagePath } from '$lib/stopPage';
 
-	interface Props extends ComponentProps<typeof StopPageHeader> {
+	interface Props extends Omit<ComponentProps<typeof StopPageHeader>, 'routeHref'> {
 		current: 'arrivals' | 'schedule';
 		children: Snippet;
 	}
 
 	let { current, children, stop, routeId = null, ...header }: Props = $props();
+
+	const page = $derived(current === 'schedule' ? current : undefined);
 </script>
 
 <div class="h-full overflow-y-auto">
@@ -24,7 +26,12 @@
 		class="mx-auto max-w-260 pb-10 md:grid md:grid-cols-[296px_minmax(0,1fr)] md:items-start md:gap-10 md:p-5"
 	>
 		<div class="px-(--panel-padding) pt-1 pb-3 md:p-0">
-			<StopPageHeader {stop} {routeId} {...header} />
+			<StopPageHeader
+				{stop}
+				{routeId}
+				routeHref={(picked) => stopPagePath(stop.id, { page, routeId: picked })}
+				{...header}
+			/>
 		</div>
 		<div class="min-w-0">
 			<!-- Above the content, whose first line would cover the current tab's. -->

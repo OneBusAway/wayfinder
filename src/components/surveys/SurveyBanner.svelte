@@ -65,7 +65,7 @@
 
 {#if heroQuestion?.content}
 	<!-- Bleeds to the edges of both containers that host StopPane, the bottom
-	     sheet body and StandalonePage, which are padded by the same amount. -->
+	     sheet body and the stop page, which are padded by the same amount. -->
 	<div class="-mx-(--panel-padding) border-t border-border bg-muted px-(--panel-padding)">
 		<div class="flex items-center gap-3 py-3">
 			<span

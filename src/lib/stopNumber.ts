@@ -31,3 +31,12 @@ export function routeLabel(route: {
 }): string | null {
 	return route.shortName || (pocketModeEnabled() && route.longName) || null;
 }
+
+/** What a route's badge says: its label, or for lack of one its ID without the agency. */
+export function routeBadgeName(route: {
+	id: string;
+	shortName?: string | null;
+	longName?: string | null;
+}): string {
+	return routeLabel(route) || removeAgencyPrefix(route.id);
+}

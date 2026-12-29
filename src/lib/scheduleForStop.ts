@@ -143,12 +143,8 @@ export function getRouteSchedules(
 	});
 
 	// In the order the stop's routes are listed in everywhere else.
-	return schedules.sort((a, b) =>
-		compareRoutes(
-			{ id: a.route.id, shortName: a.route.name },
-			{ id: b.route.id, shortName: b.route.name }
-		)
-	);
+	const reference = ({ route }: RouteSchedule) => routeReference.get(route.id) ?? { id: route.id };
+	return schedules.sort((a, b) => compareRoutes(reference(a), reference(b)));
 }
 
 /**

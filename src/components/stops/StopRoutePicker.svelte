@@ -6,20 +6,20 @@
 <script lang="ts">
 	import { Check, ChevronDown } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
-	import { page } from '$app/stores';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import { Button } from '$components/ui/button';
-	import { removeAgencyPrefix } from '$lib/routeUtils';
-	import { routeLabel } from '$lib/stopNumber';
-	import type { StopPageRoute } from '$lib/stopPage';
+	import { routeHeading, type ListedRoute } from '$lib/routeHeading';
+	import { routeBadgeName } from '$lib/stopNumber';
 
 	interface Props {
-		routes: StopPageRoute[];
+		routes: ListedRoute[];
 		/** The one being shown, or null for all of them. */
 		routeId: string | null;
+		/** The page's address for one of them, or for all. */
+		routeHref: (routeId: string | null) => string;
 	}
 
-	let { routes, routeId }: Props = $props();
+	let { routes, routeId, routeHref }: Props = $props();
 
 	const listId = $props.id();
 	let open = $state(false);
@@ -27,22 +27,15 @@
 
 	const picked = $derived(routes.find((route) => route.id === routeId));
 
-	const badgeName = (route: StopPageRoute) => routeLabel(route) || removeAgencyPrefix(route.id);
-
 	/** Where a route goes, as far as the agency says. */
-	function summary(route: StopPageRoute): string {
-		const longName = route.longName?.trim();
+	function summary(route: ListedRoute): string {
 		const description = route.description?.trim();
 		// "C-Line Rapid Ride" beside a badge that says "C Line" is no help.
-		const isNameAgain = longName && letters(longName).startsWith(letters(badgeName(route)));
-		return (
-			(isNameAgain && description) ||
-			longName ||
-			description ||
-			$t('route_modal_title', { values: { name: badgeName(route) } })
-		);
+		const isNameAgain = letters(route.longName).startsWith(letters(routeBadgeName(route)));
+		return isNameAgain && description ? description : routeHeading(route, $t).title;
 	}
-	const letters = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+	const letters = (name: string | null | undefined) =>
+		(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 	function handlePick() {
 		if (!open) return;
@@ -52,16 +45,16 @@
 	}
 </script>
 
-{#snippet badge(route: StopPageRoute)}
+{#snippet badge(route: ListedRoute)}
 	<RouteBadge
-		shortName={badgeName(route)}
+		shortName={routeBadgeName(route)}
 		color={route.color}
 		textColor={route.textColor}
 		routeType={route.type}
 	/>
 {/snippet}
 
-{#snippet option(route: StopPageRoute | null)}
+{#snippet option(route: ListedRoute | null)}
 	{@const current = (route?.id ?? null) === routeId}
 	<li>
 		<!-- A link, so that it works before the page's code has loaded. -->
@@ -73,9 +66,7 @@
 			data-sveltekit-keepfocus
 			data-sveltekit-noscroll
 			data-sveltekit-replacestate
-			href={route
-				? `${$page.url.pathname}?route=${encodeURIComponent(route.id)}`
-				: $page.url.pathname}
+			href={routeHref(route?.id ?? null)}
 			onclick={handlePick}
 			size="lg"
 			variant={current ? 'secondary' : 'ghost'}
