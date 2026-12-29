@@ -10,9 +10,20 @@ let list: HTMLElement;
 let row: HTMLElement;
 let action: { destroy: () => void };
 
-function touch(type: string, target: Element, x: number, y: number, at: number, fingers = 1) {
+function touch(
+	type: string,
+	target: Element,
+	x: number,
+	y: number,
+	at: number,
+	fingers = type === 'touchend' ? 0 : 1
+) {
 	const event = new Event(type, { bubbles: true, cancelable: true });
-	const touches = type === 'touchend' ? [] : Array(fingers).fill({ clientX: x, clientY: y });
+	const touches = Array.from({ length: fingers }, (_, identifier) => ({
+		identifier,
+		clientX: x,
+		clientY: y
+	}));
 	Object.defineProperties(event, { touches: { value: touches }, timeStamp: { value: at } });
 	target.dispatchEvent(event);
 	return event;
@@ -173,6 +184,18 @@ describe('swiping the content of a sheet', () => {
 		expect(drag.height).toBe(440);
 		drag.onpointerup(press as unknown as PointerEvent);
 		expect(drag.isDragging).toBe(true);
+	});
+
+	test('a second finger lifting off the same row does not end the swipe', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 560, 16);
+		touch('touchstart', row, 200, 560, 24, 2);
+		touch('touchend', row, 200, 560, 32, 1);
+		expect(drag.isDragging).toBe(true);
+		touch('touchmove', row, 200, 340, 300);
+		touch('touchend', row, 200, 340, 500);
+		expect(drag.isDragging).toBe(false);
+		expect(snap).toBe('full');
 	});
 
 	test('a pinch is left to zoom the page', () => {

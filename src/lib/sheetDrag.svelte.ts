@@ -37,7 +37,7 @@ export class SheetDrag {
 	/** Where the finger has just been, for telling a flick. */
 	#trail: { y: number; at: number }[] = [];
 	/** Where a finger went down on the sheet's content, unless it turned out to be scrolling. */
-	#touch: { x: number; y: number; at: number } | null = null;
+	#touch: { id: number; x: number; y: number; at: number } | null = null;
 
 	constructor(options: SheetDragOptions) {
 		this.#options = options;
@@ -134,7 +134,11 @@ export class SheetDrag {
 	 */
 	readonly swipe = (sheet: HTMLElement) => {
 		const onEnd = (event: TouchEvent) => {
-			if (this.#touch) this.#end(event.timeStamp);
+			if (!this.#touch) return;
+			// A second finger on the same thing has lifted, and the first is still down.
+			const { id } = this.#touch;
+			if (Array.from(event.touches).some((touch) => touch.identifier === id)) return;
+			this.#end(event.timeStamp);
 			this.#touch = null;
 		};
 
@@ -150,12 +154,12 @@ export class SheetDrag {
 			for (let node: Element | null = target; node && node !== sheet; node = node.parentElement) {
 				if (node.scrollTop > 0) return;
 			}
-			const [{ clientX: x, clientY: y }] = event.touches;
-			this.#touch = { x, y, at: event.timeStamp };
+			const [{ identifier: id, clientX: x, clientY: y }] = event.touches;
+			this.#touch = { id, x, y, at: event.timeStamp };
 			// On the target itself: a refresh can take it off the page mid-swipe, and what
 			// happens to it then no longer reaches the sheet.
 			target.addEventListener('touchmove', onDetachedMove as EventListener, { passive: false });
-			target.addEventListener('touchend', onEnd as EventListener, { once: true });
+			target.addEventListener('touchend', onEnd as EventListener);
 			target.addEventListener('touchcancel', this.cancel, { once: true });
 		};
 
