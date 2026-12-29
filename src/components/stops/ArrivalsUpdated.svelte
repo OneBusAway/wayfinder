@@ -37,8 +37,10 @@
 	// Told to a screen reader once per stop. The button says it too, but changes with
 	// every refresh.
 	let announcement = $state('');
+	// Derived so that the same stop coming back as a new object isn't told again.
+	const currentStopId = $derived(stopId);
 	$effect(() => {
-		void stopId;
+		void currentStopId;
 		announcement = '';
 	});
 	$effect(() => {

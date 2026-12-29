@@ -32,6 +32,18 @@ describe('RouteScheduleRow', () => {
 		expect(row()).toHaveTextContent(/Last\s*12:18 AM/);
 	});
 
+	test("says when the next or last departure doesn't go all the way", () => {
+		render(RouteScheduleRowFixture, {
+			props: {
+				schedule: { ...schedule, stopTimes: { 8: [time(5)], 24: [time(30, 'Garage')] } },
+				nowMinute: 8 * 60,
+				open: false
+			}
+		});
+
+		expect(row()).toHaveTextContent(/8:05 AM\s*·\s*Last\s*12:30 AM\s*\(Short line to .?Garage.?\)/);
+	});
+
 	test("gives the first departure of a day that hasn't begun", () => {
 		const { container } = render(RouteScheduleRowFixture, { props: { schedule, nowMinute: null } });
 

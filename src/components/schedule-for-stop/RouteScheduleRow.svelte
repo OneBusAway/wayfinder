@@ -9,8 +9,9 @@
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import DepartureTimes from '$components/schedule-for-stop/DepartureTimes.svelte';
 	import * as Accordion from '$components/ui/accordion';
+	import { isolate } from '$lib/bidi';
 	import { formatSecondsFromMidnight } from '$lib/dateTimeFormat';
-	import { departuresOf } from '$lib/departureBoard';
+	import { departuresOf, type Departure } from '$lib/departureBoard';
 	import { isLongRouteName } from '$lib/routeUtils';
 	import type { RouteSchedule } from '$lib/scheduleForStop';
 
@@ -35,12 +36,19 @@
 	const last = $derived(departures.at(-1));
 </script>
 
-{#snippet labeledTime(key: string, minute: number, timeClass: string)}
+{#snippet labeledTime(key: string, departure: Departure, timeClass: string)}
 	<!-- Translated around a line break, which marks the time's place so it can be styled. -->
 	{@const [before, after] = $t(key, { values: { time: '\n' } }).split('\n')}
 	<bdi>
-		{before}<bdi class="whitespace-nowrap {timeClass}">{formatSecondsFromMidnight(minute * 60)}</bdi
+		{before}<bdi class="whitespace-nowrap {timeClass}"
+			>{formatSecondsFromMidnight(departure.minute * 60)}</bdi
 		>{after}
+		{#if departure.isShortLine}
+			<!-- This one doesn't get to where the row says. -->
+			({$t('schedule_for_stop.short_line_to', {
+				values: { destination: isolate(departure.destination) }
+			})})
+		{/if}
 	</bdi>
 {/snippet}
 
@@ -61,16 +69,16 @@
 				</span>
 			{/if}
 			{#if last}
-				<span class="flex flex-wrap gap-x-1.5 text-sm font-normal text-muted-foreground">
+				<span class="text-sm font-normal text-muted-foreground">
 					{#if upcoming}
 						{@render labeledTime(
 							nowMinute === null ? 'schedule_for_stop.first' : 'schedule_for_stop.next',
-							upcoming.minute,
+							upcoming,
 							'font-semibold text-foreground'
 						)}
-						<span aria-hidden="true">·</span>
+						<span aria-hidden="true">· </span>
 					{/if}
-					{@render labeledTime('schedule_for_stop.last', last.minute, '')}
+					{@render labeledTime('schedule_for_stop.last', last, '')}
 				</span>
 			{/if}
 		</span>

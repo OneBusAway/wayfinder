@@ -33,13 +33,18 @@
 		const name = routeBadgeName(route);
 		const description = route.description?.trim();
 		// "C-Line Rapid Ride" beside a badge that says "C Line" is no help.
-		const isNameAgain = letters(route.longName).startsWith(letters(name));
-		if (!isNameAgain || !description) return routeHeading(route, $t).title;
+		if (!startsWithName(route.longName, name) || !description) return routeHeading(route, $t).title;
 		// A name that is too long for the badge leaves only an icon there.
 		return isLongRouteName(name) ? `${name} - ${description}` : description;
 	}
-	const letters = (name: string | null | undefined) =>
-		(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+	/** Whether a long name opens with the short one as whole words, however it's punctuated. */
+	function startsWithName(longName: string | null | undefined, name: string): boolean {
+		const letters = name.match(/[\p{L}\p{N}]/gu) ?? [];
+		// "Eastgate" doesn't say "E" again, nor "10th Ave" say "1".
+		const pattern = `^[^\\p{L}\\p{N}]*${letters.join('[^\\p{L}\\p{N}]*')}(?![\\p{L}\\p{N}])`;
+		return new RegExp(pattern, 'iu').test(longName ?? '');
+	}
 
 	function handlePick() {
 		if (!open) return;

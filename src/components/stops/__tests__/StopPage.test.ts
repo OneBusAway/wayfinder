@@ -110,6 +110,16 @@ describe('StopPage', () => {
 		expect(option(/^C Line/)).toHaveTextContent('Westwood Village - Downtown Seattle');
 	});
 
+	test.each([
+		['E', 'Eastgate - Downtown'],
+		['1', '10th Ave - Downtown']
+	])('tells route %s from a long name that only starts alike', (shortName, longName) => {
+		const route = { id: '1_100', shortName, longName, description: 'Weekdays only' };
+		renderPage({ routes: [route, routes[1]] });
+
+		expect(screen.getByTitle(longName)).toBeInTheDocument();
+	});
+
 	test("keeps a name that doesn't fit its badge", () => {
 		const swift = {
 			id: '1_100',
