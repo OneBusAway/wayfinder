@@ -497,13 +497,15 @@
 	});
 
 	// Another route is another question: how far ahead to look, and whether there's any
-	// more, starts over.
+	// more, starts over. Picking one from the list of all of them only narrows it, so
+	// arrivals of its that are already listed stay.
 	let previousRouteId = untrack(() => routeId);
 	$effect(() => {
 		if (routeId === previousRouteId) return;
+		const narrowed = !previousRouteId;
 		previousRouteId = routeId;
 		untrack(() => {
-			minutesAfter = DEFAULT_MINUTES_AFTER;
+			if (!narrowed || !hasArrivals) minutesAfter = DEFAULT_MINUTES_AFTER;
 			noMoreArrivals = false;
 			noMoreArrivalsBoundary = 0;
 			loadMoreFailed = false;

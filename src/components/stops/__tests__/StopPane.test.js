@@ -861,6 +861,20 @@ describe('StopPane', () => {
 			expect(global.fetch.mock.calls.map(([url]) => url.split('=').at(-1))).toEqual(['35', '95']);
 		});
 
+		test('keeps the arrivals loaded so far when one of their routes is picked', async () => {
+			const { rerender } = render(StopPane, { props: defaultProps });
+			await userEvent.click(await screen.findByText('Load more arrivals'));
+			await waitFor(() => expect(global.fetch.mock.lastCall[0]).toMatch(/minutesAfter=65$/));
+
+			await rerender({ routeId: '1_100479' });
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+			expect(global.fetch.mock.lastCall[0]).toMatch(/minutesAfter=65$/);
+
+			await rerender({ routeId: null });
+			await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(4));
+			expect(global.fetch.mock.lastCall[0]).toMatch(/minutesAfter=35$/);
+		});
+
 		test("reports no more of its arrivals until another route's are shown", async () => {
 			const { rerender } = render(StopPane, {
 				props: { ...defaultProps, routeId: '1_100479' }
