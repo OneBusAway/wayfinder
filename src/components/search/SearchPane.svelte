@@ -839,7 +839,7 @@
 		     field's row, and the 0.5rem that is moved down by. -->
 		<div
 			data-testid="home-card"
-			class="flex min-h-0 flex-1 flex-col md:pointer-events-auto md:absolute md:start-(--home-card-inset) md:top-(--home-card-inset) md:max-h-[calc(100%-2*var(--home-card-inset))] md:w-(--home-card-width) md:overflow-hidden md:rounded-xl md:bg-background md:pt-19 md:shadow-lg"
+			class="flex min-h-0 flex-1 flex-col md:pointer-events-auto md:absolute md:start-(--home-card-inset) md:top-(--home-card-inset) md:max-h-[calc(100%-2*var(--home-card-inset))] md:w-(--home-card-width) md:overflow-hidden md:rounded-xl md:glass md:pt-19 md:shadow-lg"
 			transition:panel
 		>
 			<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">

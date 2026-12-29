@@ -762,7 +762,7 @@
 	{#if stopsLimited && isBrowsingMap}
 		<!-- Centered on what the panel leaves of the map. Long translations wrap. -->
 		<div
-			class="absolute bottom-[calc(var(--sheet-inset,0px)+1.75rem)] left-1/2 z-5 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg bg-background md:bottom-6 md:left-[calc(50%+var(--panel-width)/2)] md:max-w-[calc(100%-var(--panel-width)-8rem)] md:rtl:left-[calc(50%-var(--panel-width)/2)]"
+			class="absolute bottom-[calc(var(--sheet-inset,0px)+1.75rem)] left-1/2 z-5 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg glass md:bottom-6 md:left-[calc(50%+var(--panel-width)/2)] md:max-w-[calc(100%-var(--panel-width)-8rem)] md:rtl:left-[calc(50%-var(--panel-width)/2)]"
 		>
 			<Button
 				class="h-auto min-h-8 py-1 whitespace-normal"

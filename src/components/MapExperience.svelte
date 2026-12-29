@@ -975,18 +975,22 @@
 
 		{#if searchMode !== 'home'}
 			<!-- MapView keeps the location button's place under this one. -->
-			<Button
-				aria-label={$t('search.search')}
-				class="pointer-events-auto absolute end-3 top-3 size-11 bg-background md:hidden dark:bg-background {isMapShown
-					? 'rounded-t-lg rounded-b-none border-b-0'
+			<div
+				class="pointer-events-auto absolute end-3 top-3 flex glass md:hidden {isMapShown
+					? 'rounded-t-lg'
 					: 'rounded-lg'}"
-				disabled={!hydrated.current}
-				onclick={openSearch}
-				size="icon"
-				variant="outline"
 			>
-				<Search class="size-5" />
-			</Button>
+				<Button
+					aria-label={$t('search.search')}
+					class="size-11 {isMapShown ? 'rounded-t-lg rounded-b-none border-b-0' : 'rounded-lg'}"
+					disabled={!hydrated.current}
+					onclick={openSearch}
+					size="icon"
+					variant="outline"
+				>
+					<Search class="size-5" />
+				</Button>
+			</div>
 
 			<!-- Behind the search field as well as the panel under it. -->
 			<div
