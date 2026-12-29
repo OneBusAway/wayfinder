@@ -126,8 +126,8 @@ describe('GET /api/oba/schedule-for-stop/[stopId]', () => {
 		expect(
 			groupStopTimesByHour(direction.scheduleStopTimes, direction.tripHeadsign, '2026-08-24')[8]
 		).toEqual([
-			{ arrivalMinute: 5, destination: 'Kearny Mesa', isShortLine: false },
-			{ arrivalMinute: 25, destination: 'Fashion Valley', isShortLine: true }
+			{ minute: 5, destination: 'Kearny Mesa', isShortLine: false },
+			{ minute: 25, destination: 'Fashion Valley', isShortLine: true }
 		]);
 		expect(mockRetrieve).toHaveBeenCalledWith('MTS_12434', { date: '2026-08-24' });
 		expect(mockFilterByRouteId).toHaveBeenCalledWith(expect.any(Array), null);

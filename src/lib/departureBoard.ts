@@ -46,8 +46,8 @@ const MINUTES_PER_DAY = 24 * 60;
 export function departuresOf(schedule: RouteSchedule): Departure[] {
 	return Object.entries(schedule.stopTimes)
 		.flatMap(([hour, times]) =>
-			times.map(({ arrivalMinute, destination, isShortLine }) => ({
-				minute: Number(hour) * 60 + arrivalMinute,
+			times.map(({ minute, destination, isShortLine }) => ({
+				minute: Number(hour) * 60 + minute,
 				destination,
 				isShortLine
 			}))

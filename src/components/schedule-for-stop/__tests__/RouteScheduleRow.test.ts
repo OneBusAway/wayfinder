@@ -5,8 +5,8 @@ import RouteScheduleRowFixture from './RouteScheduleRowFixture.svelte';
 
 vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
 
-const time = (arrivalMinute: number, shortLineTo?: string) => ({
-	arrivalMinute,
+const time = (minute: number, shortLineTo?: string) => ({
+	minute,
 	destination: shortLineTo ?? 'Westwood Village',
 	isShortLine: Boolean(shortLineTo)
 });

@@ -13,9 +13,9 @@ export type ScheduleStopTime =
 
 export interface ScheduleTableStopTime {
 	/**
-	 * Minute of the arrival within its hour group.
+	 * Minute within its hour group: of the departure, where the trip waits at the stop.
 	 */
-	arrivalMinute: number;
+	minute: number;
 	destination: string;
 	isShortLine: boolean;
 }
@@ -148,6 +148,14 @@ export function getRouteSchedules(
 }
 
 /**
+ * When a trip leaves the stop. Some wait several minutes partway, and riders can
+ * board until then. Its arrival where it only drops riders off, or has no later departure.
+ */
+function departureTimeOf({ arrivalTime, departureTime, departureEnabled }: ScheduleStopTime) {
+	return departureEnabled !== false && departureTime > arrivalTime ? departureTime : arrivalTime;
+}
+
+/**
  * Arrange a direction's stop times by the hour and flag trips that
  * end before the direction's normal destination.
  *
@@ -174,16 +182,16 @@ export function groupStopTimesByHour(
 		// doesn't take down the rest of the schedule.
 		if (!Number.isFinite(stopTime?.arrivalTime)) continue;
 
-		const arrival = msToPlainDateTime(stopTime.arrivalTime, timeZone);
+		const time = msToPlainDateTime(departureTimeOf(stopTime), timeZone);
 		// A time can't fall before its service day unless the timezone isn't the
 		// region's; one that does keeps its clock hour.
-		const daysAfter = Math.max(0, serviceDate.until(arrival.toPlainDate()).days);
-		const hour = arrival.hour + 24 * daysAfter;
+		const daysAfter = Math.max(0, serviceDate.until(time.toPlainDate()).days);
+		const hour = time.hour + 24 * daysAfter;
 		if (!grouped[hour]) grouped[hour] = [];
 
 		const destination = stopTime.tripHeadsign?.trim() || directionHeadsign;
 		grouped[hour].push({
-			arrivalMinute: arrival.minute,
+			minute: time.minute,
 			destination,
 			isShortLine: destination !== directionHeadsign
 		});

@@ -80,7 +80,7 @@ describe('/stops/[stopID]/schedule load', () => {
 		expect(schedules).toEqual([
 			{
 				stopTimes: {
-					8: [{ arrivalMinute: 5, destination: 'Capitol Hill', isShortLine: false }]
+					8: [{ minute: 5, destination: 'Capitol Hill', isShortLine: false }]
 				},
 				headsign: 'Capitol Hill',
 				route: { id: '1_100', name: '8' }
@@ -145,7 +145,7 @@ describe('/stops/[stopID]/schedule load', () => {
 		expect(schedules).toEqual([
 			{
 				stopTimes: {
-					8: [{ arrivalMinute: 5, destination: 'Capitol Hill', isShortLine: false }]
+					8: [{ minute: 5, destination: 'Capitol Hill', isShortLine: false }]
 				},
 				headsign: 'Capitol Hill',
 				route: { id: '1_100', name: '8' }

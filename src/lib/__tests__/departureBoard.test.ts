@@ -9,8 +9,8 @@ const HOUR = 60;
 
 describe('departuresOf', () => {
 	it('puts the hours in order, counting on past midnight', () => {
-		const time = (arrivalMinute: number) => ({
-			arrivalMinute,
+		const time = (minute: number) => ({
+			minute,
 			destination: 'Downtown',
 			isShortLine: false
 		});
