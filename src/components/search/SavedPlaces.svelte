@@ -1,6 +1,6 @@
 <!--
 	@component
-	The rider's latest favorites, and a way to the rest of them.
+	The rider's latest favorites, and a way to the rest of them. Nothing at all without any.
 -->
 <script lang="ts">
 	import { t } from 'svelte-i18n';
@@ -8,13 +8,10 @@
 	import RouteItem from '$components/RouteItem.svelte';
 	import StopRow from '$components/stops/StopRow.svelte';
 	import { Button } from '$components/ui/button';
-	import { Skeleton } from '$components/ui/skeleton';
 	import type { Favorite, RouteFavorite, StopFavorite } from '$lib/types';
 
 	interface Props {
 		items: Favorite[];
-		/** Until they've been read, there's no telling whether there are any. */
-		isLoading?: boolean;
 		/** Set until the map has loaded, which comes first. */
 		isWaiting: boolean;
 		onStopClick: (favorite: StopFavorite) => void;
@@ -22,20 +19,13 @@
 		onSeeAll: () => void;
 	}
 
-	let {
-		items,
-		isLoading = false,
-		isWaiting,
-		onStopClick,
-		onRouteClick,
-		onSeeAll
-	}: Props = $props();
+	let { items, isWaiting, onStopClick, onRouteClick, onSeeAll }: Props = $props();
 </script>
 
-<section>
-	<PanelHeading text={$t('favorites.title')}>
-		{#snippet action()}
-			{#if items.length > 0 && !isLoading}
+{#if items.length > 0}
+	<section>
+		<PanelHeading text={$t('favorites.title')}>
+			{#snippet action()}
 				<!-- The heading is out of sight of a screen reader's list of buttons. -->
 				<Button
 					aria-label={`${$t('favorites.see_all')} (${$t('favorites.title')})`}
@@ -46,16 +36,8 @@
 				>
 					{$t('favorites.see_all')}
 				</Button>
-			{/if}
-		{/snippet}
-	</PanelHeading>
-	{#if isLoading}
-		<!-- As tall as the hint about there being none. -->
-		<div class="flex h-14 flex-col justify-center gap-2 px-(--panel-padding) pb-4">
-			<Skeleton class="h-3.5 w-7/8" />
-			<Skeleton class="h-3 w-2/5" />
-		</div>
-	{:else}
+			{/snippet}
+		</PanelHeading>
 		{#each items as item (`${item.type}:${item.id}`)}
 			{#if item.type === 'stop'}
 				<StopRow stop={item} {isWaiting} onclick={onStopClick} />
@@ -67,10 +49,6 @@
 					onclick={() => onRouteClick(item)}
 				/>
 			{/if}
-		{:else}
-			<p class="px-(--panel-padding) pb-4 text-[15px] leading-snug text-muted-foreground">
-				{$t('favorites.empty')}. {$t('favorites.empty_hint')}
-			</p>
 		{/each}
-	{/if}
-</section>
+	</section>
+{/if}

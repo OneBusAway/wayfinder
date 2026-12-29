@@ -857,8 +857,7 @@
 						)}
 					</div>
 					<SavedPlaces
-						items={savedItems}
-						isLoading={!hydrated.current}
+						items={hydrated.current ? savedItems : []}
 						isWaiting={!mapLoaded}
 						onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
 						onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
