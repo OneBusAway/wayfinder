@@ -110,12 +110,9 @@
 		<a
 			href="/"
 			onclick={handleHomeClick}
-			class={cn(
-				'flex h-11 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3',
-				logoUrl ? 'min-w-9' : 'min-w-0',
-				// The region's name, which can be longer, gives way first.
-				region.pocketMode && 'max-md:shrink-0'
-			)}
+			class="flex h-11 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3 {logoUrl
+				? 'min-w-9'
+				: 'min-w-0'}"
 		>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			<!-- Short of room, the name gives way before the logo, which has to stay legible. -->
@@ -137,9 +134,10 @@
 						? cn(
 								'shrink-3 truncate text-[1.0625rem] font-bold tracking-tight md:text-lg',
 								// On a phone, a word to a line leaves room for the region beside it. The
-								// smallest have none for either word.
+								// smallest have none for either word. Clipped, or losing a fraction of a
+								// pixel to the region would put an ellipsis on a name that fits.
 								region.pocketMode &&
-									'max-[359px]:sr-only max-md:line-clamp-2 max-md:w-min max-md:text-sm max-md:leading-tight max-md:whitespace-normal'
+									'max-[359px]:sr-only max-md:line-clamp-2 max-md:w-min max-md:text-sm max-md:leading-tight max-md:text-clip max-md:whitespace-normal'
 							)
 						: 'sr-only'}
 				>

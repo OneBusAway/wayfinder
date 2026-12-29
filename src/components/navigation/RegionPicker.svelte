@@ -1,7 +1,8 @@
 <!--
     @component
     The current region's name as a button, and the dialog it opens to jump to
-    another region. Only shown where Wayfinder covers more than one.
+    another region. Only shown where Wayfinder covers more than one. Short of room,
+    its name gives way before the rest of the navigation bar does.
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -102,7 +103,7 @@
 				variant="nav"
 				size="nav"
 				title={$t('regions.choose')}
-				class="-me-2 min-w-0 shrink max-md:font-semibold md:-me-3"
+				class="-me-2 min-w-0 shrink-999 max-md:font-semibold md:-me-3"
 			>
 				{#if showName}
 					<span class="truncate" dir="auto">{region.name}</span>
