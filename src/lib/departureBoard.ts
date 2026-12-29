@@ -33,8 +33,10 @@ const PARTS: { name: DayPartName; from: number; to: number }[] = [
 const MIN_DEPARTURES_FOR_FREQUENCY = 3;
 /** Gaps this close together read as one steady gap. */
 const STEADY_SPREAD_MINUTES = 4;
-/** A longer wait than this for the next part's first departure is a break in service. */
-const MAX_WAIT_FOR_NEXT_PART_MINUTES = 2 * 60;
+/** A longer wait than this is a break in service, not a gap between departures. */
+const MAX_GAP_MINUTES = 2 * 60;
+/** Fewer gaps than this, once the breaks are left out, have no pattern either. */
+const MIN_GAPS_FOR_FREQUENCY = 2;
 
 /** Before this hour, buses that left on the previous service day may still be running. */
 const PREVIOUS_SERVICE_ENDS_AT_MINUTE = 4 * 60;
@@ -57,15 +59,11 @@ export function departuresOf(schedule: RouteSchedule): Departure[] {
 export function dayParts(departures: Departure[]): DayPart[] {
 	return PARTS.map(({ name, from, to }) => {
 		const mine = departures.filter(({ minute }) => minute >= from * 60 && minute < to * 60);
-		const lastMinute = mine.at(-1)?.minute ?? -Infinity;
-		const following = departures.find(
-			({ minute }) => minute >= to * 60 && minute - lastMinute <= MAX_WAIT_FOR_NEXT_PART_MINUTES
-		);
+		const following = departures.find(({ minute }) => minute >= to * 60);
 		return {
 			name,
 			departures: mine,
-			// The wait after a part's last departure is for the first of the next part,
-			// unless service stops in between.
+			// The wait after a part's last departure is for the first of the next part.
 			frequency: frequencyOf(mine, following),
 			hours: byHour(mine)
 		};
@@ -89,10 +87,10 @@ function frequencyOf(departures: Departure[], following?: Departure): Frequency 
 
 	const gaps = [...departures.slice(1), ...(following ? [following] : [])]
 		.map(({ minute }, index) => minute - departures[index].minute)
-		// Two at the same minute aren't a wait.
-		.filter((gap) => gap > 0)
+		// Two at the same minute aren't a wait, and nobody waits out a break in service.
+		.filter((gap) => gap > 0 && gap <= MAX_GAP_MINUTES)
 		.sort((a, b) => a - b);
-	if (!gaps.length) return { kind: 'count', count };
+	if (gaps.length < MIN_GAPS_FOR_FREQUENCY) return { kind: 'count', count };
 
 	// One odd gap shouldn't describe the whole part, so leave out the extremes.
 	const min = gaps[Math.floor((gaps.length - 1) * 0.1)];

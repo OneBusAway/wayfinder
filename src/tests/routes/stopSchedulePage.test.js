@@ -428,6 +428,15 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(screen.queryByText('Capitol Hill')).not.toBeInTheDocument();
 	});
 
+	test("doesn't offer to show all routes when one is picked", () => {
+		pageUrl.search = '?route=1_100';
+
+		renderPage([routeSchedule('Capitol Hill'), routeSchedule('Downtown')]);
+
+		expect(row('Downtown')).toBeInTheDocument();
+		expect(toggleAll()).not.toBeInTheDocument();
+	});
+
 	test('says so when the picked route has no service that day', () => {
 		pageUrl.search = '?route=1_200';
 

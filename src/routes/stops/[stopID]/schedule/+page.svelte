@@ -127,7 +127,8 @@
 			timeZone={regionTz}
 			weekStartsOn={getWeekStartsOn()}
 		/>
-		{#if rows.length > 1}
+		<!-- It says "all routes", which beside one picked route would read as going back to them. -->
+		{#if rows.length > 1 && !routeId}
 			<Button
 				class="-me-3 px-3 font-semibold text-link"
 				disabled={loading}

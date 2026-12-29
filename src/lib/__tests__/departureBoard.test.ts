@@ -78,6 +78,18 @@ describe('dayParts', () => {
 		expect(morning.frequency).toEqual({ kind: 'steady', minutes: 30 });
 	});
 
+	it('leaves out a break in service within a part', () => {
+		const [morning] = dayParts([...every(30, 6 * HOUR, 8 * HOUR), ...at(11 * HOUR + 30)]);
+
+		expect(morning.frequency).toEqual({ kind: 'steady', minutes: 30 });
+	});
+
+	it('only counts departures when breaks leave a single gap', () => {
+		const [morning] = dayParts(at(6 * HOUR, 11 * HOUR, 11 * HOUR + 30));
+
+		expect(morning.frequency).toEqual({ kind: 'count', count: 3 });
+	});
+
 	it('only counts departures too few to have a pattern, or all at once', () => {
 		expect(dayParts(at(300, 310))[0].frequency).toEqual({ kind: 'count', count: 2 });
 		expect(dayParts(at(300, 300, 300))[0].frequency).toEqual({ kind: 'count', count: 3 });
