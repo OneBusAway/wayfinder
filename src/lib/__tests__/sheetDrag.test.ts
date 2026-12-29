@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { SheetDrag, type SheetSnap } from '../sheetDrag.svelte';
+
+const HEIGHTS = { peek: 100, half: 400, full: 800 };
+
+let snap: SheetSnap;
+let canSwipe: boolean;
+let drag: SheetDrag;
+let list: HTMLElement;
+let row: HTMLElement;
+let action: { destroy: () => void };
+
+function touch(type: string, target: Element, x: number, y: number, at: number, fingers = 1) {
+	const event = new Event(type, { bubbles: true, cancelable: true });
+	const touches = type === 'touchend' ? [] : Array(fingers).fill({ clientX: x, clientY: y });
+	Object.defineProperties(event, { touches: { value: touches }, timeStamp: { value: at } });
+	target.dispatchEvent(event);
+	return event;
+}
+
+/** A finger going through these heights on the screen, 16ms apart, then resting. */
+function swipe(ys: number[], { x = 200, rest = 0, target = row as Element } = {}) {
+	touch('touchstart', target, 200, ys[0], 0);
+	const moves = ys.slice(1).map((y, index) => touch('touchmove', target, x, y, (index + 1) * 16));
+	touch('touchend', target, x, ys.at(-1)!, ys.length * 16 + rest);
+	return moves;
+}
+
+beforeEach(() => {
+	vi.stubGlobal('innerWidth', 390);
+	snap = 'half';
+	canSwipe = true;
+	drag = new SheetDrag({
+		heights: () => HEIGHTS,
+		getSnap: () => snap,
+		setSnap: (next) => (snap = next),
+		minHeight: 80,
+		canSwipe: () => canSwipe
+	});
+	document.body.innerHTML = '<div id="sheet"><div id="list"><button>Row</button></div></div>';
+	list = document.querySelector('#list')!;
+	row = document.querySelector('button')!;
+	action = drag.swipe(document.querySelector('#sheet')!);
+});
+
+afterEach(() => {
+	action.destroy();
+	vi.unstubAllGlobals();
+	document.body.innerHTML = '';
+});
+
+describe('swiping the content of a sheet', () => {
+	test('moves the sheet instead of scrolling, even from a button', () => {
+		const moves = swipe([600, 580, 480, 340], { rest: 200 });
+		expect(moves.every((move) => move.defaultPrevented)).toBe(true);
+		expect(snap).toBe('full');
+		expect(drag.isDragging).toBe(false);
+	});
+
+	test('a short flick is enough, either way', () => {
+		swipe([600, 590, 575, 560]);
+		expect(snap).toBe('full');
+		snap = 'half';
+		swipe([600, 610, 625, 640]);
+		expect(snap).toBe('peek');
+	});
+
+	test('a short swipe that comes to rest goes back', () => {
+		swipe([600, 590, 575, 560], { rest: 200 });
+		expect(snap).toBe('half');
+	});
+
+	test('a tap leaves it alone', () => {
+		swipe([600, 598]);
+		expect(snap).toBe('half');
+	});
+
+	test('a full sheet scrolls up, and shrinks when pulled down from the top', () => {
+		snap = 'full';
+		expect(swipe([600, 580, 500]).some((move) => move.defaultPrevented)).toBe(false);
+		expect(snap).toBe('full');
+		swipe([300, 310, 330, 350]);
+		expect(snap).toBe('half');
+	});
+
+	test('a move that goes nowhere is not claimed before a full sheet scrolls', () => {
+		snap = 'full';
+		expect(swipe([600, 600, 580, 500]).some((move) => move.defaultPrevented)).toBe(false);
+	});
+
+	test('a list that is scrolled goes on scrolling', () => {
+		snap = 'full';
+		list.scrollTop = 50;
+		expect(swipe([300, 320, 400]).some((move) => move.defaultPrevented)).toBe(false);
+		expect(snap).toBe('full');
+	});
+
+	test('a sideways swipe is not for the sheet', () => {
+		expect(swipe([600, 595, 590], { x: 260 })[0].defaultPrevented).toBe(false);
+		expect(snap).toBe('half');
+	});
+
+	test('ends even if a refresh takes away what the finger is on', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 590, 16);
+		touch('touchmove', row, 200, 560, 32);
+		expect(drag.isDragging).toBe(true);
+		row.remove();
+		touch('touchend', row, 200, 560, 40);
+		expect(drag.isDragging).toBe(false);
+	});
+
+	test('does nothing where the panel is beside the map, or not a sheet', () => {
+		canSwipe = false;
+		swipe([600, 580, 400]);
+		expect(snap).toBe('half');
+		canSwipe = true;
+		vi.stubGlobal('innerWidth', 1024);
+		swipe([600, 580, 400]);
+		expect(snap).toBe('half');
+	});
+});

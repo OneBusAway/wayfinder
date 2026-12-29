@@ -163,7 +163,8 @@
 		}),
 		getSnap: () => snap,
 		setSnap: (next) => (snap = next),
-		minHeight: PEEK_HEIGHT
+		minHeight: PEEK_HEIGHT,
+		canSwipe: () => isSheet
 	});
 	const isSheet = $derived(mode === 'home' && !isExpanded);
 	$effect(() => {
@@ -742,6 +743,7 @@
 <div
 	bind:this={paneElement}
 	use:reportSheetInset
+	use:drag.swipe
 	data-testid="search-pane"
 	role="presentation"
 	onkeydown={handleKeydown}
