@@ -43,6 +43,20 @@ const BASE =
 		.filter((line) => !/^\s*(PRIVATE_SIDECAR_|PRIVATE_OBACO_|PRIVATE_REGION_ID)/.test(line))
 		.join('\n') + '\n';
 
+describe('validate-env logo', () => {
+	const withLogo = (value) =>
+		validate(BASE.replace(/^PUBLIC_OBA_LOGO_URL=.*$/m, `PUBLIC_OBA_LOGO_URL="${value}"`));
+
+	it('can be a file that Wayfinder serves', () => {
+		expect(withLogo('/oba-logo.svg')).toMatchObject({ code: 0 });
+	});
+
+	it('still has to be an address otherwise', () => {
+		expect(withLogo('oba-logo.svg').output).toContain('PUBLIC_OBA_LOGO_URL: invalid URL');
+		expect(withLogo('//oba-logo.svg').code).not.toBe(0);
+	});
+});
+
 describe('validate-env in Pocket mode', () => {
 	const POCKET = [
 		'PUBLIC_POCKET_BUCKET_URL="https://bucket.example/"',
