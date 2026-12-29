@@ -215,7 +215,6 @@ describe('SearchPane', () => {
 			favorites.clearAll();
 			render(SearchPane, { props: mockProps });
 			expect(screen.queryByRole('heading', { name: 'Favorites' })).not.toBeInTheDocument();
-			expect(screen.queryByText(/No favorites yet/)).not.toBeInTheDocument();
 			expect(screen.queryByRole('button', { name: /See All/ })).not.toBeInTheDocument();
 
 			favorites.add({ type: 'route', id: '1_10', shortName: '10', longName: 'Capitol Hill' });

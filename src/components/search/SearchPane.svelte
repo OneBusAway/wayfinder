@@ -145,7 +145,9 @@
 	const hydrated = useHydrated();
 
 	const MAX_SAVED = 3;
-	const savedItems = $derived(($favorites as Favorite[]).slice(0, MAX_SAVED));
+	const savedItems = $derived(
+		hydrated.current ? ($favorites as Favorite[]).slice(0, MAX_SAVED) : []
+	);
 	// A route can have the same id as a stop.
 	const savedStopIds = $derived(
 		savedItems.filter(({ type }) => type === 'stop').map(({ id }) => id)
@@ -857,7 +859,7 @@
 						)}
 					</div>
 					<SavedPlaces
-						items={hydrated.current ? savedItems : []}
+						items={savedItems}
 						isWaiting={!mapLoaded}
 						onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
 						onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
