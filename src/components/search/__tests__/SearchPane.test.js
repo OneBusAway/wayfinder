@@ -286,7 +286,10 @@ describe('SearchPane', () => {
 
 		test('is out of the way of any other panel', () => {
 			render(SearchPane, { props: { ...mockProps, mode: 'hidden' } });
-			expect(screen.getByTestId('search-pane')).toHaveClass('max-md:hidden', 'md:hidden');
+			expect(screen.getByTestId('search-pane')).toHaveClass('max-md:hidden');
+			// Not hidden outright on a wide screen, so that it can fade.
+			expect(screen.getByTestId('search-header')).toHaveClass('md:invisible');
+			expect(screen.queryByTestId('home-card')).not.toBeInTheDocument();
 		});
 	});
 

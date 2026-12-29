@@ -6,7 +6,7 @@ const SHEET_SHARE = 0.5;
 /** Room left around what is fitted. */
 const MARGIN_PX = 48;
 
-const isPhone = () => window.innerWidth < DESKTOP_MIN_WIDTH_PX;
+export const isPhone = () => window.innerWidth < DESKTOP_MIN_WIDTH_PX;
 const isPanelOnRight = () => document.documentElement.dir === 'rtl';
 
 /**

@@ -110,6 +110,22 @@ describe('TripPlan pin cleanup', () => {
 		expect(mapProvider.removePinMarker).toHaveBeenCalledWith(toMarker);
 	});
 
+	it('drops a trip still being planned as soon as the planner closes, before it unmounts', async () => {
+		let answer;
+		global.fetch = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+		const { unmount } = render(TripPlan, { props });
+		await selectFromAndTo(mapProvider);
+		await fireEvent.click(screen.getByRole('button', { name: 'trip-planner.plan_your_trip' }));
+		await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+
+		window.dispatchEvent(new CustomEvent('tripPlanModalClosed'));
+		answer({ ok: true, json: async () => ({ plan: { itineraries: [{ legs: [] }] } }) });
+		await new Promise((resolve) => setTimeout(resolve));
+
+		expect(props.handleTripPlan).not.toHaveBeenCalled();
+		unmount();
+	});
+
 	it('preserves trip URL query parameters when unmounted (e.g. responsive viewport switch)', async () => {
 		const tripUrl = '/?from=47.6%2C-122.3&to=47.7%2C-122.4&fromName=FromPlace&toName=ToPlace';
 		window.history.pushState({}, '', tripUrl);

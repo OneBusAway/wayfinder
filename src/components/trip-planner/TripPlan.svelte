@@ -639,6 +639,10 @@
 
 	// Remove the From/To pins when the itineraries modal closes, but keep the form inputs so the user can tweak options and re-plan in one click. The pins are recreated by planTrip() on the next search.
 	function handleTripPlanModalClosed() {
+		// This stays mounted while the panel leaves. A trip still being planned would
+		// bring the planner back.
+		planRequestId++;
+		loading = false;
 		const result = clearTripPlanPins({ fromMarker, toMarker, mapProvider });
 		fromMarker = result.fromMarker;
 		toMarker = result.toMarker;

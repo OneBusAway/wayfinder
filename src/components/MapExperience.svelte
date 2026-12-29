@@ -30,6 +30,7 @@
 	import { HALF_CSS, HOME_HALF_CSS } from '$lib/sheetDrag.svelte';
 	import { useHydrated } from '$lib/hydrated.svelte';
 	import { clearOfPanel } from '$lib/clearOfPanel';
+	import { panel, rememberTrigger } from '$lib/panelTransition';
 	import { parseCoordinates, parseInitialCoordinates, cleanUrlParams } from '$lib/urlParams';
 	import { hasTripParams } from '$lib/urlState';
 	import { notifications } from '$stores/notificationStore';
@@ -370,6 +371,10 @@
 
 			sheetSnap = 'half';
 
+			// Reopened while its panel was still leaving, a stop comes back as it was. The
+			// trip it had open is no longer on the map.
+			untrack(() => stopSheet?.collapseArrival?.());
+
 			// A favorite or a shared link can be for a stop in another region. A link
 			// opens once its page has loaded, so a region picked meanwhile is newer.
 			switchToRegionOf(id, { keepPick: get(page).data?.stopData?.id === id });
@@ -420,7 +425,6 @@
 				selectedRoute = null;
 			}
 			selectedTrip = null;
-			stopArrivals = null;
 			pointedVehicleKey = null;
 			cardVehicleKey = null;
 			farVehicle = null;
@@ -916,7 +920,11 @@
 	});
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window
+	onkeydown={handleKeydown}
+	onkeydowncapture={rememberTrigger}
+	onpointerdowncapture={rememberTrigger}
+/>
 
 <svelte:head>
 	<title>{region.name}</title>
@@ -934,7 +942,7 @@
 <div class="pointer-events-none absolute top-0 right-0 bottom-0 left-0 z-40">
 	<!-- On desktop everything opens in this one column along the map's edge. On a
 		     phone it opens in sheets over the bottom of the map. -->
-	<div class="relative flex h-full flex-col md:w-(--panel-width)">
+	<div data-panel-column class="relative flex h-full flex-col md:w-(--panel-width)">
 		<SearchPane
 			bind:this={searchPane}
 			bind:isExpanded={isSearchExpanded}
@@ -973,69 +981,79 @@
 			>
 				<Search class="size-5" />
 			</Button>
-		{/if}
 
-		<!-- Results take the place of the stop they were searched for beside. -->
-		<div class="relative min-h-0 flex-1 {isShowingSearchResults ? 'md:hidden' : ''}">
-			{#if stopSheetOpen}
-				<StopBottomSheet
-					bind:this={stopSheet}
-					bind:element={stopSheetElement}
-					{pointedVehicleKey}
-					onArrivalPoint={(key) => (pointedVehicleKey = key)}
-					onEscape={closeVehicleCard}
-					stop={selectedStopData}
-					{closePane}
-					{tripSelected}
-					{handleUpdateRouteMap}
-					{routeColors}
-					{drawnRouteIds}
-					{mapRouteCount}
-					onOnDemandServiceSelect={openOnDemandService}
-					bind:arrivalsAndDeparturesResponse={stopArrivals}
-					bind:snap={sheetSnap}
-				/>
-			{:else if onDemandSheetOpen}
-				<OnDemandServiceSheet
-					serviceId={selectedOnDemandServiceId}
-					{closePane}
-					{mapProvider}
-					bind:snap={sheetSnap}
-				/>
-			{:else if currentModal === Modal.ROUTE}
-				<RouteModal
-					closePane={closeRoute}
-					{mapProvider}
-					{stops}
-					directions={routeDirections}
-					colors={selectedRoute && colorsForRoute(selectedRoute, { dark: isDarkMode })}
-					{selectedRoute}
-					onStopSelect={handleStopMarkerSelect}
-					bind:snap={sheetSnap}
-				/>
-			{:else if currentModal === Modal.ALL_ROUTES}
-				<ViewAllRoutesModal {closePane} {handleModalRouteClick} bind:snap={sheetSnap} />
-			{:else if currentModal === Modal.FAVORITES}
-				<FavoritesSheet
-					{closePane}
-					onStopClick={handleFavoriteStopClick}
-					onRouteClick={handleFavoriteRouteClick}
-					bind:snap={sheetSnap}
-				/>
-			{:else if planTabActive || currentModal === Modal.TRIP_PLANNER}
-				<TripPlanModal
-					{mapProvider}
-					{tripPlanAttempted}
-					{handleTripPlan}
-					{clearTripItineraries}
-					itineraries={tripItineraries}
-					error={tripPlanError}
-					isDark={isDarkMode}
-					closePane={closeTripPlanner}
-					bind:snap={sheetSnap}
-				/>
-			{/if}
-		</div>
+			<!-- Behind the search field as well as the panel under it. -->
+			<div
+				class="pointer-events-auto absolute inset-0 z-1 bg-background max-md:hidden"
+				data-testid="panel-background"
+				transition:panel
+			></div>
+
+			<!-- Results take the place of the stop they were searched for beside. -->
+			<div
+				class="relative min-h-0 flex-1 md:z-2 {isShowingSearchResults ? 'md:hidden' : ''}"
+				transition:panel
+			>
+				{#if stopSheetOpen}
+					<StopBottomSheet
+						bind:this={stopSheet}
+						bind:element={stopSheetElement}
+						{pointedVehicleKey}
+						onArrivalPoint={(key) => (pointedVehicleKey = key)}
+						onEscape={closeVehicleCard}
+						stop={selectedStopData}
+						{closePane}
+						{tripSelected}
+						{handleUpdateRouteMap}
+						{routeColors}
+						{drawnRouteIds}
+						{mapRouteCount}
+						onOnDemandServiceSelect={openOnDemandService}
+						bind:arrivalsAndDeparturesResponse={stopArrivals}
+						bind:snap={sheetSnap}
+					/>
+				{:else if onDemandSheetOpen}
+					<OnDemandServiceSheet
+						serviceId={selectedOnDemandServiceId}
+						{closePane}
+						{mapProvider}
+						bind:snap={sheetSnap}
+					/>
+				{:else if currentModal === Modal.ROUTE}
+					<RouteModal
+						closePane={closeRoute}
+						{mapProvider}
+						{stops}
+						directions={routeDirections}
+						colors={selectedRoute && colorsForRoute(selectedRoute, { dark: isDarkMode })}
+						{selectedRoute}
+						onStopSelect={handleStopMarkerSelect}
+						bind:snap={sheetSnap}
+					/>
+				{:else if currentModal === Modal.ALL_ROUTES}
+					<ViewAllRoutesModal {closePane} {handleModalRouteClick} bind:snap={sheetSnap} />
+				{:else if currentModal === Modal.FAVORITES}
+					<FavoritesSheet
+						{closePane}
+						onStopClick={handleFavoriteStopClick}
+						onRouteClick={handleFavoriteRouteClick}
+						bind:snap={sheetSnap}
+					/>
+				{:else if planTabActive || currentModal === Modal.TRIP_PLANNER}
+					<TripPlanModal
+						{mapProvider}
+						{tripPlanAttempted}
+						{handleTripPlan}
+						{clearTripItineraries}
+						itineraries={tripItineraries}
+						error={tripPlanError}
+						isDark={isDarkMode}
+						closePane={closeTripPlanner}
+						bind:snap={sheetSnap}
+					/>
+				{/if}
+			</div>
+		{/if}
 	</div>
 </div>
 

@@ -67,6 +67,24 @@ describe('StopBottomSheet', () => {
 		expect(global.fetch.mock.calls.length).toBeGreaterThan(calls);
 	});
 
+	test("takes its arrivals with it, so that the next stop doesn't start from them", async () => {
+		let arrivals = null;
+		const { unmount } = render(StopBottomSheet, {
+			props: {
+				...defaultProps,
+				get arrivalsAndDeparturesResponse() {
+					return arrivals;
+				},
+				set arrivalsAndDeparturesResponse(value) {
+					arrivals = value;
+				}
+			}
+		});
+		await waitFor(() => expect(arrivals).toEqual(mockArrivalsAndDeparturesResponse));
+		unmount();
+		expect(arrivals).toBeNull();
+	});
+
 	test('Escape steps back one thing at a time: the arrival, then the stop', async () => {
 		const { container } = render(StopBottomSheet, { props: defaultProps });
 		await waitFor(() =>
