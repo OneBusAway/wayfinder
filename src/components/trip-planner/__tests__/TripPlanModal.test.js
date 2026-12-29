@@ -6,6 +6,7 @@ import { get } from 'svelte/store';
 import userEvent from '@testing-library/user-event';
 import { notifications } from '$stores/notificationStore';
 import TripPlanModal from '../TripPlanModal.svelte';
+import LeavingPlanner from './support/LeavingPlanner.svelte';
 
 vi.mock('$app/environment', () => ({
 	browser: true,
@@ -279,6 +280,35 @@ describe('TripPlanModal map fit', () => {
 		expect(mapProvider.fitToPolylines).not.toHaveBeenCalled();
 		expect(screen.getByRole('button', { name: 'sheet.back' })).toBeInTheDocument();
 
+		unmount();
+	});
+
+	it('drops an in-flight route when the planner is closed, while it is still leaving', async () => {
+		let releaseDraw;
+		const pendingDraw = new Promise((resolve) => {
+			releaseDraw = resolve;
+		});
+		mapProvider.createPolyline = vi.fn(() => pendingDraw.then(() => ({ id: 'late-line' })));
+		const props = { mapProvider, closePane: vi.fn() };
+		const { rerender, unmount } = render(LeavingPlanner, {
+			props: { ...props, isOpen: true, itineraries: [makeItinerary([makeLeg()])] }
+		});
+		await vi.waitFor(() => expect(mapProvider.createPolyline).toHaveBeenCalledTimes(1));
+
+		// An animation that doesn't finish.
+		const animate = vi
+			.spyOn(Element.prototype, 'animate')
+			.mockImplementation(() => ({ cancel: vi.fn(), currentTime: 0 }));
+		await rerender({ ...props, isOpen: false, itineraries: [] });
+		expect(screen.getByTestId('bottom-sheet')).toBeInTheDocument();
+
+		releaseDraw();
+		await vi.waitFor(() =>
+			expect(mapProvider.removePolyline).toHaveBeenCalledWith({ id: 'late-line' })
+		);
+		expect(mapProvider.fitToPolylines).not.toHaveBeenCalled();
+
+		animate.mockRestore();
 		unmount();
 	});
 

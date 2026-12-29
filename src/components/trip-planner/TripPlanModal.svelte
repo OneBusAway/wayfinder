@@ -97,6 +97,10 @@
 	// Draws the itinerary that's open, or was last.
 	async function drawRoute({ fits = true } = {}) {
 		const token = ++drawToken;
+		const drawnItineraries = itineraries;
+		// The panel stays mounted while it leaves, but its effects don't run, so cleared
+		// trips are also noticed here.
+		const isSuperseded = () => token !== drawToken || itineraries !== drawnItineraries;
 
 		if (currPolylines.length > 0) {
 			currPolylines.forEach((polyline) => {
@@ -134,7 +138,7 @@
 			}
 			// A newer draw (tab switch / new results) took over while we were
 			// awaiting — remove the orphan so it can't strand on the map, then bail.
-			if (token !== drawToken) {
+			if (isSuperseded()) {
 				if (polyline) mapProvider.removePolyline(polyline);
 				for (const prior of drawn) mapProvider.removePolyline(prior);
 				return;
@@ -160,7 +164,7 @@
 		} catch (error) {
 			console.error('Error fitting trip itinerary to view:', error);
 		}
-		if (token !== drawToken) return;
+		if (isSuperseded()) return;
 
 		if (!fitted) {
 			// No drawable geometry (e.g. a leg missing legGeometry) — frame the

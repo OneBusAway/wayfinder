@@ -74,6 +74,11 @@
 :root {
 	/* From a panel's edge to its content. Full-width rows undo it. */
 	--panel-padding: 1rem;
+	/* Motion: quick and quiet. panelTransition.ts reads these too. */
+	--motion-enter: 200ms;
+	--motion-exit: 150ms;
+	--motion-ease: cubic-bezier(0.215, 0.61, 0.355, 1);
+	--motion-scale: 0.96;
 }
 
 @media (min-width: 768px) {
@@ -81,6 +86,9 @@
 		--panel-padding: 1.25rem;
 		/* The panel beside the map. clearOfPanel.ts has it too. */
 		--panel-width: 400px;
+		/* The card in its place when nothing is open. */
+		--home-card-inset: 1rem;
+		--home-card-width: calc(var(--panel-width) - 2 * var(--home-card-inset));
 	}
 }
 

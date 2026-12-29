@@ -3,7 +3,7 @@
     @component
     A phone's draggable bottom sheet, anchored to the bottom edge of its nearest
     positioned ancestor, with three snap points (peek / half / full). From md up it
-    fills that ancestor instead, as part of the side panel. Content behind it stays
+    fills that ancestor instead, as part of the side panel, which has the background. Content behind it stays
     visible and interactive. Drag the handle row (including the header) to resize;
     on the grab handle, arrow keys step between snap points and Home/End jump to
     the extremes.
@@ -44,7 +44,7 @@
 	<div
 		bind:this={element}
 		use:reportSheetInset
-		class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-(--sheet-height) flex-col overflow-hidden rounded-t-2xl bg-background text-foreground shadow-[0_-8px_24px_rgba(0,0,0,.18)] md:h-full md:rounded-none md:shadow-none"
+		class="pointer-events-auto absolute inset-x-0 bottom-0 flex h-(--sheet-height) flex-col overflow-hidden rounded-t-2xl bg-background text-foreground shadow-[0_-8px_24px_rgba(0,0,0,.18)] md:h-full md:rounded-none md:bg-transparent md:shadow-none"
 		style:--sheet-height={containerHeight ? `${drag.height}px` : HALF_CSS}
 		style:transition={drag.isDragging ? 'none' : 'height .28s cubic-bezier(0,0,.2,1)'}
 		data-testid="bottom-sheet"
