@@ -106,6 +106,7 @@
 					: 'min-w-0'}"
 			>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<!-- Short of room, the name gives way before the logo, which has to stay legible. -->
 				{#if logoUrl}
 					<img
 						alt=""
@@ -116,9 +117,11 @@
 				{#if region.pocketMode}
 					<span class="sr-only">{$t('regions.home')}</span>
 				{:else if region.name}
+					<!-- Its own direction, so that a name cut short loses its end and not its start. -->
 					<span
+						dir="auto"
 						class={showRegionName
-							? 'truncate text-[1.0625rem] font-bold tracking-tight md:text-lg'
+							? 'shrink-3 truncate text-[1.0625rem] font-bold tracking-tight md:text-lg'
 							: 'sr-only'}
 					>
 						{region.name}

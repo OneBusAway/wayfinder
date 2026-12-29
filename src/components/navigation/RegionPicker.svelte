@@ -107,7 +107,7 @@
 					: ''}"
 			>
 				{#if showName}
-					<span class="truncate">{region.name}</span>
+					<span class="truncate" dir="auto">{region.name}</span>
 					<ChevronDown aria-hidden="true" />
 				{:else}
 					<MapPinned aria-hidden="true" />

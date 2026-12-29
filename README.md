@@ -54,7 +54,7 @@ When `PUBLIC_METRICS_ENABLED=true`, `/metrics` is served without authentication 
 ### Text and Images
 
 - `PUBLIC_OBA_REGION_NAME` - string: (required) displayed in the header.
-- `PUBLIC_OBA_LOGO_URL` - string: (optional) The URL of your transit agency's logo, or `/oba-logo.svg` for the OneBusAway logo that ships with Wayfinder.
+- `PUBLIC_OBA_LOGO_URL` - string: (required) The URL of your transit agency's logo, or `/oba-logo.svg` for the OneBusAway logo that ships with Wayfinder. Can be empty to show no logo, but the build fails if it isn't set at all.
 - `OBA_LOGO_URL_DARK` - string: (optional) The URL of your transit agency's logo for dark mode. Falls back to `PUBLIC_OBA_LOGO_URL` if not specified.
 - `SHOW_REGION_NAME_IN_NAV_BAR` - boolean: (optional) Set to "false" to hide the region name text in the navigation bar. Defaults to true.
 - `PRIVATE_MANIFEST_ICON_192_URL` - string: (optional) URL to the 192×192 Android manifest icon (used for Add to Home Screen). Defaults to `/android-chrome-192x192.png` if not specified.

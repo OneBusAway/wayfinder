@@ -28,7 +28,8 @@
 	<Popover.Content
 		align="end"
 		aria-label={$t('navigation.options')}
-		class="w-auto min-w-50 gap-0 rounded-xl p-1.5"
+		class="max-h-(--bits-popover-content-available-height) w-auto min-w-50 gap-0 overflow-y-auto rounded-xl p-1.5"
+		collisionPadding={16}
 		portalProps={{ disabled: true }}
 		role="dialog"
 		sideOffset={18}
