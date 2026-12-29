@@ -89,6 +89,16 @@ describe('createBasemapLayer', () => {
 		expect(calls).toEqual(['update', 'redraw', 'start']);
 	});
 
+	test('follows a drag that cuts a flight short', () => {
+		const { calls, layer } = setUp();
+		layer._zoomStart();
+		layer._pinchZoom();
+		calls.length = 0;
+		layer._offset = point(11, 0);
+		layer._update();
+		expect(calls).toEqual(['update', 'redraw']);
+	});
+
 	test('brings the markers to their places when a zoom ends', () => {
 		const { animations, layer } = setUp();
 		const marker = new FakeTransition('leaflet-marker-icon leaflet-zoom-animated');

@@ -38,6 +38,10 @@ function finishZoomTransitions(map: Leaflet.Map) {
 	}
 }
 
+/** Whether the map was dragged or panned since the last _update. Zooming doesn't do that. */
+const hasPanned = (map: Leaflet.Map, layer: BasemapLayer) =>
+	!map.containerPointToLayerPoint([0, 0]).equals(layer._offset);
+
 /**
  * A maplibre-gl-leaflet layer that moves in step with Leaflet's markers and lines.
  *
@@ -58,6 +62,8 @@ export function createBasemapLayer(
 
 		_update() {
 			if (!this._map) return;
+			// Leaflet doesn't say that a flight is over when a drag cuts it short.
+			if (!this._isScaled && hasPanned(this._map, this)) this._zooming = false;
 			plugin._update.call(this);
 			// The plugin leaves the streets as they are during a zoom.
 			if (!this._zooming) this._glMap.redraw();
@@ -65,7 +71,7 @@ export function createBasemapLayer(
 
 		// Dragging is throttled, and its last step wouldn't be taken once a zoom has begun.
 		_zoomStart() {
-			if (!this._map!.containerPointToLayerPoint([0, 0]).equals(this._offset)) this._update();
+			if (hasPanned(this._map!, this)) this._update();
 			plugin._zoomStart.call(this);
 		},
 
