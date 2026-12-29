@@ -31,16 +31,16 @@
 		class="w-auto min-w-50 gap-0 rounded-xl p-1.5"
 		portalProps={{ disabled: true }}
 		role="dialog"
-		sideOffset={16}
+		sideOffset={18}
 	>
 		{#each links as { key, value, current } (key)}
 			<!-- external URL -->
 			<Button
 				aria-current={current ? 'page' : undefined}
-				class="h-11 justify-start rounded-md px-3 text-base aria-[current=page]:bg-muted md:h-10 md:text-sm dark:hover:bg-secondary dark:aria-[current=page]:bg-secondary"
 				href={value}
 				onclick={closePopover}
-				variant="ghost"
+				size="menu"
+				variant="menu"
 			>
 				{$t(key, { default: key })}
 			</Button>

@@ -2,6 +2,7 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
+import { PHONE_QUERY } from '$lib/viewport';
 import LanguageSwitcher from '../LanguageSwitcher.svelte';
 import { __setTranslatorMode } from 'svelte-i18n';
 import { stubLayoutBox } from '../../../../tests/helpers/test-utils';
@@ -101,7 +102,7 @@ vi.mock('$env/dynamic/public', () => ({
 
 function stubViewport({ isPhone }) {
 	vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
-		matches: isPhone && query === '(max-width: 767px)',
+		matches: isPhone && query === PHONE_QUERY,
 		addEventListener: vi.fn(),
 		removeEventListener: vi.fn()
 	}));

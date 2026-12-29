@@ -7,7 +7,9 @@
 	import OverflowMenu from './OverflowMenu.svelte';
 	import RegionPicker from './RegionPicker.svelte';
 	import LanguageSwitcher from './LanguageSwitcher/LanguageSwitcher.svelte';
-	import { Button } from '$components/ui/button/';
+	import { Button, buttonVariants } from '$components/ui/button/';
+	import { PHONE_QUERY } from '$lib/viewport';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 
 	const showRegionName = __SHOW_REGION_NAME_IN_NAV_BAR__;
@@ -33,13 +35,12 @@
 	// As laid out below: gap-1, and the overflow button at its largest.
 	const LINK_GAP = 4;
 	const OVERFLOW_BUTTON_WIDTH = 44;
-	const PHONE_MAX_WIDTH = 767;
+	const isPhone = new MediaQuery(PHONE_QUERY, false);
 
 	const links = Object.entries<string>(
 		PUBLIC_NAV_BAR_LINKS ? JSON.parse(PUBLIC_NAV_BAR_LINKS) : {}
 	).map(([key, value]) => ({ key, value }));
 
-	let headerWidth = $state(0);
 	// What the logo and the language switcher leave.
 	let linksWidth = $state(0);
 	let linkWidths = $state<number[]>([]);
@@ -51,7 +52,7 @@
 		if (!linksWidth || linkWidths.length < links.length) return 0;
 		if (widthOf(links.length) <= linksWidth) return links.length;
 		// One link beside a menu of the rest is only clutter on a phone.
-		if (headerWidth <= PHONE_MAX_WIDTH) return 0;
+		if (isPhone.current) return 0;
 		let count = links.length - 1;
 		while (count > 0 && widthOf(count) + LINK_GAP + OVERFLOW_BUTTON_WIDTH > linksWidth) count--;
 		return count;
@@ -83,8 +84,7 @@
 </script>
 
 <header
-	class="relative z-9999 flex h-14 flex-none items-center gap-2 border-b border-black/25 bg-brand-accent ps-4 pe-1.5 text-nav-foreground md:gap-4 dark:border-border dark:bg-surface-dark dark:text-surface-foreground-dark"
-	bind:clientWidth={headerWidth}
+	class="relative z-9999 flex h-14 flex-none items-center gap-2 border-b border-black/25 bg-brand-accent ps-4 pe-1.5 text-brand-accent-foreground md:gap-4 dark:border-border dark:bg-surface-dark dark:text-surface-foreground-dark"
 >
 	{#if logoUrl || region.name}
 		<div class="flex min-w-0 items-center gap-1">
@@ -108,7 +108,7 @@
 				{:else if region.name}
 					<span
 						class={showRegionName
-							? 'region-name truncate text-[1.0625rem] font-bold tracking-tight md:text-lg'
+							? 'truncate text-[1.0625rem] font-bold tracking-tight md:text-lg'
 							: 'sr-only'}
 					>
 						{region.name}
@@ -132,9 +132,14 @@
 				size="nav"
 				variant="nav"
 				aria-current={current ? 'page' : undefined}
-				class="relative aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-3 aria-[current=page]:after:-bottom-1.5 aria-[current=page]:after:h-0.75 aria-[current=page]:after:rounded-t-full aria-[current=page]:after:bg-current md:aria-[current=page]:after:-bottom-2.5"
+				class="relative"
 			>
 				{$t(key, { default: key })}
+				{#if current}
+					<span
+						class="absolute inset-x-3 -bottom-1.5 h-0.75 rounded-t-full bg-current md:-bottom-2.5"
+					></span>
+				{/if}
 			</Button>
 		{/each}
 
@@ -149,7 +154,7 @@
 			<div class="flex w-max">
 				{#each links as { key }, i (key)}
 					<span
-						class="inline-flex border border-transparent px-2.5 text-sm font-medium whitespace-nowrap md:px-3"
+						class={buttonVariants({ size: 'nav', variant: 'nav' })}
 						bind:offsetWidth={linkWidths[i]}
 					>
 						{$t(key, { default: key })}

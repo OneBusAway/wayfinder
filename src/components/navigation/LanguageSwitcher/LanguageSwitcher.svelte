@@ -3,6 +3,7 @@
 	import * as Popover from '$components/ui/popover/index';
 	import { Button } from '$components/ui/button/';
 	import { languages } from '$lib/i18n';
+	import { PHONE_QUERY } from '$lib/viewport';
 	import { locale, t } from 'svelte-i18n';
 	import { browser } from '$app/environment';
 	import { env } from '$env/dynamic/public';
@@ -15,7 +16,7 @@
 	let listEl = $state<HTMLElement | null>(null);
 
 	// There's room for a menu from md up. Below that, the list is a sheet.
-	const isPhone = new MediaQuery('(max-width: 767px)', false);
+	const isPhone = new MediaQuery(PHONE_QUERY, false);
 
 	// Safe wrapper for $t() to handle cases where i18n locale is not yet initialized
 	// example: during error page hydration. Falls back to the translation key.
@@ -29,30 +30,21 @@
 		}
 	}
 
-	// Format language based on format string
-	// Supported formats: "native", "english", "native-english", "english-native", "code"
-	// If native and english names are the same, avoid redundant display (e.g., "English (English)")
-	function formatLanguage(lang: Language, format: string) {
-		// Check if native and english names are the same
-		const isSame = lang.nativeName === lang.englishName;
+	// A language's name in a format: "native", "english", "native-english",
+	// "english-native" or "code". The formats with both names give two, unless
+	// they're the same ("English (English)").
+	function languageNames({ code, nativeName, englishName }: Language, format: string) {
+		const native = { text: nativeName, lang: code };
+		const english = { text: englishName, lang: 'en' };
+		if (format === 'code') return [{ text: code.toUpperCase(), lang: undefined }];
+		if (format === 'native' || nativeName === englishName) return [native];
+		if (format === 'english') return [english];
+		return format === 'english-native' ? [english, native] : [native, english];
+	}
 
-		switch (format) {
-			case 'native':
-				return lang.nativeName;
-			case 'english':
-				return lang.englishName;
-			case 'native-english':
-				// If names are the same, just return one to avoid redundancy
-				return isSame ? lang.nativeName : `${lang.nativeName} (${lang.englishName})`;
-			case 'english-native':
-				// If names are the same, just return one to avoid redundancy
-				return isSame ? lang.englishName : `${lang.englishName} (${lang.nativeName})`;
-			case 'code':
-				return lang.code.toUpperCase();
-			default:
-				// Default to native-english if format is invalid
-				return isSame ? lang.nativeName : `${lang.nativeName} (${lang.englishName})`;
-		}
+	function formatLanguage(lang: Language, format: string) {
+		const [name, hint] = languageNames(lang, format);
+		return hint ? `${name.text} (${hint.text})` : name.text;
 	}
 
 	// Get language display for button (top menu)
@@ -62,17 +54,6 @@
 	// Get language display for dropdown menu
 	// Default: "native-english"
 	const menuFormat = env.PUBLIC_LANGUAGE_SWITCHER_MENU_FORMAT || 'native-english';
-
-	// The two names of a language, for a format that shows both: the second is only a
-	// hint, so the menu can make it quieter.
-	function menuNames({ code, nativeName, englishName }: Language) {
-		const native = { text: nativeName, lang: code };
-		const english = { text: englishName, lang: 'en' };
-		if (menuFormat === 'code') return [{ text: code.toUpperCase(), lang: undefined }];
-		if (menuFormat === 'native' || nativeName === englishName) return [native];
-		if (menuFormat === 'english') return [english];
-		return menuFormat === 'english-native' ? [english, native] : [native, english];
-	}
 
 	// The language for a locale code, handling variants (e.g., 'en-US' -> 'en')
 	function findLanguage(localeCode: string) {
@@ -86,19 +67,7 @@
 	// Check if language switcher is enabled (defaults to true if not set)
 	const isEnabled = env.PUBLIC_LANGUAGE_SWITCHER_ENABLED !== 'false';
 
-	// Get current locale from svelte-i18n
-	// Use $effect to subscribe and get initial value immediately
-	let currentLocale = $state('en');
-
-	$effect(() => {
-		const unsubscribe = locale.subscribe((value) => {
-			// The subscription callback is called immediately with current value
-			currentLocale = value || 'en';
-		});
-		return unsubscribe;
-	});
-
-	const current = $derived(findLanguage(currentLocale));
+	const current = $derived(findLanguage($locale || 'en'));
 	const buttonLabel = $derived(current ? formatLanguage(current, buttonFormat) : 'EN');
 
 	// Starts at the language in use, which can be a long way down.
@@ -134,15 +103,16 @@
 
 {#snippet options()}
 	{#each languages as lang (lang.code)}
-		{@const [name, hint] = menuNames(lang)}
+		{@const [name, hint] = languageNames(lang, menuFormat)}
 		{@const selected = lang === current}
 		<Button
 			aria-label={formatLanguage(lang, menuFormat)}
 			aria-selected={selected ? true : undefined}
-			class="h-11 min-w-0 justify-start gap-2 rounded-md px-2.5 text-base aria-selected:bg-muted md:h-9 md:text-sm dark:hover:bg-secondary dark:aria-selected:bg-secondary"
+			class="min-w-0"
 			onclick={() => handleLanguageSelect(lang.code)}
 			role="option"
-			variant="ghost"
+			size="menu"
+			variant="menu"
 		>
 			<Check class="text-link {selected ? '' : 'invisible'}" />
 			<span lang={name.lang}>{name.text}</span>
@@ -166,11 +136,7 @@
 			<Dialog.Trigger aria-label={triggerLabel}>
 				{#snippet child({ props })}{@render trigger(props)}{/snippet}
 			</Dialog.Trigger>
-			<Dialog.Content
-				class="inset-x-0 top-auto bottom-0 flex max-h-[75dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-t-2xl rounded-b-none p-0 duration-200 data-[state=closed]:zoom-out-100 data-[state=closed]:slide-out-to-bottom data-[state=open]:zoom-in-100 data-[state=open]:slide-in-from-bottom motion-reduce:animate-none sm:max-w-none"
-				onOpenAutoFocus={focusCurrent}
-				showCloseButton={false}
-			>
+			<Dialog.Content onOpenAutoFocus={focusCurrent} showCloseButton={false} side="bottom">
 				<div class="flex flex-none items-center justify-between border-b py-2 ps-5 pe-2">
 					<Dialog.Title class="text-lg font-semibold">{listLabel}</Dialog.Title>
 					<Dialog.Close>

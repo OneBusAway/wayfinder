@@ -17,11 +17,6 @@ vi.mock('$env/static/public', () => ({
 // Set default value for the global define
 globalThis.__SHOW_REGION_NAME_IN_NAV_BAR__ = true;
 
-// Mock ThemeSwitcher component
-vi.mock('$lib/ThemeSwitch/ThemeSwitcher.svelte', () => ({
-	default: () => '<div data-testid="theme-switcher">Theme Switcher</div>'
-}));
-
 // Mock OverflowMenu component
 vi.mock('../OverflowMenu.svelte', () => ({
 	default: () => '<div data-testid="overflow-menu">Overflow Menu</div>'
@@ -204,7 +199,6 @@ describe('Header with region name hidden', () => {
 
 		const regionName = screen.getByText('Test Region');
 		expect(regionName).toHaveClass('sr-only');
-		expect(regionName).not.toHaveClass('region-name');
 	});
 
 	test('logo stays decorative and the link is still named for screen readers', () => {

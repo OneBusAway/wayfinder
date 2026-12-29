@@ -23,6 +23,8 @@
 					'bg-destructive text-white hover:bg-[color-mix(in_oklch,var(--destructive),black_15%)] focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 focus-visible:border-destructive/40',
 				// On the navigation bar, in whatever color its text is.
 				nav: 'hover:bg-current/12 active:bg-current/16 aria-expanded:bg-current/16 focus-visible:border-transparent focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current focus-visible:outline-solid',
+				// A row of a menu, which is on a popover.
+				menu: 'rounded-md hover:bg-muted aria-selected:bg-muted aria-[current=page]:bg-muted dark:hover:bg-secondary dark:aria-selected:bg-secondary dark:aria-[current=page]:bg-secondary',
 				link: 'text-link underline-offset-2 underline hover:decoration-2'
 			},
 			size: {
@@ -31,6 +33,7 @@
 				sm: 'h-8 gap-1 px-3 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
 				lg: 'h-11 gap-2 px-6 has-data-[icon=inline-end]:pr-5 has-data-[icon=inline-start]:pl-5',
 				nav: 'h-11 min-w-11 gap-1.5 px-2.5 md:h-9 md:min-w-9 md:gap-2 md:px-3',
+				menu: 'h-11 justify-start gap-2 px-2.5 text-base md:h-9 md:text-sm',
 				icon: 'size-10 rounded-full in-data-[slot=button-group]:rounded-lg',
 				'icon-sm': 'size-8 rounded-full in-data-[slot=button-group]:rounded-lg',
 				'icon-lg': 'size-11 rounded-full in-data-[slot=button-group]:rounded-lg'

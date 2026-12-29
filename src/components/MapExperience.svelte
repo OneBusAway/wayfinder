@@ -18,6 +18,7 @@
 	import StopBottomSheet from '$components/stops/StopBottomSheet.svelte';
 	import OnDemandServiceSheet from '$components/ondemand/OnDemandServiceSheet.svelte';
 	import TripPlanModal from '$components/trip-planner/TripPlanModal.svelte';
+	import { PHONE_QUERY } from '$lib/viewport';
 	import { browser } from '$app/environment';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
 	import { loadSurveys } from '$lib/Surveys/surveyUtils';
@@ -237,8 +238,7 @@
 	// The list a route was picked from, for going back to.
 	let listBehindRoute = null;
 
-	const NARROW_VIEWPORT_MQ = '(max-width: 767px)';
-	let isNarrowViewport = $state(browser ? window.matchMedia(NARROW_VIEWPORT_MQ).matches : false);
+	let isNarrowViewport = $state(browser ? window.matchMedia(PHONE_QUERY).matches : false);
 	let mediaQueryList = null;
 	function syncNarrowViewport(event) {
 		isNarrowViewport = event.matches;
@@ -862,7 +862,7 @@
 			window.addEventListener('planTripTabClicked', handlePlanTripTabClicked);
 			window.addEventListener('regionChosen', handleRegionChosen);
 
-			mediaQueryList = window.matchMedia(NARROW_VIEWPORT_MQ);
+			mediaQueryList = window.matchMedia(PHONE_QUERY);
 			isNarrowViewport = mediaQueryList.matches;
 			mediaQueryList.addEventListener('change', syncNarrowViewport);
 

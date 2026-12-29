@@ -27,9 +27,9 @@ export default {
 				brand,
 				'brand-foreground': brandForeground,
 				'brand-accent': brandAccent,
-				// Text on the navigation bar, which is the accent color rather than the
-				// brand color that COLOR_BRAND_PRIMARY_FOREGROUND was chosen for.
-				'nav-foreground':
+				// Text on the accent color. COLOR_BRAND_PRIMARY_FOREGROUND was chosen for
+				// the brand color, and might not be readable here.
+				'brand-accent-foreground':
 					contrastRatio(brandForeground, brandAccent) >= 4.5
 						? brandForeground
 						: readableOn(brandAccent),

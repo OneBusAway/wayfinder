@@ -13,7 +13,6 @@ vi.mock('$env/static/public', () => ({
 
 (globalThis as unknown as Record<string, boolean>).__SHOW_REGION_NAME_IN_NAV_BAR__ = false;
 
-vi.mock('$lib/ThemeSwitch/ThemeSwitcher.svelte', () => ({ default: () => '' }));
 vi.mock('../OverflowMenu.svelte', () => ({ default: () => '' }));
 vi.mock('$lib/i18n', () => ({
 	languages: [{ code: 'en', nativeName: 'English', englishName: 'English' }]
@@ -50,16 +49,20 @@ vi.mock('svelte-i18n', () => ({
 
 // jsdom does no layout, so say how wide things are. Each link is 80px, with 4px
 // between them, and the overflow button takes 44px.
-let headerWidth = 1280;
+let isPhone = false;
 let linksWidth = 400;
 
 function mockLayout(): void {
 	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80);
-	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
-		this: HTMLElement
-	) {
-		return this.tagName === 'HEADER' ? headerWidth : linksWidth;
-	});
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => linksWidth);
+	vi.spyOn(window, 'matchMedia').mockImplementation(
+		() =>
+			({
+				matches: isPhone,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn()
+			}) as unknown as MediaQueryList
+	);
 }
 
 async function visibleNavLinks(): Promise<string[]> {
@@ -73,7 +76,7 @@ async function visibleNavLinks(): Promise<string[]> {
 
 describe('Header overflow', () => {
 	beforeEach(() => {
-		headerWidth = 1280;
+		isPhone = false;
 		mockLayout();
 	});
 
@@ -101,7 +104,7 @@ describe('Header overflow', () => {
 	});
 
 	test('on a phone, shows all of the links or none', async () => {
-		headerWidth = 390;
+		isPhone = true;
 		linksWidth = 300;
 		expect(await visibleNavLinks()).toEqual([]);
 
