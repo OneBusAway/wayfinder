@@ -75,7 +75,7 @@ export async function expectBasemap(page: Page, color: Rgb) {
 				width: 10,
 				height: 10
 			});
-			return count === 100 ? color : first;
+			return count === 100 ? color : { count, first };
 		})
 		.toEqual(color);
 }
