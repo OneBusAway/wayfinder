@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { getCookie, getUserId } from '$lib/utils/user';
-import { beforeEach, describe, it, expect, afterEach } from 'vitest';
+import { beforeEach, describe, it, expect, afterEach, vi } from 'vitest';
 
 describe('getCookie', () => {
 	beforeEach(() => {
@@ -66,5 +66,17 @@ describe('getUserId', () => {
 		document.cookie = `userId=${testUserId}; path=/; max-age=31536000`;
 		getUserId();
 		expect(document.cookie).toMatch(testRegex);
+	});
+
+	it('works over plain HTTP, where crypto.randomUUID does not exist', () => {
+		const { crypto } = globalThis;
+		vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+		try {
+			const userId = getUserId();
+			expect(userId).toMatch(/^[0-9a-f-]{36}$/);
+			expect(getCookie('userId')).toBe(userId);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });

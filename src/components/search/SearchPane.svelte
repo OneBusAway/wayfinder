@@ -9,6 +9,7 @@
 	import SavedPlaces from '$components/search/SavedPlaces.svelte';
 	import SearchField from '$components/search/SearchField.svelte';
 	import { onMount, onDestroy, tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { ChevronLeft, List, MapPin, Route, Signpost } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import {
@@ -167,6 +168,7 @@
 		minHeight: PEEK_HEIGHT
 	});
 	const isSheet = $derived(mode === 'home' && !isExpanded);
+	const isWideScreen = new MediaQuery('min-width: 768px');
 
 	// On a wide screen, whether the open panel starts below the search field. Back
 	// home it stays as it was, so that the panel leaves from where it is.
@@ -783,9 +785,12 @@
 		</div>
 	{/if}
 	<!-- On a wide screen this is laid out where it goes beside a panel, and only moved
-	     into the home card, so that it can glide between the two. -->
+	     into the home card, so that it can glide between the two.
+	     Inert, or it could still take the focus while it fades out. A phone can still
+	     be searching with the pane hidden, so not there. -->
 	<div
 		data-testid="search-header"
+		inert={mode === 'hidden' && isWideScreen.current}
 		class={cn(
 			'flex flex-none items-center gap-1 px-(--panel-padding) pb-3 md:pointer-events-auto md:relative md:z-3 md:pt-3 md:transition-[translate,opacity,visibility] md:duration-(--motion-enter) md:ease-(--motion-ease) md:motion-reduce:transition-[opacity,visibility] md:motion-reduce:duration-(--motion-exit)',
 			isSheet ? 'pt-1' : 'pt-3',

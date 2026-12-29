@@ -154,7 +154,8 @@ global.console = {
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
 	writable: true,
-	value: vi.fn().mockImplementation((query) => ({
+	// Passed to vi.fn, so that vi.restoreAllMocks() keeps it.
+	value: vi.fn((query) => ({
 		matches: false,
 		media: query,
 		onchange: null,

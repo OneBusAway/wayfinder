@@ -291,6 +291,31 @@ describe('SearchPane', () => {
 			expect(screen.getByTestId('search-header')).toHaveClass('md:invisible');
 			expect(screen.queryByTestId('home-card')).not.toBeInTheDocument();
 		});
+
+		test.each([
+			{ screenWidth: 1280, isInert: true },
+			{ screenWidth: 390, isInert: false }
+		])(
+			'hidden on a screen $screenWidth wide, is inert: $isInert',
+			async ({ screenWidth, isInert }) => {
+				vi.stubGlobal('matchMedia', (query) => ({
+					matches: screenWidth >= Number(query.match(/min-width: (\d+)px/)[1]),
+					addEventListener: vi.fn(),
+					removeEventListener: vi.fn()
+				}));
+				try {
+					const { rerender } = render(SearchPane, { props: { ...mockProps, mode: 'home' } });
+					const header = screen.getByTestId('search-header');
+					expect(header.inert).toBeFalsy();
+					await rerender({ mode: 'hidden' });
+					expect(!!header.inert).toBe(isInert);
+					await rerender({ mode: 'beside' });
+					expect(header.inert).toBeFalsy();
+				} finally {
+					vi.unstubAllGlobals();
+				}
+			}
+		);
 	});
 
 	describe('searching on a phone', () => {
