@@ -3,11 +3,17 @@ import { svelteTesting } from '@testing-library/svelte/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 import dotenv from 'dotenv';
+import { aboutPlugin } from './scripts/aboutPlugin';
 
 dotenv.config();
 
 export default defineConfig({
-	plugins: [tailwindcss(), sveltekit(), svelteTesting()],
+	plugins: [
+		tailwindcss(),
+		sveltekit(),
+		aboutPlugin(process.env.ABOUT_MARKDOWN_FILE),
+		svelteTesting()
+	],
 	define: {
 		__SHOW_REGION_NAME_IN_NAV_BAR__: JSON.stringify(
 			process.env.SHOW_REGION_NAME_IN_NAV_BAR !== 'false'

@@ -4,16 +4,24 @@
 	import { browser } from '$app/environment';
 	import { page } from '$app/stores';
 	import { t } from 'svelte-i18n';
+	import aboutHtml from 'virtual:about';
+	import AboutDialog from './AboutDialog.svelte';
 	import OverflowMenu from './OverflowMenu.svelte';
 	import RegionPicker from './RegionPicker.svelte';
 	import LanguageSwitcher from './LanguageSwitcher/LanguageSwitcher.svelte';
 	import { Button, buttonVariants } from '$components/ui/button/';
 	import { PHONE_QUERY } from '$lib/viewport';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { cn } from '$lib/utils/shadcn.js';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { serverSetting } from '$lib/pocket/mode';
 
 	const showRegionName = __SHOW_REGION_NAME_IN_NAV_BAR__;
 	const region = useCurrentRegion();
+	// Where there are many regions, the picker names the current one and this the site.
+	const siteName = $derived(
+		region.pocketMode ? serverSetting('PUBLIC_OBA_REGION_NAME') || 'OneBusAway' : region.name
+	);
 
 	let isDarkMode = $state(false);
 
@@ -31,6 +39,10 @@
 	let logoUrl = $derived(
 		isDarkMode && __OBA_LOGO_URL_DARK__ ? __OBA_LOGO_URL_DARK__ : PUBLIC_OBA_LOGO_URL
 	);
+
+	// The icon that ships with Wayfinder has a background of its own, close to the bar's.
+	// An agency's logo may be any shape, and see-through.
+	const isOwnIcon = $derived(logoUrl?.startsWith('/'));
 
 	// As laid out below: gap-1, and the overflow button at its largest.
 	const LINK_GAP = 4;
@@ -94,44 +106,45 @@
 <header
 	class="relative z-9999 flex h-14 flex-none items-center gap-2 border-b border-black/25 bg-brand-accent ps-4 pe-1.5 text-brand-accent-foreground md:gap-4 dark:border-border dark:bg-surface-dark dark:text-surface-foreground-dark"
 >
-	{#if logoUrl || region.name}
-		<div class="flex min-w-0 items-center gap-1">
-			<!-- FIXME: navigation path not built with resolve() -->
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a
-				href="/"
-				onclick={handleHomeClick}
-				class="flex h-11 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3 {logoUrl
-					? 'min-w-9'
-					: 'min-w-0'}"
-			>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				<!-- Short of room, the name gives way before the logo, which has to stay legible. -->
-				{#if logoUrl}
-					<img
-						alt=""
-						class="h-9 w-auto min-w-9 rounded-xs object-contain object-left rtl:object-right"
-						src={logoUrl}
-					/>
-				{/if}
-				{#if region.pocketMode}
-					<span class="sr-only">{$t('regions.home')}</span>
-				{:else if region.name}
-					<!-- Its own direction, so that a name cut short loses its end and not its start. -->
-					<span
-						dir="auto"
-						class={showRegionName
-							? 'shrink-3 truncate text-[1.0625rem] font-bold tracking-tight md:text-lg'
-							: 'sr-only'}
-					>
-						{region.name}
-					</span>
-				{/if}
-			</a>
-			{#if region.pocketMode}
-				<RegionPicker showName={showRegionName} />
+	{#if logoUrl || siteName}
+		<!-- FIXME: navigation path not built with resolve() -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<a
+			href="/"
+			onclick={handleHomeClick}
+			class="flex h-11 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3 {logoUrl
+				? 'min-w-9'
+				: 'min-w-0'}"
+		>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<!-- Short of room, the name gives way before the logo, which has to stay legible. -->
+			{#if logoUrl}
+				<img
+					alt=""
+					class={cn(
+						'h-9 w-auto min-w-9 rounded-xs object-contain object-left rtl:object-right',
+						isOwnIcon && 'rounded-lg shadow-xs ring-1 ring-current/30'
+					)}
+					src={logoUrl}
+				/>
 			{/if}
-		</div>
+			{#if siteName}
+				<!-- Its own direction, so that a name cut short loses its end and not its start. -->
+				<span
+					dir="auto"
+					class={cn(
+						'shrink-3 truncate text-[1.0625rem] font-bold tracking-tight md:text-lg',
+						// On a phone, a word to a line leaves room for the region beside it. The
+						// smallest have none for either word.
+						region.pocketMode &&
+							'max-[359px]:sr-only max-md:line-clamp-2 max-md:w-min max-md:text-sm max-md:leading-tight max-md:whitespace-normal',
+						!showRegionName && 'sr-only'
+					)}
+				>
+					{siteName}
+				</span>
+			{/if}
+		</a>
 	{/if}
 
 	<nav
@@ -175,8 +188,16 @@
 				{/each}
 			</div>
 		</div>
+	{/if}
+
+	<AboutDialog />
+
+	{#if links.length || aboutHtml}
 		<span aria-hidden="true" class="hidden h-5 w-px flex-none bg-current/30 md:block"></span>
 	{/if}
 
+	{#if region.pocketMode}
+		<RegionPicker showName={showRegionName} />
+	{/if}
 	<LanguageSwitcher />
 </header>

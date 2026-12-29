@@ -28,6 +28,7 @@ These are optional:
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `PUBLIC_POCKET_DEFAULT_REGION`                                  | Region to open in when nothing says where the visitor is (`wa-seattle`)                             |
 | `PUBLIC_OBA_REGION_CENTER_LAT` / `PUBLIC_OBA_REGION_CENTER_LNG` | The same, as a place on the map. Used before the default region                                     |
+| `PUBLIC_OBA_REGION_NAME`                                        | The name of the site, in the navigation bar. The default is OneBusAway                              |
 | `PRIVATE_POCKET_GEOIP_URL`                                      | A service that says where an IP address is. See below                                               |
 | `PRIVATE_POCKET_MAX_BUNDLE_MB`                                  | Megabytes of bundles to keep in memory. The default is 1024                                         |
 | `PRIVATE_OBA_GEOCODER_API_KEY` or `PRIVATE_OBA_GEOCODER_URL`    | Lets riders search for addresses: see Geocoding in the README. Without it they can search for stops |
