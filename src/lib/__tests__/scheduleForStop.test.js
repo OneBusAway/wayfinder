@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	dateToServiceDay,
 	fetchScheduleForStop,
+	getRouteSchedules,
 	groupStopTimesByHour,
 	serviceDayToDate
 } from '$lib/scheduleForStop';
@@ -77,8 +78,8 @@ describe('groupStopTimesByHour', () => {
 		);
 
 		expect(grouped[8]).toEqual([
-			{ arrivalMinute: 5, destination: 'Kearny Mesa', isShortLine: false },
-			{ arrivalMinute: 25, destination: 'Fashion Valley', isShortLine: true }
+			{ minute: 5, destination: 'Kearny Mesa', isShortLine: false },
+			{ minute: 25, destination: 'Fashion Valley', isShortLine: true }
 		]);
 	});
 
@@ -97,6 +98,26 @@ describe('groupStopTimesByHour', () => {
 		expect(grouped[8][0]).toMatchObject({ isShortLine: false, destination: 'Kearny Mesa' });
 	});
 
+	it('goes by when a trip that waits at the stop leaves, unless it only drops riders off', () => {
+		const waiting = {
+			arrivalTime: new Date('2026-08-24T08:55:00').getTime(),
+			departureTime: new Date('2026-08-24T09:05:00').getTime()
+		};
+		const grouped = groupStopTimesByHour(
+			[
+				{ ...waiting, departureEnabled: true },
+				{ ...waiting, departureEnabled: false }
+			],
+			'Kearny Mesa',
+			'2026-08-24'
+		);
+
+		expect(grouped).toEqual({
+			8: [{ minute: 55, destination: 'Kearny Mesa', isShortLine: false }],
+			9: [{ minute: 5, destination: 'Kearny Mesa', isShortLine: false }]
+		});
+	});
+
 	it('skips stop times without a valid arrival time', () => {
 		const grouped = groupStopTimesByHour(
 			[
@@ -110,7 +131,7 @@ describe('groupStopTimesByHour', () => {
 		);
 
 		expect(grouped).toEqual({
-			8: [{ arrivalMinute: 5, destination: 'Kearny Mesa', isShortLine: false }]
+			8: [{ minute: 5, destination: 'Kearny Mesa', isShortLine: false }]
 		});
 	});
 
@@ -124,7 +145,7 @@ describe('groupStopTimesByHour', () => {
 		);
 
 		expect(grouped).toEqual({
-			8: [{ arrivalMinute: 5, destination: 'Kearny Mesa', isShortLine: false }]
+			8: [{ minute: 5, destination: 'Kearny Mesa', isShortLine: false }]
 		});
 	});
 
@@ -144,10 +165,10 @@ describe('groupStopTimesByHour', () => {
 
 		expect(Object.keys(grouped)).toEqual(['5', '23', '24', '25']);
 		expect(grouped[24]).toEqual([
-			{ arrivalMinute: 23, destination: 'Westwood Village', isShortLine: false }
+			{ minute: 23, destination: 'Westwood Village', isShortLine: false }
 		]);
 		expect(grouped[25]).toEqual([
-			{ arrivalMinute: 15, destination: 'Westwood Village', isShortLine: false }
+			{ minute: 15, destination: 'Westwood Village', isShortLine: false }
 		]);
 	});
 
@@ -161,5 +182,47 @@ describe('groupStopTimesByHour', () => {
 		);
 
 		expect(Object.keys(grouped)).toEqual(['0']);
+	});
+});
+
+describe('getRouteSchedules', () => {
+	const schedule = (routeId, tripHeadsign) => ({
+		routeId,
+		stopRouteDirectionSchedules: [{ scheduleStopTimes: [], tripHeadsign }]
+	});
+
+	it('describes each route, in the order routes are listed in elsewhere', () => {
+		const schedules = getRouteSchedules(
+			{
+				entry: {
+					stopRouteSchedules: [
+						schedule('1_c', 'Alaska Junction'),
+						schedule('1_10', 'Capitol Hill'),
+						schedule('1_2', 'Madrona')
+					]
+				},
+				references: {
+					routes: [
+						{ id: '1_c', shortName: 'C Line', color: '9C182F', textColor: 'FFFFFF', type: 3 },
+						{ id: '1_10', shortName: '10' },
+						{ id: '1_2', shortName: '2' }
+					]
+				}
+			},
+			'2026-12-28'
+		);
+
+		expect(schedules.map(({ headsign }) => headsign)).toEqual([
+			'Madrona',
+			'Capitol Hill',
+			'Alaska Junction'
+		]);
+		expect(schedules[2].route).toEqual({
+			id: '1_c',
+			name: 'C Line',
+			color: '9C182F',
+			textColor: 'FFFFFF',
+			type: 3
+		});
 	});
 });

@@ -267,25 +267,31 @@
 		"date": "तिथि",
 		"today": "आज"
 	},
+	"stop_page": {
+		"arrivals": "आगमन",
+		"schedule": "समय सारणी"
+	},
 	"schedule_for_stop": {
 		"view_schedule": "समय सारणी देखें",
-		"no_am_schedules_available": "सुबह की समय सारणी उपलब्ध नहीं",
-		"no_pm_schedules_available": "दोपहर की समय सारणी उपलब्ध नहीं",
 		"after_midnight": "आधी रात के बाद",
-		"minutes": "मिनट",
-		"hour": "घंटा",
-		"show_all_routes": "सभी मार्ग दिखाएं",
-		"collapse_all_routes": "सभी मार्ग छुपाएं",
+		"expand_all": "सभी खोलें",
+		"collapse_all": "सभी बंद करें",
 		"route_schedules": "मार्ग समय सारणी",
 		"no_schedules_available": "चयनित तिथि के लिए कोई समय सारणी उपलब्ध नहीं।",
 		"schedules_load_failed": "इस तिथि की समय सारणी लोड नहीं हो सकी।",
-		"stop_id": "स्टॉप आईडी",
-		"direction": "दिशा",
-		"no_direction": "कोई नहीं",
-		"schedule_table_caption": "{route} के लिए प्रस्थान समय",
-		"short_line": "छोटा मार्ग",
 		"short_line_to": "{destination} तक छोटा मार्ग",
-		"short_line_notice": "\"छोटा मार्ग\" चिह्नित यात्राएँ मार्ग के सामान्य गंतव्य से पहले समाप्त हो जाती हैं।"
+		"short_line_notice": "\"छोटा मार्ग\" चिह्नित यात्राएँ मार्ग के सामान्य गंतव्य से पहले समाप्त हो जाती हैं।",
+		"morning": "सुबह",
+		"afternoon": "दोपहर",
+		"evening": "शाम",
+		"night": "रात",
+		"first": "पहला {time}",
+		"next": "अगला {time}",
+		"last": "अंतिम {time}",
+		"every_about": "लगभग हर {minutes} मिनट",
+		"every_range": "हर {min}–{max} मिनट",
+		"departure_count": "{count, plural, one {# प्रस्थान} other {# प्रस्थान}}",
+		"no_departures": "कोई प्रस्थान नहीं"
 	},
 	"direction": {
 		"N": "उत्तर",

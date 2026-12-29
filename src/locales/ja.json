@@ -217,21 +217,34 @@
 		"title": "到着・出発"
 	},
 	"date_picker": {
-		"today": "今日"
+		"today": "今日",
+		"date": "日付"
+	},
+	"stop_page": {
+		"arrivals": "到着",
+		"schedule": "時刻表"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "時刻表を見る",
-		"no_am_schedules_available": "午前の時刻表はありません",
-		"no_pm_schedules_available": "午後の時刻表はありません",
-		"minutes": "分",
-		"hour": "時",
-		"show_all_routes": "全路線を表示",
-		"collapse_all_routes": "全路線を折りたたむ",
+		"expand_all": "すべて展開",
+		"collapse_all": "すべて折りたたむ",
 		"route_schedules": "路線時刻表",
 		"no_schedules_available": "選択した日付の時刻表はありません。",
-		"stop_id": "停留所ID",
-		"direction": "方面",
-		"schedule_table_caption": "{route} の発車時刻"
+		"after_midnight": "深夜0時以降",
+		"short_line_to": "区間便 {destination}行き",
+		"short_line_notice": "区間便は、路線の通常の終点より手前で終わります。",
+		"schedules_load_failed": "この日の時刻表を読み込めませんでした。",
+		"morning": "午前",
+		"afternoon": "午後",
+		"evening": "夕方",
+		"night": "夜",
+		"first": "始発 {time}",
+		"next": "次 {time}",
+		"last": "最終 {time}",
+		"every_about": "約{minutes}分間隔",
+		"every_range": "{min}～{max}分間隔",
+		"departure_count": "{count, plural, other {#本}}",
+		"no_departures": "発車なし"
 	},
 	"direction": {
 		"N": "北",

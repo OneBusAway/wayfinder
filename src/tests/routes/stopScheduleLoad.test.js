@@ -80,9 +80,10 @@ describe('/stops/[stopID]/schedule load', () => {
 		expect(schedules).toEqual([
 			{
 				stopTimes: {
-					8: [{ arrivalMinute: 5, destination: 'Capitol Hill', isShortLine: false }]
+					8: [{ minute: 5, destination: 'Capitol Hill', isShortLine: false }]
 				},
-				tripHeadsign: '8 - Capitol Hill'
+				headsign: 'Capitol Hill',
+				route: { id: '1_100', name: '8' }
 			}
 		]);
 	});
@@ -144,9 +145,10 @@ describe('/stops/[stopID]/schedule load', () => {
 		expect(schedules).toEqual([
 			{
 				stopTimes: {
-					8: [{ arrivalMinute: 5, destination: 'Capitol Hill', isShortLine: false }]
+					8: [{ minute: 5, destination: 'Capitol Hill', isShortLine: false }]
 				},
-				tripHeadsign: '8 - Capitol Hill'
+				headsign: 'Capitol Hill',
+				route: { id: '1_100', name: '8' }
 			}
 		]);
 	});
@@ -230,6 +232,6 @@ describe('/stops/[stopID]/schedule load', () => {
 		expect(result.stop.routeIds).toEqual(['1_100']);
 		// Filtered-out agency 40 schedule is removed, and kept route 1_100 displays its short name ("8")
 		expect(result.schedules).toHaveLength(1);
-		expect(result.schedules[0].tripHeadsign).toBe('8 - Capitol Hill');
+		expect(result.schedules[0].route).toMatchObject({ id: '1_100', name: '8' });
 	});
 });

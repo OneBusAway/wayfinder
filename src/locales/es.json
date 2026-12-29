@@ -217,21 +217,34 @@
 		"title": "Llegadas y Salidas"
 	},
 	"date_picker": {
-		"today": "Hoy"
+		"today": "Hoy",
+		"date": "Fecha"
+	},
+	"stop_page": {
+		"arrivals": "Llegadas",
+		"schedule": "Horario"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Ver horario",
-		"no_am_schedules_available": "No hay horarios AM disponibles",
-		"no_pm_schedules_available": "No hay horarios PM disponibles",
-		"minutes": "Minutos",
-		"hour": "Hora",
-		"show_all_routes": "Expandir Todo",
-		"collapse_all_routes": "Contraer Todo",
+		"expand_all": "Expandir todo",
+		"collapse_all": "Contraer todo",
 		"route_schedules": "Horarios de rutas",
 		"no_schedules_available": "No hay horarios disponibles para la fecha seleccionada.",
-		"stop_id": "ID de la parada",
-		"direction": "Dirección",
-		"schedule_table_caption": "Horarios de salida para {route}"
+		"after_midnight": "Después de medianoche",
+		"short_line_to": "Trayecto corto a {destination}",
+		"short_line_notice": "Los viajes marcados como trayecto corto terminan antes del destino habitual de la ruta.",
+		"schedules_load_failed": "No se pudieron cargar los horarios de esta fecha.",
+		"morning": "Mañana",
+		"afternoon": "Tarde",
+		"evening": "Atardecer",
+		"night": "Noche",
+		"first": "Primera {time}",
+		"next": "Próxima {time}",
+		"last": "Última {time}",
+		"every_about": "Cada {minutes} min aprox.",
+		"every_range": "Cada {min}–{max} min",
+		"departure_count": "{count, plural, one {# salida} other {# salidas}}",
+		"no_departures": "Sin salidas"
 	},
 	"direction": {
 		"N": "Norte",

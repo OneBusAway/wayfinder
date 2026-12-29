@@ -217,21 +217,34 @@
 		"title": "መድረሻዎች እና ማቆሚያዎች"
 	},
 	"date_picker": {
-		"today": "ዛሬ"
+		"today": "ዛሬ",
+		"date": "ቀን"
+	},
+	"stop_page": {
+		"arrivals": "መድረሻዎች",
+		"schedule": "የጊዜ ሰሌዳ"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "ጊዜ ሰንጠረዥን ይመልከቱ",
-		"no_am_schedules_available": "ምንም AM ጊዜ ሰንጠረዦች አልተገኙም",
-		"no_pm_schedules_available": "ምንም PM ጊዜ ሰንጠረዦች አልተገኙም",
-		"minutes": "ደቂቃዎች",
-		"hour": "ሰዓት",
-		"show_all_routes": "ሁሉንም ዘርጋ",
-		"collapse_all_routes": "ሁሉንም ሰብስብ",
+		"expand_all": "ሁሉንም ዘርጋ",
+		"collapse_all": "ሁሉንም ሰብስብ",
 		"route_schedules": "የመንገድ ጊዜ ሰንጠረዦች",
 		"no_schedules_available": "ምንም ጊዜ ሰንጠረዦች ለተመረጠው ቀን አልተገኙም።",
-		"stop_id": "የማቆሚያ መታወቂያ",
-		"direction": "አቅጣጫ",
-		"schedule_table_caption": "የመነሻ ሰዓቶች ለ{route}"
+		"after_midnight": "ከእኩለ ሌሊት በኋላ",
+		"short_line_to": "አጭር ጉዞ ወደ {destination}",
+		"short_line_notice": "አጫጭር ጉዞዎች ከመንገዱ የተለመደ መድረሻ በፊት ያበቃሉ።",
+		"schedules_load_failed": "የዚህን ቀን የጊዜ ሰሌዳዎች መጫን አልተቻለም።",
+		"morning": "ጠዋት",
+		"afternoon": "ከሰዓት በኋላ",
+		"evening": "ምሽት",
+		"night": "ሌሊት",
+		"first": "የመጀመሪያው {time}",
+		"next": "ቀጣዩ {time}",
+		"last": "የመጨረሻው {time}",
+		"every_about": "በየ{minutes} ደቂቃ ገደማ",
+		"every_range": "በየ{min}–{max} ደቂቃ",
+		"departure_count": "{count, plural, one {# መነሻ} other {# መነሻዎች}}",
+		"no_departures": "ምንም መነሻ የለም"
 	},
 	"direction": {
 		"N": "ሰሜን",

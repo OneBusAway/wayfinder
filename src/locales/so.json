@@ -217,21 +217,34 @@
 		"title": "Imaanshaha iyo Bixitaanka"
 	},
 	"date_picker": {
-		"today": "Maanta"
+		"today": "Maanta",
+		"date": "Taariikhda"
+	},
+	"stop_page": {
+		"arrivals": "Imaanshaha",
+		"schedule": "Jadwalka"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Eeg jadwalka",
-		"no_am_schedules_available": "Jadwal AM lama heli karo",
-		"no_pm_schedules_available": "Jadwal PM lama heli karo",
-		"minutes": "Daqiiqado",
-		"hour": "Saacad",
-		"show_all_routes": "Ballaari Dhamaan",
-		"collapse_all_routes": "Laabo Dhamaan",
+		"expand_all": "Ballaari dhamaan",
+		"collapse_all": "Laabo dhamaan",
 		"route_schedules": "Jadwalka waddooyinka",
 		"no_schedules_available": "Jadwal lama heli karo taariikhda la doortay.",
-		"stop_id": "Aqoonsiga joogsiga",
-		"direction": "Jihada",
-		"schedule_table_caption": "Waqtiyada bixitaanka ee {route}"
+		"after_midnight": "Saqda dhexe kaddib",
+		"short_line_to": "Safar gaaban oo ku socda {destination}",
+		"short_line_notice": "Safarrada gaaban waxay dhammaadaan ka hor halka caadiga ah ee waddadu ku dhammaato.",
+		"schedules_load_failed": "Lama soo rari karin jadwalka taariikhdan.",
+		"morning": "Subax",
+		"afternoon": "Galab",
+		"evening": "Fiid",
+		"night": "Habeen",
+		"first": "Kan ugu horreeya {time}",
+		"next": "Kan xiga {time}",
+		"last": "Kan ugu dambeeya {time}",
+		"every_about": "Qiyaastii {minutes} daqiiqo kasta",
+		"every_range": "{min}–{max} daqiiqo kasta",
+		"departure_count": "{count, plural, one {# bixitaan} other {# bixitaan}}",
+		"no_departures": "Bixitaan ma jiro"
 	},
 	"direction": {
 		"N": "Waqooyi",

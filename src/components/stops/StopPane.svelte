@@ -17,6 +17,7 @@
 	import analytics from '$lib/Insights';
 	import { filterActiveAlerts } from '$components/service-alerts/serviceAlertsHelper';
 	import { stopNumber } from '$lib/stopNumber';
+	import { stopPagePath } from '$lib/stopPage';
 	import { routeShortNamesForStop } from '$lib/utils';
 	import { makeKey, visibleArrivals } from '$lib/arrivalFiltering';
 	import { fade } from 'svelte/transition';
@@ -49,6 +50,7 @@
 	 * @property {((event: { detail: ArrivalsAndDeparture | null }) => void) | null} [tripSelected]
 	 * @property {boolean} [showHeroCard] - Render the brand-accent hero card above the arrivals list
 	 * @property {ArrivalAndDepartureListResponse | null} [arrivalsAndDeparturesResponse]
+	 * @property {string | null} [routeId] - Lists only this route's arrivals
 	 * @property {boolean} [loading]
 	 * @property {{ shown: number, total: number } | null} [mapRouteCount] - Set when the map beside this pane leaves routes out
 	 * @property {Map<string, RouteColors> | null} [routeColors]
@@ -62,6 +64,7 @@
 	/** @type {Props} */
 	let {
 		stop,
+		routeId = null,
 		handleUpdateRouteMap = null,
 		tripSelected = null,
 		showHeroCard = true,
@@ -100,7 +103,9 @@
 	let arrivalsAndDepartures = $state(
 		withVisibleArrivals(arrivalsAndDeparturesResponse?.data?.entry)
 	);
-	let hasArrivals = $derived((arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) > 0);
+	/** The rows to list: every arrival, or only the picked route's. */
+	const arrivals = $derived(listed(arrivalsAndDepartures));
+	const hasArrivals = $derived(arrivals.length > 0);
 	const region = useCurrentRegion();
 	const staleHint = $derived(
 		[
@@ -203,6 +208,15 @@
 	}
 
 	/**
+	 * @param {ArrivalsEntry | null} [entry]
+	 * @returns {ArrivalsAndDeparture[]}
+	 */
+	function listed(entry) {
+		const all = entry?.arrivalsAndDepartures ?? [];
+		return routeId ? all.filter((arrival) => arrival.routeId === routeId) : all;
+	}
+
+	/**
 	 * Returns true if the server-rendered seed response is empty for a stop with routes,
 	 * indicating the client should auto-extend upon mounting.
 	 * @param {ArrivalAndDepartureListResponse | null} response
@@ -211,7 +225,7 @@
 	function shouldAutoExtendOnSeed(response, currentStop) {
 		return Boolean(
 			response?.data?.entry &&
-				(response?.data?.entry?.arrivalsAndDepartures?.length ?? 0) === 0 &&
+				listed(response.data.entry).length === 0 &&
 				(currentStop?.routeIds?.length ?? 0) > 0
 		);
 	}
@@ -270,10 +284,7 @@
 		loading = true;
 		try {
 			const isExhaustedEmpty =
-				!allowAutoExtend &&
-				!preserveWindow &&
-				noMoreArrivals &&
-				(arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) === 0;
+				!allowAutoExtend && !preserveWindow && noMoreArrivals && !hasArrivals;
 			let currentMinutes = isExhaustedEmpty ? DEFAULT_MINUTES_AFTER : minutesAfter;
 			let data;
 			let entry;
@@ -294,7 +305,7 @@
 				data = await response.json();
 				now = Date.now();
 				entry = withVisibleArrivals(data?.data?.entry, now);
-				count = entry?.arrivalsAndDepartures?.length ?? 0;
+				count = listed(entry).length;
 
 				// Immediately commit the response for this stop so alerts, hero,
 				// and stop info reflect the current stop, and previous stop arrivals
@@ -333,10 +344,7 @@
 			// Clear a stale "no more arrivals" hint only when a refresh actually
 			// surfaces an arrival further out than the window we'd exhausted — a
 			// poll returning the same (or nearer) arrivals must leave the hint up.
-			if (
-				noMoreArrivals &&
-				furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures) > noMoreArrivalsBoundary
-			) {
+			if (noMoreArrivals && furthestArrivalTime(arrivals) > noMoreArrivalsBoundary) {
 				noMoreArrivals = false;
 			}
 			return count;
@@ -384,9 +392,7 @@
 				if (interval) clearInterval(interval);
 				interval = setInterval(() => {
 					const shouldAutoExtend =
-						!noMoreArrivals &&
-						(arrivalsAndDepartures?.arrivalsAndDepartures?.length ?? 0) === 0 &&
-						(stop?.routeIds?.length ?? 0) > 0;
+						!noMoreArrivals && !hasArrivals && (stop?.routeIds?.length ?? 0) > 0;
 					loadData(stopID, { allowAutoExtend: shouldAutoExtend });
 				}, 30000);
 			}
@@ -403,7 +409,7 @@
 	// Widen the arrivals window and refetch. If the count doesn't grow, surface a
 	// "no more arrivals found" hint (the server has nothing further to show).
 	async function loadMoreArrivals() {
-		const previousFurthest = furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures);
+		const previousFurthest = furthestArrivalTime(arrivals);
 
 		loadingMore = true;
 		noMoreArrivals = false;
@@ -427,7 +433,7 @@
 		}
 		// Only conclude "no more arrivals" from a request that actually completed.
 		if (count !== null) {
-			const newFurthest = furthestArrivalTime(arrivalsAndDepartures?.arrivalsAndDepartures);
+			const newFurthest = furthestArrivalTime(arrivals);
 			// Widening the window surfaced nothing further out → nothing more to show.
 			noMoreArrivals = newFurthest <= previousFurthest;
 			if (noMoreArrivals) noMoreArrivalsBoundary = newFurthest;
@@ -490,6 +496,24 @@
 		});
 	});
 
+	// Another route is another question: how far ahead to look, and whether there's any
+	// more, starts over. Picking one from the list of all of them only narrows it, so
+	// arrivals of its that are already listed stay.
+	let previousRouteId = untrack(() => routeId);
+	$effect(() => {
+		if (routeId === previousRouteId) return;
+		const narrowed = !previousRouteId;
+		previousRouteId = routeId;
+		untrack(() => {
+			if (!narrowed || !hasArrivals) minutesAfter = DEFAULT_MINUTES_AFTER;
+			noMoreArrivals = false;
+			noMoreArrivalsBoundary = 0;
+			loadMoreFailed = false;
+			autoExtending = !hasArrivals && hasRouteIds;
+			resetDataFetchInterval(currentStopID, { allowAutoExtend: true });
+		});
+	});
+
 	onDestroy(() => {
 		isDestroyed = true;
 		if (interval) clearInterval(interval);
@@ -509,7 +533,7 @@
 	let openKey = $state('');
 	/** @type {HTMLElement | null} */
 	let list = $state(null);
-	let arrivals = $derived(arrivalsAndDepartures?.arrivalsAndDepartures ?? []);
+	const schedulePath = $derived(stopPagePath(stop.id, { page: 'schedule', routeId }));
 
 	/** @param {string} key */
 	function setOpenArrival(key) {
@@ -737,7 +761,7 @@
 							<CircleAlert class="size-4 shrink-0 text-destructive" aria-hidden="true" />
 							{$t('arrivals.load_failed')}
 						</p>
-					{:else if noMoreArrivals && hasArrivals}
+					{:else if noMoreArrivals && arrivals.length}
 						<p class="px-(--panel-padding) pt-4 text-sm text-muted-foreground">
 							{formatTimeWindowMessage(
 								'no_more_arrivals_in_next_hours',
@@ -764,7 +788,7 @@
 				</div>
 			{/snippet}
 
-			{#if arrivalsAndDepartures.arrivalsAndDepartures.length === 0}
+			{#if arrivals.length === 0}
 				{#if !loadMoreFailed && !autoExtending}
 					<div class="-mx-(--panel-padding) border-y border-border">
 						{#if isFlexOnlyStop}
@@ -778,7 +802,7 @@
 								)}
 								hint={$t('arrivals.check_schedule')}
 							>
-								<Button href={`/stops/${stop.id}/schedule`} size="lg" variant="outline">
+								<Button href={schedulePath} size="lg" variant="outline">
 									{$t('schedule_for_stop.view_schedule')}
 								</Button>
 							</PanelNote>

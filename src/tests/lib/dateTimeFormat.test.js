@@ -11,7 +11,7 @@ import {
 	formatDepartureDisplay,
 	formatLastUpdated,
 	convertToISO8601,
-	convert24HourTo12Hour
+	formatClockTime
 } from '$lib/dateTimeFormat';
 
 const INVALID_INPUTS = [null, undefined, 'invalid', Infinity, -Infinity, NaN];
@@ -686,37 +686,13 @@ describe('convertToISO8601', () => {
 	});
 });
 
-describe('convert24HourTo12Hour', () => {
-	it('converts 0 to 12', () => {
-		expect(convert24HourTo12Hour(0)).toBe(12);
-	});
-
-	it('converts 6 to 6', () => {
-		expect(convert24HourTo12Hour(6)).toBe(6);
-	});
-
-	it('converts 12 to 12', () => {
-		expect(convert24HourTo12Hour(12)).toBe(12);
-	});
-
-	it('converts 18 to 6', () => {
-		expect(convert24HourTo12Hour(18)).toBe(6);
-	});
-
-	it('converts 23 to 11', () => {
-		expect(convert24HourTo12Hour(23)).toBe(11);
-	});
-
-	it('anything greater than 23 returns null', () => {
-		expect(convert24HourTo12Hour(24)).toBeNull();
-	});
-
-	it('accepts numeric strings as input', () => {
-		expect(convert24HourTo12Hour('14')).toBe(2);
-	});
-
-	// Invalid inputs
-	it.each([...INVALID_INPUTS, -1])('returns null when the input is %s', (input) => {
-		expect(convert24HourTo12Hour(input)).toBeNull();
+describe('formatClockTime', () => {
+	it.each([
+		[0, '12:00'],
+		[638, '10:38'],
+		[1359, '10:39'],
+		[24 * 60 + 18, '12:18']
+	])('writes minute %i as %s, without AM or PM', (minute, expected) => {
+		expect(formatClockTime(minute)).toBe(expected);
 	});
 });

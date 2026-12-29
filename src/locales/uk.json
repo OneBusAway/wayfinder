@@ -217,21 +217,34 @@
 		"title": "Прибуття та відправлення"
 	},
 	"date_picker": {
-		"today": "Сьогодні"
+		"today": "Сьогодні",
+		"date": "Дата"
+	},
+	"stop_page": {
+		"arrivals": "Прибуття",
+		"schedule": "Розклад"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Переглянути розклад",
-		"no_am_schedules_available": "Немає розкладу на першу половину дня",
-		"no_pm_schedules_available": "Немає розкладу на другу половину дня",
-		"minutes": "Хвилини",
-		"hour": "Година",
-		"show_all_routes": "Показати всі маршрути",
-		"collapse_all_routes": "Згорнути всі маршрути",
+		"expand_all": "Розгорнути все",
+		"collapse_all": "Згорнути все",
 		"route_schedules": "Розклад маршрутів",
 		"no_schedules_available": "Немає розкладу на обрану дату.",
-		"stop_id": "ID зупинки",
-		"direction": "Напрямок",
-		"schedule_table_caption": "Час відправлення для {route}"
+		"after_midnight": "Після опівночі",
+		"short_line_to": "Укорочений рейс до {destination}",
+		"short_line_notice": "Укорочені рейси закінчуються раніше за звичайну кінцеву зупинку маршруту.",
+		"schedules_load_failed": "Не вдалося завантажити розклад на цю дату.",
+		"morning": "Ранок",
+		"afternoon": "День",
+		"evening": "Вечір",
+		"night": "Ніч",
+		"first": "Перший {time}",
+		"next": "Наступний {time}",
+		"last": "Останній {time}",
+		"every_about": "Приблизно кожні {minutes} хв",
+		"every_range": "Кожні {min}–{max} хв",
+		"departure_count": "{count, plural, one {# відправлення} few {# відправлення} many {# відправлень} other {# відправлення}}",
+		"no_departures": "Немає відправлень"
 	},
 	"direction": {
 		"N": "Північ",

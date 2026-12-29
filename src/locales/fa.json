@@ -217,21 +217,34 @@
 		"title": "ورود و خروج"
 	},
 	"date_picker": {
-		"today": "امروز"
+		"today": "امروز",
+		"date": "تاریخ"
+	},
+	"stop_page": {
+		"arrivals": "ورودها",
+		"schedule": "برنامه"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "مشاهده برنامه زمانی",
-		"no_am_schedules_available": "برنامه‌ای برای صبح موجود نیست",
-		"no_pm_schedules_available": "برنامه‌ای برای بعدازظهر موجود نیست",
-		"minutes": "دقیقه",
-		"hour": "ساعت",
-		"show_all_routes": "نمایش همه خطوط",
-		"collapse_all_routes": "جمع کردن همه خطوط",
+		"expand_all": "باز کردن همه",
+		"collapse_all": "بستن همه",
 		"route_schedules": "برنامه زمانی خطوط",
 		"no_schedules_available": "برنامه‌ای برای تاریخ انتخاب شده موجود نیست.",
-		"stop_id": "شناسه ایستگاه",
-		"direction": "جهت",
-		"schedule_table_caption": "زمان‌های حرکت برای {route}"
+		"after_midnight": "پس از نیمه‌شب",
+		"short_line_to": "سفر کوتاه به {destination}",
+		"short_line_notice": "سفرهای کوتاه پیش از مقصد معمول خط پایان می‌یابند.",
+		"schedules_load_failed": "برنامه این تاریخ بارگیری نشد.",
+		"morning": "صبح",
+		"afternoon": "بعدازظهر",
+		"evening": "عصر",
+		"night": "شب",
+		"first": "اولین {time}",
+		"next": "بعدی {time}",
+		"last": "آخرین {time}",
+		"every_about": "حدوداً هر {minutes} دقیقه",
+		"every_range": "هر {min} تا {max} دقیقه",
+		"departure_count": "{count, plural, one {# حرکت} other {# حرکت}}",
+		"no_departures": "بدون حرکت"
 	},
 	"direction": {
 		"N": "شمال",

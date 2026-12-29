@@ -12,10 +12,26 @@ vi.mock('$env/dynamic/public', () => ({
 	env: { PUBLIC_OBA_TIMEZONE: 'America/Los_Angeles' }
 }));
 
+const pageUrl = vi.hoisted(() => ({ search: '' }));
+vi.mock('$app/stores', () => ({
+	page: {
+		subscribe: (fn) => {
+			fn({ url: new URL(`https://example.com/stops/1_75403/schedule${pageUrl.search}`) });
+			return () => {};
+		}
+	},
+	navigating: {
+		subscribe: (fn) => {
+			fn(null);
+			return () => {};
+		}
+	}
+}));
+
 vi.mock('svelte-i18n', () => ({
 	t: {
 		subscribe: vi.fn((fn) => {
-			fn((key) => key);
+			fn((key, { values } = {}) => (values && 'time' in values ? `${key} ${values.time}` : key));
 			return () => {};
 		})
 	},
@@ -39,7 +55,8 @@ const stop = {
 	id: '1_75403',
 	lat: 47.6105,
 	lon: -122.3363,
-	name: 'Pine St & 3rd Ave'
+	name: 'Pine St & 3rd Ave',
+	routeIds: ['1_100', '1_200']
 };
 
 const route = { id: '1_100', shortName: '8' };
@@ -66,6 +83,10 @@ function scheduleForStop(stopRouteSchedules, routes = [route]) {
 		references: { routes, stops: [stop] }
 	};
 }
+
+// The row for a direction, which its badge, headsign and times name together.
+const row = (headsign) => screen.getByRole('button', { name: new RegExp(headsign) });
+const findRow = (headsign) => screen.findByRole('button', { name: new RegExp(headsign) });
 
 function scheduleResponse(stopRouteSchedules) {
 	return { json: async () => ({ data: scheduleForStop(stopRouteSchedules) }), ok: true };
@@ -126,6 +147,7 @@ describe('/stops/[stopID]/schedule', () => {
 	}
 
 	beforeEach(() => {
+		pageUrl.search = '';
 		fetchMock = vi.fn();
 		vi.stubGlobal('fetch', fetchMock);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -137,25 +159,25 @@ describe('/stops/[stopID]/schedule', () => {
 	});
 
 	test("shows today's schedule from the server without fetching it again", async () => {
-		const { container } = renderPage([routeSchedule('Capitol Hill')]);
+		renderPage([routeSchedule('Capitol Hill')]);
 		await tick();
 
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(stop.name);
-		expect(screen.getByText('8 - Capitol Hill')).toBeInTheDocument();
+		expect(row('Capitol Hill')).toHaveTextContent('8');
 		expect(screen.getByRole('group', { name: 'date_picker.date' })).toHaveTextContent(
 			new Date().toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' })
 		);
-		expect(container.querySelector('.animate-pulse')).not.toBeInTheDocument();
+		expect(screen.queryByRole('status', { name: 'loading' })).not.toBeInTheDocument();
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
 	test('shows the stop and a no-schedules message on a day with no service', () => {
-		const { container } = renderPage([]);
+		renderPage([]);
 
 		expect(screen.getByText('schedule_for_stop.no_schedules_available')).toBeInTheDocument();
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(stop.name);
 		expect(screen.getByRole('button', { name: 'favorites.add' })).toBeInTheDocument();
-		expect(container.querySelector('.animate-pulse')).not.toBeInTheDocument();
+		expect(screen.queryByRole('status', { name: 'loading' })).not.toBeInTheDocument();
 	});
 
 	test('shows the no-schedules message when no route has a direction schedule', () => {
@@ -170,7 +192,7 @@ describe('/stops/[stopID]/schedule', () => {
 
 		renderPage([loop]);
 
-		expect(screen.getAllByText('8 - Downtown Loop')).toHaveLength(2);
+		expect(screen.getAllByText('Downtown Loop')).toHaveLength(2);
 	});
 
 	test('labels a route by its long name when it has no short name', () => {
@@ -179,11 +201,10 @@ describe('/stops/[stopID]/schedule', () => {
 			[{ id: '1_300', longName: 'Waterfront Shuttle', shortName: '' }]
 		);
 
-		expect(screen.getByText('Waterfront Shuttle - Pier 62')).toBeInTheDocument();
+		expect(row('Pier 62')).toHaveTextContent('Waterfront Shuttle');
 	});
 
-	test("shows times in the region's timezone, not the viewer's", async () => {
-		const user = userEvent.setup();
+	test("shows times in the region's timezone, not the viewer's", () => {
 		const capitolHill = routeSchedule('Capitol Hill');
 		// 8:05am in Los Angeles is 3:05pm UTC, the test runner's timezone.
 		capitolHill.stopRouteDirectionSchedules[0].scheduleStopTimes[0].arrivalTime = new Date(
@@ -191,15 +212,15 @@ describe('/stops/[stopID]/schedule', () => {
 		).getTime();
 
 		renderPage([capitolHill]);
-		await user.click(screen.getByRole('button', { name: '8 - Capitol Hill' }));
 
-		expect(screen.getByTitle('Full Time: 8:05')).toBeInTheDocument();
+		expect(row('Capitol Hill')).toHaveTextContent('last 8:05 AM');
+		expect(screen.getByRole('listitem')).toHaveTextContent('8:05');
 	});
 
 	test('labels a route missing from the references by its id', () => {
 		renderPage([routeSchedule('Ballard', '1_200')]);
 
-		expect(screen.getByText('200 - Ballard')).toBeInTheDocument();
+		expect(row('Ballard')).toHaveTextContent('200');
 	});
 
 	test('fetches the picked calendar day', async () => {
@@ -212,10 +233,10 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(fetchMock.mock.calls[0][0]).toBe(
 			`/api/oba/schedule-for-stop/${stop.id}?date=${dateToServiceDay(otherDate)}`
 		);
-		expect(await screen.findByText('8 - Downtown')).toBeInTheDocument();
+		expect(await screen.findByText('Downtown')).toBeInTheDocument();
 	});
 
-	test("keeps a picked date's trips after midnight at the end of its table", async () => {
+	test("keeps a picked date's trips after midnight at the end of its day", async () => {
 		const user = userEvent.setup();
 		const downtown = routeSchedule('Downtown');
 		// 12:23am in Los Angeles on the morning after the picked date
@@ -227,12 +248,11 @@ describe('/stops/[stopID]/schedule', () => {
 
 		renderPage([routeSchedule('Capitol Hill')]);
 		await selectDate(user, otherDate);
-		await user.click(await screen.findByRole('button', { name: '8 - Downtown' }));
 
+		expect(await findRow('Downtown')).toHaveTextContent('last 12:23 AM');
 		expect(
-			screen.getByRole('rowheader', { name: 'schedule_for_stop.after_midnight' })
+			screen.getByRole('heading', { name: 'schedule_for_stop.after_midnight' })
 		).toBeInTheDocument();
-		expect(screen.getByTitle('Full Time: 0:23')).toBeInTheDocument();
 	});
 
 	test("dims the previous date's schedules while another date loads", async () => {
@@ -240,7 +260,7 @@ describe('/stops/[stopID]/schedule', () => {
 		const resolveOtherDate = pendingFetch();
 
 		renderPage([routeSchedule('Capitol Hill')]);
-		const previous = screen.getByText('8 - Capitol Hill');
+		const previous = screen.getByText('Capitol Hill');
 		await selectDate(user, otherDate);
 
 		// Svelte sets `inert` as a property, which jsdom doesn't reflect to an
@@ -253,7 +273,7 @@ describe('/stops/[stopID]/schedule', () => {
 
 		resolveOtherDate(scheduleResponse([routeSchedule('Downtown')]));
 
-		const current = await screen.findByText('8 - Downtown');
+		const current = await screen.findByText('Downtown');
 		expect(schedulesList.inert).toBe(false);
 		expect(schedulesList).not.toHaveClass('opacity-50');
 		expect(current.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
@@ -263,11 +283,11 @@ describe('/stops/[stopID]/schedule', () => {
 		const user = userEvent.setup();
 		pendingFetch();
 
-		const { container } = renderPage([]);
+		renderPage([]);
 		await selectDate(user, otherDate);
 
 		expect(screen.queryByText('schedule_for_stop.no_schedules_available')).not.toBeInTheDocument();
-		expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+		expect(screen.queryByRole('status', { name: 'loading' })).toBeInTheDocument();
 	});
 
 	test("replaces the previous date's schedules with an error when another date fails to load", async () => {
@@ -280,7 +300,7 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(await screen.findByRole('alert')).toHaveTextContent(
 			'schedule_for_stop.schedules_load_failed'
 		);
-		expect(screen.queryByText('8 - Capitol Hill')).not.toBeInTheDocument();
+		expect(screen.queryByText('Capitol Hill')).not.toBeInTheDocument();
 		// The stop doesn't depend on the date, so the header keeps it.
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(stop.name);
 	});
@@ -290,18 +310,18 @@ describe('/stops/[stopID]/schedule', () => {
 		fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
 		const resolveAnotherDate = pendingFetch();
 
-		const { container } = renderPage([routeSchedule('Capitol Hill')]);
+		renderPage([routeSchedule('Capitol Hill')]);
 		await selectDate(user, otherDate);
 		await screen.findByRole('alert');
 		await selectDate(user, anotherDate);
 
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-		expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+		expect(screen.queryByRole('status', { name: 'loading' })).toBeInTheDocument();
 
 		resolveAnotherDate(scheduleResponse([routeSchedule('Downtown')]));
 
-		expect(await screen.findByText('8 - Downtown')).toBeInTheDocument();
-		expect(container.querySelector('.animate-pulse')).not.toBeInTheDocument();
+		expect(await screen.findByText('Downtown')).toBeInTheDocument();
+		expect(screen.queryByRole('status', { name: 'loading' })).not.toBeInTheDocument();
 	});
 
 	test('ignores a superseded request for a date that is no longer selected', async () => {
@@ -321,9 +341,9 @@ describe('/stops/[stopID]/schedule', () => {
 		resolveAnotherDate(scheduleResponse([routeSchedule('Downtown')]));
 		resolveOtherDate(scheduleResponse([routeSchedule('University District')]));
 
-		await screen.findByText('8 - Downtown');
+		await screen.findByText('Downtown');
 		expect(schedulesList.inert).toBe(false);
-		expect(screen.queryByText('8 - University District')).not.toBeInTheDocument();
+		expect(screen.queryByText('University District')).not.toBeInTheDocument();
 		expect(console.error).not.toHaveBeenCalled();
 	});
 
@@ -340,89 +360,53 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(console.error).not.toHaveBeenCalled();
 	});
 
-	test('resets Expand All toggle across empty-schedule dates and expands remounted routes in one click', async () => {
+	const toggleAll = () => screen.queryByRole('button', { name: /(expand|collapse)_all/ });
+
+	test('opens the only row, and offers to open all only when there are several', async () => {
 		const user = userEvent.setup();
-		fetchMock
-			.mockResolvedValueOnce(scheduleResponse([]))
-			.mockResolvedValueOnce(
-				scheduleResponse([routeSchedule('Downtown'), routeSchedule('University District')])
-			);
+		fetchMock.mockResolvedValueOnce(
+			scheduleResponse([routeSchedule('Downtown'), routeSchedule('University District')])
+		);
 
 		renderPage([routeSchedule('Capitol Hill')]);
-
-		const toggleButton = screen.getByRole('button', { name: 'schedule_for_stop.show_all_routes' });
-		await user.click(toggleButton);
-		expect(screen.getByRole('button', { name: '8 - Capitol Hill' })).toHaveAttribute(
-			'aria-expanded',
-			'true'
-		);
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+		expect(row('Capitol Hill')).toHaveAttribute('aria-expanded', 'true');
+		expect(toggleAll()).not.toBeInTheDocument();
 
 		await selectDate(user, otherDate);
-		expect(await screen.findByText('schedule_for_stop.no_schedules_available')).toBeInTheDocument();
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
-		expect(toggleButton).toBeDisabled();
+		expect(await findRow('Downtown')).toHaveAttribute('aria-expanded', 'false');
+		expect(row('University District')).toHaveAttribute('aria-expanded', 'false');
 
-		await selectDate(user, anotherDate);
-		const downtown = await screen.findByRole('button', { name: '8 - Downtown' });
-		const udistrict = screen.getByRole('button', { name: '8 - University District' });
-		expect(downtown).toHaveAttribute('aria-expanded', 'false');
-		expect(udistrict).toHaveAttribute('aria-expanded', 'false');
-		expect(toggleButton).toBeEnabled();
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+		await user.click(toggleAll());
+		expect(row('Downtown')).toHaveAttribute('aria-expanded', 'true');
+		expect(row('University District')).toHaveAttribute('aria-expanded', 'true');
+		expect(toggleAll()).toHaveTextContent('schedule_for_stop.collapse_all');
 
-		await user.click(toggleButton);
-		expect(downtown).toHaveAttribute('aria-expanded', 'true');
-		expect(udistrict).toHaveAttribute('aria-expanded', 'true');
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+		await user.click(row('Downtown'));
+		expect(toggleAll()).toHaveTextContent('schedule_for_stop.expand_all');
+
+		await user.click(row('Downtown'));
+		await user.click(toggleAll());
+		expect(row('Downtown')).toHaveAttribute('aria-expanded', 'false');
 	});
 
-	test('resets Expand All toggle when switching directly to another populated date or stop', async () => {
+	test('closes every row again on another date or at another stop', async () => {
 		const user = userEvent.setup();
 		const resolveOtherDate = pendingFetch();
 
 		const { rerender } = renderPage([routeSchedule('Capitol Hill'), routeSchedule('Downtown')]);
-		const toggleButton = screen.getByRole('button', { name: 'schedule_for_stop.show_all_routes' });
-
-		await user.click(toggleButton);
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
-
+		await user.click(toggleAll());
 		await selectDate(user, otherDate);
-		expect(toggleButton).toBeDisabled();
+		expect(toggleAll()).toBeDisabled();
 
-		resolveOtherDate(
-			scheduleResponse([
-				routeSchedule('Ballard'),
-				routeSchedule('Fremont'),
-				routeSchedule('Wallingford')
-			])
-		);
-
-		const ballard = await screen.findByRole('button', { name: '8 - Ballard' });
-		const fremont = screen.getByRole('button', { name: '8 - Fremont' });
-		const wallingford = screen.getByRole('button', { name: '8 - Wallingford' });
-		expect(ballard).toHaveAttribute('aria-expanded', 'false');
-		expect(fremont).toHaveAttribute('aria-expanded', 'false');
-		expect(wallingford).toHaveAttribute('aria-expanded', 'false');
-		expect(toggleButton).toBeEnabled();
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
-
-		await user.click(toggleButton);
-		expect(ballard).toHaveAttribute('aria-expanded', 'true');
-		expect(fremont).toHaveAttribute('aria-expanded', 'true');
-		expect(wallingford).toHaveAttribute('aria-expanded', 'true');
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
-
-		await user.click(ballard);
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
-
-		await user.click(ballard);
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+		resolveOtherDate(scheduleResponse([routeSchedule('Ballard'), routeSchedule('Fremont')]));
+		expect(await findRow('Ballard')).toHaveAttribute('aria-expanded', 'false');
+		expect(toggleAll()).toBeEnabled();
+		await user.click(toggleAll());
 
 		await rerender({
 			data: {
 				schedules: getRouteSchedules(
-					scheduleForStop([routeSchedule('Beacon Hill')]),
+					scheduleForStop([routeSchedule('Beacon Hill'), routeSchedule('Rainier Beach')]),
 					dateToServiceDay(new Date()),
 					env.PUBLIC_OBA_TIMEZONE
 				),
@@ -432,10 +416,46 @@ describe('/stops/[stopID]/schedule', () => {
 			}
 		});
 		await tick();
-		expect(screen.getByRole('button', { name: '8 - Beacon Hill' })).toHaveAttribute(
-			'aria-expanded',
-			'false'
-		);
-		expect(toggleButton).toHaveTextContent('schedule_for_stop.show_all_routes');
+		expect(row('Beacon Hill')).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	test("lists only the picked route's directions", () => {
+		pageUrl.search = '?route=1_200';
+
+		renderPage([routeSchedule('Capitol Hill'), routeSchedule('Ballard', '1_200')]);
+
+		expect(row('Ballard')).toHaveAttribute('aria-expanded', 'true');
+		expect(screen.queryByText('Capitol Hill')).not.toBeInTheDocument();
+	});
+
+	test("offers to expand all of a picked route's directions", () => {
+		pageUrl.search = '?route=1_100';
+
+		renderPage([routeSchedule('Capitol Hill'), routeSchedule('Downtown')]);
+
+		expect(row('Downtown')).toBeInTheDocument();
+		expect(toggleAll()).toHaveTextContent('schedule_for_stop.expand_all');
+	});
+
+	test('says so when the picked route has no service that day', () => {
+		pageUrl.search = '?route=1_200';
+
+		renderPage([routeSchedule('Capitol Hill')]);
+
+		expect(screen.getByText('schedule_for_stop.no_schedules_available')).toBeInTheDocument();
+	});
+
+	test('tries the failed date again', async () => {
+		const user = userEvent.setup();
+		fetchMock
+			.mockResolvedValueOnce({ ok: false, status: 500 })
+			.mockResolvedValueOnce(scheduleResponse([routeSchedule('Downtown')]));
+
+		renderPage([routeSchedule('Capitol Hill')]);
+		await selectDate(user, otherDate);
+		await user.click(await screen.findByRole('button', { name: 'search.retry' }));
+
+		expect(await findRow('Downtown')).toBeInTheDocument();
+		expect(fetchMock.mock.calls[1][0]).toBe(fetchMock.mock.calls[0][0]);
 	});
 });

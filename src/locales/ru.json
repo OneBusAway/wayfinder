@@ -217,21 +217,34 @@
 		"title": "Прибытие и отправление"
 	},
 	"date_picker": {
-		"today": "Сегодня"
+		"today": "Сегодня",
+		"date": "Дата"
+	},
+	"stop_page": {
+		"arrivals": "Прибытие",
+		"schedule": "Расписание"
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Посмотреть расписание",
-		"no_am_schedules_available": "Нет расписания на первую половину дня",
-		"no_pm_schedules_available": "Нет расписания на вторую половину дня",
-		"minutes": "Минуты",
-		"hour": "Час",
-		"show_all_routes": "Показать все маршруты",
-		"collapse_all_routes": "Свернуть все маршруты",
+		"expand_all": "Развернуть все",
+		"collapse_all": "Свернуть все",
 		"route_schedules": "Расписание маршрутов",
 		"no_schedules_available": "Нет расписания на выбранную дату.",
-		"stop_id": "ID остановки",
-		"direction": "Направление",
-		"schedule_table_caption": "Время отправления для {route}"
+		"after_midnight": "После полуночи",
+		"short_line_to": "Укороченный рейс до {destination}",
+		"short_line_notice": "Укороченные рейсы заканчиваются раньше обычной конечной остановки маршрута.",
+		"schedules_load_failed": "Не удалось загрузить расписание на эту дату.",
+		"morning": "Утро",
+		"afternoon": "День",
+		"evening": "Вечер",
+		"night": "Ночь",
+		"first": "Первый {time}",
+		"next": "Следующий {time}",
+		"last": "Последний {time}",
+		"every_about": "Примерно каждые {minutes} мин",
+		"every_range": "Каждые {min}–{max} мин",
+		"departure_count": "{count, plural, one {# отправление} few {# отправления} many {# отправлений} other {# отправления}}",
+		"no_departures": "Нет отправлений"
 	},
 	"direction": {
 		"N": "Север",

@@ -278,25 +278,31 @@
 		"date": "Date",
 		"today": "Today"
 	},
+	"stop_page": {
+		"arrivals": "Arrivals",
+		"schedule": "Schedule"
+	},
 	"schedule_for_stop": {
 		"view_schedule": "View Schedule",
-		"no_am_schedules_available": "No AM schedules available",
-		"no_pm_schedules_available": "No PM schedules available",
 		"after_midnight": "After midnight",
-		"minutes": "Minutes",
-		"hour": "Hour",
-		"show_all_routes": "Show All Routes",
-		"collapse_all_routes": "Collapse All Routes",
+		"expand_all": "Expand all",
+		"collapse_all": "Collapse all",
 		"route_schedules": "Route Schedules",
 		"no_schedules_available": "No schedules available for the selected date.",
 		"schedules_load_failed": "Couldn't load schedules for this date.",
-		"stop_id": "Stop ID",
-		"direction": "Direction",
-		"no_direction": "None",
-		"schedule_table_caption": "Departure times for {route}",
-		"short_line": "Short line",
 		"short_line_to": "Short line to {destination}",
-		"short_line_notice": "Trips marked Short line end before the route's usual destination."
+		"short_line_notice": "Short line trips end before the route's usual destination.",
+		"morning": "Morning",
+		"afternoon": "Afternoon",
+		"evening": "Evening",
+		"night": "Night",
+		"first": "First {time}",
+		"next": "Next {time}",
+		"last": "Last {time}",
+		"every_about": "About every {minutes} min",
+		"every_range": "Every {min}–{max} min",
+		"departure_count": "{count, plural, one {# departure} other {# departures}}",
+		"no_departures": "No departures"
 	},
 	"direction": {
 		"N": "North",

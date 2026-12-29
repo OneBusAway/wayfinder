@@ -157,15 +157,24 @@
 	}
 
 	.tab-container {
-		@apply flex border-b border-gray-300 dark:border-gray-700;
+		@apply flex border-b border-border md:px-1;
 	}
 
 	.tab-container__item {
-		@apply -mb-px px-4 py-2 font-semibold text-gray-500 dark:text-gray-400;
+		@apply -mb-px flex-1 border-b-2 border-transparent text-center font-semibold text-muted-foreground md:flex-none;
+	}
+
+	/* The link fills the tab, so there's no dead space around the words. */
+	.tab-container__item > a {
+		@apply flex h-11.5 items-center justify-center px-4 whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset;
 	}
 
 	.tab-container__item--active {
-		@apply border-b-2 border-brand-accent text-brand-accent dark:border-brand dark:text-brand;
+		@apply border-link text-link;
+	}
+
+	.tab-container__item--active > a {
+		@apply hover:text-link;
 	}
 
 	/* An indeterminate progress bar in the underline's place while the tab's page loads. */
@@ -181,12 +190,12 @@
 
 	/* Both wait 100ms before showing, so a page that loads quickly never flashes the bar. */
 	.tab-container__item--pending::before {
-		@apply inset-x-0 bg-brand-accent/20 dark:bg-brand/20;
+		@apply inset-x-0 bg-link/20;
 		animation: hidden-until-start 0s 100ms backwards;
 	}
 
 	.tab-container__item--pending::after {
-		@apply w-2/5 bg-brand-accent/60 dark:bg-brand/60;
+		@apply w-2/5 bg-link/60;
 		/* The delay holds back only the first sweep. `backwards` keeps the bar at
 		   its starting point, just off the tab, until then. */
 		animation: tab-pending 1.2s ease-in-out 100ms infinite backwards;

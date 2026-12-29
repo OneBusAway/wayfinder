@@ -8,19 +8,18 @@
 
 <script>
 	// @ts-check
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
+	import ArrivalsUpdated from '$components/stops/ArrivalsUpdated.svelte';
 	import StopPane from '$components/stops/StopPane.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
-	import { RefreshCw, X } from '@lucide/svelte';
+	import { X } from '@lucide/svelte';
 	import { Button } from '$components/ui/button';
 	import { keybinding } from '$lib/keybinding';
 	import '$lib/i18n.js';
 	import { t } from 'svelte-i18n';
-	import { isolate } from '$lib/bidi';
-	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { useHydrated } from '$lib/hydrated.svelte';
-	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { stopPagePath } from '$lib/stopPage';
 	import { stopSubtitle } from '$lib/utils';
 
 	/**
@@ -76,29 +75,7 @@
 	/** @type {number | null} */
 	let lastUpdated = $state(null);
 
-	// Told to a screen reader once per stop. The button says it too, but changes with
-	// every refresh.
-	let announcement = $state('');
-	const stopId = $derived(stop.id);
-	$effect(() => {
-		void stopId;
-		announcement = '';
-	});
-	$effect(() => {
-		if (lastUpdated && !untrack(() => announcement)) announcement = untrack(() => updated);
-	});
-
 	const hydrated = useHydrated();
-	const region = useCurrentRegion();
-	const updated = $derived(
-		lastUpdated
-			? $t('arrivals.updated', {
-					values: {
-						time: isolate(msToLocalArrivalDepartureTimeString(lastUpdated, region.timezone))
-					}
-				})
-			: $t('arrivals.updating')
-	);
 
 	/** @param {string} vehicleKey */
 	export function openArrivalOf(vehicleKey) {
@@ -158,20 +135,16 @@
 			</div>
 
 			<div class="flex items-center justify-between gap-3">
-				<Button
-					aria-busy={stopPaneLoading}
-					class="-ms-3 px-3 font-normal text-muted-foreground"
-					onclick={() => stopPane?.refresh()}
-					size="lg"
-					title={$t('refresh')}
-					variant="ghost"
-				>
-					<RefreshCw class={stopPaneLoading ? 'motion-safe:animate-spin' : ''} />
-					{updated}
-				</Button>
+				<ArrivalsUpdated
+					class="-ms-3"
+					{lastUpdated}
+					loading={stopPaneLoading}
+					onRefresh={() => stopPane?.refresh()}
+					stopId={stop.id}
+				/>
 				<Button
 					class="-me-3 px-3 font-semibold text-link"
-					href={`/stops/${stop.id}`}
+					href={stopPagePath(stop.id)}
 					size="lg"
 					variant="ghost"
 				>
@@ -181,7 +154,6 @@
 		</div>
 	{/snippet}
 
-	<p class="sr-only" role="status">{announcement}</p>
 	<StopPane
 		bind:this={stopPane}
 		{tripSelected}

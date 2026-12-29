@@ -24,8 +24,8 @@
 	import { delayTextClass } from '$lib/arrivalTimes';
 	import { nextArrivalFrom } from '$lib/nextArrival';
 	import { fetchInTurn } from '$lib/requestQueue';
-	import { compareRoutes, removeAgencyPrefix } from '$lib/routeUtils';
-	import { routeLabel } from '$lib/stopNumber';
+	import { compareRoutes } from '$lib/routeUtils';
+	import { routeBadgeName } from '$lib/stopNumber';
 	import { stopSubtitle } from '$lib/utils';
 
 	interface Props {
@@ -154,7 +154,7 @@
 			<span class="flex flex-wrap items-center gap-1 pt-1">
 				{#each sortedRoutes.slice(0, MAX_BADGES) as route (route.id)}
 					<RouteBadge
-						shortName={routeLabel(route) || removeAgencyPrefix(route.id)}
+						shortName={routeBadgeName(route)}
 						color={route.color}
 						textColor={route.textColor}
 						routeType={route.type}
