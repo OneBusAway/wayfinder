@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 import { getCookie, getUserId } from '$lib/utils/user';
-import { beforeEach, describe, it, expect, afterEach } from 'vitest';
+import { beforeEach, describe, it, expect, afterEach, vi } from 'vitest';
 
 describe('getCookie', () => {
 	beforeEach(() => {
@@ -42,6 +42,8 @@ describe('getUserId', () => {
 		document.cookie = 'userId=;expires=Thu, 01 Jan 1970 00:00:00 GMT';
 	});
 
+	afterEach(() => vi.unstubAllGlobals());
+
 	it('should generate a new userId if no cookie exists', () => {
 		const userId = getUserId();
 		expect(userId).toBeDefined();
@@ -66,5 +68,13 @@ describe('getUserId', () => {
 		document.cookie = `userId=${testUserId}; path=/; max-age=31536000`;
 		getUserId();
 		expect(document.cookie).toMatch(testRegex);
+	});
+
+	it('works over plain HTTP, where crypto.randomUUID does not exist', () => {
+		const { crypto } = globalThis;
+		vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+		const userId = getUserId();
+		expect(userId).toMatch(/^[0-9a-f-]{36}$/);
+		expect(getCookie('userId')).toBe(userId);
 	});
 });
