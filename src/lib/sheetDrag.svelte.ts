@@ -63,9 +63,12 @@ export class SheetDrag {
 	/** Where a flick was heading, or the closest. */
 	#restingSnap(at: number): SheetSnap {
 		const recent = this.#trail.filter((point) => at - point.at <= FLICK_WINDOW_MS);
-		const pxPerMs =
-			recent.length > 1 ? (recent[0].y - recent.at(-1)!.y) / Math.max(at - recent[0].at, 1) : 0;
-		if (Math.abs(pxPerMs) < FLICK_PX_PER_MS) return this.#nearestSnap(this.height);
+		const up = recent.length > 1 ? recent[0].y - recent.at(-1)!.y : 0;
+		const pxPerMs = up / Math.max(at - (recent[0]?.at ?? at), 1);
+		// A finger rolls a little as it lifts, which is fast but isn't a flick.
+		if (Math.abs(up) < SWIPE_THRESHOLD_PX || Math.abs(pxPerMs) < FLICK_PX_PER_MS) {
+			return this.#nearestSnap(this.height);
+		}
 		const heights = this.#options.heights();
 		return pxPerMs > 0
 			? (SNAP_ORDER.find((snap) => heights[snap] > this.height) ?? 'full')
@@ -92,6 +95,8 @@ export class SheetDrag {
 	}
 
 	onpointerdown = (event: PointerEvent & { currentTarget: HTMLElement }) => {
+		// A finger on the content has the sheet already.
+		if (this.#touch) return;
 		// Let taps on the header's own controls (close, view details, ...) behave
 		// as clicks; capturing the pointer here would swallow them. A search field in
 		// the header needs its presses too, to place the cursor and select text.
@@ -101,9 +106,13 @@ export class SheetDrag {
 		this.#start(event.clientY, event.timeStamp);
 	};
 
-	onpointermove = (event: PointerEvent) => this.#move(event.clientY, event.timeStamp);
+	onpointermove = (event: PointerEvent) => {
+		if (!this.#touch) this.#move(event.clientY, event.timeStamp);
+	};
 
-	onpointerup = (event: PointerEvent) => this.#end(event.timeStamp);
+	onpointerup = (event: PointerEvent) => {
+		if (!this.#touch) this.#end(event.timeStamp);
+	};
 
 	/** Ends a drag where it began. The phone does, taking a swipe from its edge to go home. */
 	cancel = () => {
@@ -129,6 +138,8 @@ export class SheetDrag {
 			// The handle has the finger already, or a second one has joined it.
 			if (this.isDragging || event.touches.length > 1) return;
 			if (!isPhone() || this.#options.canSwipe?.() === false) return;
+			// Zoomed in, a swipe is how to see the rest of the page.
+			if ((window.visualViewport?.scale ?? 1) > 1.01) return;
 			// Being typed in, it needs its swipes to move the cursor.
 			if (target === document.activeElement && target.matches('input, textarea')) return;
 			for (let node: Element | null = target; node && node !== sheet; node = node.parentElement) {
@@ -138,6 +149,7 @@ export class SheetDrag {
 			this.#touch = { x, y };
 			// On the target itself: a refresh can take it off the page mid-swipe, and what
 			// happens to it then no longer reaches the sheet.
+			target.addEventListener('touchmove', onDetachedMove as EventListener, { passive: false });
 			target.addEventListener('touchend', onEnd as EventListener, { once: true });
 			target.addEventListener('touchcancel', this.cancel, { once: true });
 		};
@@ -161,11 +173,17 @@ export class SheetDrag {
 			if (up === 0 && across === 0) return;
 			const isScroll = up > 0 && this.#options.getSnap() === 'full';
 			if (isScroll || across > Math.abs(up) || !event.cancelable) {
-				this.#touch = null;
+				// The first pixels of a swipe can point anywhere, so they don't rule it out.
+				const isClear = Math.max(across, Math.abs(up)) >= SWIPE_THRESHOLD_PX;
+				if (isClear || !event.cancelable) this.#touch = null;
 				return;
 			}
 			event.preventDefault();
 			if (Math.abs(up) >= SWIPE_THRESHOLD_PX) this.#start(clientY, event.timeStamp);
+		};
+
+		const onDetachedMove = (event: TouchEvent) => {
+			if (!sheet.contains(event.currentTarget as Node)) onMove(event);
 		};
 
 		sheet.addEventListener('touchstart', onStart, { passive: true });

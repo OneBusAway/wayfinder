@@ -110,6 +110,51 @@ describe('swiping the content of a sheet', () => {
 		expect(drag.isDragging).toBe(false);
 	});
 
+	test('goes on following the finger after such a refresh', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 590, 16);
+		row.remove();
+		expect(touch('touchmove', row, 200, 340, 32).defaultPrevented).toBe(true);
+		expect(drag.height).toBe(650);
+		touch('touchend', row, 200, 340, 300);
+		expect(snap).toBe('full');
+	});
+
+	test('a finger that rolls as it lifts is not a flick', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 590, 16);
+		touch('touchmove', row, 200, 560, 100);
+		touch('touchmove', row, 200, 559, 500);
+		touch('touchmove', row, 200, 556, 504);
+		touch('touchend', row, 200, 556, 506);
+		expect(snap).toBe('half');
+	});
+
+	test('a swipe that starts a pixel sideways still moves it', () => {
+		touch('touchstart', row, 200, 600, 0);
+		expect(touch('touchmove', row, 201, 600, 16).defaultPrevented).toBe(false);
+		touch('touchmove', row, 201, 590, 32);
+		expect(drag.isDragging).toBe(true);
+	});
+
+	test('a swipe on a zoomed page is left to move the page', () => {
+		vi.stubGlobal('visualViewport', { scale: 2 });
+		expect(swipe([600, 580, 480]).some((move) => move.defaultPrevented)).toBe(false);
+		expect(snap).toBe('half');
+	});
+
+	test('a second finger on the handle does not take the sheet from the first', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 590, 16);
+		touch('touchmove', row, 200, 560, 32);
+		const press = { target: row.parentElement, currentTarget: list, clientY: 300, timeStamp: 40 };
+		drag.onpointerdown(press as unknown as PointerEvent & { currentTarget: HTMLElement });
+		drag.onpointermove({ ...press, clientY: 200 } as unknown as PointerEvent);
+		expect(drag.height).toBe(430);
+		drag.onpointerup(press as unknown as PointerEvent);
+		expect(drag.isDragging).toBe(true);
+	});
+
 	test('a pinch is left to zoom the page', () => {
 		touch('touchstart', row, 200, 600, 0);
 		touch('touchstart', row, 200, 600, 8, 2);
