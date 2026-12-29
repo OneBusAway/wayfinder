@@ -42,6 +42,8 @@ describe('getUserId', () => {
 		document.cookie = 'userId=;expires=Thu, 01 Jan 1970 00:00:00 GMT';
 	});
 
+	afterEach(() => vi.unstubAllGlobals());
+
 	it('should generate a new userId if no cookie exists', () => {
 		const userId = getUserId();
 		expect(userId).toBeDefined();
@@ -71,12 +73,8 @@ describe('getUserId', () => {
 	it('works over plain HTTP, where crypto.randomUUID does not exist', () => {
 		const { crypto } = globalThis;
 		vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
-		try {
-			const userId = getUserId();
-			expect(userId).toMatch(/^[0-9a-f-]{36}$/);
-			expect(getCookie('userId')).toBe(userId);
-		} finally {
-			vi.unstubAllGlobals();
-		}
+		const userId = getUserId();
+		expect(userId).toMatch(/^[0-9a-f-]{36}$/);
+		expect(getCookie('userId')).toBe(userId);
 	});
 });

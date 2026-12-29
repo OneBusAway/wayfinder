@@ -155,6 +155,7 @@ describe('SearchPane', () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	describe('the home panel', () => {
@@ -303,17 +304,13 @@ describe('SearchPane', () => {
 					addEventListener: vi.fn(),
 					removeEventListener: vi.fn()
 				}));
-				try {
-					const { rerender } = render(SearchPane, { props: { ...mockProps, mode: 'home' } });
-					const header = screen.getByTestId('search-header');
-					expect(header.inert).toBeFalsy();
-					await rerender({ mode: 'hidden' });
-					expect(!!header.inert).toBe(isInert);
-					await rerender({ mode: 'beside' });
-					expect(header.inert).toBeFalsy();
-				} finally {
-					vi.unstubAllGlobals();
-				}
+				const { rerender } = render(SearchPane, { props: { ...mockProps, mode: 'home' } });
+				const header = screen.getByTestId('search-header');
+				expect(header.inert).toBeFalsy();
+				await rerender({ mode: 'hidden' });
+				expect(!!header.inert).toBe(isInert);
+				await rerender({ mode: 'beside' });
+				expect(header.inert).toBeFalsy();
 			}
 		);
 	});
