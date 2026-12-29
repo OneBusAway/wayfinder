@@ -112,9 +112,12 @@
 		<a
 			href="/"
 			onclick={handleHomeClick}
-			class="flex h-11 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3 {logoUrl
-				? 'min-w-9'
-				: 'min-w-0'}"
+			class={cn(
+				'flex h-11 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3',
+				logoUrl ? 'min-w-9' : 'min-w-0',
+				// The region's name, which can be longer, gives way first.
+				region.pocketMode && 'max-md:shrink-0'
+			)}
 		>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			<!-- Short of room, the name gives way before the logo, which has to stay legible. -->
