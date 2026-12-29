@@ -49,13 +49,6 @@ vi.mock('$components/search/SearchPane.svelte', () => ({
 	}
 }));
 
-let capturedCollapsedSearchProps = null;
-vi.mock('$components/search/CollapsedSearchField.svelte', () => ({
-	default: function CollapsedSearchField(anchor, props) {
-		capturedCollapsedSearchProps = props;
-		return {};
-	}
-}));
 let capturedRouteModalProps = null;
 vi.mock('$components/routes/RouteModal.svelte', () => ({
 	default: function RouteModal(anchor, props) {
@@ -238,7 +231,7 @@ beforeEach(() => {
 	capturedTripPlanModalProps = null;
 	capturedRouteModalProps = null;
 	capturedAlertsModalProps = null;
-	capturedCollapsedSearchProps = null;
+	capturedFavoritesProps = null;
 });
 
 test('reports distance using current userLocation when stop is opened after mount', async () => {
@@ -1469,6 +1462,18 @@ describe('the first frame of a shared link', () => {
 	});
 });
 
+function useNarrowViewport() {
+	const originalMatchMedia = window.matchMedia;
+	window.matchMedia = vi.fn(() => ({
+		matches: true,
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn()
+	}));
+	return () => {
+		window.matchMedia = originalMatchMedia;
+	};
+}
+
 async function openMobilePlanWithItinerary() {
 	const restoreViewport = useNarrowViewport();
 	setPage(emptyMapPage());
@@ -1483,11 +1488,11 @@ async function openMobilePlanWithItinerary() {
 	window.dispatchEvent(new CustomEvent('planTripTabClicked'));
 	await tick();
 
-	capturedSearchPaneProps.handleTripPlan({
+	capturedTripPlanModalProps.handleTripPlan({
 		data: { plan: { itineraries: [{ duration: 600 }] }, error: null }
 	});
 	await tick();
-	expect(capturedSearchPaneProps.embedTripPlan).toBe(false);
+	expect(capturedSearchPaneProps.mode).toBe('hidden');
 	expect(capturedTripPlanModalProps.itineraries).toHaveLength(1);
 
 	return { provider, restoreViewport };
@@ -1515,8 +1520,9 @@ test('selecting a favorite stop from the Plan tab exits trip-plan mode on mobile
 		window.addEventListener('openStopsTab', simulateSearchPane);
 		window.addEventListener('openStopsTab', () => order.push('openStopsTab'), { once: true });
 		dispatch = vi.spyOn(window, 'dispatchEvent');
+		capturedTripPlanModalProps = null;
 
-		await capturedFavoritesProps.onStopClick(favoriteStop);
+		await capturedSearchPaneProps.handleFavoriteStopClick(favoriteStop);
 		await tick();
 
 		const dispatchedTypes = dispatch.mock.calls.map(([event]) => event.type);
@@ -1524,17 +1530,19 @@ test('selecting a favorite stop from the Plan tab exits trip-plan mode on mobile
 		expect(dispatchedTypes).toContain('tabSwitched');
 		expect(dispatchedTypes).toContain('tripPlanModalClosed');
 		expect(order.indexOf('openStopsTab')).toBeLessThan(order.indexOf('pushState'));
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(true);
+		expect(capturedSearchPaneProps.mode).toBe('beside');
+		expect(capturedTripPlanModalProps).toBeNull();
 		expect(provider.clearAllPolylines).toHaveBeenCalled();
 
-		capturedCollapsedSearchProps.onclick();
+		await fireEvent.click(screen.getByRole('button', { name: 'search.search' }));
 		await tick();
-		expect(capturedSearchPaneProps.collapsed).toBe(false);
+		expect(capturedSearchPaneProps.isExpanded).toBe(true);
 
 		capturedTripPlanModalProps = null;
 		capturedSheetProps.closePane();
 		setPage(emptyMapPage());
 		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('home');
 		expect(capturedTripPlanModalProps).toBeNull();
 	} finally {
 		window.removeEventListener('openStopsTab', simulateSearchPane);
@@ -1546,6 +1554,7 @@ test('selecting a favorite stop from the Plan tab exits trip-plan mode on mobile
 test('favorite stop exits Plan tab via fallback when SearchPane does not handle openStopsTab', async () => {
 	const { provider, restoreViewport } = await openMobilePlanWithItinerary();
 	let dispatch;
+	const order = [];
 	try {
 		const favoriteStop = { type: 'stop', ...STOP, routeIds: ['1_100479'] };
 		preloadData.mockResolvedValueOnce({
@@ -1553,17 +1562,24 @@ test('favorite stop exits Plan tab via fallback when SearchPane does not handle 
 			status: 200,
 			data: { stopData: favoriteStop }
 		});
-		followPushState();
+		pushState.mockImplementationOnce((url, state) => {
+			order.push('pushState');
+			setPage({ ...emptyMapPage(), url: new URL(`https://example.com${url}`), state });
+		});
+		window.addEventListener('openStopsTab', () => order.push('openStopsTab'), { once: true });
 		dispatch = vi.spyOn(window, 'dispatchEvent');
+		capturedTripPlanModalProps = null;
 
-		await capturedFavoritesProps.onStopClick(favoriteStop);
+		await capturedSearchPaneProps.handleFavoriteStopClick(favoriteStop);
 		await tick();
 
 		const dispatchedTypes = dispatch.mock.calls.map(([event]) => event.type);
 		expect(dispatchedTypes).toContain('openStopsTab');
 		expect(dispatchedTypes).toContain('tabSwitched');
 		expect(dispatchedTypes).toContain('tripPlanModalClosed');
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(true);
+		expect(order.indexOf('openStopsTab')).toBeLessThan(order.indexOf('pushState'));
+		expect(capturedSearchPaneProps.mode).toBe('beside');
+		expect(capturedTripPlanModalProps).toBeNull();
 		expect(provider.clearAllPolylines).toHaveBeenCalled();
 	} finally {
 		dispatch?.mockRestore();
@@ -1581,7 +1597,9 @@ test('selecting a favorite route from the Plan tab exits trip-plan mode before o
 	try {
 		window.addEventListener('openStopsTab', simulateSearchPane);
 		dispatch = vi.spyOn(window, 'dispatchEvent');
-		capturedFavoritesProps.onRouteClick({
+		capturedTripPlanModalProps = null;
+
+		capturedSearchPaneProps.handleFavoriteRouteClick({
 			type: 'route',
 			id: 'route_40',
 			shortName: '40',
@@ -1597,7 +1615,8 @@ test('selecting a favorite route from the Plan tab exits trip-plan mode before o
 		expect(dispatchedTypes.indexOf('openStopsTab')).toBeLessThan(
 			dispatchedTypes.indexOf('routeSelectedFromModal')
 		);
-		expect(capturedSearchPaneProps.embedTripPlan).toBe(true);
+		expect(capturedSearchPaneProps.mode).toBe('home');
+		expect(capturedTripPlanModalProps).toBeNull();
 		expect(provider.clearAllPolylines).toHaveBeenCalled();
 
 		capturedSearchPaneProps.handleRouteSelected({
@@ -1607,10 +1626,12 @@ test('selecting a favorite route from the Plan tab exits trip-plan mode before o
 			currentIntervalId: null
 		});
 		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('hidden');
 
 		capturedTripPlanModalProps = null;
 		capturedRouteModalProps.closePane();
 		await tick();
+		expect(capturedSearchPaneProps.mode).toBe('home');
 		expect(capturedTripPlanModalProps).toBeNull();
 	} finally {
 		window.removeEventListener('openStopsTab', simulateSearchPane);
@@ -1630,7 +1651,7 @@ test('selecting a favorite from the Stops tab does not emit tabSwitched or clear
 
 	const dispatch = vi.spyOn(window, 'dispatchEvent');
 	try {
-		capturedFavoritesProps.onRouteClick({
+		capturedSearchPaneProps.handleFavoriteRouteClick({
 			type: 'route',
 			id: 'route_40',
 			shortName: '40',
