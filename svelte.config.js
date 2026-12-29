@@ -5,7 +5,8 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 const config = {
 	kit: {
 		// https://svelte.dev/docs/kit/adapter-node
-		adapter: adapter(),
+		// The browser tests build elsewhere, so as not to replace a build in use.
+		adapter: adapter({ out: process.env.BUILD_DIR || 'build' }),
 		files: {
 			assets: 'src/static'
 		},
