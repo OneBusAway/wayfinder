@@ -81,6 +81,18 @@ describe('RouteScheduleRow', () => {
 		expect(part(/^Morning/)).toHaveAttribute('aria-expanded', 'true');
 	});
 
+	test('opens the last part with departures once the last has left', () => {
+		render(RouteScheduleRowFixture, {
+			props: {
+				schedule: { ...schedule, stopTimes: { 8: [time(5)], 14: [time(5)] } },
+				nowMinute: 20 * 60
+			}
+		});
+
+		expect(part(/^Afternoon/)).toHaveAttribute('aria-expanded', 'true');
+		expect(part(/^Morning/)).toHaveAttribute('aria-expanded', 'false');
+	});
+
 	test('sets departures after midnight apart', () => {
 		render(RouteScheduleRowFixture, { props: { schedule, nowMinute: null } });
 

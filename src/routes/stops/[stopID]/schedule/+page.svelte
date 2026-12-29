@@ -127,8 +127,7 @@
 			timeZone={regionTz}
 			weekStartsOn={getWeekStartsOn()}
 		/>
-		<!-- It says "all routes", which beside one picked route would read as going back to them. -->
-		{#if rows.length > 1 && !routeId}
+		{#if rows.length > 1}
 			<Button
 				class="-me-3 px-3 font-semibold text-link"
 				disabled={loading}
@@ -136,9 +135,7 @@
 				size="lg"
 				variant="ghost"
 			>
-				{allOpen
-					? $t('schedule_for_stop.collapse_all_routes')
-					: $t('schedule_for_stop.show_all_routes')}
+				{allOpen ? $t('schedule_for_stop.collapse_all') : $t('schedule_for_stop.expand_all')}
 			</Button>
 		{/if}
 	</div>

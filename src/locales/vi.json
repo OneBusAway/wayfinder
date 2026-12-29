@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Xem lịch trình",
-		"show_all_routes": "Mở Rộng Tất Cả",
-		"collapse_all_routes": "Thu Gọn Tất Cả",
+		"expand_all": "Mở rộng tất cả",
+		"collapse_all": "Thu gọn tất cả",
 		"route_schedules": "Lịch trình tuyến đường",
 		"no_schedules_available": "Không có lịch trình nào khả dụng cho ngày đã chọn.",
 		"after_midnight": "Sau nửa đêm",

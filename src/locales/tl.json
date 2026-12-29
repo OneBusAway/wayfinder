@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Tingnan ang iskedyul",
-		"show_all_routes": "Ipakita Lahat",
-		"collapse_all_routes": "I-collapse Lahat",
+		"expand_all": "I-expand lahat",
+		"collapse_all": "I-collapse lahat",
 		"route_schedules": "Mga iskedyul ng ruta",
 		"no_schedules_available": "Walang magagamit na iskedyul para sa napiling petsa.",
 		"after_midnight": "Pagkalipas ng hatinggabi",

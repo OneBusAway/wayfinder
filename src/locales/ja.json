@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "時刻表を見る",
-		"show_all_routes": "全路線を表示",
-		"collapse_all_routes": "全路線を折りたたむ",
+		"expand_all": "すべて展開",
+		"collapse_all": "すべて折りたたむ",
 		"route_schedules": "路線時刻表",
 		"no_schedules_available": "選択した日付の時刻表はありません。",
 		"after_midnight": "深夜0時以降",

@@ -285,8 +285,8 @@
 	"schedule_for_stop": {
 		"view_schedule": "View Schedule",
 		"after_midnight": "After midnight",
-		"show_all_routes": "Show All Routes",
-		"collapse_all_routes": "Collapse All Routes",
+		"expand_all": "Expand all",
+		"collapse_all": "Collapse all",
 		"route_schedules": "Route Schedules",
 		"no_schedules_available": "No schedules available for the selected date.",
 		"schedules_load_failed": "Couldn't load schedules for this date.",

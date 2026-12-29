@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "መደብ ርአ",
-		"show_all_routes": "ኩሎም መስመራት ኣርኢ",
-		"collapse_all_routes": "ኩሎም መስመራት ጽመቕ",
+		"expand_all": "ኩሉ ዘርግሕ",
+		"collapse_all": "ኩሉ ዕጸፍ",
 		"route_schedules": "መደባት መስመር",
 		"no_schedules_available": "ንዝተመርጸ ዕለት ዝኾነ መደብ የለን።",
 		"after_midnight": "ድሕሪ ፍርቂ ለይቲ",

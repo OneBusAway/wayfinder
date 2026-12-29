@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "មើលកាលវិភាគ",
-		"show_all_routes": "បង្ហាញផ្លូវទាំងអស់",
-		"collapse_all_routes": "បង្រួមផ្លូវទាំងអស់",
+		"expand_all": "ពង្រីកទាំងអស់",
+		"collapse_all": "បង្រួមទាំងអស់",
 		"route_schedules": "កាលវិភាគផ្លូវ",
 		"no_schedules_available": "គ្មានកាលវិភាគសម្រាប់កាលបរិច្ឆេទដែលបានជ្រើសរើសទេ។",
 		"after_midnight": "ក្រោយពាក់កណ្តាលអធ្រាត្រ",

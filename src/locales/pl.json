@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Zobacz rozkład",
-		"show_all_routes": "Rozwiń Wszystko",
-		"collapse_all_routes": "Zwiń Wszystko",
+		"expand_all": "Rozwiń wszystko",
+		"collapse_all": "Zwiń wszystko",
 		"route_schedules": "Rozkłady tras",
 		"no_schedules_available": "Brak dostępnych rozkładów na wybraną datę.",
 		"after_midnight": "Po północy",

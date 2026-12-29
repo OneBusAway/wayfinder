@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "ਸਮਾਂ-ਸਾਰਣੀ ਦੇਖੋ",
-		"show_all_routes": "ਸਾਰੇ ਰੂਟ ਦਿਖਾਓ",
-		"collapse_all_routes": "ਸਾਰੇ ਰੂਟ ਸਮੇਟੋ",
+		"expand_all": "ਸਾਰੇ ਖੋਲ੍ਹੋ",
+		"collapse_all": "ਸਾਰੇ ਸਮੇਟੋ",
 		"route_schedules": "ਰੂਟ ਸਮਾਂ-ਸਾਰਣੀਆਂ",
 		"no_schedules_available": "ਚੁਣੀ ਗਈ ਤਾਰੀਖ ਲਈ ਕੋਈ ਸਮਾਂ-ਸਾਰਣੀ ਉਪਲਬਧ ਨਹੀਂ।",
 		"after_midnight": "ਅੱਧੀ ਰਾਤ ਤੋਂ ਬਾਅਦ",

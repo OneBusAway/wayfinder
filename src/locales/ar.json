@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "عرض الجدول",
-		"show_all_routes": "توسيع الكل",
-		"collapse_all_routes": "طي الكل",
+		"expand_all": "توسيع الكل",
+		"collapse_all": "طي الكل",
 		"route_schedules": "جداول المسارات",
 		"no_schedules_available": "لا توجد جداول متاحة للتاريخ المحدد.",
 		"after_midnight": "بعد منتصف الليل",

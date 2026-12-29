@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "시간표 보기",
-		"show_all_routes": "전체 노선 보기",
-		"collapse_all_routes": "전체 노선 접기",
+		"expand_all": "모두 펼치기",
+		"collapse_all": "모두 접기",
 		"route_schedules": "노선 시간표",
 		"no_schedules_available": "선택한 날짜의 운행 정보가 없습니다.",
 		"after_midnight": "자정 이후",

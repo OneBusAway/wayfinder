@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Voir les horaires",
-		"show_all_routes": "Afficher toutes les lignes",
-		"collapse_all_routes": "Réduire toutes les lignes",
+		"expand_all": "Tout développer",
+		"collapse_all": "Tout réduire",
 		"route_schedules": "Horaires des lignes",
 		"no_schedules_available": "Aucun horaire disponible pour la date sélectionnée.",
 		"after_midnight": "Après minuit",

@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Eeg jadwalka",
-		"show_all_routes": "Ballaari Dhamaan",
-		"collapse_all_routes": "Laabo Dhamaan",
+		"expand_all": "Ballaari dhamaan",
+		"collapse_all": "Laabo dhamaan",
 		"route_schedules": "Jadwalka waddooyinka",
 		"no_schedules_available": "Jadwal lama heli karo taariikhda la doortay.",
 		"after_midnight": "Saqda dhexe kaddib",

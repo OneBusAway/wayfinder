@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "查看时刻表",
-		"show_all_routes": "展开所有线路",
-		"collapse_all_routes": "收起所有线路",
+		"expand_all": "全部展开",
+		"collapse_all": "全部收起",
 		"route_schedules": "线路时刻表",
 		"no_schedules_available": "所选日期暂无时刻表。",
 		"after_midnight": "午夜后",

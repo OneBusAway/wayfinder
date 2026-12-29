@@ -274,8 +274,8 @@
 	"schedule_for_stop": {
 		"view_schedule": "समय सारणी देखें",
 		"after_midnight": "आधी रात के बाद",
-		"show_all_routes": "सभी मार्ग दिखाएं",
-		"collapse_all_routes": "सभी मार्ग छुपाएं",
+		"expand_all": "सभी खोलें",
+		"collapse_all": "सभी बंद करें",
 		"route_schedules": "मार्ग समय सारणी",
 		"no_schedules_available": "चयनित तिथि के लिए कोई समय सारणी उपलब्ध नहीं।",
 		"schedules_load_failed": "इस तिथि की समय सारणी लोड नहीं हो सकी।",

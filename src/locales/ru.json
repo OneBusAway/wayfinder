@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Посмотреть расписание",
-		"show_all_routes": "Показать все маршруты",
-		"collapse_all_routes": "Свернуть все маршруты",
+		"expand_all": "Развернуть все",
+		"collapse_all": "Свернуть все",
 		"route_schedules": "Расписание маршрутов",
 		"no_schedules_available": "Нет расписания на выбранную дату.",
 		"after_midnight": "После полуночи",

@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Vaʻai Fuataga",
-		"show_all_routes": "Faʻaali Auala Uma",
-		"collapse_all_routes": "Faʻapuupuu Auala Uma",
+		"expand_all": "Tatala uma",
+		"collapse_all": "Tapuni uma",
 		"route_schedules": "Fuataga o Auala",
 		"no_schedules_available": "E leai ni fuataga o loʻo avanoa mo le aso na filifilia.",
 		"after_midnight": "Pe a mavae le vaeluaga o le pō",

@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "ጊዜ ሰንጠረዥን ይመልከቱ",
-		"show_all_routes": "ሁሉንም ዘርጋ",
-		"collapse_all_routes": "ሁሉንም ሰብስብ",
+		"expand_all": "ሁሉንም ዘርጋ",
+		"collapse_all": "ሁሉንም ሰብስብ",
 		"route_schedules": "የመንገድ ጊዜ ሰንጠረዦች",
 		"no_schedules_available": "ምንም ጊዜ ሰንጠረዦች ለተመረጠው ቀን አልተገኙም።",
 		"after_midnight": "ከእኩለ ሌሊት በኋላ",

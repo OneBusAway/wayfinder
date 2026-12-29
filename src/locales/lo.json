@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "ເບິ່ງຕາຕະລາງ",
-		"show_all_routes": "ສະແດງທຸກເສັ້ນທາງ",
-		"collapse_all_routes": "ຫຍໍ້ທຸກເສັ້ນທາງ",
+		"expand_all": "ຂະຫຍາຍທັງໝົດ",
+		"collapse_all": "ຫຍໍ້ທັງໝົດ",
 		"route_schedules": "ຕາຕະລາງເສັ້ນທາງ",
 		"no_schedules_available": "ບໍ່ມີຕາຕະລາງສຳລັບວັນທີ່ເລືອກ.",
 		"after_midnight": "ຫຼັງທ່ຽງຄືນ",

@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Sagantaa Ilaali",
-		"show_all_routes": "Sarara Hunda Agarsiisi",
-		"collapse_all_routes": "Sarara Hunda Dhoksi",
+		"expand_all": "Hunda Bani",
+		"collapse_all": "Hunda Cufi",
 		"route_schedules": "Sagantaa Sararaa",
 		"no_schedules_available": "Guyyaa filatameef sagantaan hin jiru.",
 		"after_midnight": "Halkan walakkaa booda",

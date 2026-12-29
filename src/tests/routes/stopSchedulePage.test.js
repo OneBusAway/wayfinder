@@ -360,7 +360,7 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(console.error).not.toHaveBeenCalled();
 	});
 
-	const toggleAll = () => screen.queryByRole('button', { name: /(show|collapse)_all_routes/ });
+	const toggleAll = () => screen.queryByRole('button', { name: /(expand|collapse)_all/ });
 
 	test('opens the only row, and offers to open all only when there are several', async () => {
 		const user = userEvent.setup();
@@ -379,10 +379,10 @@ describe('/stops/[stopID]/schedule', () => {
 		await user.click(toggleAll());
 		expect(row('Downtown')).toHaveAttribute('aria-expanded', 'true');
 		expect(row('University District')).toHaveAttribute('aria-expanded', 'true');
-		expect(toggleAll()).toHaveTextContent('schedule_for_stop.collapse_all_routes');
+		expect(toggleAll()).toHaveTextContent('schedule_for_stop.collapse_all');
 
 		await user.click(row('Downtown'));
-		expect(toggleAll()).toHaveTextContent('schedule_for_stop.show_all_routes');
+		expect(toggleAll()).toHaveTextContent('schedule_for_stop.expand_all');
 
 		await user.click(row('Downtown'));
 		await user.click(toggleAll());
@@ -428,13 +428,13 @@ describe('/stops/[stopID]/schedule', () => {
 		expect(screen.queryByText('Capitol Hill')).not.toBeInTheDocument();
 	});
 
-	test("doesn't offer to show all routes when one is picked", () => {
+	test("offers to expand all of a picked route's directions", () => {
 		pageUrl.search = '?route=1_100';
 
 		renderPage([routeSchedule('Capitol Hill'), routeSchedule('Downtown')]);
 
 		expect(row('Downtown')).toBeInTheDocument();
-		expect(toggleAll()).not.toBeInTheDocument();
+		expect(toggleAll()).toHaveTextContent('schedule_for_stop.expand_all');
 	});
 
 	test('says so when the picked route has no service that day', () => {

@@ -28,8 +28,9 @@
 	// Decided once, so a part doesn't close on a rider who is reading it.
 	let open = $state(untrack(initiallyOpen));
 	function initiallyOpen(): Record<string, boolean> {
-		const soonest = next ?? departures[0];
-		const part = parts.find((candidate) => candidate.departures.includes(soonest));
+		// Once the last has left, the part it was in says more than a morning long gone.
+		const shown = next ?? departures.at(nowMinute === null ? 0 : -1);
+		const part = parts.find((candidate) => shown && candidate.departures.includes(shown));
 		return part ? { [part.name]: true } : {};
 	}
 

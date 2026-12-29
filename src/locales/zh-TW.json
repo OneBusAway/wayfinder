@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "查看時刻表",
-		"show_all_routes": "顯示所有路線",
-		"collapse_all_routes": "收合所有路線",
+		"expand_all": "全部展開",
+		"collapse_all": "全部收合",
 		"route_schedules": "路線時刻表",
 		"no_schedules_available": "所選日期沒有班次。",
 		"after_midnight": "午夜後",

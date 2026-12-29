@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "مشاهده برنامه زمانی",
-		"show_all_routes": "نمایش همه خطوط",
-		"collapse_all_routes": "جمع کردن همه خطوط",
+		"expand_all": "باز کردن همه",
+		"collapse_all": "بستن همه",
 		"route_schedules": "برنامه زمانی خطوط",
 		"no_schedules_available": "برنامه‌ای برای تاریخ انتخاب شده موجود نیست.",
 		"after_midnight": "پس از نیمه‌شب",

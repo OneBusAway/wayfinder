@@ -226,8 +226,8 @@
 	},
 	"schedule_for_stop": {
 		"view_schedule": "Переглянути розклад",
-		"show_all_routes": "Показати всі маршрути",
-		"collapse_all_routes": "Згорнути всі маршрути",
+		"expand_all": "Розгорнути все",
+		"collapse_all": "Згорнути все",
 		"route_schedules": "Розклад маршрутів",
 		"no_schedules_available": "Немає розкладу на обрану дату.",
 		"after_midnight": "Після опівночі",
