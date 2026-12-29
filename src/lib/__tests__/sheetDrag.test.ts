@@ -110,6 +110,31 @@ describe('swiping the content of a sheet', () => {
 		expect(drag.isDragging).toBe(false);
 	});
 
+	test('a pinch is left to zoom the page', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchstart', row, 200, 600, 8, 2);
+		expect(touch('touchmove', row, 200, 560, 16, 2).defaultPrevented).toBe(false);
+		expect(drag.isDragging).toBe(false);
+	});
+
+	test('goes back when the phone takes the swipe for itself', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 590, 16);
+		touch('touchmove', row, 200, 560, 32);
+		touch('touchcancel', row, 200, 560, 40);
+		expect(drag.isDragging).toBe(false);
+		expect(snap).toBe('half');
+	});
+
+	test('a sheet closed mid-swipe leaves the snap point to the next one', () => {
+		touch('touchstart', row, 200, 600, 0);
+		touch('touchmove', row, 200, 590, 16);
+		touch('touchmove', row, 200, 560, 32);
+		action.destroy();
+		touch('touchend', row, 200, 560, 40);
+		expect(snap).toBe('half');
+	});
+
 	test('does nothing where the panel is beside the map, or not a sheet', () => {
 		canSwipe = false;
 		swipe([600, 580, 400]);

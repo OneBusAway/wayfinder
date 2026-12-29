@@ -133,6 +133,18 @@ describe('BottomSheet', () => {
 		expect(sheet.style.transition).not.toBe('none');
 	});
 
+	test('a drag the phone takes over puts the sheet back', async () => {
+		render(BottomSheet, { props: defaultProps });
+		const handle = screen.getByRole('slider');
+
+		await fireEvent.pointerDown(handle, { clientY: 400 });
+		await fireEvent.pointerMove(handle, { clientY: 300 });
+		await fireEvent.pointerCancel(handle);
+
+		expect(handle).toHaveAttribute('aria-valuetext', 'sheet.snap_half');
+		expect(screen.getByTestId('bottom-sheet').style.transition).not.toBe('none');
+	});
+
 	test('a swipe that starts on its content drags it on a phone', async () => {
 		vi.stubGlobal('innerWidth', 390);
 		render(BottomSheet, { props: defaultProps });

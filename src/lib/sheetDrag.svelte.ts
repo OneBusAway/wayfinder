@@ -105,11 +105,11 @@ export class SheetDrag {
 
 	onpointerup = (event: PointerEvent) => this.#end(event.timeStamp);
 
-	/** Ends a drag where it began. */
-	cancel() {
+	/** Ends a drag where it began. The phone does, taking a swipe from its edge to go home. */
+	cancel = () => {
 		this.#drag = null;
 		this.#touch = null;
-	}
+	};
 
 	/**
 	 * An action for the whole sheet, so that a swipe anywhere on it moves it. Its
@@ -139,7 +139,7 @@ export class SheetDrag {
 			// On the target itself: a refresh can take it off the page mid-swipe, and what
 			// happens to it then no longer reaches the sheet.
 			target.addEventListener('touchend', onEnd as EventListener, { once: true });
-			target.addEventListener('touchcancel', onEnd as EventListener, { once: true });
+			target.addEventListener('touchcancel', this.cancel, { once: true });
 		};
 
 		const onMove = (event: TouchEvent) => {
@@ -148,6 +148,11 @@ export class SheetDrag {
 			if (this.isDragging) {
 				if (event.cancelable) event.preventDefault();
 				this.#move(clientY, event.timeStamp);
+				return;
+			}
+			// A pinch, which zooms the page.
+			if (event.touches.length > 1) {
+				this.#touch = null;
 				return;
 			}
 			const across = Math.abs(clientX - this.#touch.x);
@@ -169,6 +174,8 @@ export class SheetDrag {
 			destroy: () => {
 				sheet.removeEventListener('touchstart', onStart);
 				sheet.removeEventListener('touchmove', onMove);
+				// The finger can still be down, and the next sheet shares this one's snap point.
+				this.cancel();
 			}
 		};
 	};
@@ -178,7 +185,7 @@ export class SheetDrag {
 		onpointerdown: this.onpointerdown,
 		onpointermove: this.onpointermove,
 		onpointerup: this.onpointerup,
-		onpointercancel: this.onpointerup
+		onpointercancel: this.cancel
 	};
 
 	onkeydown = (event: KeyboardEvent) => {
