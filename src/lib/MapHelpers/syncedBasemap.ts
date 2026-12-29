@@ -7,18 +7,18 @@ interface BasemapLayer {
 	_glMap: MapLibreMap;
 	/** Where the map's corner was at the last _update. */
 	_offset: Leaflet.Point;
-	_update(): void;
+	/** From when a zoom, pinch or flight begins until it ends. */
+	_zooming?: boolean;
 	/** Leaflet is scaling the last drawing, along with moving the markers. */
 	_isScaled?: boolean;
-}
-
-interface PluginMethods {
-	getSize(this: BasemapLayer): Leaflet.Point;
-	_update(this: BasemapLayer): void;
-	_pinchZoom(this: BasemapLayer): void;
-	_animateZoom(this: BasemapLayer, event: Leaflet.ZoomAnimEvent): void;
-	_zoomStart(this: BasemapLayer): void;
-	_zoomEnd(this: BasemapLayer): void;
+	getSize(): Leaflet.Point;
+	_update(): void;
+	_pinchZoom(): void;
+	_animateZoom(event: Leaflet.ZoomAnimEvent): void;
+	_zoomStart(): void;
+	_zoomEnd(): void;
+	_transitionEnd(): void;
+	_resize(): void;
 }
 
 /**
@@ -38,21 +38,19 @@ function finishZoomTransitions(map: Leaflet.Map) {
 	}
 }
 
-const synced = new WeakSet<object>();
-
 /**
- * Makes the layers of maplibre-gl-leaflet move in step with Leaflet's markers and lines.
+ * A maplibre-gl-leaflet layer that moves in step with Leaflet's markers and lines.
  *
  * The plugin leaves drawing for a later frame. Leaflet has already moved everything else
  * by then, so for that frame the streets are at the last zoom and the stops at the next.
  */
-export function syncBasemapLayers(L: typeof Leaflet) {
-	if (synced.has(L)) return;
-	synced.add(L);
+export function createBasemapLayer(
+	L: typeof Leaflet,
+	options: Leaflet.LeafletMaplibreGLOptions
+): Leaflet.MaplibreGL {
+	const plugin = L.MaplibreGL.prototype as unknown as BasemapLayer;
 
-	const plugin = { ...L.MaplibreGL.prototype } as unknown as PluginMethods;
-
-	L.MaplibreGL.include({
+	const methods: Partial<BasemapLayer> & ThisType<BasemapLayer> = {
 		// The canvas is whole pixels wide. Any other size looks like a resize every time.
 		getSize() {
 			return plugin.getSize.call(this).round();
@@ -61,13 +59,13 @@ export function syncBasemapLayers(L: typeof Leaflet) {
 		_update() {
 			if (!this._map) return;
 			plugin._update.call(this);
-			// While it's scaled, the next drawing is for when it no longer is.
-			if (!this._isScaled) this._glMap.redraw();
+			// The plugin leaves the streets as they are during a zoom.
+			if (!this._zooming) this._glMap.redraw();
 		},
 
 		// Dragging is throttled, and its last step wouldn't be taken once a zoom has begun.
 		_zoomStart() {
-			if (!this._map?.containerPointToLayerPoint([0, 0]).equals(this._offset)) this._update();
+			if (!this._map!.containerPointToLayerPoint([0, 0]).equals(this._offset)) this._update();
 			plugin._zoomStart.call(this);
 		},
 
@@ -87,7 +85,7 @@ export function syncBasemapLayers(L: typeof Leaflet) {
 		_zoomEnd() {
 			this._isScaled = false;
 			plugin._zoomEnd.call(this);
-			if (this._map) finishZoomTransitions(this._map);
+			finishZoomTransitions(this._map!);
 		},
 
 		// The plugin finishes a zoom here a second time, a frame late, by when the next
@@ -97,7 +95,9 @@ export function syncBasemapLayers(L: typeof Leaflet) {
 		_resize() {
 			this._update();
 		}
-	} satisfies Partial<PluginMethods> &
-		Record<string, (this: BasemapLayer, ...args: never[]) => unknown> &
-		ThisType<BasemapLayer>);
+	};
+
+	// Leaflet's types leave out that a class made by extend() takes the same options.
+	const SyncedLayer = L.MaplibreGL.extend(methods) as unknown as typeof Leaflet.MaplibreGL;
+	return new SyncedLayer(options);
 }

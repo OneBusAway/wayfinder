@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type * as Leaflet from 'leaflet';
-import { syncBasemapLayers } from '../syncedBasemap';
+import { createBasemapLayer } from '../syncedBasemap';
 
 /** Stands in for a transition in a browser, which jsdom has none of. */
 class FakeTransition {
@@ -25,8 +25,10 @@ const point = (x: number, y: number) => ({
 function setUp() {
 	const calls: string[] = [];
 	class MaplibreGL {
-		static include(methods: object) {
-			Object.assign(this.prototype, methods);
+		static extend(methods: object) {
+			const Extended = class extends this {};
+			Object.assign(Extended.prototype, methods);
+			return Extended;
 		}
 	}
 	Object.assign(MaplibreGL.prototype, {
@@ -34,17 +36,20 @@ function setUp() {
 		_update: () => calls.push('update'),
 		_pinchZoom: () => calls.push('pinch'),
 		_animateZoom: () => calls.push('animate'),
-		_zoomStart: () => calls.push('start'),
-		_zoomEnd(this: { _update: () => void }) {
+		_zoomStart(this: { _zooming: boolean }) {
+			calls.push('start');
+			this._zooming = true;
+		},
+		_zoomEnd(this: { _zooming: boolean; _update: () => void }) {
 			calls.push('end');
+			this._zooming = false;
 			this._update();
 		}
 	});
 	const L = { MaplibreGL, Util: { falseFn: () => false } } as unknown as typeof Leaflet;
-	syncBasemapLayers(L);
 
 	const animations: FakeTransition[] = [];
-	const layer = Object.assign(new MaplibreGL(), {
+	const layer = Object.assign(createBasemapLayer(L, {} as Leaflet.LeafletMaplibreGLOptions), {
 		_offset: point(0, 0),
 		_glMap: { redraw: () => calls.push('redraw') },
 		_map: {
@@ -52,10 +57,10 @@ function setUp() {
 			getPane: () => ({ getAnimations: () => animations })
 		}
 	}) as unknown as Record<string, (event?: object) => void> & { _offset: object };
-	return { L, animations, calls, layer };
+	return { animations, calls, layer };
 }
 
-describe('syncBasemapLayers', () => {
+describe('createBasemapLayer', () => {
 	beforeEach(() => vi.stubGlobal('CSSTransition', FakeTransition));
 
 	test('draws at once when the map moves, instead of a frame later', () => {
@@ -97,10 +102,11 @@ describe('syncBasemapLayers', () => {
 		expect(other.finish).not.toHaveBeenCalled();
 	});
 
-	test('changes the plugin only once', () => {
-		const { L, calls, layer } = setUp();
-		syncBasemapLayers(L);
+	test('draws once for each step of a pinch', () => {
+		const { calls, layer } = setUp();
+		layer._zoomStart();
+		layer._pinchZoom();
 		layer._update();
-		expect(calls).toEqual(['update', 'redraw']);
+		expect(calls.filter((call) => call === 'redraw')).toHaveLength(1);
 	});
 });

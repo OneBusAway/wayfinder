@@ -982,7 +982,7 @@
 			>
 				<Button
 					aria-label={$t('search.search')}
-					class="size-11 {isMapShown ? 'rounded-t-lg rounded-b-none border-b-0' : 'rounded-lg'}"
+					class="size-11 rounded-[inherit] {isMapShown ? 'border-b-0' : ''}"
 					disabled={!hydrated.current}
 					onclick={openSearch}
 					size="icon"

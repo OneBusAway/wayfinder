@@ -49,7 +49,7 @@ import {
 	vehicleZIndex
 } from '$lib/mapPanes.js';
 import { quietBasemap } from '$lib/MapHelpers/quietBasemap';
-import { syncBasemapLayers } from '$lib/MapHelpers/syncedBasemap';
+import { createBasemapLayer } from '$lib/MapHelpers/syncedBasemap';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
@@ -175,7 +175,6 @@ export default class OpenStreetMapProvider {
 		if (this._destroyed) return;
 
 		this.L = leaflet.default;
-		syncBasemapLayers(this.L);
 
 		// Leaflet's CSS is bundled via the top-of-file import 'leaflet/dist/leaflet.css'
 		// rather than injected from a CDN at runtime, so the map's core styles aren't a
@@ -899,7 +898,7 @@ export default class OpenStreetMapProvider {
 		this.currentBasemap = basemap;
 
 		if (this.maplibreLayer) this.map.removeLayer(this.maplibreLayer);
-		this.maplibreLayer = this.L.maplibreGL({
+		this.maplibreLayer = createBasemapLayer(this.L, {
 			attribution: BASEMAP_ATTRIBUTION,
 			// Leaflet handles the wheel, drags and taps. MapLibre would act on them too, and
 			// move the streets away from the stops.
@@ -1309,7 +1308,6 @@ export default class OpenStreetMapProvider {
 			center = this.map.unproject(point, zoom);
 		}
 
-		// Pass `{ animate: false }` to reposition instantly.
 		this.map.flyTo(center, zoom, { animate: options.animate ?? true });
 	}
 
@@ -1439,7 +1437,8 @@ export default class OpenStreetMapProvider {
 		// one's moveend/fallback fired) can detect it's stale and skip drawing.
 		const token = ++this._fitToken;
 
-		// Hide the route while the camera glides, then draw it once that has settled.
+		// The route draws itself in from its start, which would be missed while the camera
+		// is still on its way. Hide it until then.
 		this._setPolylinesVisible(false);
 
 		return new Promise((resolve) => {

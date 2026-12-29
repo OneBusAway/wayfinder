@@ -64,6 +64,9 @@ test('recolors a Leaflet route and its arrows while preserving the pane', () => 
 });
 
 vi.mock('@maplibre/maplibre-gl-leaflet', () => ({}));
+vi.mock('$lib/MapHelpers/syncedBasemap', () => ({
+	createBasemapLayer: (L, options) => L.maplibreGL(options)
+}));
 vi.mock('leaflet', () => ({ default: { map: vi.fn() } }));
 vi.mock('leaflet-polylinedecorator', () => ({}));
 vi.mock('polyline-encoded', () => ({
