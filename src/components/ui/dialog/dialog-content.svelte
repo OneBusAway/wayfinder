@@ -42,7 +42,7 @@
 			side === 'center' &&
 				'top-1/2 left-1/2 grid w-full max-w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl p-4 duration-100 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-w-sm',
 			side === 'bottom' &&
-				'inset-x-0 bottom-0 flex max-h-[75dvh] flex-col rounded-t-2xl duration-200 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom motion-reduce:animate-none',
+				'inset-x-0 bottom-0 flex max-h-[75dvh] flex-col rounded-t-2xl duration-200 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom motion-reduce:animate-none!',
 			className
 		)}
 		{...restProps}

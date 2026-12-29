@@ -61,9 +61,17 @@
 
 	// The map is the home page, and has an address for each stop opened on it.
 	const pathOf = (url: URL) => url.pathname.replace(/^\/map\/.*/, '/').replace(/(?!^)\/$/, '');
+	// Not URL.canParse(), which Safari only has from 17.
+	const parseUrl = (value: string, base: URL) => {
+		try {
+			return new URL(value, base);
+		} catch {
+			return null;
+		}
+	};
 	const shownLinks = $derived(
 		links.map((link) => {
-			const url = URL.canParse(link.value, $page.url) ? new URL(link.value, $page.url) : null;
+			const url = parseUrl(link.value, $page.url);
 			return {
 				...link,
 				current: url?.origin === $page.url.origin && pathOf(url) === pathOf($page.url)
@@ -93,7 +101,9 @@
 			<a
 				href="/"
 				onclick={handleHomeClick}
-				class="flex h-11 min-w-0 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3"
+				class="flex h-11 items-center gap-2.5 rounded-lg outline-offset-2 outline-current focus-visible:outline-2 md:gap-3 {logoUrl
+					? 'min-w-9'
+					: 'min-w-0'}"
 			>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				{#if logoUrl}
