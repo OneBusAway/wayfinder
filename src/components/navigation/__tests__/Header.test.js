@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
+import { page } from '$app/stores';
 import Header from '../Header.svelte';
 
 vi.mock('$app/environment', () => ({
@@ -15,11 +16,6 @@ vi.mock('$env/static/public', () => ({
 
 // Set default value for the global define
 globalThis.__SHOW_REGION_NAME_IN_NAV_BAR__ = true;
-
-// Mock ThemeSwitcher component
-vi.mock('$lib/ThemeSwitch/ThemeSwitcher.svelte', () => ({
-	default: () => '<div data-testid="theme-switcher">Theme Switcher</div>'
-}));
 
 // Mock OverflowMenu component
 vi.mock('../OverflowMenu.svelte', () => ({
@@ -91,6 +87,8 @@ vi.mock('svelte-i18n', () => ({
 
 describe('Header', () => {
 	beforeEach(() => {
+		// jsdom does no layout, and links only show where there's room for them.
+		vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000);
 		// Mock ResizeObserver
 		global.ResizeObserver = vi.fn().mockImplementation(() => ({
 			observe: vi.fn(),
@@ -137,6 +135,18 @@ describe('Header', () => {
 		const homeLink = screen.getByRole('link', { name: 'Home' });
 		expect(homeLink).toBeInTheDocument();
 		expect(homeLink).toHaveAttribute('href', '/');
+	});
+
+	test('marks the link to the page being shown', () => {
+		page.subscribe.mockImplementation((fn) => {
+			fn({ url: new URL('https://example.com/map/stops/1_100') });
+			return () => {};
+		});
+		render(Header);
+
+		// A stop opened on the map is still the home page.
+		expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+		expect(screen.getByRole('link', { name: 'About' })).not.toHaveAttribute('aria-current');
 	});
 
 	test('updates navigation link labels when locale changes', async () => {
@@ -189,7 +199,6 @@ describe('Header with region name hidden', () => {
 
 		const regionName = screen.getByText('Test Region');
 		expect(regionName).toHaveClass('sr-only');
-		expect(regionName).not.toHaveClass('region-name');
 	});
 
 	test('logo stays decorative and the link is still named for screen readers', () => {

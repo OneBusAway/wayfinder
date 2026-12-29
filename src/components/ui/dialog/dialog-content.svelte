@@ -15,11 +15,14 @@
 		portalProps,
 		children,
 		showCloseButton = true,
+		side = 'center',
 		...restProps
 	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
 		children: Snippet;
 		showCloseButton?: boolean;
+		/** 'bottom' makes it a sheet, for phones. */
+		side?: 'center' | 'bottom';
 	} = $props();
 
 	setDialogContentContext({
@@ -35,7 +38,11 @@
 		bind:ref
 		data-slot="dialog-content"
 		class={cn(
-			'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-sm',
+			'fixed z-50 bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
+			side === 'center' &&
+				'top-1/2 left-1/2 grid w-full max-w-[calc(100%_-_2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl p-4 duration-100 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-w-sm',
+			side === 'bottom' &&
+				'inset-x-0 bottom-0 flex max-h-[75dvh] flex-col rounded-t-2xl duration-200 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom motion-reduce:animate-none!',
 			className
 		)}
 		{...restProps}

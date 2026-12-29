@@ -87,6 +87,8 @@ function validateVariable(name, value, rule) {
 
 	switch (rule.type) {
 		case 'url':
+			// A file that Wayfinder serves itself, like /oba-logo.svg.
+			if (rule.allowPath && /^\/(?!\/)/.test(value)) break;
 			try {
 				new URL(value);
 			} catch {

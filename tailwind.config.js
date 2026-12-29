@@ -1,10 +1,17 @@
 import dotenv from 'dotenv';
-import { generatePalette, darkenColor, ensureContrast, readableOn } from './src/lib/colorUtils.js';
+import {
+	contrastRatio,
+	generatePalette,
+	darkenColor,
+	ensureContrast,
+	readableOn
+} from './src/lib/colorUtils.js';
 
 dotenv.config();
 
 const brand = process.env.COLOR_BRAND_PRIMARY || '#78aa36';
 const brandAccent = process.env.COLOR_BRAND_ACCENT || '#486621';
+const brandForeground = process.env.COLOR_BRAND_PRIMARY_FOREGROUND || '#ffffff';
 const surface = process.env.COLOR_SURFACE || '#ffffff';
 const surfaceDark = '#16191c';
 // WCAG AA: 3:1 for the shape of a control, 4.5:1 for text.
@@ -18,8 +25,14 @@ export default {
 		extend: {
 			colors: {
 				brand,
-				'brand-foreground': process.env.COLOR_BRAND_PRIMARY_FOREGROUND || '#ffffff',
+				'brand-foreground': brandForeground,
 				'brand-accent': brandAccent,
+				// Text on the accent color. COLOR_BRAND_PRIMARY_FOREGROUND was chosen for
+				// the brand color, and might not be readable here.
+				'brand-accent-foreground':
+					contrastRatio(brandForeground, brandAccent) >= 4.5
+						? brandForeground
+						: readableOn(brandAccent),
 				'brand-accent-dark': darkenColor(brandAccent, 0.15),
 
 				// Surfaces (panels, page backgrounds, etc.)

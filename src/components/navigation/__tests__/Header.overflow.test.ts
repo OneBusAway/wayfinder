@@ -1,4 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import Header from '../Header.svelte';
 
@@ -12,7 +13,6 @@ vi.mock('$env/static/public', () => ({
 
 (globalThis as unknown as Record<string, boolean>).__SHOW_REGION_NAME_IN_NAV_BAR__ = false;
 
-vi.mock('$lib/ThemeSwitch/ThemeSwitcher.svelte', () => ({ default: () => '' }));
 vi.mock('../OverflowMenu.svelte', () => ({ default: () => '' }));
 vi.mock('$lib/i18n', () => ({
 	languages: [{ code: 'en', nativeName: 'English', englishName: 'English' }]
@@ -47,52 +47,36 @@ vi.mock('svelte-i18n', () => ({
 	}
 }));
 
-// jsdom does no layout, so give each measured element a fixed size:
-// logo 100px, language switcher 200px, every nav link 80px (+2 border), nav bar
-// as wide as `navWidth`. The Header derives everything else from these.
-const LOGO_WIDTH = 100;
-const SWITCHER_WIDTH = 200;
-let navWidth = 500;
-let resizeCallbacks: (() => void)[] = [];
+// jsdom does no layout, so say how wide things are. Each link is 80px, with 4px
+// between them, and the overflow button takes 44px.
+let isPhone = false;
+let linksWidth = 400;
 
 function mockLayout(): void {
-	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
-		this: HTMLElement
-	) {
-		if (this.tagName === 'IMG') return LOGO_WIDTH;
-		if (this.classList.contains('flex-shrink-0') && !this.querySelector('img'))
-			return SWITCHER_WIDTH;
-		if (this.parentElement === document.body) return 80;
-		return 0;
-	});
-	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
-		this: HTMLElement
-	) {
-		return this.tagName === 'NAV' || this.tagName === 'HEADER' ? navWidth : 0;
-	});
-}
-
-// jsdom never loads the image, so fire its load event to let the Header
-// measure the logo and run its shrink and grow-back logic.
-async function renderWithLoadedLogo(): Promise<void> {
-	render(Header);
-	await fireEvent.load(screen.getByRole('presentation'));
-}
-
-function visibleNavLinks(): string[] {
-	return ['Home', 'About', 'Contact', 'Fares & Tolls'].filter((name) =>
-		screen.queryByRole('link', { name })
+	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(80);
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => linksWidth);
+	vi.spyOn(window, 'matchMedia').mockImplementation(
+		() =>
+			({
+				matches: isPhone,
+				addEventListener: vi.fn(),
+				removeEventListener: vi.fn()
+			}) as unknown as MediaQueryList
 	);
 }
 
-describe('Header overflow with the language switcher', () => {
+async function visibleNavLinks(): Promise<string[]> {
+	render(Header);
+	await tick();
+	return screen
+		.queryAllByRole('link')
+		.map((link) => link.textContent?.trim() ?? '')
+		.filter((name) => Object.values(messages).includes(name));
+}
+
+describe('Header overflow', () => {
 	beforeEach(() => {
-		navWidth = 500;
-		resizeCallbacks = [];
-		globalThis.ResizeObserver = vi.fn().mockImplementation((cb: ResizeObserverCallback) => {
-			resizeCallbacks.push(() => cb([], {} as ResizeObserver));
-			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
-		}) as unknown as typeof ResizeObserver;
+		isPhone = false;
 		mockLayout();
 	});
 
@@ -100,24 +84,32 @@ describe('Header overflow with the language switcher', () => {
 		vi.restoreAllMocks();
 	});
 
-	test('keeps the language switcher out of the link space after the logo shrinks', async () => {
-		await renderWithLoadedLogo();
-
-		// 500px nav: after the logo shrinks, 140px is left for links. The first
-		// link needs 140px with the overflow button, so only it fits.
-		expect(visibleNavLinks()).toEqual(['Home']);
+	test('shows every link when they just fit', async () => {
+		linksWidth = 4 * 80 + 3 * 4;
+		expect(await visibleNavLinks()).toEqual(['Home', 'About', 'Contact', 'Fares & Tolls']);
 	});
 
-	test('keeps the language switcher out of the link space after the logo grows back', async () => {
-		await renderWithLoadedLogo();
-		expect(visibleNavLinks()).toEqual(['Home']);
+	test('leaves room for the overflow button when they do not', async () => {
+		linksWidth = 4 * 80 + 3 * 4 - 1;
+		expect(await visibleNavLinks()).toEqual(['Home', 'About', 'Contact']);
 
-		// Widen the nav so the logo grows back. 336px is left for links, which
-		// fits three links plus the overflow button, not all four.
-		navWidth = 700;
-		resizeCallbacks.forEach((cb) => cb());
-		await Promise.resolve();
+		document.body.innerHTML = '';
+		linksWidth = 3 * 80 + 3 * 4 + 44 - 1;
+		expect(await visibleNavLinks()).toEqual(['Home', 'About']);
+	});
 
-		expect(visibleNavLinks()).toEqual(['Home', 'About', 'Contact']);
+	test('puts every link in the menu when there is no room for one', async () => {
+		linksWidth = 100;
+		expect(await visibleNavLinks()).toEqual([]);
+	});
+
+	test('on a phone, shows all of the links or none', async () => {
+		isPhone = true;
+		linksWidth = 300;
+		expect(await visibleNavLinks()).toEqual([]);
+
+		document.body.innerHTML = '';
+		linksWidth = 340;
+		expect(await visibleNavLinks()).toHaveLength(4);
 	});
 });

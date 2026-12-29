@@ -63,12 +63,14 @@
 	"PUBLIC_OBA_LOGO_URL": {
 		"required": false,
 		"type": "url",
+		"allowPath": true,
 		"allowEmpty": true,
 		"description": "URL to the organization logo displayed in the nav bar"
 	},
 	"OBA_LOGO_URL_DARK": {
 		"required": false,
 		"type": "url",
+		"allowPath": true,
 		"allowEmpty": true,
 		"description": "URL to the dark-mode variant of the organization logo"
 	},

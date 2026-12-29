@@ -99,15 +99,15 @@
 		{#snippet child({ props })}
 			<Button
 				{...props}
-				variant="ghost"
-				size={showName ? 'sm' : 'icon-sm'}
+				variant="nav"
+				size="nav"
 				title={$t('regions.choose')}
-				class="region-name min-w-0 shrink text-brand-foreground hover:bg-black/10 hover:text-brand-foreground aria-expanded:bg-black/10 aria-expanded:text-brand-foreground dark:hover:bg-white/10 dark:aria-expanded:bg-white/10 {showName
-					? 'px-2 text-lg font-extrabold md:text-xl'
+				class="min-w-0 shrink px-2 md:px-2 {showName
+					? 'text-[1.0625rem] font-bold tracking-tight md:text-lg'
 					: ''}"
 			>
 				{#if showName}
-					<span class="truncate">{region.name}</span>
+					<span class="truncate" dir="auto">{region.name}</span>
 					<ChevronDown aria-hidden="true" />
 				{:else}
 					<MapPinned aria-hidden="true" />
