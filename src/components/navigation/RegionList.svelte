@@ -4,7 +4,7 @@
     them. A search finds them all from wherever the rider is in the list.
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import * as Breadcrumb from '$components/ui/breadcrumb';
 	import { Button } from '$components/ui/button';
 	import { listLevel } from '$lib/panelTransition';
@@ -42,18 +42,19 @@
 		groupRegions(regions, { locale: $locale, elsewhere: $t('regions.elsewhere') })
 	);
 	const current = $derived(regions.find(({ id }) => id === currentId));
+	const currentCountry = $derived(current?.place?.country ?? '');
+	const currentGroup = $derived(current ? homeGroupKey(current) : '');
 
 	// Where in the list the rider is: at first, their own state.
 	let level = $state<Level>('regions');
-	let countryCode = $state(untrackedCurrent()?.place?.country ?? '');
-	let groupKey = $state(currentGroupKey());
+	let countryCode = $state(untrack(() => currentCountry));
+	let groupKey = $state(untrack(() => currentGroup));
 	let direction = $state<'in' | 'out' | null>(null);
 
 	let listEl = $state<HTMLElement | null>(null);
 	let listHeight = $state(0);
 
 	const country = $derived(countries.find(({ code }) => code === countryCode) ?? countries[0]);
-	const hasStates = $derived((country?.groups.length ?? 0) > 1 || !!country?.groups[0]?.name);
 	const group = $derived(country?.groups.find(({ key }) => key === groupKey) ?? country?.groups[0]);
 
 	const isSearching = $derived(query.trim() !== '');
@@ -65,23 +66,17 @@
 			: (country?.groups ?? []).map((group) => ({ country, group, regions: group.regions }))
 	);
 	// Nothing above a list that doesn't say where its regions are.
-	const hasPath = $derived(countries.length > 1 || hasStates);
+	const hasPath = $derived(countries.length > 1 || country?.hasStates);
 
 	// Back from a search, or at first, the list is where the rider was in it.
 	$effect(() => {
 		if (!listEl) return;
-		if (query.trim()) listEl.scrollTop = 0;
-		else tick().then(() => scrollToPlace());
+		if (query.trim()) {
+			listEl.scrollTop = 0;
+			// What it goes back to is where it was, and not a step.
+			direction = null;
+		} else tick().then(() => scrollToPlace());
 	});
-
-	function untrackedCurrent() {
-		return regions.find(({ id }) => id === currentId);
-	}
-
-	function currentGroupKey() {
-		const region = untrackedCurrent();
-		return region ? homeGroupKey(region) : '';
-	}
 
 	/** The element for where the rider is: a state's section, or a place's row. */
 	function placeElement(): HTMLElement | undefined {
@@ -89,6 +84,12 @@
 		return [...(listEl?.querySelectorAll<HTMLElement>('[data-place]') ?? [])].find(
 			(el) => el.dataset.place === key
 		);
+	}
+
+	/** Its row, or the first of a state's regions. */
+	function placeButton() {
+		const place = placeElement();
+		return place?.matches('button') ? place : place?.querySelector('button');
 	}
 
 	function scrollToPlace() {
@@ -105,16 +106,13 @@
 		direction = towards;
 		await tick();
 		scrollToPlace();
-		const place = placeElement();
-		const target = place?.matches('button') ? place : (place ?? listEl)?.querySelector('button');
-		target?.focus({ preventScroll: true });
+		(placeButton() ?? listEl?.querySelector('button'))?.focus({ preventScroll: true });
 	}
 
 	function openCountry(next: RegionCountry) {
 		countryCode = next.code;
-		const isHere = (current?.place?.country ?? '') === next.code;
-		groupKey = isHere ? currentGroupKey() : (next.groups[0]?.key ?? '');
-		show(next.groups.length > 1 || next.groups[0]?.name ? 'states' : 'regions', 'in');
+		groupKey = next.code === currentCountry ? currentGroup : '';
+		show(next.hasStates ? 'states' : 'regions', 'in');
 	}
 
 	function openState(next: RegionGroup) {
@@ -142,9 +140,8 @@
 		event.preventDefault();
 		if (at === -1) {
 			// Into the list where it is, which can be far from its top.
-			const place = isSearching ? undefined : placeElement();
-			const first = place?.matches('button') ? place : place?.querySelector('button');
-			(first ?? buttons[0])?.focus();
+			const place = isSearching ? undefined : placeButton();
+			(place ?? buttons[0])?.focus();
 		} else if (at === 0 && event.key === 'ArrowUp') onleave();
 		else buttons[event.key === 'ArrowDown' ? at + 1 : at - 1]?.focus();
 	}
@@ -215,7 +212,7 @@
 						{#if countries.length > 1}
 							{@render step($t('regions.countries'), () => show('countries', 'out'))}
 						{/if}
-						{#if level === 'regions' && hasStates}
+						{#if level === 'regions' && country.hasStates}
 							{@render step(country.name, () => show('states', 'out'))}
 							{@render here(group.name)}
 						{:else}
@@ -237,7 +234,8 @@
 	{#if isSearching && foundCount === 0}
 		<p class="p-6 text-center text-muted-foreground">{$t('regions.no_matches_hint')}</p>
 	{:else}
-		{#key isSearching ? 'search' : `${level} ${countryCode}`}
+		<!-- A search from the regions keeps their rows. -->
+		{#key isSearching ? 'regions' : level}
 			<div in:listLevel={{ direction: isSearching ? null : direction }}>
 				{#if isSearching || level === 'regions'}
 					{#each sections as { country, group, regions }, i (group.key)}
@@ -307,7 +305,7 @@
 								country.code,
 								country.name,
 								country.count,
-								(current?.place?.country ?? '') === country.code,
+								country.code === currentCountry,
 								() => openCountry(country)
 							)}
 						{/each}

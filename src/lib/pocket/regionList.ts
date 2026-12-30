@@ -4,6 +4,8 @@ import type { PocketRegionSummary } from './types';
 export interface RegionGroup {
 	/** Unique among every country's groups. */
 	key: string;
+	/** ISO 3166-2, or empty for the regions that don't say. */
+	state: string;
 	/** Empty in a country listed without states. */
 	name: string;
 	regions: PocketRegionSummary[];
@@ -15,6 +17,8 @@ export interface RegionCountry {
 	name: string;
 	/** How many regions it has: fewer than its groups do, as some are in several states. */
 	count: number;
+	/** Whether its groups are states, and not a single list. */
+	hasStates: boolean;
 	groups: RegionGroup[];
 }
 
@@ -42,11 +46,6 @@ function groupKey(country: string, state: string): string {
 	return `${country}/${state}`;
 }
 
-/** Whether it's a state's, and not what's left beside them. */
-function isState(group: RegionGroup): boolean {
-	return !group.key.endsWith('/');
-}
-
 /** The group a region is listed in, of all it may be. */
 export function homeGroupKey(region: PocketRegionSummary): string {
 	return groupKey(region.place?.country ?? '', homeState(region));
@@ -71,7 +70,7 @@ export function groupRegions(
 		let country = countries.get(code);
 		if (!country) {
 			const name = code ? (countryNames.of(code) ?? code) : elsewhere;
-			country = { code, name, count: 0, groups: [] };
+			country = { code, name, count: 0, hasStates: false, groups: [] };
 			countries.set(code, country);
 		}
 		country.count++;
@@ -80,7 +79,7 @@ export function groupRegions(
 			const key = groupKey(code, state.code);
 			let group = groups.get(key);
 			if (!group) {
-				group = { key, name: state.name, regions: [] };
+				group = { key, state: state.code, name: state.name, regions: [] };
 				groups.set(key, group);
 				country.groups.push(group);
 			}
@@ -92,8 +91,9 @@ export function groupRegions(
 	for (const country of countries.values()) {
 		for (const group of country.groups) group.regions.sort((a, b) => compare(a.name, b.name));
 		country.groups.sort((a, b) => lastWhenEmpty(a.name, b.name) || compare(a.name, b.name));
+		country.hasStates = country.groups.some(({ state }) => state);
 		// Beside states, those without one need a name too.
-		if (country.groups.length > 1) {
+		if (country.hasStates) {
 			for (const group of country.groups) group.name ||= elsewhere;
 		}
 	}
@@ -104,8 +104,7 @@ export function groupRegions(
 
 /** A region's name under a state's heading, which needn't say that state again. */
 export function nameInGroup(region: PocketRegionSummary, group: RegionGroup): string {
-	const state = region.place?.states.find(({ code }) => group.key.endsWith(`/${code}`));
-	const suffix = state && `, ${state.code.split('-')[1]}`;
+	const suffix = group.state && `, ${group.state.split('-')[1]}`;
 	return suffix && region.name.endsWith(suffix)
 		? region.name.slice(0, -suffix.length)
 		: region.name;
@@ -130,7 +129,7 @@ export function searchRegions(countries: RegionCountry[], query: string): FoundG
 	const byAgency: FoundGroup[] = [];
 	for (const country of countries) {
 		for (const group of country.groups) {
-			const state = isState(group) ? group.name : '';
+			const state = group.state ? group.name : '';
 			// With one country, its name would only ever find everything.
 			const place = `${state} ${country.code && countries.length > 1 ? country.name : ''}`;
 			const isNamed = holdsAll(place) || (state && wanted.includes(searchable(state)));
