@@ -1,4 +1,4 @@
-import type { PocketRegionSummary } from './types';
+import type { PocketRegionSummary, PocketState } from './types';
 
 /** A state's regions, or all of a country's when it is listed without states. */
 export interface RegionGroup {
@@ -102,10 +102,15 @@ export function groupRegions(
 	);
 }
 
+/** What a state goes by after a city's name: `WA`, of `US-WA`. */
+function abbreviation(state: string): string {
+	return state.split('-')[1] ?? '';
+}
+
 /** A region's name under a state's heading, which needn't say that state again. */
 export function nameInGroup(region: PocketRegionSummary, group: RegionGroup): string {
-	const suffix = group.state && `, ${group.state.split('-')[1]}`;
-	return suffix && region.name.endsWith(suffix)
+	const suffix = `, ${abbreviation(group.state)}`;
+	return group.state && region.name.endsWith(suffix)
 		? region.name.slice(0, -suffix.length)
 		: region.name;
 }
@@ -129,9 +134,12 @@ export function searchRegions(countries: RegionCountry[], query: string): FoundG
 		return words.every((word) => inPlace.includes(` ${word}`) || inText.includes(word));
 	};
 
-	const placeName = (country: RegionCountry, state = '') =>
+	/** What finds a state: "Kansas" or "KS". */
+	const stateName = (state?: PocketState) =>
+		state?.code ? `${state.name} ${abbreviation(state.code)}` : '';
+	const placeName = (country: RegionCountry, state?: PocketState) =>
 		// With one country, its name would only ever find everything.
-		`${state} ${country.code && countries.length > 1 ? country.name : ''}`;
+		`${stateName(state)} ${country.code && countries.length > 1 ? country.name : ''}`;
 	const holdsRegion = (place: string, { name, agencies }: PocketRegionSummary) =>
 		holdsAll(place, [name, ...agencies].join('\n'));
 
@@ -139,15 +147,17 @@ export function searchRegions(countries: RegionCountry[], query: string): FoundG
 	const byAgency: FoundGroup[] = [];
 	for (const country of countries) {
 		for (const group of country.groups) {
-			const state = group.state ? group.name : '';
+			const state = { code: group.state, name: group.name };
 			const place = placeName(country, state);
 			// By the state alone: a country's name would name every one of its states.
-			const isNamed = state && (holdsAll(state) || wanted.includes(` ${searchable(state)} `));
+			const isNamed =
+				group.state &&
+				(holdsAll(stateName(state)) || wanted.includes(` ${searchable(group.name)} `));
 			const regions = group.regions.filter(
 				(region) =>
 					isNamed ||
 					homeGroupKey(region) === group.key ||
-					!holdsRegion(placeName(country, region.place?.states[0]?.name), region)
+					!holdsRegion(placeName(country, region.place?.states[0]), region)
 			);
 			const named = regions.filter((region) => holdsAll(place, region.name));
 			const served = regions.filter(

@@ -308,7 +308,7 @@
 								country.code,
 								country.name,
 								country.count,
-								country.code === currentCountry,
+								!!current && country.code === currentCountry,
 								() => openCountry(country)
 							)}
 						{/each}

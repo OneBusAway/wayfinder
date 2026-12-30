@@ -208,6 +208,14 @@ describe('by state and country', () => {
 		expect(screen.getByLabelText('regions.search')).toHaveFocus();
 	});
 
+	test('no country is marked when the list lacks the region the rider is in', async () => {
+		const elsewhere = { ...TAMPA, place: undefined };
+		const others = WORLDWIDE.filter(({ id }) => id !== SEATTLE.id);
+		const user = await openWith([...others, elsewhere]);
+		await user.click(path().getByRole('button', { name: 'regions.countries' }));
+		expect(row(/^regions\.elsewhere/)).not.toHaveAttribute('aria-current');
+	});
+
 	test('a region that cannot be opened says so in the row that was chosen', async () => {
 		const user = await openWith(AMERICAN);
 		serve(() => ({ ok: false, status: 503 }) as Response, AMERICAN);

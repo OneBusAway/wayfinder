@@ -76,6 +76,7 @@ describe('searchRegions', () => {
 		['portland', ['Oregon: or-portland']],
 		['portland washington', ['Washington: or-portland']],
 		['portland wash', ['Washington: or-portland']],
+		['Portland, WA', ['Washington: or-portland']],
 		['Ontario, Canada', ['Ontario: ca-toronto']],
 		[' , ', []],
 		['united states', ['Oregon: or-bend or-portland', 'Washington: wa-seattle wa-yakima']],
@@ -87,6 +88,25 @@ describe('searchRegions', () => {
 		['toronto canada', ['Ontario: ca-toronto']]
 	])('with places, "%s"', (query, found) => {
 		expect(search(WORLDWIDE, query)).toEqual(found);
+	});
+
+	test('a state is found by its abbreviation, as by its name', () => {
+		const kansasCity: PocketRegionSummary = {
+			...SEATTLE,
+			id: 'mo-kansas-city',
+			name: 'Kansas City, MO',
+			agencies: ['RideKC'],
+			place: {
+				country: 'US',
+				states: [
+					{ code: 'US-MO', name: 'Missouri' },
+					{ code: 'US-KS', name: 'Kansas' }
+				]
+			}
+		};
+		expect(search([kansasCity], 'ks')).toEqual(['Kansas: mo-kansas-city']);
+		expect(search([kansasCity], 'Kansas City, KS')).toContain('Kansas: mo-kansas-city');
+		expect(search([kansasCity], 'mo')).toEqual(['Missouri: mo-kansas-city']);
 	});
 
 	test('the only country there is finds nothing by its name', () => {
