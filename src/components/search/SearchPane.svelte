@@ -8,7 +8,7 @@
 	import NearbyStops from '$components/search/NearbyStops.svelte';
 	import SavedPlaces from '$components/search/SavedPlaces.svelte';
 	import SearchField from '$components/search/SearchField.svelte';
-	import { onMount, onDestroy, tick } from 'svelte';
+	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { ChevronLeft, List, MapPin, Route, Signpost } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
@@ -32,8 +32,9 @@
 		SheetDrag,
 		type SheetSnap
 	} from '$lib/sheetDrag.svelte';
+	import { keepHomeMemory } from '$lib/homeMemory';
 	import { reportSheetInset } from '$lib/sheetInset';
-	import { panel } from '$lib/panelTransition';
+	import { milliseconds, panelContent, sheetContent } from '$lib/panelTransition';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { favorites } from '$stores/favoritesStore';
 	import { useHydrated } from '$lib/hydrated.svelte';
@@ -86,6 +87,8 @@
 
 	type Polyline = NonNullable<Awaited<ReturnType<MapProvider['createPolyline']>>>;
 
+	/** As close as an open stop is seen. */
+	const STOP_ZOOM = 16;
 	/** Close enough to pick out the street, with the names around it still in view. */
 	const ADDRESS_ZOOM = 17;
 
@@ -101,6 +104,8 @@
 		isExpanded?: boolean;
 		/** Results are listed, or the news that there are none. */
 		isShowingResults?: boolean;
+		/** The route that is to open once it has loaded. */
+		loadingRouteId?: string | null;
 		handleMapStopMarkerSelect?: ((stop: Stop) => void) | null;
 		handleRouteSelected: (routeData: RouteData) => void;
 		handleStopMarkerSelect: (stop: Stop) => void;
@@ -137,8 +142,11 @@
 		mode = 'home',
 		isExpanded = $bindable(false),
 		isShowingResults = $bindable(false),
+		loadingRouteId = $bindable(null),
 		childContent
 	}: Props = $props();
+
+	keepHomeMemory();
 
 	const region = useCurrentRegion();
 	const canPlanTrips = tripPlannerEnabled();
@@ -180,6 +188,26 @@
 		if (mode !== 'home') wasBeside = mode === 'beside';
 		return wasBeside;
 	});
+
+	// Where the search field is coming from: gliding is only for one still in view.
+	let lastModes = { from: untrack(() => mode), to: untrack(() => mode), at: 0, isEarly: false };
+	const change = $derived.by(() => {
+		if (mode !== lastModes.to) {
+			const at = performance.now();
+			lastModes = {
+				from: lastModes.to,
+				to: mode,
+				at,
+				// Turned around before it was gone.
+				isEarly: at - lastModes.at < milliseconds('--motion-exit')
+			};
+		}
+		return lastModes;
+	});
+	const cameFrom = $derived(change.from);
+	const isReturning = $derived(mode !== 'hidden' && cameFrom === 'hidden' && !change.isEarly);
+	// Out of view, it stays where it left from.
+	const isInCard = $derived(mode === 'home' || (mode === 'hidden' && cameFrom !== 'beside'));
 	$effect(() => {
 		// A route can open mid-drag. That takes away the handle, which then never
 		// hears the finger lift.
@@ -205,6 +233,9 @@
 	let notificationId: number | null = null;
 	let mapLoaded = $state(false);
 	let isSurveyAnswered = $state(false);
+	const isOfferingSurvey = $derived(
+		!query && mode !== 'hidden' && !isSurveyAnswered && Boolean($surveyStore)
+	);
 	let isPlanningTrip = false;
 	let searchField: SearchField | null = $state(null);
 	let paneElement: HTMLElement | null = $state(null);
@@ -280,8 +311,6 @@
 	}
 
 	function handleStopClick(stop: Stop) {
-		collapse();
-
 		const markerOptions = {
 			stop: stop,
 			position: { lat: stop.lat, lng: stop.lon },
@@ -289,11 +318,11 @@
 			isInteractive: () => isStopInteractive?.(stop) ?? true
 		};
 		mapProvider.addMarker(markerOptions);
-		mapProvider.flyTo(stop.lat, stop.lon, 20);
-
-		setTimeout(() => {
-			handleStopMarkerSelect(stop);
-		}, 100);
+		// For a stop that is open already. Opening any other goes there too.
+		mapProvider.flyTo(stop.lat, stop.lon, STOP_ZOOM, clearOfPanel());
+		// Before the results go, or what they cover would be seen in between.
+		handleStopMarkerSelect(stop);
+		collapse();
 	}
 
 	/**
@@ -371,6 +400,7 @@
 		uncoverMap();
 		const abortController = new AbortController();
 		routeAbortController = abortController;
+		loadingRouteId = route.id;
 		// Drop our prior retriable toast so a stale Retry for a previous route
 		// can't wipe markers/polylines after the user has moved on.
 		notifications.dismiss(notificationId);
@@ -517,6 +547,7 @@
 		} finally {
 			if (routeAbortController === abortController) {
 				routeAbortController = null;
+				loadingRouteId = null;
 			}
 		}
 	}
@@ -542,6 +573,7 @@
 		routeLoadToken += 1;
 		routeAbortController?.abort();
 		routeAbortController = null;
+		loadingRouteId = null;
 	}
 
 	/**
@@ -774,7 +806,7 @@
 	style:transition={isSheet && !drag.isDragging ? 'height .28s cubic-bezier(0,0,.2,1)' : 'none'}
 >
 	{#if mode === 'home'}
-		<h2 class="sr-only">{$t('search.title')}</h2>
+		<h2 data-panel-heading tabindex="-1" class="sr-only">{$t('search.title')}</h2>
 	{/if}
 
 	{#if isSheet}
@@ -796,11 +828,23 @@
 		data-testid="search-header"
 		inert={mode === 'hidden' && isWideScreen.current}
 		class={cn(
-			'flex flex-none items-center gap-1 px-(--panel-padding) pb-3 md:pointer-events-auto md:relative md:z-3 md:pt-3 md:transition-[translate,opacity,visibility] md:duration-(--motion-enter) md:ease-(--motion-ease) md:motion-reduce:transition-[opacity,visibility] md:motion-reduce:duration-(--motion-exit)',
+			'flex flex-none items-center gap-1 px-(--panel-padding) pb-3 md:pointer-events-auto md:relative md:z-3 md:pt-3 md:motion-reduce:transition-[opacity,visibility]',
 			isSheet ? 'pt-1' : 'pt-3',
-			mode !== 'beside' &&
+			isInCard &&
 				'md:w-(--home-card-width) md:translate-x-(--home-card-inset) md:translate-y-[calc(var(--home-card-inset)+0.5rem)] md:rtl:-translate-x-(--home-card-inset)',
-			mode === 'hidden' && 'md:pointer-events-none md:invisible md:opacity-0'
+			// Coming back into view, it keeps time with the rest of what arrives.
+			isReturning
+				? 'md:delay-[calc(var(--motion-enter)*var(--motion-lead))] md:duration-[calc(var(--motion-enter)*(1-var(--motion-lead)))]'
+				: 'md:duration-(--motion-enter)',
+			mode === 'beside' && cameFrom === 'hidden'
+				? 'md:transition-[opacity,visibility]'
+				: 'md:transition-[translate,opacity,visibility]',
+			mode === 'hidden' &&
+				'md:pointer-events-none md:invisible md:opacity-0 md:duration-[calc(var(--motion-exit)*(1-var(--motion-lead)))] md:ease-(--motion-ease-exit)',
+			mode !== 'hidden' && 'md:ease-(--motion-ease)',
+			mode === 'hidden' &&
+				isInCard &&
+				'md:translate-x-[calc(var(--home-card-inset)-var(--motion-slide))] md:rtl:translate-x-[calc(var(--motion-slide)-var(--home-card-inset))]'
 		)}
 	>
 		{#if isExpanded}
@@ -822,17 +866,19 @@
 			onClear={handleClearResults}
 		/>
 		{#if mode === 'beside' && canPlanTrips}
-			<Button
-				aria-label={$t('tabs.plan_trip')}
-				class="-me-2.5"
-				disabled={!mapLoaded}
-				onclick={openTripPlanner}
-				size="icon-lg"
-				title={$t('tabs.plan_trip')}
-				variant="ghost"
-			>
-				<Route class="size-5" />
-			</Button>
+			<div class="-me-2.5 flex" in:panelContent={{ slides: false }}>
+				<Button
+					data-opens="tripPlanner"
+					aria-label={$t('tabs.plan_trip')}
+					disabled={!mapLoaded}
+					onclick={openTripPlanner}
+					size="icon-lg"
+					title={$t('tabs.plan_trip')}
+					variant="ghost"
+				>
+					<Route class="size-5" />
+				</Button>
+			</div>
 		{/if}
 	</div>
 
@@ -840,47 +886,63 @@
 		<!-- On a wide screen, a card. Its top padding is the height of the search
 		     field's row, and the 0.5rem that is moved down by. -->
 		<div
+			data-home-card
 			data-testid="home-card"
-			class="flex min-h-0 flex-1 flex-col md:pointer-events-auto md:absolute md:start-(--home-card-inset) md:top-(--home-card-inset) md:max-h-[calc(100%-2*var(--home-card-inset))] md:w-(--home-card-width) md:overflow-hidden md:rounded-xl md:glass md:pt-19 md:shadow-lg"
-			transition:panel
+			class="flex min-h-0 flex-1 flex-col md:pointer-events-auto md:absolute md:start-(--home-card-inset) md:top-(--home-card-inset) md:z-2 md:max-h-[calc(100%-2*var(--home-card-inset))] md:w-(--home-card-width) md:overflow-hidden md:rounded-xl md:glass md:pt-19 md:shadow-lg"
+			transition:panelContent={{ slides: false }}
 		>
-			<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-				{@render results()}
-				{#if !query}
-					<div class="flex gap-2 px-(--panel-padding) pb-2">
-						{#if canPlanTrips}
-							{@render opener($t('tabs.plan_trip'), Route, openTripPlanner, !mapLoaded)}
-						{/if}
-						{@render opener(
-							$t('search.all_routes'),
-							List,
-							() => leaveFor(handleViewAllRoutes),
-							!hydrated.current
-						)}
-					</div>
-					<SavedPlaces
-						items={savedItems}
-						isWaiting={!mapLoaded}
-						onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
-						onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
-						onSeeAll={() => leaveFor(handleViewFavorites)}
-					/>
-					<NearbyStops
-						{mapCenter}
-						{isFindingPlace}
-						excludedIds={savedStopIds}
-						onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
-					/>
-				{/if}
+			<div
+				class="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+				transition:panelContent={{ fades: false }}
+			>
+				<div in:sheetContent>
+					{@render results()}
+					{#if !query}
+						<div class="flex gap-2 px-(--panel-padding) pb-2">
+							{#if canPlanTrips}
+								{@render opener(
+									'tripPlanner',
+									$t('tabs.plan_trip'),
+									Route,
+									openTripPlanner,
+									!mapLoaded
+								)}
+							{/if}
+							{@render opener(
+								'allRoutes',
+								$t('search.all_routes'),
+								List,
+								() => leaveFor(handleViewAllRoutes),
+								!hydrated.current
+							)}
+						</div>
+						<SavedPlaces
+							items={savedItems}
+							isWaiting={!mapLoaded}
+							onStopClick={(stop) => leaveFor(() => handleFavoriteStopClick(stop))}
+							onRouteClick={(route) => leaveFor(() => handleFavoriteRouteClick(route))}
+							onSeeAll={() => leaveFor(handleViewFavorites)}
+							{loadingRouteId}
+						/>
+						<NearbyStops
+							{mapCenter}
+							{isFindingPlace}
+							excludedIds={savedStopIds}
+							onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
+						/>
+					{/if}
+				</div>
 			</div>
 		</div>
 	{:else}
 		<div
 			class={cn(
-				'min-h-0 flex-1 overflow-y-auto overscroll-contain md:pointer-events-auto md:relative md:z-2',
+				'panel-layer min-h-0 flex-1 overflow-y-auto overscroll-contain md:pointer-events-auto md:relative md:z-2',
 				mode === 'hidden' && 'md:hidden'
 			)}
-			transition:panel
+			data-ahead
+			data-away={query || isOfferingSurvey ? undefined : ''}
+			transition:panelContent
 		>
 			{@render results()}
 		</div>
@@ -928,7 +990,7 @@
 		</ListRow>
 	{/if}
 
-	{#if !query && mode !== 'hidden' && !isSurveyAnswered && $surveyStore}
+	{#if isOfferingSurvey}
 		<div class="px-(--panel-padding) pb-3">
 			{@render childContent()}
 		</div>
@@ -936,6 +998,7 @@
 {/snippet}
 
 {#snippet opener(
+	opens: string,
 	text: string,
 	Icon: Component<{ class?: string }>,
 	open: () => void,
@@ -943,6 +1006,7 @@
 )}
 	<Button
 		class="h-auto min-h-11 min-w-0 flex-1 border-border px-2 py-1 text-[15px] font-semibold whitespace-normal"
+		data-opens={opens}
 		{disabled}
 		onclick={open}
 		size="lg"

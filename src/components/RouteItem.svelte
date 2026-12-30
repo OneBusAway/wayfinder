@@ -14,9 +14,10 @@
 		onclick: (route: Route) => void;
 		action?: Snippet;
 		disabled?: boolean;
+		isLoading?: boolean;
 	}
 
-	let { route, onclick, action, disabled = false }: Props = $props();
+	let { route, onclick, action, disabled = false, isLoading = false }: Props = $props();
 
 	const heading = $derived(routeHeading(route, $t));
 </script>
@@ -26,6 +27,8 @@
 	subtitle={heading.subtitle}
 	{action}
 	{disabled}
+	{isLoading}
+	opens={`route:${route.id}`}
 	onclick={() => onclick(route)}
 >
 	{#snippet leading()}

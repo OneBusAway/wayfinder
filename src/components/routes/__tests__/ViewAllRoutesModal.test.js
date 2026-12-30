@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
 import ViewAllRoutesModal from '../ViewAllRoutesModal.svelte';
+import { RoutesList } from '$lib/routesList.svelte';
 import { mockRoutesListData } from '../../../tests/fixtures/obaData.js';
 
 // Allow child components to render naturally - they should be properly implemented
@@ -61,6 +62,44 @@ describe('ViewAllRoutesModal', () => {
 
 		// Should show loading text initially
 		expect(screen.getByText(/loading/i)).toBeInTheDocument();
+	});
+
+	test('comes back as it was left, without asking for the routes again', async () => {
+		global.fetch.mockResolvedValue({
+			ok: true,
+			json: async () => ({ routes: mockRoutesListData })
+		});
+		const props = {
+			handleModalRouteClick: mockHandleModalRouteClick,
+			closePane: mockClosePane,
+			list: new RoutesList()
+		};
+		const { unmount } = render(ViewAllRoutesModal, { props });
+		await userEvent.type(await screen.findByPlaceholderText('Search for routes'), '44');
+		const count = routeRows().length;
+		unmount();
+
+		render(ViewAllRoutesModal, { props });
+		expect(screen.getByPlaceholderText('Search for routes')).toHaveValue('44');
+		expect(routeRows()).toHaveLength(count);
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+	});
+
+	test('says which route is loading', async () => {
+		const [route] = mockRoutesListData;
+		const list = new RoutesList();
+		list.routes = mockRoutesListData;
+		list.loadedFor = { regionId: null };
+		render(ViewAllRoutesModal, {
+			props: {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane,
+				list,
+				loadingRouteId: route.id
+			}
+		});
+		const busy = routeRows().filter((row) => row.getAttribute('aria-busy') === 'true');
+		expect(busy).toHaveLength(1);
 	});
 
 	test('fetches and displays routes successfully', async () => {

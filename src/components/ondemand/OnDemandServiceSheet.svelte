@@ -161,8 +161,18 @@
 <BottomSheet bind:snap bind:element={sheetElement}>
 	{#snippet header()}
 		<div class="flex items-start gap-1 px-(--panel-padding) pb-3 md:pt-1.5">
-			<h2 class="min-w-0 flex-1 text-xl leading-6.5 font-bold text-balance">
-				{service?.name ?? ''}
+			<h2
+				data-panel-heading
+				tabindex="-1"
+				aria-live="polite"
+				class="min-w-0 flex-1 text-xl leading-6.5 font-bold text-balance outline-none"
+			>
+				{#if service}
+					{service.name}
+				{:else if loadState.kind === 'loading'}
+					<!-- It has the focus as soon as the sheet opens. -->
+					<span class="sr-only">{$t('loading')}</span>
+				{/if}
 			</h2>
 			<div class="-me-2.5 -mt-2 flex" use:keybinding={{ code: 'Escape', callback: closePane }}>
 				<Button

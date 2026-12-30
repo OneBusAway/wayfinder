@@ -1,3 +1,6 @@
+/** Long enough for the next sheet to be laid out. */
+const NEXT_SHEET_MS = 50;
+
 /**
  * Tells the map how much of its bottom edge sheets cover, as `--sheet-inset` on the
  * document, so what sits along that edge (the map's attribution above all) can stay
@@ -25,7 +28,9 @@ export function reportSheetInset(node: HTMLElement) {
 		destroy() {
 			observer.disconnect();
 			heights.delete(node);
-			update();
+			// The sheet that takes its place isn't measured yet, and what sits on them
+			// would drop to the edge and back up.
+			setTimeout(update, NEXT_SHEET_MS);
 		}
 	};
 }

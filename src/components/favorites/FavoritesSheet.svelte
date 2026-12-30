@@ -21,10 +21,18 @@
 		closePane: () => void;
 		onStopClick: (favorite: StopFavorite) => void;
 		onRouteClick: (favorite: RouteFavorite) => void;
+		/** A route picked here that hasn't opened yet. */
+		loadingRouteId?: string | null;
 		snap?: 'peek' | 'half' | 'full';
 	}
 
-	let { closePane, onStopClick, onRouteClick, snap = $bindable('full') }: Props = $props();
+	let {
+		closePane,
+		onStopClick,
+		onRouteClick,
+		loadingRouteId = null,
+		snap = $bindable('full')
+	}: Props = $props();
 
 	const items = $derived($favorites as Favorite[]);
 	const nameOf = (item: Favorite) => {
@@ -64,6 +72,7 @@
 					title={name}
 					subtitle={stopSubtitle(item, $t)}
 					{action}
+					opens={`stop:${item.id}`}
 					onclick={() => onStopClick(item)}
 				>
 					{#snippet leading()}
@@ -74,6 +83,7 @@
 				<RouteItem
 					route={{ ...item, type: item.routeType ?? undefined }}
 					{action}
+					isLoading={item.id === loadingRouteId}
 					onclick={() => onRouteClick(item)}
 				/>
 			{/if}

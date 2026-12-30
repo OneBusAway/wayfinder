@@ -10,6 +10,7 @@
 
     @prop {('peek'|'half'|'full')} snap - Bindable current snap point
     @prop {HTMLElement | null} element - Bindable reference to the sheet DOM node (for measuring occlusion)
+    @prop {number} scrollTop - Bindable; how far down the body is scrolled, now and to begin with
     @prop {import('svelte').Snippet} header - Condensed header rendered inside the drag-handle row
     @prop {import('svelte').Snippet} children - Scrollable sheet body
 -->
@@ -17,10 +18,23 @@
 <script>
 	import '$lib/i18n.js';
 	import SheetHandle from '$components/navigation/SheetHandle.svelte';
+	import { onMount } from 'svelte';
+	import { panelContent, sheetContent } from '$lib/panelTransition';
 	import { HALF_CSS, HALF_FRACTION, SheetDrag } from '$lib/sheetDrag.svelte';
 	import { reportSheetInset } from '$lib/sheetInset';
 
-	let { snap = $bindable('half'), element = $bindable(null), header, children } = $props();
+	let {
+		snap = $bindable('half'),
+		element = $bindable(null),
+		scrollTop = $bindable(0),
+		header,
+		children
+	} = $props();
+
+	let scroller = $state(null);
+	onMount(() => {
+		if (scrollTop) scroller.scrollTop = scrollTop;
+	});
 
 	const PEEK_HEIGHT = 150;
 	const MIN_DRAG_HEIGHT = 120;
@@ -40,7 +54,13 @@
 	});
 </script>
 
-<div class="pointer-events-none absolute inset-0" bind:clientHeight={containerHeight}>
+<!-- Global, to also play when the whole side panel opens or closes. -->
+<div
+	class="pointer-events-none absolute inset-0"
+	bind:clientHeight={containerHeight}
+	data-panel
+	transition:panelContent|global
+>
 	<div
 		bind:this={element}
 		use:drag.swipe
@@ -57,12 +77,17 @@
 		>
 			<SheetHandle {snap} onkeydown={drag.onkeydown} />
 
-			{@render header?.()}
+			<div in:sheetContent|global>
+				{@render header?.()}
+			</div>
 		</div>
 
 		<!-- Rows that reach the edges undo this padding with -mx-(--panel-padding).
 		     overflow-x-hidden guards against any other incidental overflow. -->
 		<div
+			bind:this={scroller}
+			onscroll={() => (scrollTop = scroller.scrollTop)}
+			in:sheetContent|global
 			class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-(--panel-padding)"
 			style:padding-bottom="calc(1rem + env(safe-area-inset-bottom))"
 		>

@@ -17,11 +17,13 @@
 
 <script lang="ts" generics="Stop extends ListedStop">
 	import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
+	import { untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import StopSignIcon from '$components/icons/StopSignIcon.svelte';
 	import RouteBadge from '$components/RouteBadge.svelte';
 	import TimeSourceIcon from '$components/TimeSourceIcon.svelte';
 	import { delayTextClass } from '$lib/arrivalTimes';
+	import { useHomeMemory } from '$lib/homeMemory';
 	import { nextArrivalFrom } from '$lib/nextArrival';
 	import { fetchInTurn } from '$lib/requestQueue';
 	import { compareRoutes } from '$lib/routeUtils';
@@ -45,13 +47,15 @@
 	const MAX_AGE_MS = 180_000;
 	const MAX_BADGES = 7;
 
-	let response = $state.raw<ArrivalAndDepartureListResponse | null>(null);
-	let loadedAt = $state(0);
+	const memory = useHomeMemory();
+	const seen = untrack(() => memory?.arrivals.get(stop.id));
+	let response = $state.raw<ArrivalAndDepartureListResponse | null>(seen?.response ?? null);
+	let loadedAt = $state(seen?.loadedAt ?? 0);
 	let now = $state(Date.now());
 	let element: HTMLElement | null = $state(null);
 	let isOnScreen = $state(false);
 	/** When it asked for what it has. Not reactive. */
-	let requestedAt = 0;
+	let requestedAt = seen?.requestedAt ?? 0;
 
 	$effect(() => {
 		if (!element) return;
@@ -64,7 +68,8 @@
 
 	$effect(() => {
 		if (!isOnScreen || isWaiting) return;
-		const url = `/api/oba/arrivals-and-departures-for-stop/${stop.id}`;
+		const { id } = stop;
+		const url = `/api/oba/arrivals-and-departures-for-stop/${id}`;
 		const abortController = new AbortController();
 
 		let isLoading = false;
@@ -80,6 +85,7 @@
 				response = body;
 				requestedAt = startedAt;
 				now = loadedAt = Date.now();
+				memory?.arrivals.set(id, { response: body, requestedAt, loadedAt });
 			} catch (error) {
 				// The row still opens the stop, which reports what's wrong.
 				if (!abortController.signal.aborted) {
@@ -141,6 +147,7 @@
 
 <button
 	bind:this={element}
+	data-opens={`stop:${stop.id}`}
 	type="button"
 	onclick={() => onclick(stop)}
 	class="flex min-h-15 w-full items-center gap-3.5 border-t border-border px-(--panel-padding) py-2.5 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"

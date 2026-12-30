@@ -75,10 +75,53 @@
 	/* From a panel's edge to its content. Full-width rows undo it. */
 	--panel-padding: 1rem;
 	/* Motion: quick and quiet. panelTransition.ts reads these too. */
-	--motion-enter: 200ms;
-	--motion-exit: 150ms;
-	--motion-ease: cubic-bezier(0.215, 0.61, 0.355, 1);
-	--motion-scale: 0.96;
+	--motion-enter: 280ms;
+	/* Over by the time that what arrives starts to show, which is this far into it. */
+	--motion-exit: 90ms;
+	--motion-lead: 0.25;
+	--motion-slide: 20px;
+	/* quartOut, there. */
+	--motion-ease: cubic-bezier(0.165, 0.84, 0.44, 1);
+	/* The same backwards, as what leaves goes. */
+	--motion-ease-exit: cubic-bezier(0.895, 0.03, 0.685, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--motion-slide: 0px;
+	}
+}
+
+/* The open stop and the search results that take its place: panelContent's motion, for
+   what stays on the page while it's away. */
+@media (min-width: 768px) {
+	.panel-layer {
+		--away: calc(-1 * var(--motion-slide));
+		transition-property: opacity, translate, visibility;
+		--arrival: calc(var(--motion-enter) * (1 - var(--motion-lead)));
+		--lead: calc(var(--motion-enter) * var(--motion-lead));
+		/* Visible at once, though still clear, so that it can be given the focus. */
+		transition-duration: var(--arrival), var(--arrival), 0s;
+		transition-delay: var(--lead), var(--lead), 0s;
+		transition-timing-function: var(--motion-ease);
+	}
+	.panel-layer[data-ahead] {
+		--away: var(--motion-slide);
+	}
+	[dir='rtl'] .panel-layer {
+		--away: var(--motion-slide);
+	}
+	[dir='rtl'] .panel-layer[data-ahead] {
+		--away: calc(-1 * var(--motion-slide));
+	}
+	.panel-layer[data-away] {
+		opacity: 0;
+		visibility: hidden;
+		translate: var(--away);
+		transition-duration: calc(var(--motion-exit) * (1 - var(--motion-lead)));
+		transition-delay: 0s;
+		transition-timing-function: var(--motion-ease-exit);
+	}
 }
 
 @media (min-width: 768px) {

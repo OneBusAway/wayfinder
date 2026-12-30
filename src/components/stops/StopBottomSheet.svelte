@@ -108,7 +108,13 @@
 		>
 			<div class="flex items-start gap-1">
 				<div class="flex min-w-0 flex-1 flex-col gap-1">
-					<h2 class="text-xl leading-6.5 font-bold text-balance">{stop.name}</h2>
+					<h2
+						data-panel-heading
+						tabindex="-1"
+						class="text-xl leading-6.5 font-bold text-balance outline-none"
+					>
+						{stop.name}
+					</h2>
 					<p class="text-sm text-muted-foreground">{stopSubtitle(stop, $t)}</p>
 				</div>
 				<div class="-me-2.5 -mt-2 flex">
