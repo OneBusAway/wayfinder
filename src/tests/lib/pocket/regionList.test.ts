@@ -107,6 +107,21 @@ describe('searchRegions', () => {
 		expect(search([kansasCity], 'ks')).toEqual(['Kansas: mo-kansas-city']);
 		expect(search([kansasCity], 'Kansas City, KS')).toContain('Kansas: mo-kansas-city');
 		expect(search([kansasCity], 'mo')).toEqual(['Missouri: mo-kansas-city']);
+		// Even when an agency's name happens to hold its letters.
+		const portland = { ...AMERICAN[1], agencies: ['Swan Island Shuttle'] };
+		expect(search([portland], 'Portland, WA')[0]).toBe('Washington: or-portland');
+	});
+
+	test('a state is found by a word after a hyphen', () => {
+		const cologne: PocketRegionSummary = {
+			...SEATTLE,
+			id: 'de-cologne',
+			name: 'Cologne',
+			agencies: ['KVB'],
+			place: { country: 'DE', states: [{ code: 'DE-NW', name: 'North Rhine-Westphalia' }] }
+		};
+		expect(search([cologne], 'westphalia')).toEqual(['North Rhine-Westphalia: de-cologne']);
+		expect(search([cologne], 'rhine-westphalia')).toEqual(['North Rhine-Westphalia: de-cologne']);
 	});
 
 	test('the only country there is finds nothing by its name', () => {

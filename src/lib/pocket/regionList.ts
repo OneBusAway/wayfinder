@@ -131,7 +131,13 @@ export function searchRegions(countries: RegionCountry[], query: string): FoundG
 	// A place only from the start of its words, or Arkansas would come before Kansas.
 	const holdsAll = (place: string, text = '') => {
 		const [inPlace, inText] = [` ${searchable(place)}`, searchable(text)];
-		return words.every((word) => inPlace.includes(` ${word}`) || inText.includes(word));
+		return words.every(
+			(word) =>
+				inPlace.includes(` ${word}`) ||
+				// "Westphalia" is a word of "North Rhine-Westphalia".
+				inPlace.includes(`-${word}`) ||
+				inText.includes(word)
+		);
 	};
 
 	/** What finds a state: "Kansas" or "KS". */
@@ -152,7 +158,10 @@ export function searchRegions(countries: RegionCountry[], query: string): FoundG
 			// By the state alone: a country's name would name every one of its states.
 			const isNamed =
 				group.state &&
-				(holdsAll(stateName(state)) || wanted.includes(` ${searchable(group.name)} `));
+				(holdsAll(stateName(state)) ||
+					[group.name, abbreviation(group.state)].some(
+						(name) => name && wanted.includes(` ${searchable(name)} `)
+					));
 			const regions = group.regions.filter(
 				(region) =>
 					isNamed ||
