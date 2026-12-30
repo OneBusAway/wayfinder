@@ -137,6 +137,24 @@ describe('panelSurface', () => {
 		expect(node.style.getPropertyValue('--card-growth')).toBe('');
 		vi.useRealTimers();
 	});
+
+	test('opened again before it has closed, no longer follows the card', () => {
+		const disconnect = vi.fn();
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				observe = vi.fn();
+				disconnect = disconnect;
+			}
+		);
+		addCard();
+		const node = box(0, 60, 400, 900);
+		run(panelSurface(node), 'out');
+		node.style.setProperty('--card-growth', '66px');
+		run(panelSurface(node), 'in');
+		expect(disconnect).toHaveBeenCalledOnce();
+		expect(node.style.getPropertyValue('--card-growth')).toBe('');
+	});
 });
 
 describe('panelContent', () => {

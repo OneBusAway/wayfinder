@@ -323,6 +323,8 @@
 		try {
 			const result = await preloadData(path);
 			const stopData = result.type === 'loaded' ? result.data?.stopData : null;
+			// Or have it ready for when the planner opened from it closes.
+			if (stopData && stopBehindPlanner?.id === stopData.id) stopBehindPlanner = stopData;
 			if (stopData?.id === favorite.id && get(page).state?.stopData?.id === favorite.id) {
 				// FIXME: navigation path not built with resolve()
 				// eslint-disable-next-line svelte/no-navigation-without-resolve

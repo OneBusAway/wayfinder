@@ -38,28 +38,26 @@ export function milliseconds(name: string) {
 	return (parseFloat(value) || 0) * (value.endsWith('ms') ? 1 : 1000);
 }
 
-const followers = new WeakMap<HTMLElement, () => void>();
+/** Ends what `followCard` started for a panel. */
+const unfollow = new WeakMap<HTMLElement, () => void>();
 
 /**
  * Keeps `--card-growth` on the closing panel, for the card can still get taller as what
  * it lists loads.
  */
 function followCard(node: HTMLElement, card: Element, height: number, duration: number) {
-	// It can be closed again before it has finished the last time.
-	followers.get(node)?.();
 	const observer = new ResizeObserver(() => {
 		const growth = card.getBoundingClientRect().height - height;
 		node.style.setProperty('--card-growth', `${growth}px`);
 	});
 	observer.observe(card);
-	const timer = setTimeout(() => {
-		observer.disconnect();
-		node.style.removeProperty('--card-growth');
-	}, duration);
-	followers.set(node, () => {
+	const stop = () => {
 		observer.disconnect();
 		clearTimeout(timer);
-	});
+		node.style.removeProperty('--card-growth');
+	};
+	const timer = setTimeout(stop, duration);
+	unfollow.set(node, stop);
 }
 
 /**
@@ -74,6 +72,8 @@ export function panelSurface(node: HTMLElement): Transition {
 	// Svelte calls this once the page is up to date, with the card in it either way.
 	return (options) => {
 		const isClosing = options?.direction === 'out';
+		// Turned around on its way, it's measured against the card as that is now.
+		unfollow.get(node)?.();
 		const duration = milliseconds('--motion-enter');
 		const card = document.querySelector('[data-home-card]');
 		if (prefersReducedMotion.current || !card) {

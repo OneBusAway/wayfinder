@@ -983,6 +983,24 @@ describe('the panels', () => {
 		expect(pushState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: STOP });
 	});
 
+	test('and has all of a saved stop that finished loading behind the planner', async () => {
+		const home = get(pageStore);
+		const fullStop = { ...STOP, onDemandServiceIds: ['5088_77652'] };
+		let finishLoading;
+		preloadData.mockReturnValueOnce(new Promise((resolve) => (finishLoading = resolve)));
+		render(MapExperience);
+		capturedSearchPaneProps.handleFavoriteStopClick(STOP);
+		setPage(pageWithStop());
+		await tick();
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		setPage(home);
+		await tick();
+		finishLoading({ type: 'loaded', status: 200, data: { stopData: fullStop } });
+		await tick();
+		capturedTripPlanModalProps.closePane();
+		expect(pushState).toHaveBeenLastCalledWith('/map/stops/1_75403', { stopData: fullStop });
+	});
+
 	test('but not once another stop has been opened over the planner and closed', async () => {
 		const home = get(pageStore);
 		setPage(pageWithStop());
