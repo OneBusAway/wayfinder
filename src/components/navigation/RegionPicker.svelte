@@ -12,10 +12,11 @@
 	import * as InputGroup from '$components/ui/input-group';
 	import LoadingSpinner from '$components/LoadingSpinner.svelte';
 	import { switchToRegion, useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
-	import { filterRegions, loadRegions } from '$lib/pocket/regionList';
+	import { loadRegions } from '$lib/pocket/regionList';
 	import type { PocketRegionSummary } from '$lib/pocket/types';
-	import { Check, ChevronDown, LoaderCircle, MapPinned, Search } from '@lucide/svelte';
+	import { ChevronDown, MapPinned, Search } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
+	import RegionList from './RegionList.svelte';
 
 	interface Props {
 		/** Show the region's name on the button, rather than only an icon. */
@@ -30,13 +31,11 @@
 	let query = $state('');
 	let regions = $state.raw<PocketRegionSummary[] | null>(null);
 	let listFailed = $state(false);
-	// The region being switched to, and the one that couldn't be.
-	let choosingId = $state<string | null>(null);
-	let failedId = $state<string | null>(null);
-	let listEl = $state<HTMLUListElement | null>(null);
+	// The row of the region being switched to, and of the one that couldn't be.
+	let choosingRow = $state<string | null>(null);
+	let failedRow = $state<string | null>(null);
+	let list = $state<ReturnType<typeof RegionList> | null>(null);
 	let searchInput = $state<HTMLInputElement | null>(null);
-
-	const matches = $derived(filterRegions(regions ?? [], query));
 
 	async function loadList() {
 		listFailed = false;
@@ -51,14 +50,14 @@
 	function handleOpenChange(isOpen: boolean) {
 		if (!isOpen) return;
 		query = '';
-		failedId = null;
+		failedRow = null;
 		if (!regions) loadList();
 	}
 
-	async function chooseRegion(id: string) {
-		if (choosingId) return;
-		choosingId = id;
-		failedId = null;
+	async function chooseRegion(id: string, row: string) {
+		if (choosingRow) return;
+		choosingRow = row;
+		failedRow = null;
 		try {
 			const chosen = await switchToRegion(id);
 			// Null when something newer moved the rider elsewhere.
@@ -76,22 +75,18 @@
 			}
 		} catch (error) {
 			console.error('Error choosing a region:', error);
-			failedId = id;
+			failedRow = row;
 		} finally {
-			choosingId = null;
+			choosingRow = null;
 		}
 	}
 
-	// Arrow keys move through the list, and up from its top back to the search.
-	function handleArrowKeys(event: KeyboardEvent) {
-		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-		const buttons = [...(listEl?.querySelectorAll('button') ?? [])];
-		const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-		const next = event.key === 'ArrowDown' ? at + 1 : at - 1;
-		if (at === -1 && event.key === 'ArrowUp') return;
+	// Escape clears a search before it closes the dialog.
+	function handleEscape(event: KeyboardEvent) {
+		if (!query) return;
 		event.preventDefault();
-		if (next < 0) searchInput?.focus();
-		else buttons[next]?.focus();
+		query = '';
+		searchInput?.focus();
 	}
 </script>
 
@@ -119,7 +114,8 @@
 
 	<Dialog.Content
 		class="flex h-[min(36rem,calc(100dvh_-_10rem))] flex-col sm:max-w-md"
-		onkeydown={handleArrowKeys}
+		onkeydown={(event) => list?.moveFocus(event)}
+		onEscapeKeydown={handleEscape}
 	>
 		<Dialog.Header>
 			<Dialog.Title>{$t('regions.choose')}</Dialog.Title>
@@ -130,7 +126,7 @@
 			<InputGroup.Input
 				id="region-query"
 				autocomplete="off"
-				placeholder={$t('regions.search')}
+				placeholder={$t('regions.search_hint')}
 				bind:ref={searchInput}
 				bind:value={query}
 			/>
@@ -146,39 +142,17 @@
 			</div>
 		{:else if !regions}
 			<LoadingSpinner />
-		{:else if matches.length === 0}
-			<p role="status" class="p-6 text-center text-muted-foreground">{$t('regions.no_matches')}</p>
 		{:else}
-			<ul bind:this={listEl} class="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 py-1">
-				{#each matches as { id, name, agencies } (id)}
-					<li>
-						<Button
-							variant="ghost"
-							class="h-auto w-full justify-start gap-3 px-3 py-2 text-start whitespace-normal"
-							aria-busy={choosingId === id}
-							aria-current={region.id === id ? 'true' : undefined}
-							onclick={() => chooseRegion(id)}
-						>
-							<span class="min-w-0 flex-1">
-								<span class="block text-base">{name}</span>
-								<span class="line-clamp-2 text-xs font-normal text-muted-foreground">
-									{agencies.join(', ')}
-								</span>
-								{#if failedId === id}
-									<span role="alert" class="block text-xs text-destructive">
-										{$t('regions.choose_failed')}
-									</span>
-								{/if}
-							</span>
-							{#if choosingId === id}
-								<LoaderCircle class="animate-spin" />
-							{:else if region.id === id}
-								<Check aria-hidden="true" />
-							{/if}
-						</Button>
-					</li>
-				{/each}
-			</ul>
+			<RegionList
+				bind:this={list}
+				{regions}
+				{query}
+				currentId={region.id}
+				{choosingRow}
+				{failedRow}
+				onchoose={chooseRegion}
+				onleave={() => searchInput?.focus()}
+			/>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

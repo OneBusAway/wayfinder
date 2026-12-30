@@ -10,7 +10,12 @@
 import { webcrypto } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzip as gunzipWithCallback } from 'node:zlib';
-import type { PocketBounds, PocketRegion, PocketRegionSummary } from '$lib/pocket/types';
+import type {
+	PocketBounds,
+	PocketRegion,
+	PocketRegionSummary,
+	PocketState
+} from '$lib/pocket/types';
 import { contextLanguages } from './context';
 import { PocketFeeds } from './feeds';
 import { PocketError, PocketModule, PocketTrap } from 'onebusaway-pocket-wasm';
@@ -574,13 +579,17 @@ export class Pocket {
 			);
 		}
 		const regions = new Map(available.Regions.regions.map((region) => [region.id, region]));
+		const entries = entriesOf(json);
+		const places = placesOf(entries);
 		this.#manifest = {
 			fetchedAt: Date.now(),
 			etag: response.headers.get('etag'),
 			json,
 			regions,
-			summaries: [...regions.values()].flatMap((region) => summaryOf(region) ?? []),
-			paths: pathsOf(json, this.#bucketUrl)
+			summaries: [...regions.values()].flatMap(
+				(region) => summaryOf(region, places.get(region.id)) ?? []
+			),
+			paths: pathsOf(entries, this.#bucketUrl)
 		};
 	}
 }
@@ -590,8 +599,19 @@ function sizeOf(loaded: Loaded): number {
 	return loaded.size + (loaded.walk?.size ?? 0);
 }
 
-/** Each file's path in the manifest's own JSON, by hash, when it stays in the bucket. */
-function pathsOf(json: string, bucketUrl: URL): Map<string, string> {
+/** The regions of the manifest's own JSON, for what the module doesn't pass on. */
+function entriesOf(json: string): Record<string, unknown>[] {
+	try {
+		const { regions } = JSON.parse(json) as { regions?: unknown };
+		return Array.isArray(regions) ? regions.filter((r) => r && typeof r === 'object') : [];
+	} catch {
+		// The module read it, so this doesn't happen; the regions work without.
+		return [];
+	}
+}
+
+/** Each file's path, by hash, when it stays in the bucket. */
+function pathsOf(entries: Record<string, unknown>[], bucketUrl: URL): Map<string, string> {
 	const paths = new Map<string, string>();
 	const note = (file: unknown) => {
 		if (!file || typeof file !== 'object') return;
@@ -606,19 +626,36 @@ function pathsOf(json: string, bucketUrl: URL): Map<string, string> {
 			// Not a path: the absolute URL is used instead.
 		}
 	};
-	try {
-		const raw = JSON.parse(json) as { regions?: unknown };
-		for (const region of Array.isArray(raw.regions) ? raw.regions : []) {
-			note(region);
-			note((region as { walk?: unknown })?.walk);
-		}
-	} catch {
-		// The module read it, so this doesn't happen; absolute URLs still work.
+	for (const entry of entries) {
+		note(entry);
+		note(entry.walk);
 	}
 	return paths;
 }
 
-function summaryOf(region: PublishedRegion): PocketRegionSummary | null {
+/** Where each region is, by its ID, when the manifest says. */
+function placesOf(entries: Record<string, unknown>[]): Map<unknown, PocketRegionSummary['place']> {
+	const isState = (state: unknown): state is PocketState => {
+		const { code, name } = (state ?? {}) as Partial<PocketState>;
+		return !!code && typeof code === 'string' && !!name && typeof name === 'string';
+	};
+	const places = new Map<unknown, PocketRegionSummary['place']>();
+	for (const { id, country, states } of entries) {
+		if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country)) continue;
+		// Each once, or the region would be listed twice in the same state.
+		const byCode = new Map<string, PocketState>();
+		for (const { code, name } of Array.isArray(states) ? states.filter(isState) : []) {
+			if (!byCode.has(code)) byCode.set(code, { code, name });
+		}
+		places.set(id, { country, states: [...byCode.values()] });
+	}
+	return places;
+}
+
+function summaryOf(
+	region: PublishedRegion,
+	place: PocketRegionSummary['place']
+): PocketRegionSummary | null {
 	if (!region.bounds) return null;
 	const bounds: PocketBounds = {
 		north: region.bounds.max_lat,
@@ -633,7 +670,8 @@ function summaryOf(region: PublishedRegion): PocketRegionSummary | null {
 			? { lat: region.center.lat, lng: region.center.lon }
 			: { lat: (bounds.north + bounds.south) / 2, lng: (bounds.east + bounds.west) / 2 },
 		bounds,
-		agencies: [...new Set(region.feeds.map((feed) => feed.name))]
+		agencies: [...new Set(region.feeds.map((feed) => feed.name))],
+		...(place && { place })
 	};
 }
 

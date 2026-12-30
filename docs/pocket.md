@@ -63,6 +63,10 @@ The code is in `src/lib/server/pocket/`.
   a new one every 5 minutes. A region's bundle is downloaded the first time someone asks about that
   region, checked against the hash in the manifest, and kept in memory. When the limit is reached, the
   region used longest ago is dropped. All regions together are about 175 MB.
+- **The list of regions.** The manifest says which country and states each region is in, and
+  `RegionList.svelte` lists them by state, with a country's states and then every country a level up. A
+  region that crosses state lines is under each state. With one country there is no list of countries.
+  Regions from a manifest that doesn't say where they are make one list, by name.
 - **Real-time.** `feeds.ts` fetches each agency's real-time feed when a rider needs it, from the agency
   or, for agencies that require a key, from the relay, which holds the keys. If a feed can't be fetched,
   riders see scheduled times. Arrivals wait at most 3 seconds for an agency's alerts: slow ones show
