@@ -851,13 +851,23 @@
 		if (tripItineraries.length > 0) sheetSnap = 'half';
 	}
 
-	// The trip's times are in the timezone of where it starts. A stop or
-	// route opened on top of it is in its own region until closed.
+	// The trip's times and credits are those of the region it was planned in, which
+	// its rides name. Where regions overlap that needn't be the one nearest its start,
+	// which is all that a trip on foot has to go by. A stop or route opened on top of
+	// it is in its own region until closed.
 	let tripOrigin = $derived(isTripOpen ? tripItineraries[0]?.legs?.[0]?.from : null);
+	let tripRouteId = $derived(
+		tripItineraries.flatMap(({ legs }) => legs ?? []).find(({ routeId }) => routeId)?.routeId
+	);
 	$effect(() => {
 		const origin = tripOrigin;
+		const routeId = tripRouteId;
 		if (!origin) return;
-		untrack(() => switchToRegionAt(origin.lat, origin.lon));
+		untrack(() =>
+			routeId
+				? switchToRegionOf(routeId, { keepPick: true })
+				: switchToRegionAt(origin.lat, origin.lon)
+		);
 	});
 
 	function handleTabSwitched() {

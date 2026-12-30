@@ -206,6 +206,20 @@ describe('the map page', () => {
 		expect(mapProps?.followRegion).toBe(true);
 	});
 
+	test('a trip is shown in the region it was planned in, not the one nearest its start', async () => {
+		fetchMock.mockImplementation(async (url: string) => ({
+			ok: true,
+			json: async () => ({ region: url.includes('id=wa-everett') ? EVERETT : TAMPA })
+		}));
+		render(MapExperience);
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		await tick();
+		const walk = { from: { lat: 47.6, lon: -122.3 } };
+		const ride = { from: walk.from, routeId: 'wa-everett_7' };
+		tripProps?.handleTripPlan({ data: { plan: { itineraries: [{ legs: [walk, ride] }] } } });
+		await vi.waitFor(() => expect(useCurrentRegion().id).toBe('wa-everett'));
+	});
+
 	test('a route from the list that never opens leaves the region following the map', async () => {
 		fetchMock.mockImplementation(async (url: string) =>
 			url.startsWith('/api/oba/routes')
