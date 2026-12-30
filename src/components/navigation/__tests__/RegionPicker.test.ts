@@ -66,6 +66,13 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+// Or its list can't be scrolled on iOS: dialog-content.svelte says why.
+test("doesn't fade in from transparent, for its search field gets the focus at once", async () => {
+	await openPicker();
+	const startOpacity = screen.getByRole('dialog').className.match(/:fade-in-(\d+)/)?.[1];
+	expect(Number(startOpacity)).toBeGreaterThanOrEqual(5);
+});
+
 test('lists regions with their agencies and marks the current one', async () => {
 	await openPicker();
 	expect(screen.getByText('Hillsborough Area Regional Transit')).toBeInTheDocument();
