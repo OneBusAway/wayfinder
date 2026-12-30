@@ -63,12 +63,12 @@ describe('validate-env in Pocket mode', () => {
 		'PUBLIC_POCKET_RELAY_URL="https://relay.example/"'
 	];
 	const ONE_REGION =
-		/^(PRIVATE_OBA_API_KEY|PUBLIC_OBA_(REGION_CENTER_LAT|REGION_CENTER_LNG|SERVER_URL|TIMEZONE))=/;
+		/^(PRIVATE_OBA_API_KEY|PUBLIC_OBA_(REGION_CENTER_LAT|REGION_CENTER_LNG|REGION_NAME|SERVER_URL|TIMEZONE))=/;
 	const NO_SERVER = BASE.split('\n')
 		.filter((line) => !ONE_REGION.test(line))
 		.join('\n');
 
-	it('needs no OneBusAway server, region center, timezone or key', () => {
+	it('needs no OneBusAway server, region name, region center, timezone or key', () => {
 		expect(validate([NO_SERVER, ...POCKET].join('\n'))).toMatchObject({ code: 0 });
 	});
 

@@ -27,6 +27,6 @@ test('opens the text, starting at its top', async () => {
 
 	await user.click(screen.getByRole('button', { name: 'header.about' }));
 	expect(screen.getByRole('dialog', { name: 'header.about' })).toBeInTheDocument();
-	expect(screen.getByRole('heading', { name: 'What is this?' })).toBeInTheDocument();
-	expect(screen.getByRole('link', { name: 'Example' })).not.toHaveFocus();
+	// The text itself, not the link in it.
+	expect(screen.getByRole('heading', { name: 'What is this?' }).parentElement).toHaveFocus();
 });

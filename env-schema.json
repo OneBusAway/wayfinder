@@ -153,6 +153,7 @@
 	},
 	"PUBLIC_OBA_REGION_NAME": {
 		"required": true,
+		"optionalInPocketMode": true,
 		"type": "string",
 		"description": "Human-readable name of the transit region. In Pocket mode, where riders choose the region, the name of the site"
 	},

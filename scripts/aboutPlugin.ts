@@ -11,7 +11,7 @@ const markdown = new Marked({
 		// The rider's place on the map would be lost if these opened over it.
 		link(token) {
 			const link = Renderer.prototype.link.call(this, token);
-			return /^https?:/i.test(token.href)
+			return /^(https?:)?\/\//i.test(token.href)
 				? link.replace(/^<a /, '<a target="_blank" rel="noopener noreferrer" ')
 				: link;
 		}

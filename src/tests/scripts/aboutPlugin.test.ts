@@ -37,6 +37,7 @@ test('opens links to other sites in a new tab, and no others', () => {
 	expect(renderAbout('[a](https://example.com)')).toBe(
 		'<p><a target="_blank" rel="noopener noreferrer" href="https://example.com">a</a></p>'
 	);
+	expect(renderAbout('[a](//example.com)')).toContain('target="_blank" rel="noopener noreferrer"');
 	expect(renderAbout('[a](/stops/1)')).toBe('<p><a href="/stops/1">a</a></p>');
 });
 
