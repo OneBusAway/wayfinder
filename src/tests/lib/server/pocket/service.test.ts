@@ -86,6 +86,10 @@ describe('the regions', () => {
 			{ ...agency, streets: false },
 			streets
 		]);
+		// Of feeds as well as the streets: shown with the feeds' data too.
+		expect(await credits([{ ...streets, feeds: ['west'] }])).toEqual([
+			{ ...streets, streets: false }
+		]);
 		expect(await credits([{ ...agency, url: 'javascript:alert(1)' }])).toEqual([
 			{ ...agency, url: null, streets: false }
 		]);

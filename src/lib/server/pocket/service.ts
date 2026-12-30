@@ -670,9 +670,11 @@ function creditsOf(entries: Record<string, unknown>[]): Map<unknown, PocketCredi
 			// Each once: they are listed by their IDs.
 			const byId = new Map<string, PocketCredit>();
 			for (const credit of Array.isArray(credits) ? credits : []) {
-				const { id, text, url, streets } = (credit ?? {}) as Record<string, unknown>;
+				const { id, text, url, feeds, streets } = (credit ?? {}) as Record<string, unknown>;
 				if (typeof id !== 'string' || typeof text !== 'string' || !text) continue;
-				byId.set(id, { id, text, url: httpUrlOrNull(url), streets: streets === true });
+				// One can cover feeds too, and is then for more than the streets.
+				const onlyStreets = streets === true && !(Array.isArray(feeds) && feeds.length > 0);
+				byId.set(id, { id, text, url: httpUrlOrNull(url), streets: onlyStreets });
 			}
 			return [id, [...byId.values()]];
 		})
