@@ -1,13 +1,13 @@
 /* eslint-disable no-restricted-syntax */
 import { json } from '@sveltejs/kit';
-import { env as publicEnv } from '$env/dynamic/public';
 import { env as privateEnv } from '$env/dynamic/private';
 import { truncateShortName } from '$lib/manifestUtils.js';
+import { siteName } from '$lib/pocket/mode';
 
 /** @type {import('./$types').RequestHandler} */
 export async function GET({ url }) {
 	const startUrl = url.searchParams.get('start') || '/';
-	const name = url.searchParams.get('name') || publicEnv.PUBLIC_OBA_REGION_NAME || 'OneBusAway';
+	const name = url.searchParams.get('name') || siteName();
 
 	const shortName = truncateShortName(name);
 	const icon192 = privateEnv.PRIVATE_MANIFEST_ICON_192_URL || '/android-chrome-192x192.png';

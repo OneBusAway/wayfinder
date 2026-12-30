@@ -49,6 +49,12 @@
 		"allowEmpty": true,
 		"description": "Comma-separated agency IDs to restrict this instance to. Leave empty to show all agencies."
 	},
+	"ABOUT_MARKDOWN_FILE": {
+		"required": false,
+		"type": "string",
+		"allowEmpty": true,
+		"description": "Markdown file to show from an About button in the nav bar, relative to the project's folder. No button without it. Read when Wayfinder is built."
+	},
 	"PUBLIC_NAV_BAR_LINKS": {
 		"required": false,
 		"type": "json",
@@ -147,8 +153,9 @@
 	},
 	"PUBLIC_OBA_REGION_NAME": {
 		"required": true,
+		"optionalInPocketMode": true,
 		"type": "string",
-		"description": "Human-readable name of the transit region"
+		"description": "Human-readable name of the transit region. In Pocket mode, where riders choose the region, the name of the site"
 	},
 	"SHOW_REGION_NAME_IN_NAV_BAR": {
 		"required": false,

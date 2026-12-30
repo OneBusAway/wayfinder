@@ -21,6 +21,11 @@ export function serverSetting(name: ServerSetting): string | undefined {
 	return env[name] ?? (name in built ? built[name] : undefined);
 }
 
+/** What to call this Wayfinder as a whole. In Pocket mode a region has its own name. */
+export function siteName(): string {
+	return serverSetting('PUBLIC_OBA_REGION_NAME') || 'OneBusAway';
+}
+
 /** Where Pocket mode's regions and real-time feeds come from, or null unless both are valid. */
 export function pocketUrls(): { bucketUrl: string; relayUrl: string } | null {
 	const bucketUrl = httpUrlOrNull(env.PUBLIC_POCKET_BUCKET_URL?.trim());

@@ -53,7 +53,8 @@ When `PUBLIC_METRICS_ENABLED=true`, `/metrics` is served without authentication 
 
 ### Text and Images
 
-- `PUBLIC_OBA_REGION_NAME` - string: (required) displayed in the header.
+- `PUBLIC_OBA_REGION_NAME` - string: (required) displayed in the header. In Pocket mode, where riders choose the region, it's the name of the site.
+- `ABOUT_MARKDOWN_FILE` - string: (optional) A Markdown file about your site, as a path from the project's folder or an absolute one. It adds an About button to the navigation bar, which opens the text in a dialog. The file is read when Wayfinder is built, and HTML in it is kept as it is. Keep yours outside the project and there's nothing to commit. `about/onebusaway.md` is only for wayfinder.onebusaway.org: it says things that aren't true of other sites, such as that no transit agency is behind it.
 - `PUBLIC_OBA_LOGO_URL` - string: (required) The URL of your transit agency's logo, or `/oba-logo.svg` for the OneBusAway logo that ships with Wayfinder. Can be empty to show no logo, but the build fails if it isn't set at all.
 - `OBA_LOGO_URL_DARK` - string: (optional) The URL of your transit agency's logo for dark mode. Falls back to `PUBLIC_OBA_LOGO_URL` if not specified.
 - `SHOW_REGION_NAME_IN_NAV_BAR` - boolean: (optional) Set to "false" to hide the region name text in the navigation bar. Defaults to true.
