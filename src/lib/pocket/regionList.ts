@@ -114,32 +114,44 @@ export function nameInGroup(region: PocketRegionSummary, group: RegionGroup): st
  * The regions whose name, state, country or agencies hold every word of the query, by
  * state. Those found by name or place come before those only an agency finds: "san" is San
  * Diego before anywhere served by "Thousand Oaks". A region in several states is only
- * under the one it is named for, unless the query names another.
+ * under the one it is named for, unless the query names another or finds it only there.
  */
 export function searchRegions(countries: RegionCountry[], query: string): FoundGroup[] {
-	const wanted = searchable(query);
-	const words = wanted.split(/\s+/).filter(Boolean);
+	// Commas too, as in the headings: "Ontario, Canada".
+	const words = searchable(query)
+		.split(/[\s,]+/)
+		.filter(Boolean);
+	if (words.length === 0) return [];
+	const wanted = ` ${words.join(' ')} `;
 	// A place only from the start of its words, or Arkansas would come before Kansas.
 	const holdsAll = (place: string, text = '') => {
 		const [inPlace, inText] = [` ${searchable(place)}`, searchable(text)];
 		return words.every((word) => inPlace.includes(` ${word}`) || inText.includes(word));
 	};
 
+	const placeName = (country: RegionCountry, state = '') =>
+		// With one country, its name would only ever find everything.
+		`${state} ${country.code && countries.length > 1 ? country.name : ''}`;
+	const holdsRegion = (place: string, { name, agencies }: PocketRegionSummary) =>
+		holdsAll(place, [name, ...agencies].join('\n'));
+
 	const byName: FoundGroup[] = [];
 	const byAgency: FoundGroup[] = [];
 	for (const country of countries) {
 		for (const group of country.groups) {
 			const state = group.state ? group.name : '';
-			// With one country, its name would only ever find everything.
-			const place = `${state} ${country.code && countries.length > 1 ? country.name : ''}`;
-			const isNamed = holdsAll(place) || (state && wanted.includes(searchable(state)));
-			const regions = isNamed
-				? group.regions
-				: group.regions.filter((region) => homeGroupKey(region) === group.key);
+			const place = placeName(country, state);
+			// By the state alone: a country's name would name every one of its states.
+			const isNamed = state && (holdsAll(state) || wanted.includes(` ${searchable(state)} `));
+			const regions = group.regions.filter(
+				(region) =>
+					isNamed ||
+					homeGroupKey(region) === group.key ||
+					!holdsRegion(placeName(country, region.place?.states[0]?.name), region)
+			);
 			const named = regions.filter((region) => holdsAll(place, region.name));
 			const served = regions.filter(
-				(region) =>
-					!named.includes(region) && holdsAll(place, [region.name, ...region.agencies].join('\n'))
+				(region) => !named.includes(region) && holdsRegion(place, region)
 			);
 			if (named.length + served.length === 0) continue;
 			const found = { country, group, regions: [...named, ...served] };

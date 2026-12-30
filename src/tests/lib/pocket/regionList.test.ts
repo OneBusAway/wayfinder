@@ -75,6 +75,10 @@ describe('searchRegions', () => {
 		// Under the state it is named for alone, unless another is asked for.
 		['portland', ['Oregon: or-portland']],
 		['portland washington', ['Washington: or-portland']],
+		['portland wash', ['Washington: or-portland']],
+		['Ontario, Canada', ['Ontario: ca-toronto']],
+		[' , ', []],
+		['united states', ['Oregon: or-bend or-portland', 'Washington: wa-seattle wa-yakima']],
 		['wash', ['Washington: or-portland wa-seattle wa-yakima']],
 		['shington', []],
 		['king county', ['Washington: wa-seattle']],

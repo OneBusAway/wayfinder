@@ -62,7 +62,12 @@ describe('the regions', () => {
 
 		expect(await place({ country: 'US', states })).toEqual({ country: 'US', states });
 		expect(await place({ country: 'NZ' })).toEqual({ country: 'NZ', states: [] });
-		expect(await place({ country: 'US', states: [null, { code: 1 }] })).toEqual({
+		expect(await place({ country: 'US', states: [...states, states[0]] })).toEqual({
+			country: 'US',
+			states
+		});
+		const unusable = [null, { code: 1 }, { code: '', name: 'Ohio' }, { code: 'US-OH', name: '' }];
+		expect(await place({ country: 'US', states: unusable })).toEqual({
 			country: 'US',
 			states: []
 		});

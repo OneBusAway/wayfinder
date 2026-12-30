@@ -637,18 +637,17 @@ function pathsOf(entries: Record<string, unknown>[], bucketUrl: URL): Map<string
 function placesOf(entries: Record<string, unknown>[]): Map<unknown, PocketRegionSummary['place']> {
 	const isState = (state: unknown): state is PocketState => {
 		const { code, name } = (state ?? {}) as Partial<PocketState>;
-		return typeof code === 'string' && typeof name === 'string';
+		return !!code && typeof code === 'string' && !!name && typeof name === 'string';
 	};
 	const places = new Map<unknown, PocketRegionSummary['place']>();
 	for (const { id, country, states } of entries) {
 		if (typeof country !== 'string' || !/^[A-Z]{2}$/.test(country)) continue;
-		places.set(id, {
-			country,
-			states: (Array.isArray(states) ? states.filter(isState) : []).map(({ code, name }) => ({
-				code,
-				name
-			}))
-		});
+		// Each once, or the region would be listed twice in the same state.
+		const byCode = new Map<string, PocketState>();
+		for (const { code, name } of Array.isArray(states) ? states.filter(isState) : []) {
+			if (!byCode.has(code)) byCode.set(code, { code, name });
+		}
+		places.set(id, { country, states: [...byCode.values()] });
 	}
 	return places;
 }

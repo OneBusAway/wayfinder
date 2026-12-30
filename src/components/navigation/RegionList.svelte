@@ -194,36 +194,39 @@
 	</li>
 {/snippet}
 
-{#if isSearching || hasPath}
-	<div class="-mt-3 -mb-4 flex h-11 shrink-0 items-center border-b px-1.5">
-		<p role="status" class={['px-1.5 text-muted-foreground', !isSearching && 'sr-only']}>
-			{#if isSearching}
-				{foundCount > 0
-					? $t('regions.found', { values: { count: foundCount } })
-					: $t('regions.no_matches')}
-			{/if}
-		</p>
-		{#if !isSearching}
-			<Breadcrumb.Root aria-label={$t('regions.path')} class="min-w-0">
-				<Breadcrumb.List class="flex-nowrap gap-0">
-					{#if level === 'countries'}
-						{@render here($t('regions.countries'))}
-					{:else}
-						{#if countries.length > 1}
-							{@render step($t('regions.countries'), () => show('countries', 'out'))}
-						{/if}
-						{#if level === 'regions' && country.hasStates}
-							{@render step(country.name, () => show('states', 'out'))}
-							{@render here(group.name)}
-						{:else}
-							{@render here(country.name)}
-						{/if}
-					{/if}
-				</Breadcrumb.List>
-			</Breadcrumb.Root>
+<!-- Always there, for a screen reader only announces what changes in a status it knows. -->
+<div
+	class={isSearching || hasPath
+		? '-mt-3 -mb-4 flex h-11 shrink-0 items-center border-b px-1.5'
+		: 'sr-only'}
+>
+	<p role="status" class={['px-1.5 text-muted-foreground', !isSearching && 'sr-only']}>
+		{#if isSearching}
+			{foundCount > 0
+				? $t('regions.found', { values: { count: foundCount } })
+				: $t('regions.no_matches')}
 		{/if}
-	</div>
-{/if}
+	</p>
+	{#if !isSearching && hasPath}
+		<Breadcrumb.Root aria-label={$t('regions.path')} class="min-w-0">
+			<Breadcrumb.List class="flex-nowrap gap-0">
+				{#if level === 'countries'}
+					{@render here($t('regions.countries'))}
+				{:else}
+					{#if countries.length > 1}
+						{@render step($t('regions.countries'), () => show('countries', 'out'))}
+					{/if}
+					{#if level === 'regions' && country.hasStates}
+						{@render step(country.name, () => show('states', 'out'))}
+						{@render here(group.name)}
+					{:else}
+						{@render here(country.name)}
+					{/if}
+				{/if}
+			</Breadcrumb.List>
+		</Breadcrumb.Root>
+	{/if}
+</div>
 
 <div
 	bind:this={listEl}
