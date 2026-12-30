@@ -31,7 +31,13 @@ export async function GET({ url }) {
 	}
 
 	if (usesObaGeocoder && !findsOnlyStops()) {
-		return json({ location: await obaGeocode(searchInput) });
+		let location = await obaGeocode(searchInput);
+		// It doesn't cover every country that has a region.
+		if (!location && isPocketMode()) {
+			const { geocodeStop } = await import('$lib/server/pocket/places');
+			location = await geocodeStop(searchInput);
+		}
+		return json({ location });
 	}
 
 	let bounds = getBoundsCache();

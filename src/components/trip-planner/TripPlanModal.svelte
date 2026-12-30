@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DataCredits from '$components/DataCredits.svelte';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import ItineraryDetails from './ItineraryDetails.svelte';
 	import ItinerarySummary from './ItinerarySummary.svelte';
@@ -289,4 +290,7 @@
 		{results}
 		bind:isShowingOptions
 	/>
+	{#if hasResults}
+		<div class="-mx-(--panel-padding)"><DataCredits streets /></div>
+	{/if}
 </BottomSheet>

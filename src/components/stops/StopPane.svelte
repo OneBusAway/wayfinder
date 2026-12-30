@@ -1,6 +1,7 @@
 <!-- eslint-disable svelte/block-lang -->
 <script>
 	// @ts-check
+	import DataCredits from '$components/DataCredits.svelte';
 	import ArrivalDeparture from '$components/ArrivalDeparture.svelte';
 	import TripDetailsPane from '$components/oba/TripDetailsPane.svelte';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
@@ -907,4 +908,5 @@
 		<!-- Only the first time: a refresh keeps the arrivals it has. -->
 		<div class="-mx-(--panel-padding)"><SkeletonRows count={4} /></div>
 	{/if}
+	<div class="-mx-(--panel-padding)"><DataCredits /></div>
 </div>

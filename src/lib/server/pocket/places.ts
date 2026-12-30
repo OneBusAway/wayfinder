@@ -1,11 +1,12 @@
 /**
  * Places for the search box and the trip planner in Pocket mode. With a
  * geocoder configured the API routes keep using it, within the region's
- * area ({@link contextBounds}). Without one, the places are the region's
- * stops: a stop is offered as "3rd Ave & Pike St (#431)", and that same text
+ * area ({@link contextBounds}). Without one, or where OneBusAway's has nothing
+ * (it doesn't cover every country), the places are the region's stops: a stop is offered as "3rd Ave & Pike St (#431)", and that same text
  * finds it again.
  */
 import type { PocketBounds } from '$lib/pocket/types';
+import type { PlaceSuggestion } from '$lib/types';
 import { contextRegionId } from './context';
 import { throwHttpError } from './errors';
 import { requirePocket } from './index';
@@ -42,10 +43,16 @@ async function searchStops(query: string, limit: number): Promise<StopSummary[]>
 	}
 }
 
-export async function suggestStops(query: string) {
-	const labels = (await searchStops(query, MAX_SUGGESTIONS)).map(labelOf);
-	// Stops of one name without codes can't be told apart by it: offer the first.
-	return [...new Set(labels)].map((label) => ({ name: label, displayText: label }));
+export async function suggestStops(query: string): Promise<PlaceSuggestion[]> {
+	const suggestions = new Map<string, PlaceSuggestion>();
+	for (const stop of await searchStops(query, MAX_SUGGESTIONS)) {
+		const label = labelOf(stop);
+		// Stops of one name without codes can't be told apart by it: offer the first.
+		if (suggestions.has(label)) continue;
+		const location = { lat: stop.lat, lng: stop.lon };
+		suggestions.set(label, { name: label, displayText: label, location });
+	}
+	return [...suggestions.values()];
 }
 
 /** The stop `query` names, as the geocoders answer (`createGeocodingResult`), or null. */

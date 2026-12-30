@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { t } from 'svelte-i18n';
+	import DataCredits from '$components/DataCredits.svelte';
 	import FavoriteToggle from '$components/favorites/FavoriteToggle.svelte';
 	import BottomSheet from '$components/navigation/BottomSheet.svelte';
 	import PanelHeader from '$components/navigation/PanelHeader.svelte';
@@ -137,6 +138,7 @@
 					/>
 				{/each}
 			</ul>
+			<DataCredits />
 		</div>
 	{/if}
 </BottomSheet>

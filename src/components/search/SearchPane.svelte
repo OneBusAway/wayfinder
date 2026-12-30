@@ -2,6 +2,7 @@
 	import { Button } from '$components/ui/button';
 	import ListRow from '$components/ListRow.svelte';
 	import SheetHandle from '$components/navigation/SheetHandle.svelte';
+	import DataCredits from '$components/DataCredits.svelte';
 	import PanelHeading from '$components/PanelHeading.svelte';
 	import PanelNote from '$components/PanelNote.svelte';
 	import RouteItem from '$components/RouteItem.svelte';
@@ -930,6 +931,7 @@
 							excludedIds={savedStopIds}
 							onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
 						/>
+						<DataCredits />
 					{/if}
 				</div>
 			</div>

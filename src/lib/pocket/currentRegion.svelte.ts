@@ -23,6 +23,7 @@ import { pocketModeEnabled, serverSetting } from './mode';
 import {
 	POCKET_REGION_COOKIE,
 	type PocketBounds,
+	type PocketCredit,
 	type PocketPageData,
 	type PocketRegion
 } from './types';
@@ -43,6 +44,8 @@ export interface CurrentRegion {
 	/** Where to open the map: the visitor's surroundings when known, else `center`. */
 	readonly start: Point;
 	readonly bounds: PocketBounds | null;
+	/** Whose data must be credited where it is shown. */
+	readonly credits: readonly PocketCredit[];
 }
 
 const COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
@@ -92,6 +95,9 @@ function describe(
 		},
 		get bounds() {
 			return currentRegion()?.bounds ?? null;
+		},
+		get credits() {
+			return currentRegion()?.credits ?? [];
 		}
 	};
 }

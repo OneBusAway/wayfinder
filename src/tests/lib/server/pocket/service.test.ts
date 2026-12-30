@@ -75,6 +75,24 @@ describe('the regions', () => {
 		expect(await place({ country: 'nowhere', states })).toBeUndefined();
 	});
 
+	it('say whose data they must credit', async () => {
+		const agency = { id: 'agency', text: 'Data from the agency', url: 'https://agency.example/' };
+		const streets = { id: 'osm', text: '© Mappers', url: 'https://osm.example/', streets: true };
+		const credits = async (listed: unknown) =>
+			(await testPocket(testBucket([publishedRegion('west', { credits: listed })])).region('west'))
+				?.credits;
+
+		expect(await credits([{ ...agency, feeds: ['west'] }, streets, agency])).toEqual([
+			{ ...agency, streets: false },
+			streets
+		]);
+		expect(await credits([{ ...agency, url: 'javascript:alert(1)' }])).toEqual([
+			{ ...agency, url: null, streets: false }
+		]);
+		expect(await credits([null, { id: 1, text: 'x' }, { id: 'x', text: '' }])).toEqual([]);
+		expect(await credits(undefined)).toEqual([]);
+	});
+
 	it('are read again after five minutes, and kept when that fails', async () => {
 		const bucket = testBucket([west]);
 		const pocket = testPocket(bucket);

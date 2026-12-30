@@ -24,8 +24,8 @@ type StartEvent = Pick<RequestEvent, 'url' | 'cookies' | 'params' | 'request' | 
 
 /** A loaded region without what only the server uses. */
 export function publicRegion(region: LoadedRegion): PocketRegion {
-	const { id, name, center, bounds, agencies, timezone } = region;
-	return { id, name, center, bounds, agencies, timezone };
+	const { id, name, center, bounds, agencies, timezone, credits } = region;
+	return { id, name, center, bounds, agencies, timezone, credits };
 }
 
 /** The region with the most agencies: where to open when nothing else says. */

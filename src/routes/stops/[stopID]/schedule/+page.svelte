@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from 'svelte-i18n';
 	import { page } from '$app/stores';
+	import DataCredits from '$components/DataCredits.svelte';
 	import DatePicker from '$components/DatePicker.svelte';
 	import PanelNote from '$components/PanelNote.svelte';
 	import SkeletonRows from '$components/SkeletonRows.svelte';
@@ -178,4 +179,5 @@
 			<PanelNote title={$t('schedule_for_stop.no_schedules_available')} />
 		{/if}
 	</div>
+	<DataCredits />
 </StopPage>
