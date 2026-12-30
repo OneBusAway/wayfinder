@@ -435,11 +435,15 @@ export class Pocket {
 		const module = this.#module;
 		const handle = module.open(bytes);
 		const info = module.call<BundleInfo>('info', { h: handle });
+		const credits = () => this.#manifest?.credits.get(published.id) ?? [];
 		return {
 			region: {
 				...summary,
 				timezone: commonTimezone(info),
-				credits: manifest.credits.get(published.id) ?? [],
+				// Read each time: a newer manifest can change them without a new bundle.
+				get credits() {
+					return credits();
+				},
 				handle,
 				sha256: published.sha256,
 				info
@@ -594,7 +598,8 @@ export class Pocket {
 			summaries: [...regions.values()].flatMap(
 				(region) => summaryOf(region, places.get(region.id)) ?? []
 			),
-			credits: creditsOf(entries),
+			// A region can be listed once per bundle format: only the entry in use counts.
+			credits: creditsOf(entries.filter((e) => regions.get(String(e.id))?.sha256 === e.sha256)),
 			paths: pathsOf(entries, this.#bucketUrl)
 		};
 	}

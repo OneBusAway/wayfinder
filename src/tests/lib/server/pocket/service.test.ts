@@ -93,6 +93,26 @@ describe('the regions', () => {
 		expect(await credits(undefined)).toEqual([]);
 	});
 
+	it('credit whom a newer manifest names, without a new bundle', async () => {
+		const credit = { id: 'agency', text: 'Data from the agency', url: null, streets: false };
+		const bucket = testBucket([west]);
+		const pocket = testPocket(bucket);
+		expect((await pocket.region('west'))?.credits).toEqual([]);
+
+		bucket.regions = [publishedRegion('west', { credits: [credit] })];
+		minutes(6);
+		await vi.waitFor(async () => expect((await pocket.region('west'))?.credits).toEqual([credit]));
+		expect(bucket.count(`${BUCKET}bundles/`)).toBe(1);
+	});
+
+	it('credit whom the entry in use names, when a region is listed in two formats', async () => {
+		const credit = { id: 'agency', text: 'Data from the agency', url: null, streets: false };
+		const inUse = publishedRegion('west', { credits: [credit] });
+		const tooNew = publishedRegion('west', { format: 99, sha256: 'f'.repeat(64) });
+		const pocket = testPocket(testBucket([inUse, tooNew]));
+		expect((await pocket.region('west'))?.credits).toEqual([credit]);
+	});
+
 	it('are read again after five minutes, and kept when that fails', async () => {
 		const bucket = testBucket([west]);
 		const pocket = testPocket(bucket);
