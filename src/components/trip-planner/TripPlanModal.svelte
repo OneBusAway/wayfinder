@@ -258,6 +258,7 @@
 				</Accordion.Item>
 			{/each}
 		</Accordion.Root>
+		<DataCredits streets class="-mx-(--panel-padding)" />
 	{:else if error}
 		<div role="alert" class="-mx-(--panel-padding) border-t border-border">
 			<PanelNote title={error.msg} hint="{$t('trip-planner.error_code')}: {error.id}" />
@@ -290,7 +291,4 @@
 		{results}
 		bind:isShowingOptions
 	/>
-	{#if hasResults}
-		<div class="-mx-(--panel-padding)"><DataCredits streets /></div>
-	{/if}
 </BottomSheet>

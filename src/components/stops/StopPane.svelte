@@ -908,5 +908,5 @@
 		<!-- Only the first time: a refresh keeps the arrivals it has. -->
 		<div class="-mx-(--panel-padding)"><SkeletonRows count={4} /></div>
 	{/if}
-	<div class="-mx-(--panel-padding)"><DataCredits /></div>
+	<DataCredits class="-mx-(--panel-padding)" />
 </div>

@@ -6,20 +6,25 @@
 -->
 <script lang="ts">
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import { cn } from '$lib/utils/shadcn.js';
 
 	interface Props {
 		/** Also credits the streets that walks are planned on. */
 		streets?: boolean;
+		class?: string;
 	}
 
-	let { streets = false }: Props = $props();
+	let { streets = false, class: className }: Props = $props();
 
 	const region = useCurrentRegion();
 	const credits = $derived(region.credits.filter((credit) => streets || !credit.streets));
 </script>
 
 {#if credits.length > 0}
-	<ul class="px-(--panel-padding) py-3 text-xs text-muted-foreground" data-testid="data-credits">
+	<ul
+		class={cn('px-(--panel-padding) py-3 text-xs text-muted-foreground', className)}
+		data-testid="data-credits"
+	>
 		{#each credits as { id, text, url } (id)}
 			<li dir="auto">
 				{#if url}
