@@ -17,9 +17,17 @@
 		onStopClick: (favorite: StopFavorite) => void;
 		onRouteClick: (favorite: RouteFavorite) => void;
 		onSeeAll: () => void;
+		loadingRouteId?: string | null;
 	}
 
-	let { items, isWaiting, onStopClick, onRouteClick, onSeeAll }: Props = $props();
+	let {
+		items,
+		isWaiting,
+		onStopClick,
+		onRouteClick,
+		onSeeAll,
+		loadingRouteId = null
+	}: Props = $props();
 </script>
 
 {#if items.length > 0}
@@ -30,6 +38,7 @@
 				<Button
 					aria-label={`${$t('favorites.see_all')} (${$t('favorites.title')})`}
 					class="-me-3 px-3 font-semibold text-link"
+					data-opens="favorites"
 					onclick={onSeeAll}
 					size="lg"
 					variant="ghost"
@@ -46,6 +55,7 @@
 				<RouteItem
 					route={{ ...item, type: item.routeType ?? undefined }}
 					disabled={isWaiting}
+					isLoading={item.id === loadingRouteId}
 					onclick={() => onRouteClick(item)}
 				/>
 			{/if}

@@ -4,6 +4,7 @@
 	middle of the map.
 -->
 <script lang="ts">
+	import { tick, untrack } from 'svelte';
 	import { locale, t } from 'svelte-i18n';
 	import PanelHeading from '$components/PanelHeading.svelte';
 	import SkeletonRows from '$components/SkeletonRows.svelte';
@@ -11,6 +12,7 @@
 	import { formatDistance } from '$lib/distanceUtils';
 	import { calcDistanceBetweenTwoPoints } from '$lib/mathUtils';
 	import type { Stop } from '$lib/types';
+	import { useHomeMemory } from '$lib/homeMemory';
 	import { fetchInTurn } from '$lib/requestQueue';
 	import { attachRoutesToStops } from '$lib/utils';
 	import { effectiveDistanceUnit } from '$stores/tripOptionsStore';
@@ -40,10 +42,14 @@
 	const RETRY_MS = 5000;
 	const MAX_RETRIES = 3;
 
-	let found = $state.raw<{ stops: Stop[]; origin: Place; isFromRider: boolean } | null>(null);
+	const memory = useHomeMemory();
+	const last = memory?.nearby;
+	let found = $state.raw<{ stops: Stop[]; origin: Place; isFromRider: boolean } | null>(
+		last?.found ?? null
+	);
 
 	/** The first places asked about have been answered, or couldn't be. */
-	let hasAnswer = $state(false);
+	let hasAnswer = $state(!!last);
 	const isLoading = $derived(
 		!hasAnswer && (isFindingPlace || mapCenter !== null || $userLocation.lat !== null)
 	);
@@ -67,9 +73,9 @@
 	}
 
 	// Not reactive: only for telling whether the next place is worth asking about.
-	let asked: { place: Place; isFromRider: boolean }[] = [];
+	let asked: { place: Place; isFromRider: boolean }[] = last?.asked ?? [];
 	/** Where the rider was when there turned out to be no stops around them. */
-	let emptyPlace: Place | null = null;
+	let emptyPlace: Place | null = last?.emptyPlace ?? null;
 
 	$effect(() => {
 		const { lat, lng } = $userLocation;
@@ -121,12 +127,14 @@
 				// They may be somewhere this server doesn't cover.
 				if (stops.length > 0) {
 					hasAnswer = true;
+					if (memory) memory.nearby = { found, asked: places, emptyPlace };
 					return;
 				}
 			}
 			// Nor may stops from an earlier place stay when none of these have any.
 			found = null;
 			hasAnswer = true;
+			if (memory) memory.nearby = { found, asked: places, emptyPlace };
 		} catch (error) {
 			if (signal.aborted) return;
 			// The map loads the same stops, and reports it when it can't.
@@ -150,6 +158,17 @@
 			.sort((a, b) => a.meters - b.meters)
 			.slice(0, MAX_STOPS);
 	});
+
+	let list = $state<HTMLElement | null>(null);
+	// The row with the focus can be one that a new list doesn't have.
+	$effect.pre(() => {
+		void nearest;
+		const focused = document.activeElement;
+		if (!focused || !untrack(() => list)?.contains(focused)) return;
+		tick().then(() => {
+			if (!focused.isConnected) list?.querySelector('button')?.focus({ preventScroll: true });
+		});
+	});
 </script>
 
 {#if isLoading}
@@ -158,7 +177,7 @@
 		<SkeletonRows count={MAX_STOPS} />
 	</section>
 {:else if nearest.length > 0}
-	<section>
+	<section bind:this={list}>
 		<PanelHeading text={$t('search.nearby')} />
 		{#each nearest as { stop, meters } (stop.id)}
 			<StopRow

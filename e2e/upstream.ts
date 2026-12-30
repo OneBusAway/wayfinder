@@ -157,7 +157,9 @@ function oneBusAway(method: string, id: string, query: URLSearchParams): object 
 		case 'routes-for-agency':
 			return list([route]);
 		case 'stops-for-location':
-			return list(query.has('query') ? [] : stops);
+			return list(
+				query.has('query') ? stops.filter(({ code }) => code === query.get('query')) : stops
+			);
 		case 'routes-for-location':
 			return list(query.get('query') === route.shortName ? [route] : []);
 		case 'stop': {

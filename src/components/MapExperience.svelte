@@ -31,7 +31,9 @@
 	import { HALF_CSS, HOME_HALF_CSS } from '$lib/sheetDrag.svelte';
 	import { useHydrated } from '$lib/hydrated.svelte';
 	import { clearOfPanel } from '$lib/clearOfPanel';
-	import { panel, rememberTrigger } from '$lib/panelTransition';
+	import { focusPanel } from '$lib/panelFocus';
+	import { RoutesList } from '$lib/routesList.svelte';
+	import { enterPanel, panelSurface } from '$lib/panelTransition';
 	import { parseCoordinates, parseInitialCoordinates, cleanUrlParams } from '$lib/urlParams';
 	import { hasTripParams } from '$lib/urlState';
 	import { notifications } from '$stores/notificationStore';
@@ -227,16 +229,38 @@
 		if (stopSheetOpen || onDemandSheetOpen) return 'beside';
 		return currentModal === null && !planTabActive ? 'home' : 'hidden';
 	});
+	const openPanelId = $derived.by(() => {
+		if (stopSheetOpen) return `stop:${selectedStopId}`;
+		if (onDemandSheetOpen) return `service:${selectedOnDemandServiceId}`;
+		if (currentModal === Modal.ROUTE) return `route:${selectedRoute?.id}`;
+		return currentModal ?? (planTabActive ? Modal.TRIP_PLANNER : 'home');
+	});
+	$effect.pre(() => enterPanel(openPanelId));
+	let focusedPanelId = untrack(() => openPanelId);
+	$effect(() => {
+		if (openPanelId === focusedPanelId) return;
+		const closedId = focusedPanelId;
+		focusedPanelId = openPanelId;
+		untrack(() => focusPanel(closedId));
+	});
 	/** @type {ReturnType<typeof SearchPane> | null} */
 	let searchPane = $state(null);
 	let isSearchExpanded = $state(false);
 	let isShowingSearchResults = $state(false);
+	let loadingRouteId = $state(null);
+	let routesList = $state.raw(new RoutesList());
 	// Null when zoomed out too far for it to be where the rider is looking.
 	let mapCenter = $state.raw(null);
 	let hasMapSettled = $state(false);
 
 	// The list a route was picked from, for going back to.
 	let listBehindRoute = null;
+	// And the stop that a trip is planned from.
+	let stopBehindPlanner = null;
+	$effect(() => {
+		// One opened since is where the rider is now, and closing it means it's done with.
+		if (stopSheetOpen) stopBehindPlanner = null;
+	});
 
 	let isNarrowViewport = $state(browser ? window.matchMedia(PHONE_QUERY).matches : false);
 	let mediaQueryList = null;
@@ -439,6 +463,18 @@
 		mapWasReady = true;
 	});
 
+	// Of two stops' panels, one leaving as the other arrives, only the one that is open
+	// can have or change them.
+	const isOfAnotherStop = (response) => {
+		const id = response?.data?.entry?.stopId;
+		return id != null && selectedStopId != null && id !== selectedStopId;
+	};
+	const getStopArrivals = () => (isOfAnotherStop(stopArrivals) ? null : stopArrivals);
+	function setStopArrivals(response) {
+		if (isOfAnotherStop(response) || (response === null && arrivalsMatchSelection)) return;
+		stopArrivals = response;
+	}
+
 	function frameStop(provider, stopData, animate) {
 		provider.flyTo(stopData.lat, stopData.lon, 16, { ...clearOfPanel(), animate });
 	}
@@ -511,6 +547,7 @@
 	});
 
 	function handleViewAllRoutes() {
+		routesList = new RoutesList();
 		currentModal = Modal.ALL_ROUTES;
 		sheetSnap = 'full';
 	}
@@ -739,12 +776,15 @@
 		}
 	}
 
-	/** Leave the trip planner, results and all. */
+	/** Leave the trip planner, results and all, for the stop it was opened from, if any. */
 	function closeTripPlanner() {
+		const stop = stopBehindPlanner;
+		stopBehindPlanner = null;
 		planTabActive = false;
 		// SearchPane opened the planner, and tidies up after it.
 		window.dispatchEvent(new CustomEvent('openStopsTab'));
 		clearTripItineraries();
+		if (stop) handleStopMarkerSelect(stop);
 	}
 
 	// Regions whose alert has been loaded, so that panning back to one doesn't
@@ -825,6 +865,7 @@
 	}
 
 	function handlePlanTripTabClicked() {
+		stopBehindPlanner = selectedStopData;
 		planTabActive = true;
 		sheetSnap = 'half';
 		closePane();
@@ -926,11 +967,7 @@
 	});
 </script>
 
-<svelte:window
-	onkeydown={handleKeydown}
-	onkeydowncapture={rememberTrigger}
-	onpointerdowncapture={rememberTrigger}
-/>
+<svelte:window onkeydown={handleKeydown} />
 
 <svelte:head>
 	<title>{region.name}</title>
@@ -948,11 +985,12 @@
 <div class="pointer-events-none absolute top-0 right-0 bottom-0 left-0 z-40">
 	<!-- On desktop everything opens in this one column along the map's edge. On a
 		     phone it opens in sheets over the bottom of the map. -->
-	<div data-panel-column class="relative flex h-full flex-col md:w-(--panel-width)">
+	<div class="relative flex h-full flex-col md:w-(--panel-width)">
 		<SearchPane
 			bind:this={searchPane}
 			bind:isExpanded={isSearchExpanded}
 			bind:isShowingResults={isShowingSearchResults}
+			bind:loadingRouteId
 			mode={searchMode}
 			{mapProvider}
 			isStopInteractive={(stop) => !selectedStopId || stop.id === selectedStopId}
@@ -996,33 +1034,36 @@
 			<div
 				class="pointer-events-auto absolute inset-0 z-1 bg-background max-md:hidden"
 				data-testid="panel-background"
-				transition:panel
+				transition:panelSurface
 			></div>
 
 			<!-- Results take the place of the stop they were searched for beside. -->
 			<div
-				class="relative min-h-0 flex-1 md:z-2 {isShowingSearchResults ? 'md:hidden' : ''}"
-				transition:panel
+				class="panel-layer relative min-h-0 flex-1 md:z-2"
+				data-away={isShowingSearchResults ? '' : undefined}
+				transition:panelSurface
 			>
 				{#if stopSheetOpen}
-					<StopBottomSheet
-						bind:this={stopSheet}
-						bind:element={stopSheetElement}
-						{pointedVehicleKey}
-						{pointedRouteId}
-						onArrivalPoint={(arrival) => (pointedArrival = arrival)}
-						onEscape={closeVehicleCard}
-						stop={selectedStopData}
-						{closePane}
-						{tripSelected}
-						{handleUpdateRouteMap}
-						{routeColors}
-						{drawnRouteIds}
-						{mapRouteCount}
-						onOnDemandServiceSelect={openOnDemandService}
-						bind:arrivalsAndDeparturesResponse={stopArrivals}
-						bind:snap={sheetSnap}
-					/>
+					{#key selectedStopId}
+						<StopBottomSheet
+							bind:this={stopSheet}
+							bind:element={stopSheetElement}
+							{pointedVehicleKey}
+							{pointedRouteId}
+							onArrivalPoint={(arrival) => (pointedArrival = arrival)}
+							onEscape={closeVehicleCard}
+							stop={selectedStopData}
+							{closePane}
+							{tripSelected}
+							{handleUpdateRouteMap}
+							{routeColors}
+							{drawnRouteIds}
+							{mapRouteCount}
+							onOnDemandServiceSelect={openOnDemandService}
+							bind:arrivalsAndDeparturesResponse={getStopArrivals, setStopArrivals}
+							bind:snap={sheetSnap}
+						/>
+					{/key}
 				{:else if onDemandSheetOpen}
 					<OnDemandServiceSheet
 						serviceId={selectedOnDemandServiceId}
@@ -1042,12 +1083,19 @@
 						bind:snap={sheetSnap}
 					/>
 				{:else if currentModal === Modal.ALL_ROUTES}
-					<ViewAllRoutesModal {closePane} {handleModalRouteClick} bind:snap={sheetSnap} />
+					<ViewAllRoutesModal
+						{closePane}
+						{handleModalRouteClick}
+						list={routesList}
+						{loadingRouteId}
+						bind:snap={sheetSnap}
+					/>
 				{:else if currentModal === Modal.FAVORITES}
 					<FavoritesSheet
 						{closePane}
 						onStopClick={handleFavoriteStopClick}
 						onRouteClick={handleFavoriteRouteClick}
+						{loadingRouteId}
 						bind:snap={sheetSnap}
 					/>
 				{:else if planTabActive || currentModal === Modal.TRIP_PLANNER}

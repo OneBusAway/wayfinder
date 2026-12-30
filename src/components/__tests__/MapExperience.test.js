@@ -970,6 +970,36 @@ describe('the panels', () => {
 		expect(capturedTripPlanModalProps.tripPlanAttempted).toBe(false);
 	});
 
+	test('closing the planner goes back to the stop it was opened from', async () => {
+		const home = get(pageStore);
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		setPage(home);
+		await tick();
+		vi.mocked(pushState).mockClear();
+		capturedTripPlanModalProps.closePane();
+		expect(pushState).toHaveBeenCalledWith('/map/stops/1_75403', { stopData: STOP });
+	});
+
+	test('but not once another stop has been opened over the planner and closed', async () => {
+		const home = get(pageStore);
+		setPage(pageWithStop());
+		render(MapExperience);
+		await tick();
+		window.dispatchEvent(new CustomEvent('planTripTabClicked'));
+		setPage(home);
+		await tick();
+		setPage(pageWithStop());
+		await tick();
+		setPage(home);
+		await tick();
+		vi.mocked(pushState).mockClear();
+		capturedTripPlanModalProps.closePane();
+		expect(pushState).not.toHaveBeenCalled();
+	});
+
 	test('a stop opened over a trip leaves no news of trips not found', async () => {
 		render(MapExperience);
 		window.dispatchEvent(new CustomEvent('planTripTabClicked'));

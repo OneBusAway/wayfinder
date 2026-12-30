@@ -29,7 +29,9 @@
 	</Button>
 	{@render badge?.()}
 	<h2
-		class="min-w-0 flex-1 text-balance {badge
+		data-panel-heading
+		tabindex="-1"
+		class="min-w-0 flex-1 text-balance outline-none {badge
 			? 'px-2.5 text-base leading-snug font-semibold'
 			: 'text-xl font-bold'}"
 	>

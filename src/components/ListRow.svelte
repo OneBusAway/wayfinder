@@ -4,6 +4,7 @@
 	it. A second control goes in `action`, beside the row's button and not inside it.
 -->
 <script lang="ts">
+	import { LoaderCircle } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -17,6 +18,10 @@
 		trailing?: Snippet;
 		action?: Snippet;
 		disabled?: boolean;
+		/** What it opens is loading. */
+		isLoading?: boolean;
+		/** The panel it opens, for the focus to come back to it from there. */
+		opens?: string;
 	}
 
 	let {
@@ -27,7 +32,9 @@
 		compact = false,
 		trailing,
 		action,
-		disabled = false
+		disabled = false,
+		isLoading = false,
+		opens
 	}: Props = $props();
 </script>
 
@@ -36,7 +43,9 @@
 		type="button"
 		{disabled}
 		{onclick}
-		class="flex min-w-0 flex-1 items-center gap-3.5 px-(--panel-padding) py-2 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 {compact
+		aria-busy={isLoading || undefined}
+		data-opens={opens}
+		class="flex min-w-0 flex-1 items-center gap-3.5 px-(--panel-padding) py-2 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 aria-busy:bg-accent {compact
 			? 'min-h-13'
 			: 'min-h-14'}"
 	>
@@ -53,6 +62,12 @@
 			{/if}
 		</span>
 		{@render trailing?.()}
+		{#if isLoading}
+			<LoaderCircle
+				aria-hidden="true"
+				class="size-5 flex-none animate-spin text-muted-foreground motion-reduce:animate-none"
+			/>
+		{/if}
 	</button>
 	{@render action?.()}
 </div>

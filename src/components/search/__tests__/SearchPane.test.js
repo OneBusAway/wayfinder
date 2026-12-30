@@ -7,6 +7,7 @@ import { notifyRouteLoadFailed } from '$lib/routeNotifications';
 import { fetchAndUpdateVehiclesForRoutes, removePolledVehicleMarkers } from '$lib/vehicleUtils';
 import { favorites } from '$stores/favoritesStore';
 import { isMapLoaded } from '$stores/mapStore';
+import { answeredSurveys } from '$stores/surveyStore';
 import * as navigation from '$app/navigation';
 import SearchPane from '../SearchPane.svelte';
 
@@ -266,6 +267,19 @@ describe('SearchPane', () => {
 			expect(screen.getByRole('button', { name: 'Plan a Trip' })).toBeInTheDocument();
 			// A phone has no room for it there until the rider asks for it.
 			expect(screen.getByTestId('search-pane')).toHaveClass('max-md:hidden');
+		});
+
+		test('still offers a survey, and hides an empty list of results', () => {
+			const resultsLayer = () =>
+				screen.getByTestId('search-pane').querySelector('.panel-layer[data-ahead]');
+			const { unmount } = render(SearchPane, { props: { ...mockProps, mode: 'beside' } });
+			expect(resultsLayer()).not.toHaveAttribute('data-away');
+			unmount();
+
+			answeredSurveys.set({ 'survey-1': true });
+			render(SearchPane, { props: { ...mockProps, mode: 'beside' } });
+			expect(resultsLayer()).toHaveAttribute('data-away');
+			answeredSurveys.set({ 'survey-1': false });
 		});
 
 		test('starts a trip planned from there at the stop', async () => {
