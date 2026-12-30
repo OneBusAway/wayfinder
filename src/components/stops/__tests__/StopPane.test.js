@@ -1666,4 +1666,55 @@ describe('StopPane', () => {
 			expect.any(Object)
 		);
 	});
+
+	test('keeps the load-more button focusable for a keyboard user while loading more arrivals', async () => {
+		const user = userEvent.setup();
+		let resolveLoadMore;
+		const loadMorePromise = new Promise((resolve) => {
+			resolveLoadMore = resolve;
+		});
+
+		global.fetch
+			.mockResolvedValueOnce({
+				ok: true,
+				status: 200,
+				json: async () => mockArrivalsAndDeparturesResponse
+			})
+			.mockReturnValueOnce(loadMorePromise);
+
+		render(StopPane, { props: defaultProps });
+
+		const button = await screen.findByRole('button', { name: 'Load more arrivals' });
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+
+		// A disabled button drops focus to the document in real browsers; jsdom
+		// does not, so check the button is never disabled while it is busy.
+		button.focus();
+		await user.keyboard('{Enter}');
+
+		const pendingButton = await screen.findByRole('button', { name: 'Loading...' });
+		expect(pendingButton).toBe(button);
+		expect(pendingButton).not.toBeDisabled();
+		expect(pendingButton).toHaveAttribute('aria-disabled', 'true');
+		expect(pendingButton).toHaveAttribute('aria-busy', 'true');
+		expect(pendingButton).toHaveFocus();
+
+		await user.keyboard('{Enter}');
+		expect(global.fetch).toHaveBeenCalledTimes(2);
+
+		resolveLoadMore({
+			ok: true,
+			status: 200,
+			json: async () => mockArrivalsAndDeparturesResponse
+		});
+
+		await waitFor(() => {
+			expect(screen.getByRole('button', { name: 'Load more arrivals' })).toHaveAttribute(
+				'aria-disabled',
+				'false'
+			);
+		});
+		expect(button).toHaveAttribute('aria-busy', 'false');
+		expect(button).toHaveFocus();
+	});
 });

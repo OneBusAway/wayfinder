@@ -411,6 +411,7 @@
 	// Widen the arrivals window and refetch. If the count doesn't grow, surface a
 	// "no more arrivals found" hint (the server has nothing further to show).
 	async function loadMoreArrivals() {
+		if (loadingMore || autoExtending) return;
 		const previousFurthest = furthestArrivalTime(arrivals);
 
 		loadingMore = true;
@@ -787,12 +788,15 @@
 							)}
 						</p>
 					{/if}
+					<!-- While loading, use aria-disabled rather than disabled: a disabled button
+					     drops keyboard focus to the document, and loadMoreArrivals ignores repeat clicks. -->
 					<Button
 						variant="ghost"
 						size="lg"
 						onclick={loadMoreArrivals}
-						disabled={loadingMore || autoExtending}
-						class="h-13 w-full rounded-none font-semibold text-link"
+						aria-busy={loadingMore || autoExtending}
+						aria-disabled={loadingMore || autoExtending}
+						class="h-13 w-full rounded-none font-semibold text-link aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
 					>
 						{#if loadingMore || autoExtending}
 							{$t('loading')}
