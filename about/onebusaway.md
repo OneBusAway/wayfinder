@@ -14,6 +14,10 @@ Wayfinder is OneBusAway for the web. This site covers many regions, using the sc
 
 Times come from the agencies. Where an agency has no real-time information, or it can't be reached, you'll see the scheduled time instead.
 
+## Not run by a transit agency
+
+This project is independent. No transit agency has authorized it, supports it or is affiliated with it. If something here is wrong or broken, please don't take it up with your agency. [Tell us](https://opentransitsoftwarefoundation.org/contact-us) instead.
+
 ## Get involved
 
 - [See the code on GitHub](https://github.com/OneBusAway/wayfinder)
