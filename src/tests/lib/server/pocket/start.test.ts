@@ -206,6 +206,7 @@ describe('the region a page opens in', () => {
 			'agencies',
 			'bounds',
 			'center',
+			'credits',
 			'id',
 			'name',
 			'timezone'

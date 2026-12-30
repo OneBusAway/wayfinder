@@ -75,6 +75,48 @@ describe('the regions', () => {
 		expect(await place({ country: 'nowhere', states })).toBeUndefined();
 	});
 
+	it('say whose data they must credit', async () => {
+		const agency = { id: 'agency', text: 'Data from the agency', url: 'https://agency.example/' };
+		const streets = { id: 'osm', text: '© Mappers', url: 'https://osm.example/', streets: true };
+		const credits = async (listed: unknown) =>
+			(await testPocket(testBucket([publishedRegion('west', { credits: listed })])).region('west'))
+				?.credits;
+
+		expect(await credits([{ ...agency, feeds: ['west'] }, streets, agency])).toEqual([
+			{ ...agency, streets: false },
+			streets
+		]);
+		// Of feeds as well as the streets: shown with the feeds' data too.
+		expect(await credits([{ ...streets, feeds: ['west'] }])).toEqual([
+			{ ...streets, streets: false }
+		]);
+		expect(await credits([{ ...agency, url: 'javascript:alert(1)' }])).toEqual([
+			{ ...agency, url: null, streets: false }
+		]);
+		expect(await credits([null, { id: 1, text: 'x' }, { id: 'x', text: '' }])).toEqual([]);
+		expect(await credits(undefined)).toEqual([]);
+	});
+
+	it('credit whom a newer manifest names, without a new bundle', async () => {
+		const credit = { id: 'agency', text: 'Data from the agency', url: null, streets: false };
+		const bucket = testBucket([west]);
+		const pocket = testPocket(bucket);
+		expect((await pocket.region('west'))?.credits).toEqual([]);
+
+		bucket.regions = [publishedRegion('west', { credits: [credit] })];
+		minutes(6);
+		await vi.waitFor(async () => expect((await pocket.region('west'))?.credits).toEqual([credit]));
+		expect(bucket.count(`${BUCKET}bundles/`)).toBe(1);
+	});
+
+	it('credit whom the entry in use names, when a region is listed in two formats', async () => {
+		const credit = { id: 'agency', text: 'Data from the agency', url: null, streets: false };
+		const inUse = publishedRegion('west', { credits: [credit] });
+		const tooNew = publishedRegion('west', { format: 99, sha256: 'f'.repeat(64) });
+		const pocket = testPocket(testBucket([inUse, tooNew]));
+		expect((await pocket.region('west'))?.credits).toEqual([credit]);
+	});
+
 	it('are read again after five minutes, and kept when that fails', async () => {
 		const bucket = testBucket([west]);
 		const pocket = testPocket(bucket);

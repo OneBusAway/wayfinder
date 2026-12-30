@@ -12,10 +12,12 @@ import { promisify } from 'node:util';
 import { gunzip as gunzipWithCallback } from 'node:zlib';
 import type {
 	PocketBounds,
+	PocketCredit,
 	PocketRegion,
 	PocketRegionSummary,
 	PocketState
 } from '$lib/pocket/types';
+import { httpUrlOrNull } from '$lib/urls';
 import { contextLanguages } from './context';
 import { PocketFeeds } from './feeds';
 import { PocketError, PocketModule, PocketTrap } from 'onebusaway-pocket-wasm';
@@ -118,6 +120,8 @@ interface Manifest {
 	json: string;
 	regions: Map<string, PublishedRegion>;
 	summaries: PocketRegionSummary[];
+	/** Whose data must be credited, by region. */
+	credits: Map<unknown, PocketCredit[]>;
 	/** Each file's path under the bucket, by its hash. */
 	paths: Map<string, string>;
 }
@@ -431,10 +435,15 @@ export class Pocket {
 		const module = this.#module;
 		const handle = module.open(bytes);
 		const info = module.call<BundleInfo>('info', { h: handle });
+		const credits = () => this.#manifest?.credits.get(published.id) ?? [];
 		return {
 			region: {
 				...summary,
 				timezone: commonTimezone(info),
+				// Read each time: a newer manifest can change them without a new bundle.
+				get credits() {
+					return credits();
+				},
 				handle,
 				sha256: published.sha256,
 				info
@@ -589,6 +598,8 @@ export class Pocket {
 			summaries: [...regions.values()].flatMap(
 				(region) => summaryOf(region, places.get(region.id)) ?? []
 			),
+			// A region can be listed once per bundle format: only the entry in use counts.
+			credits: creditsOf(entries.filter((e) => regions.get(String(e.id))?.sha256 === e.sha256)),
 			paths: pathsOf(entries, this.#bucketUrl)
 		};
 	}
@@ -650,6 +661,24 @@ function placesOf(entries: Record<string, unknown>[]): Map<unknown, PocketRegion
 		places.set(id, { country, states: [...byCode.values()] });
 	}
 	return places;
+}
+
+/** Whose data each region must credit, by the region's ID. */
+function creditsOf(entries: Record<string, unknown>[]): Map<unknown, PocketCredit[]> {
+	return new Map(
+		entries.map(({ id, credits }) => {
+			// Each once: they are listed by their IDs.
+			const byId = new Map<string, PocketCredit>();
+			for (const credit of Array.isArray(credits) ? credits : []) {
+				const { id, text, url, feeds, streets } = (credit ?? {}) as Record<string, unknown>;
+				if (typeof id !== 'string' || typeof text !== 'string' || !text) continue;
+				// One can cover feeds too, and is then for more than the streets.
+				const onlyStreets = streets === true && !(Array.isArray(feeds) && feeds.length > 0);
+				byId.set(id, { id, text, url: httpUrlOrNull(url), streets: onlyStreets });
+			}
+			return [id, [...byId.values()]];
+		})
+	);
 }
 
 function summaryOf(

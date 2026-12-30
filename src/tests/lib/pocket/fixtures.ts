@@ -18,7 +18,8 @@ export const SEATTLE: PocketRegion = {
 	timezone: 'America/Los_Angeles',
 	center: { lat: 47.6, lng: -122.33 },
 	bounds: { north: 48.3, south: 46.9, east: -121.7, west: -122.9 },
-	agencies: ['King County Metro', 'Sound Transit']
+	agencies: ['King County Metro', 'Sound Transit'],
+	credits: []
 };
 
 export const TAMPA: PocketRegion = {
@@ -27,7 +28,8 @@ export const TAMPA: PocketRegion = {
 	timezone: 'America/New_York',
 	center: { lat: 27.77, lng: -82.67 },
 	bounds: { north: 28.2, south: 27.7, east: -82.2, west: -82.9 },
-	agencies: ['Hillsborough Area Regional Transit']
+	agencies: ['Hillsborough Area Regional Transit'],
+	credits: []
 };
 
 /** Overlaps Seattle, with its center to the north. */
@@ -37,7 +39,8 @@ export const EVERETT: PocketRegion = {
 	timezone: 'America/Los_Angeles',
 	center: { lat: 47.98, lng: -122.2 },
 	bounds: { north: 48.3, south: 47.5, east: -121.7, west: -122.4 },
-	agencies: ['Everett Transit', 'Línea Azul']
+	agencies: ['Everett Transit', 'Línea Azul'],
+	credits: []
 };
 
 const WASHINGTON = { code: 'US-WA', name: 'Washington' };

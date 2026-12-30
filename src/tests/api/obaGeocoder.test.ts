@@ -124,6 +124,18 @@ describe("with OneBusAway's geocoder", () => {
 		expect(await ask(geocodeLocation)).toEqual({ location: null });
 	});
 
+	it('finds stops in Pocket mode where the geocoder has nothing', async () => {
+		mode.isPocket = true;
+		fetchSpy.mockImplementation(async () => Response.json({ places: [], place: null }));
+		expect(await ask(placeSuggestions)).toMatchObject({
+			suggestions: [{ name: 'Pike St (#431)' }]
+		});
+		expect(await ask(geocodeLocation)).toEqual({ location: { name: 'Pike St (#431)' } });
+
+		mode.isPocket = false;
+		expect(await ask(placeSuggestions)).toEqual({ suggestions: [] });
+	});
+
 	it('still finds stops when the geocoder is down', async () => {
 		vi.spyOn(console, 'error').mockReturnValue(undefined);
 		fetchSpy.mockResolvedValue(new Response('', { status: 502 }));

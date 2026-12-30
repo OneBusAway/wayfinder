@@ -25,7 +25,13 @@ export async function GET({ url }) {
 
 	try {
 		if (usesObaGeocoder && !findsOnlyStops()) {
-			return json({ suggestions: await obaSuggestPlaces(searchInput) });
+			let suggestions = await obaSuggestPlaces(searchInput);
+			// It doesn't cover every country that has a region.
+			if (suggestions.length === 0 && isPocketMode()) {
+				const { suggestStops } = await import('$lib/server/pocket/places');
+				suggestions = await suggestStops(searchInput);
+			}
+			return json({ suggestions });
 		}
 
 		let bounds = getBoundsCache();

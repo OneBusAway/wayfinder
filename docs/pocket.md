@@ -129,7 +129,10 @@ visitor's address: see `ADDRESS_HEADER` in the
 ## What is different
 
 - There are no surveys and no on-demand services. Both need a OneBusAway server.
-- Without a geocoder, search and the trip planner find stops, not addresses.
+- Without a geocoder, search and the trip planner find stops, not addresses. The trip planner does the
+  same where OneBusAway's geocoder finds nothing, as in a country it doesn't cover.
+- Panels that show an agency's data end with the credit its terms ask for (`credits` in the manifest,
+  shown by `DataCredits.svelte`). A new panel of schedules or arrivals needs one too.
 - Walking parts of a trip have a line on the map, a distance and a time, but no turn-by-turn steps.
 - The trip planner always uses transit and walking.
 - Alerts come from the agencies' real-time feeds.

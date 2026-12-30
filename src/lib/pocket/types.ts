@@ -20,6 +20,16 @@ export interface PocketState {
 	name: string;
 }
 
+/** Someone whose data a region has, to name where it is shown. */
+export interface PocketCredit {
+	id: string;
+	/** The words their terms ask for, not to be translated. */
+	text: string;
+	url: string | null;
+	/** Only for the streets that walks are planned on. */
+	streets: boolean;
+}
+
 /** A region the manifest lists: enough to name it and put it on a map. */
 export interface PocketRegionSummary {
 	/** Stable ID, e.g. `wa-seattle`. */
@@ -44,6 +54,8 @@ export interface PocketRegionSummary {
 export interface PocketRegion extends PocketRegionSummary {
 	/** IANA timezone its times are shown in, e.g. `America/Los_Angeles`. */
 	timezone: string;
+	/** Whose data must be credited. */
+	credits: PocketCredit[];
 }
 
 /** How the region a page starts in was chosen. */

@@ -82,7 +82,11 @@ describe('without a geocoder', () => {
 	it('suggests stops, and finds the suggested one again by its name', async () => {
 		const { suggestions: found } = await json(suggestions, { query: 'pike' });
 		expect(found).toEqual([
-			{ name: '3rd Ave & Pike St (#1000)', displayText: '3rd Ave & Pike St (#1000)' }
+			{
+				name: '3rd Ave & Pike St (#1000)',
+				displayText: '3rd Ave & Pike St (#1000)',
+				location: { lat: 47.6097, lng: -122.3378 }
+			}
 		]);
 		// Another stop has the code 1000 too.
 		expect(await json(geocode, { query: found[0].name })).toEqual({
