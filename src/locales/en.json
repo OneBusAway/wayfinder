@@ -223,7 +223,14 @@
 	"regions": {
 		"choose": "Choose a region",
 		"search": "Search regions",
+		"search_hint": "City, state or agency",
+		"count": "{count, plural, one {# region} other {# regions}}",
+		"found": "{count, plural, one {# region found} other {# regions found}}",
 		"no_matches": "No regions match",
+		"no_matches_hint": "Check the spelling, or try a nearby city.",
+		"path": "Where you are in the list",
+		"countries": "Countries",
+		"elsewhere": "Elsewhere",
 		"load_failed": "Couldn't load the list of regions.",
 		"choose_failed": "Couldn't open this region. Try again."
 	},

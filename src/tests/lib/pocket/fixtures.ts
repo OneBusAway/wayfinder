@@ -1,4 +1,9 @@
-import type { PocketPageData, PocketRegion } from '$lib/pocket/types';
+import type {
+	PocketPageData,
+	PocketRegion,
+	PocketRegionSummary,
+	PocketState
+} from '$lib/pocket/types';
 
 export const POCKET_ENV = {
 	// Cleared, as docs/pocket.md says to: the one Wayfinder was built with would count.
@@ -34,6 +39,35 @@ export const EVERETT: PocketRegion = {
 	bounds: { north: 48.3, south: 47.5, east: -121.7, west: -122.4 },
 	agencies: ['Everett Transit', 'Línea Azul']
 };
+
+const WASHINGTON = { code: 'US-WA', name: 'Washington' };
+const OREGON = { code: 'US-OR', name: 'Oregon' };
+
+function placed(
+	id: string,
+	name: string,
+	country: string,
+	states: PocketState[],
+	agencies: string[] = []
+): PocketRegionSummary {
+	return { ...SEATTLE, id, name, agencies, place: { country, states } };
+}
+
+/** Four regions in two states: Portland is in both, and Seattle is where the rider is. */
+export const AMERICAN: PocketRegionSummary[] = [
+	placed('or-bend', 'Bend, OR', 'US', [OREGON], ['Cascades East Transit']),
+	placed('or-portland', 'Portland, OR', 'US', [OREGON, WASHINGTON], ['TriMet']),
+	placed('wa-seattle', 'Seattle', 'US', [WASHINGTON], ['King County Metro', 'Sound Transit']),
+	placed('wa-yakima', 'Yakima, WA', 'US', [WASHINGTON], ['Yakima Transit'])
+];
+
+/** The same with Canada, and New Zealand, which is listed without states. */
+export const WORLDWIDE: PocketRegionSummary[] = [
+	...AMERICAN,
+	placed('ca-toronto', 'Toronto', 'CA', [{ code: 'CA-ON', name: 'Ontario' }], ['TTC']),
+	placed('nz-auckland', 'Auckland', 'NZ', [], ['AT Metro']),
+	placed('nz-wellington', 'Wellington', 'NZ', [], ['Metlink'])
+];
 
 export function pageData(
 	region: PocketRegion,

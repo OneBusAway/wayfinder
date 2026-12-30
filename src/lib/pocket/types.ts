@@ -13,6 +13,13 @@ export interface PocketBounds {
 	west: number;
 }
 
+/** A state, province or territory. */
+export interface PocketState {
+	/** ISO 3166-2, e.g. `US-WA`. */
+	code: string;
+	name: string;
+}
+
 /** A region the manifest lists: enough to name it and put it on a map. */
 export interface PocketRegionSummary {
 	/** Stable ID, e.g. `wa-seattle`. */
@@ -24,6 +31,13 @@ export interface PocketRegionSummary {
 	bounds: PocketBounds;
 	/** The agencies it covers, by name. */
 	agencies: string[];
+	/** Where it is, when the manifest says. */
+	place?: {
+		/** ISO 3166-1, e.g. `US`. */
+		country: string;
+		/** The one it is named for first. None in a country listed without them. */
+		states: PocketState[];
+	};
 }
 
 /** A region whose bundle is loaded, so its timezone is known. */

@@ -52,6 +52,24 @@ describe('the regions', () => {
 		expect(ids(await pocket.regionsIn({ ...country, west: -80 }))).toEqual(['east']);
 	});
 
+	it('say which country and states they are in, when the manifest does', async () => {
+		const states = [
+			{ code: 'US-NY', name: 'New York' },
+			{ code: 'US-NJ', name: 'New Jersey' }
+		];
+		const place = async (overrides: Record<string, unknown>) =>
+			(await testPocket(testBucket([publishedRegion('one', overrides)])).summary('one'))?.place;
+
+		expect(await place({ country: 'US', states })).toEqual({ country: 'US', states });
+		expect(await place({ country: 'NZ' })).toEqual({ country: 'NZ', states: [] });
+		expect(await place({ country: 'US', states: [null, { code: 1 }] })).toEqual({
+			country: 'US',
+			states: []
+		});
+		expect(await place({})).toBeUndefined();
+		expect(await place({ country: 'nowhere', states })).toBeUndefined();
+	});
+
 	it('are read again after five minutes, and kept when that fails', async () => {
 		const bucket = testBucket([west]);
 		const pocket = testPocket(bucket);

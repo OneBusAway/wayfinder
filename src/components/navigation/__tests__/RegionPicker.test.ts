@@ -1,15 +1,18 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { resetCurrentRegionForTesting, setCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 import { resetRegionListForTesting } from '$lib/pocket/regionList';
+import type { PocketRegionSummary } from '$lib/pocket/types';
 import RegionPicker from '../RegionPicker.svelte';
 import {
+	AMERICAN,
 	clearRegionCookie,
 	regionResponse,
 	SEATTLE,
-	TAMPA
+	TAMPA,
+	WORLDWIDE
 } from '../../../tests/lib/pocket/fixtures';
 
 vi.mock('$app/environment', () => ({ browser: true }));
@@ -28,11 +31,12 @@ vi.mock('$env/dynamic/public', async () => ({
 const fetchMock = vi.fn();
 let onRegionChosen: ((event: Event) => void) | null = null;
 
-function serve(region: () => Promise<Response> | Response) {
+function serve(
+	region: () => Promise<Response> | Response,
+	regions: PocketRegionSummary[] = [SEATTLE, TAMPA]
+) {
 	fetchMock.mockImplementation(async (url: string) =>
-		url.startsWith('/api/pocket/regions')
-			? { ok: true, json: async () => ({ regions: [SEATTLE, TAMPA] }) }
-			: region()
+		url.startsWith('/api/pocket/regions') ? { ok: true, json: async () => ({ regions }) } : region()
 	);
 }
 
@@ -127,4 +131,87 @@ test('offers to load the list again when it fails', async () => {
 	await user.click(screen.getByRole('button', { name: /Seattle/ }));
 	await user.click(await screen.findByRole('button', { name: 'search.retry' }));
 	expect(await screen.findByRole('button', { name: /Tampa Bay/ })).toBeInTheDocument();
+});
+
+describe('by state and country', () => {
+	const path = () => within(screen.getByRole('navigation', { name: 'regions.path' }));
+	const row = (name: RegExp) => screen.getByRole('button', { name });
+	const headings = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+	async function openWith(regions: PocketRegionSummary[]) {
+		serve(() => regionResponse(TAMPA), regions);
+		const user = userEvent.setup();
+		render(RegionPicker);
+		await user.click(screen.getByRole('button', { name: /Seattle/ }));
+		await screen.findByRole('navigation', { name: 'regions.path' });
+		return user;
+	}
+
+	test('opens on the states of the country, with where the rider is in the path', async () => {
+		await openWith(AMERICAN);
+		expect(headings()).toEqual(['Oregon', 'Washington']);
+		expect(path().getByText('Washington')).toHaveAttribute('aria-current', 'location');
+		expect(row(/^Yakima /)).toBeInTheDocument();
+		// Portland is in both, and says where it is under the other's heading.
+		expect(row(/^Portland TriMet/)).toBeInTheDocument();
+		expect(row(/^Portland, OR TriMet/)).toBeInTheDocument();
+		// There is nothing to go out to from the only country.
+		expect(path().queryByText('regions.countries')).not.toBeInTheDocument();
+	});
+
+	test('steps out to the states and the countries, and into another', async () => {
+		const user = await openWith(WORLDWIDE);
+		await user.click(path().getByRole('button', { name: 'United States' }));
+		expect(row(/^Washington/)).toHaveAttribute('aria-current', 'true');
+		expect(row(/^Washington/)).toHaveFocus();
+		expect(row(/^Oregon/)).not.toHaveAttribute('aria-current');
+
+		await user.click(path().getByRole('button', { name: 'regions.countries' }));
+		expect(row(/^United States/)).toHaveFocus();
+
+		// A country opens on its states, and a state on its regions.
+		await user.click(row(/^Canada/));
+		expect(path().getByText('Canada')).toHaveAttribute('aria-current', 'location');
+		await user.click(row(/^Ontario/));
+		expect(row(/^Toronto/)).toHaveFocus();
+		expect(path().getByText('Ontario')).toHaveAttribute('aria-current', 'location');
+
+		// One without states, on its regions.
+		await user.click(path().getByRole('button', { name: 'regions.countries' }));
+		await user.click(row(/^New Zealand/));
+		expect(row(/^Auckland/)).toBeInTheDocument();
+		expect(headings()).toEqual([]);
+	});
+
+	test('a search finds regions everywhere, and Escape clears it', async () => {
+		const user = await openWith(WORLDWIDE);
+		await user.click(path().getByRole('button', { name: 'United States' }));
+		await user.type(screen.getByLabelText('regions.search'), 'toronto');
+		expect(headings()).toEqual(['Ontario, Canada']);
+		expect(screen.getByRole('status')).toHaveTextContent('regions.found');
+
+		await user.keyboard('{Escape}');
+		expect(screen.getByLabelText('regions.search')).toHaveValue('');
+		expect(row(/^Washington/)).toBeInTheDocument();
+		await user.keyboard('{Escape}');
+		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+	});
+
+	test('the arrow keys go into the list at the state it is on', async () => {
+		const user = await openWith(AMERICAN);
+		await user.click(screen.getByLabelText('regions.search'));
+		await user.keyboard('{ArrowDown}');
+		expect(row(/^Portland, OR/)).toHaveFocus();
+		await user.keyboard('{ArrowUp}');
+		expect(row(/^Portland TriMet/)).toHaveFocus();
+		await user.keyboard('{ArrowUp}{ArrowUp}');
+		expect(screen.getByLabelText('regions.search')).toHaveFocus();
+	});
+
+	test('a region that cannot be opened says so in the row that was chosen', async () => {
+		const user = await openWith(AMERICAN);
+		serve(() => ({ ok: false, status: 503 }) as Response, AMERICAN);
+		await user.click(row(/^Portland, OR/));
+		expect(await screen.findAllByText('regions.choose_failed')).toHaveLength(1);
+	});
 });

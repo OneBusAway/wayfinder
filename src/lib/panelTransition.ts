@@ -156,3 +156,23 @@ export const sheetContent: (node: HTMLElement) => TransitionConfig = () =>
 				css: (t) => `opacity: ${t}`
 			}
 		: { duration: 0 };
+
+/**
+ * A level of a list that opens into others, arriving: further in from ahead, and back
+ * out from behind. With no direction it's there at once.
+ */
+export function listLevel(
+	_node: HTMLElement,
+	{ direction }: { direction: 'in' | 'out' | null }
+): TransitionConfig {
+	if (!direction) return { duration: 0 };
+	const isRtl = document.documentElement.dir === 'rtl';
+	const side = (direction === 'in' ? 1 : -1) * (isRtl ? -1 : 1);
+	const distance = side * (parseFloat(token('--motion-slide')) || 0);
+	const lead = parseFloat(token('--motion-lead')) || 0;
+	return {
+		duration: milliseconds('--motion-enter') * (1 - lead),
+		easing: quartOut,
+		css: (t, u) => `opacity: ${t}; transform: translateX(${distance * u}px)`
+	};
+}
