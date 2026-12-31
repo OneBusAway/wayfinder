@@ -7,12 +7,12 @@
 <script lang="ts">
 	import { Info } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
-	import type { ArrivalTimeFields } from '$lib/arrivalTimes';
 	import { isolate } from '$lib/bidi';
 	import {
 		messagesFor,
 		problemsAtStop,
 		readProblems,
+		type ArrivalNow,
 		type FeedProblem
 	} from '$lib/pocket/feedProblems';
 	import { splitId } from '$lib/pocket/ids';
@@ -22,7 +22,7 @@
 		stopId: string;
 		/** The routes that serve the stop, or the one the rider picked. */
 		routeIds: readonly string[];
-		arrivals: readonly (ArrivalTimeFields & { routeId: string })[];
+		arrivals: readonly ArrivalNow[];
 		/** In ms. */
 		now: number;
 		/**
@@ -63,7 +63,8 @@
 
 {#if problems.length > 0}
 	<ul class="border-t border-border" data-testid="feed-problems">
-		{#each problems as problem (`${problem.feed} ${problem.code}`)}
+		<!-- By index: nothing promises that the relay names a feed and code only once. -->
+		{#each problems as problem, index (index)}
 			{@const messages = messagesFor(problem)}
 			<li class="flex items-start gap-2 px-(--panel-padding) py-3 text-sm text-muted-foreground">
 				<Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />

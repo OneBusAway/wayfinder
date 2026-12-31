@@ -40,7 +40,8 @@ const problem = (feed: string, name: string) => ({
 	text: 'In English.'
 });
 
-async function open(routeId: string | null) {
+/** @param emptyWindows - how many times the arrivals come back empty first */
+async function open(routeId: string | null, emptyWindows = 0) {
 	const calls: string[] = [];
 	vi.stubGlobal(
 		'fetch',
@@ -51,10 +52,10 @@ async function open(routeId: string | null) {
 					problems: [problem('kcm', 'Metro Transit'), problem('st', 'Sound Transit')]
 				});
 			}
-			const arrivalsAndDepartures = [
-				departure('wa-seattle_kcm_100', '7'),
-				departure('wa-seattle_st_1', '1')
-			];
+			const arrivalsAndDepartures =
+				emptyWindows-- > 0
+					? []
+					: [departure('wa-seattle_kcm_100', '7'), departure('wa-seattle_st_1', '1')];
 			return Response.json({
 				currentTime: Date.now(),
 				data: {
@@ -85,6 +86,14 @@ test('says why the arrivals listed are not live, once they are fetched', async (
 	expect(calls.indexOf('/api/pocket/problems')).toBeGreaterThan(
 		calls.indexOf('/api/oba/arrivals-and-departures-for-stop/wa-seattle_p1')
 	);
+});
+
+test('asks once when the arrivals take several fetches to find', async () => {
+	const { calls } = await open(null, 3);
+	const arrivals = '/api/oba/arrivals-and-departures-for-stop/wa-seattle_p1';
+	expect(calls.filter((call) => call === arrivals)).toHaveLength(4);
+	expect(calls.filter((call) => call === '/api/pocket/problems')).toHaveLength(1);
+	expect(calls.indexOf('/api/pocket/problems')).toBeGreaterThan(calls.lastIndexOf(arrivals));
 });
 
 test('speaks only of the picked route', async () => {

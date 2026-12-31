@@ -43,8 +43,15 @@ describe('problemsAtStop', () => {
 	});
 
 	it('says nothing of live times while any of the feed is live', () => {
-		const arrivals = [arrival('wa-seattle_kcm_100', 5), arrival('wa-seattle_kcm_101', 9, true)];
-		expect(shown([noLiveTimes], arrivals)).toEqual([]);
+		for (const inMinutes of [9, 33]) {
+			const live = arrival('wa-seattle_kcm_101', inMinutes, true);
+			expect(shown([noLiveTimes], [arrival('wa-seattle_kcm_100', 5), live])).toEqual([]);
+		}
+	});
+
+	it('expects no live time of a canceled departure', () => {
+		const canceled = { ...arrival('wa-seattle_kcm_100', 5), tripStatus: { status: 'CANCELED' } };
+		expect(shown([noLiveTimes], [canceled])).toEqual([]);
 	});
 
 	it('judges each agency by its own departures', () => {

@@ -1,10 +1,9 @@
 /**
  * Real-time feeds (GTFS-Realtime) for the Pocket module.
  *
- * A region bundle names each agency's real-time links: the agency's own
- * server for an open feed, or the Pocket relay for one that needs a key
- * (the relay holds the key). The module can't fetch them itself, so this
- * fetches them and holds them for it:
+ * A region bundle names each agency's real-time links, at the Pocket relay,
+ * which gets them from the agency and holds the keys. The module can't fetch
+ * them itself, so this fetches them and holds them for it:
  *
  * 1. Call the module. A link it wants that isn't held here is a miss.
  * 2. Fetch the misses, hold them, have the module forget that they failed,

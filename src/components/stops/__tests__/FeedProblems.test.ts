@@ -61,6 +61,16 @@ describe('FeedProblems', () => {
 		expect(text()).toContain('A new effect.');
 	});
 
+	test('shows two problems of one feed with one code', async () => {
+		problems = [
+			{ ...ended, code: 'notice', effect: 'none', text: 'Buses are free today.' },
+			{ ...ended, code: 'notice', effect: 'none', text: 'Snow routes are in use.' }
+		];
+		render(FeedProblems, props);
+		await waitFor(() => expect(text()).toContain('Buses are free today.'));
+		expect(text()).toContain('Snow routes are in use.');
+	});
+
 	test('waits for the arrivals, and asks again after each time they are updated', async () => {
 		const { rerender } = render(FeedProblems, { ...props, updatedAt: null });
 		expect(request).not.toHaveBeenCalled();

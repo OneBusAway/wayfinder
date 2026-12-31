@@ -3,7 +3,7 @@
  * tells it (`GET /v1/regions/{id}/problems`), and which of it matters at a stop.
  */
 import { getArrivalTimes, minutesUntil, type ArrivalTimeFields } from '$lib/arrivalTimes';
-import { splitId } from './ids';
+import { feedOf } from './ids';
 
 export interface FeedProblem {
 	/** The agency's key in the region's bundle, e.g. `kcm`. */
@@ -58,15 +58,15 @@ export function readProblems(body: unknown): FeedProblem[] {
 		.map(({ feed, name, code, effect, text }) => ({ feed, name, code, effect, text }));
 }
 
-/** `kcm` of route `wa-seattle_kcm_100`: a bundle's own IDs start with the agency's key. */
-function feedOf(routeId: string): string | undefined {
-	return splitId(routeId)?.id.split('_', 1)[0];
+export interface ArrivalNow extends ArrivalTimeFields {
+	routeId: string;
+	tripStatus?: { status?: string } | null;
 }
 
 interface StopNow {
 	/** The routes that serve the stop, or the one the rider picked. */
 	routeIds: readonly string[];
-	arrivals: readonly (ArrivalTimeFields & { routeId: string })[];
+	arrivals: readonly ArrivalNow[];
 	/** In ms. */
 	now: number;
 }
@@ -74,8 +74,9 @@ interface StopNow {
 /**
  * The problems to tell a rider at a stop: those of the agencies that serve it.
  * One that only takes away live times is told where departures are due soon and
- * none is live. The relay knows no timetable, so to it a feed that is empty
- * because nothing runs at night looks like one that is broken.
+ * none listed is live, however far off. A canceled one has no live time to miss.
+ * The relay knows no timetable, so to it a feed that is empty because nothing
+ * runs at night looks like one that is broken.
  */
 export function problemsAtStop(
 	problems: readonly FeedProblem[],
@@ -84,14 +85,16 @@ export function problemsAtStop(
 	const feeds = new Set([...routeIds, ...arrivals.map(({ routeId }) => routeId)].map(feedOf));
 
 	const lacksLiveTimes = (feed: string) => {
-		const due = arrivals
-			.filter(({ routeId }) => feedOf(routeId) === feed)
-			.map((arrival) => getArrivalTimes(arrival, now))
-			.filter(({ displayTime }) => {
-				const minutes = minutesUntil(displayTime, now);
-				return minutes >= 0 && minutes <= LIVE_EXPECTED_WITHIN_MINUTES;
-			});
-		return due.length > 0 && !due.some(({ isPredicted }) => isPredicted);
+		const times = arrivals
+			.filter(
+				({ routeId, tripStatus }) => feedOf(routeId) === feed && tripStatus?.status !== 'CANCELED'
+			)
+			.map((arrival) => getArrivalTimes(arrival, now));
+		const isDue = times.some(({ displayTime }) => {
+			const minutes = minutesUntil(displayTime, now);
+			return minutes >= 0 && minutes <= LIVE_EXPECTED_WITHIN_MINUTES;
+		});
+		return isDue && !times.some(({ isPredicted }) => isPredicted);
 	};
 
 	return problems.filter(

@@ -750,7 +750,7 @@
 					routeIds={routeId ? [routeId] : (stop.routeIds ?? [])}
 					{arrivals}
 					{now}
-					updatedAt={lastUpdated}
+					updatedAt={autoExtending ? null : lastUpdated}
 				/>
 			</div>
 

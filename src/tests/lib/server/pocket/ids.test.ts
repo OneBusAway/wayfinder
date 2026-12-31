@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isRegionId, scopeId, splitId } from '$lib/pocket/ids';
+import { feedOf, isRegionId, scopeId, splitId } from '$lib/pocket/ids';
 
 it('scopes IDs to a region and splits them again', () => {
 	expect(scopeId('wa-seattle', 'p1040')).toBe('wa-seattle_p1040');
@@ -20,4 +20,10 @@ it("doesn't split what has no region", () => {
 		expect(splitId(id)).toBeNull();
 	}
 	expect(isRegionId('../x')).toBe(false);
+});
+
+it("reads the agency's key in a route's ID", () => {
+	expect(feedOf('wa-seattle_kcm_100')).toBe('kcm');
+	expect(feedOf('au-melbourne_au-vic-trams_a_b')).toBe('au-vic-trams');
+	expect(feedOf('1')).toBeNull();
 });

@@ -176,7 +176,7 @@ export class Pocket {
 	constructor(options: PocketOptions) {
 		// A base URL: `manifest.json` and the manifest's paths are under it.
 		this.#bucketUrl = new URL(options.bucketUrl.replace(/\/*$/, '/'));
-		this.#relayUrl = options.relayUrl;
+		this.#relayUrl = options.relayUrl?.replace(/\/+$/, '') ?? null;
 		this.#compiled = options.compiled;
 		this.#fetch = options.fetch ?? fetch;
 		this.#maxBundleBytes = options.maxBundleBytes ?? DEFAULT_MAX_BUNDLE_BYTES;
@@ -358,10 +358,9 @@ export class Pocket {
 
 	async #askProblems(relayUrl: string, regionId: string): Promise<FeedProblem[]> {
 		try {
-			const response = await this.#fetch(
-				`${relayUrl.replace(/\/+$/, '')}/v1/regions/${regionId}/problems`,
-				{ signal: AbortSignal.timeout(PROBLEMS_TIMEOUT_MS) }
-			);
+			const response = await this.#fetch(`${relayUrl}/v1/regions/${regionId}/problems`, {
+				signal: AbortSignal.timeout(PROBLEMS_TIMEOUT_MS)
+			});
 			return response.ok ? readProblems(await response.json()) : [];
 		} catch {
 			return [];
