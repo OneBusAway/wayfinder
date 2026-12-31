@@ -488,6 +488,8 @@
 	let isMapOpen = $state(true);
 	/** Whether the last place reported still stands: not once another region is picked. */
 	let hasReportedView = false;
+	/** Until then, the first stops are still loading, and a report follows them. */
+	let hasFirstReport = false;
 
 	/**
 	 * How far the middle of the open area is from the middle of the whole map, in pixels.
@@ -503,13 +505,20 @@
 		};
 	}
 
+	/** Whether the open area was resized while another panel was open. */
+	let hasMissedResize = false;
+	const reportSoon = debounce(() => {
+		// Not hasReportedView: a region picked again, with the map there already, may never
+		// be followed by the map settling. If it's on its way, settling corrects this.
+		if (isDestroyed || !hasFirstReport) return;
+		hasMissedResize = !isHome;
+		if (isHome) reportView();
+	}, 300);
+
 	// Resizing a phone's sheet moves the middle of what's left of the map. Other panels'
 	// sheets differ in height, but the home panel should come back to what it had.
 	$effect(() => {
 		if (!openArea) return;
-		const reportSoon = debounce(() => {
-			if (!isDestroyed && hasReportedView && isHome) reportView();
-		}, 300);
 		const observer = new ResizeObserver(([{ contentRect }]) => {
 			isMapOpen = contentRect.height >= MIN_OPEN_HEIGHT_PX;
 			reportSoon();
@@ -519,6 +528,12 @@
 			observer.disconnect();
 			reportSoon.cancel();
 		};
+	});
+
+	// The home sheet can be just as high as the one it replaces, which resizes nothing,
+	// while the last place reported is from when that one had another height.
+	$effect(() => {
+		if (isHome && hasMissedResize) reportSoon();
 	});
 
 	function reportView() {
@@ -532,6 +547,7 @@
 		const center = mapCenter && placeAtOffset(mapCenter, openAreaOffset(), scaleZoom);
 		// A load that ends while the map is still on its way there is of some other place.
 		hasReportedView = !isHeadingToRegion;
+		hasFirstReport = true;
 		onViewSettled(center ? { lat: center.lat, lng: normalizeLongitude(center.lng) } : null);
 	}
 

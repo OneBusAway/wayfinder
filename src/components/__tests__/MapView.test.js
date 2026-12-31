@@ -376,6 +376,22 @@ describe('with a sheet over the bottom of the map', () => {
 		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
 	});
 
+	test('says so back home after another panel was resized, though home is just as high', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled, rerender } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		await rerender({ isHome: false });
+		resize(300);
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+		await rerender({ isHome: true });
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+	});
+
 	test('under a sheet that covers the map, only says so for another region', async () => {
 		let resize;
 		vi.mocked(ResizeObserver).mockImplementation((callback) => {
@@ -427,6 +443,19 @@ describe('with a sheet over the bottom of the map', () => {
 				lng: expect.closeTo(-82.5)
 			})
 		);
+	});
+
+	test('still follows the sheet after the region the map is at is picked again', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		resize(300);
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
 	});
 
 	test('marks that place only when asked to', async () => {
