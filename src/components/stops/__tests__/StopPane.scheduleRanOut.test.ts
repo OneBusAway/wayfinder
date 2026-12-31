@@ -26,15 +26,17 @@ function open(scheduleRanOutOn: string | null, seeded = false) {
 		input.startsWith('/api/oba/arrivals') ? Response.json(answer) : Response.json({})
 	);
 	vi.stubGlobal('fetch', request);
-	render(StopPane, {
+	const { rerender } = render(StopPane, {
 		stop: { id: 'ca-yuba_1', name: 'B St', lat: 39.1, lon: -121.6, routeIds: ['ca-yuba_r1'] },
 		arrivalsAndDeparturesResponse: seeded ? answer : null
 	} as never);
-	return () => request.mock.calls.filter(([input]) => input.startsWith('/api/oba/arrivals')).length;
+	const fetches = () =>
+		request.mock.calls.filter(([input]) => input.startsWith('/api/oba/arrivals')).length;
+	return { fetches, rerender };
 }
 
 test('says when the schedule ran out, and looks no further ahead', async () => {
-	const fetches = open('2026-01-30');
+	const { fetches } = open('2026-01-30');
 	expect(await screen.findByText('The schedule ran out on January 30.')).toBeTruthy();
 	expect(fetches()).toBe(1);
 	expect(screen.queryByText(/No arrivals/)).toBeNull();
@@ -47,8 +49,15 @@ test('says so at once on a page that came with its arrivals', () => {
 	expect(screen.getByText('The schedule ran out on December 31, 2025.')).toBeTruthy();
 });
 
+test('goes on saying so when a route is picked', async () => {
+	const { rerender } = open('2026-01-30');
+	await screen.findByText('The schedule ran out on January 30.');
+	await rerender({ routeId: 'ca-yuba_r1' } as never);
+	expect(screen.getByText('The schedule ran out on January 30.')).toBeTruthy();
+});
+
 test('looks further ahead while the schedule goes on', async () => {
-	const fetches = open(null);
+	const { fetches } = open(null);
 	await waitFor(() => expect(fetches()).toBeGreaterThan(1));
 	expect(await screen.findByRole('button', { name: 'Load more arrivals' })).toBeTruthy();
 	expect(screen.queryByText(/ran out/)).toBeNull();

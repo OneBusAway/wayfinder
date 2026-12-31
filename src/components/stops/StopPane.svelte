@@ -111,9 +111,7 @@
 	const arrivals = $derived(listed(arrivalsAndDepartures));
 	const hasArrivals = $derived(arrivals.length > 0);
 	/** The last day of a schedule that has ended, so there is nothing further ahead to look for. */
-	const scheduleRanOutOn = $derived(
-		hasArrivals ? null : (arrivalsAndDepartures?.scheduleRanOutOn ?? null)
-	);
+	const scheduleRanOutOn = $derived(arrivalsAndDepartures?.scheduleRanOutOn);
 	const region = useCurrentRegion();
 	const staleHint = $derived(
 		[
@@ -518,7 +516,7 @@
 			noMoreArrivals = false;
 			noMoreArrivalsBoundary = 0;
 			loadMoreFailed = false;
-			autoExtending = !hasArrivals && hasRouteIds;
+			autoExtending = !hasArrivals && hasRouteIds && !scheduleRanOutOn;
 			resetDataFetchInterval(currentStopID, { allowAutoExtend: true });
 		});
 	});

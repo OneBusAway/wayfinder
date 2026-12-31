@@ -150,13 +150,13 @@ export function formatClockTime(minutesSinceMidnight) {
  * formatPastDay('2026-01-30', { locale: 'en', now: Date.now() })  // Returns 'January 30' in 2026
  */
 export function formatPastDay(day, { locale, now, timeZone }) {
-	const date = Temporal.PlainDate.from(day);
+	const { year } = Temporal.PlainDate.from(day);
 	return new Intl.DateTimeFormat(locale ?? undefined, {
 		month: 'long',
 		day: 'numeric',
-		year: date.year === msToPlainDateTime(now, timeZone).year ? undefined : 'numeric',
+		year: year === msToPlainDateTime(now, timeZone).year ? undefined : 'numeric',
 		timeZone: 'UTC'
-	}).format(new Date(Date.UTC(date.year, date.month - 1, date.day)));
+	}).format(new Date(day));
 }
 
 /**
