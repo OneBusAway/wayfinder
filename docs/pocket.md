@@ -67,10 +67,15 @@ The code is in `src/lib/server/pocket/`.
   `RegionList.svelte` lists them by state, with a country's states and then every country a level up. A
   region that crosses state lines is under each state. With one country there is no list of countries.
   Regions from a manifest that doesn't say where they are make one list, by name.
-- **Real-time.** `feeds.ts` fetches each agency's real-time feed when a rider needs it, from the agency
-  or, for agencies that require a key, from the relay, which holds the keys. If a feed can't be fetched,
-  riders see scheduled times. Arrivals wait at most 3 seconds for an agency's alerts: slow ones show
+- **Real-time.** `feeds.ts` fetches each agency's real-time feed from the relay when a rider needs it.
+  The relay gets it from the agency and holds the keys. If a feed can't be fetched, riders see
+  scheduled times. Arrivals wait at most 3 seconds for an agency's alerts: slow ones show
   the next time the page asks.
+- **What is wrong with a feed.** The relay also knows why an agency has no live times, or an old
+  schedule. After each update of a stop's arrivals, `FeedProblems.svelte` asks for it through
+  `/api/pocket/problems`, and `src/lib/pocket/feedProblems.ts` picks what matters at that stop. The
+  words are in `feed_problems` in `src/locales/`. For a problem Wayfinder has no words for, riders see
+  the relay's own, in English.
 - **The OneBusAway API.** `oba.ts` has the same methods as the OneBusAway SDK and gives the same
   responses. `src/lib/obaSdk.js` uses it in Pocket mode, so most API routes and pages are the same code
   in both modes.

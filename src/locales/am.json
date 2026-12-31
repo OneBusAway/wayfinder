@@ -167,6 +167,19 @@
 		"check_schedule": "በኋላ ስላለው አገልግሎት ለማወቅ የጊዜ ሰንጠረዡን ይመልከቱ።",
 		"ends_here": "እዚህ ያበቃል"
 	},
+	"feed_problems": {
+		"live_empty": "በአሁኑ ጊዜ ከ{name} ምንም የቀጥታ ሰዓት እየመጣ አይደለም።",
+		"live_down": "በአሁኑ ጊዜ ከ{name} የቀጥታ ሰዓቶችን ማግኘት አልቻልንም።",
+		"live_outdated": "ከ{name} የሚመጡ የቀጥታ ሰዓቶች መዘመን አቁመዋል።",
+		"live_no_access": "በአሁኑ ጊዜ የ{name} የቀጥታ ሰዓቶችን የማግኘት ፈቃድ የለንም።",
+		"schedule_unreachable": "የ{name}ን የቅርብ ጊዜ የጊዜ ሰንጠረዥ ማውረድ አልቻልንም።",
+		"schedule_errors": "የ{name} የቅርብ ጊዜ የጊዜ ሰንጠረዥ ስህተቶች አሉት፤ የተስተካከለውን እየጠበቅን ነው።",
+		"schedule_ended": "የ{name} የጊዜ ሰንጠረዥ አብቅቷል፤ አዲሱን እየጠበቅን ነው።",
+		"our_problem": "በእኛ በኩል ባለ ችግር ምክንያት የ{name}ን የጊዜ ሰንጠረዥ ማዘመን አልቻልንም።",
+		"scheduled_times": "በምትኩ የታቀዱ ሰዓቶችን እያዩ ነው።",
+		"old_schedule": "የቆየ የጊዜ ሰንጠረዥ እያዩ ነው፤ ወቅታዊ ላይሆን ይችላል።",
+		"no_schedule": "እስከዚያ ድረስ መነሻዎቹን ማሳየት አንችልም።"
+	},
 	"arrivals_and_departures": "መግቢያዎችና መውጫዎች",
 	"load_more_arrivals": "ተጨማሪ መድረሻዎችን ጫን",
 	"refresh": "አድስ",

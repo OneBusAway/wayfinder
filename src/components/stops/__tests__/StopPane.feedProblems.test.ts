@@ -1,0 +1,94 @@
+import { render, waitFor } from '@testing-library/svelte';
+import { afterEach, expect, test, vi } from 'vitest';
+
+vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
+vi.mock('$lib/pocket/mode', async (original) => ({
+	...(await original<typeof import('$lib/pocket/mode')>()),
+	pocketModeEnabled: () => true
+}));
+
+import StopPane from '../StopPane.svelte';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const departure = (routeId: string, tripId: string) => {
+	const time = Date.now() + 10 * 60_000;
+	return {
+		routeId,
+		tripId,
+		stopId: 'wa-seattle_p1',
+		serviceDate: 0,
+		stopSequence: 3,
+		totalStopsInTrip: 9,
+		routeShortName: tripId,
+		tripHeadsign: 'Downtown',
+		predicted: false,
+		scheduledArrivalTime: time,
+		scheduledDepartureTime: time,
+		predictedArrivalTime: 0,
+		predictedDepartureTime: 0,
+		arrivalEnabled: true,
+		departureEnabled: true
+	};
+};
+
+const problem = (feed: string, name: string) => ({
+	feed,
+	name,
+	code: 'live_empty',
+	effect: 'scheduled_times',
+	text: 'In English.'
+});
+
+async function open(routeId: string | null) {
+	const calls: string[] = [];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (input: string) => {
+			calls.push(input.split('?')[0]);
+			if (input.startsWith('/api/pocket/problems')) {
+				return Response.json({
+					problems: [problem('kcm', 'Metro Transit'), problem('st', 'Sound Transit')]
+				});
+			}
+			const arrivalsAndDepartures = [
+				departure('wa-seattle_kcm_100', '7'),
+				departure('wa-seattle_st_1', '1')
+			];
+			return Response.json({
+				currentTime: Date.now(),
+				data: {
+					entry: { stopId: 'wa-seattle_p1', arrivalsAndDepartures },
+					references: { routes: [], situations: [] }
+				}
+			});
+		})
+	);
+	const { findByTestId } = render(StopPane, {
+		stop: {
+			id: 'wa-seattle_p1',
+			name: 'Pine St',
+			lat: 47.6,
+			lon: -122.3,
+			routeIds: ['wa-seattle_kcm_100', 'wa-seattle_st_1']
+		},
+		routeId
+	} as never);
+	const list = await findByTestId('feed-problems');
+	return { calls, list };
+}
+
+test('says why the arrivals listed are not live, once they are fetched', async () => {
+	const { calls, list } = await open(null);
+	expect(list.textContent).toContain('Metro Transit');
+	expect(list.textContent).toContain('Sound Transit');
+	expect(calls.indexOf('/api/pocket/problems')).toBeGreaterThan(
+		calls.indexOf('/api/oba/arrivals-and-departures-for-stop/wa-seattle_p1')
+	);
+});
+
+test('speaks only of the picked route', async () => {
+	const { list } = await open('wa-seattle_st_1');
+	await waitFor(() => expect(list.textContent).toContain('Sound Transit'));
+	expect(list.textContent).not.toContain('Metro Transit');
+});

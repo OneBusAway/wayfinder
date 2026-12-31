@@ -167,6 +167,19 @@
 		"check_schedule": "Hãy xem lịch trình để biết các chuyến sau.",
 		"ends_here": "Kết thúc tại đây"
 	},
+	"feed_problems": {
+		"live_empty": "Hiện không có giờ thời gian thực nào từ {name}.",
+		"live_down": "Hiện chúng tôi không thể lấy giờ thời gian thực từ {name}.",
+		"live_outdated": "Giờ thời gian thực từ {name} đã ngừng cập nhật.",
+		"live_no_access": "Hiện chúng tôi không có quyền truy cập giờ thời gian thực từ {name}.",
+		"schedule_unreachable": "Chúng tôi không thể tải xuống lịch trình mới nhất từ {name}.",
+		"schedule_errors": "Lịch trình mới nhất từ {name} có lỗi và chúng tôi đang chờ bản đã sửa.",
+		"schedule_ended": "Lịch trình từ {name} đã hết hạn và chúng tôi đang chờ lịch trình mới.",
+		"our_problem": "Một sự cố từ phía chúng tôi khiến lịch trình của {name} chưa thể được cập nhật.",
+		"scheduled_times": "Thay vào đó, bạn đang xem giờ theo lịch trình.",
+		"old_schedule": "Bạn đang xem lịch trình cũ hơn, có thể chưa được cập nhật.",
+		"no_schedule": "Cho đến lúc đó, chúng tôi không thể hiển thị các chuyến khởi hành của họ."
+	},
 	"arrivals_and_departures": "Đến và đi",
 	"load_more_arrivals": "Tải thêm chuyến đến",
 	"refresh": "Làm mới",

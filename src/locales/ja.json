@@ -167,6 +167,19 @@
 		"check_schedule": "以降の便は時刻表でご確認ください。",
 		"ends_here": "ここが終点"
 	},
+	"feed_problems": {
+		"live_empty": "現在、{name}からリアルタイムの時刻が届いていません。",
+		"live_down": "現在、{name}のリアルタイムの時刻を取得できません。",
+		"live_outdated": "{name}のリアルタイムの時刻の更新が止まっています。",
+		"live_no_access": "現在、{name}のリアルタイムの時刻を利用できません。",
+		"schedule_unreachable": "{name}の最新の時刻表をダウンロードできません。",
+		"schedule_errors": "{name}の最新の時刻表に誤りがあるため、修正版を待っています。",
+		"schedule_ended": "{name}の時刻表の有効期間が終了したため、新しい時刻表を待っています。",
+		"our_problem": "当方の問題により、{name}の時刻表を更新できません。",
+		"scheduled_times": "代わりに時刻表の時刻を表示しています。",
+		"old_schedule": "以前の時刻表を表示しています。最新でない可能性があります。",
+		"no_schedule": "それまでは出発時刻を表示できません。"
+	},
 	"arrivals_and_departures": "到着・出発",
 	"load_more_arrivals": "さらに到着を読み込む",
 	"refresh": "更新",

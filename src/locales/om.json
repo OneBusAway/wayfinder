@@ -167,6 +167,19 @@
 		"check_schedule": "Tajaajila booda jiruuf sagantaa ilaali.",
 		"ends_here": "Asitti xumurama"
 	},
+	"feed_problems": {
+		"live_empty": "Yeroo ammaa {name} irraa yeroon qabatamaa dhufaa hin jiru.",
+		"live_down": "Yeroo ammaa {name} irraa yeroo qabatamaa argachuu hin dandeenye.",
+		"live_outdated": "Yeroon qabatamaa {name} haaromuu dhaabeera.",
+		"live_no_access": "Yeroo ammaa yeroo qabatamaa {name} argachuuf hayyama hin qabnu.",
+		"schedule_unreachable": "Sagantaa haaraa {name} buufachuu hin dandeenye.",
+		"schedule_errors": "Sagantaan haaraan {name} dogoggora qaba, kan sirreeffame eegaa jirra.",
+		"schedule_ended": "Sagantaan {name} xumurameera, haaraa eegaa jirra.",
+		"our_problem": "Rakkoo gama keenyaan jiruun sagantaa {name} haaromsuu hin dandeenye.",
+		"scheduled_times": "Bakka isaa yeroo sagantaa argaa jirtu.",
+		"old_schedule": "Sagantaa duraanii argaa jirtu, kan hin haaromfamne ta'uu danda'a.",
+		"no_schedule": "Hanga sanaatti ka'umsa isaa agarsiisuu hin dandeenyu."
+	},
 	"arrivals_and_departures": "Dhufaatii fi ka'umsa",
 	"load_more_arrivals": "Dhufaatii dabalataa fe'i",
 	"refresh": "Haaromsi",

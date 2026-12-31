@@ -167,6 +167,19 @@
 		"check_schedule": "Tingnan ang iskedyul para sa mga susunod na biyahe.",
 		"ends_here": "Dito nagtatapos"
 	},
+	"feed_problems": {
+		"live_empty": "Walang dumarating na real-time na oras mula sa {name} sa ngayon.",
+		"live_down": "Hindi namin makuha ang mga real-time na oras mula sa {name} sa ngayon.",
+		"live_outdated": "Hindi na naa-update ang mga real-time na oras mula sa {name}.",
+		"live_no_access": "Wala kaming access sa mga real-time na oras mula sa {name} sa ngayon.",
+		"schedule_unreachable": "Hindi namin ma-download ang pinakabagong iskedyul mula sa {name}.",
+		"schedule_errors": "May mga mali ang pinakabagong iskedyul mula sa {name}, at hinihintay namin ang naitamang iskedyul.",
+		"schedule_ended": "Tapos na ang iskedyul mula sa {name}, at hinihintay namin ang bago.",
+		"our_problem": "May problema sa panig namin kaya hindi namin ma-update ang iskedyul ng {name}.",
+		"scheduled_times": "Mga naka-iskedyul na oras ang nakikita mo sa halip.",
+		"old_schedule": "Mas naunang iskedyul ang nakikita mo, na maaaring luma na.",
+		"no_schedule": "Hangga't hindi ito nagbabago, hindi namin maipapakita ang mga pag-alis nito."
+	},
 	"arrivals_and_departures": "Mga pagdating at pag-alis",
 	"load_more_arrivals": "Mag-load pa ng mga pagdating",
 	"refresh": "I-refresh",

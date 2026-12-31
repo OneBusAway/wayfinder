@@ -167,6 +167,19 @@
 		"check_schedule": "ንዝመጽእ ኣገልግሎት መደብ ርአ።",
 		"ends_here": "ኣብዚ ይውድእ"
 	},
+	"feed_problems": {
+		"live_empty": "ኣብዚ እዋን እዚ ካብ {name} ዝኾነ ናይ ቀጥታ ሰዓት ኣይመጽእን ዘሎ።",
+		"live_down": "ኣብዚ እዋን እዚ ካብ {name} ናይ ቀጥታ ሰዓታት ክንረክብ ኣይከኣልናን።",
+		"live_outdated": "ናይ {name} ናይ ቀጥታ ሰዓታት ምሕዳስ ኣቋሪጾም።",
+		"live_no_access": "ኣብዚ እዋን እዚ ናይ {name} ናይ ቀጥታ ሰዓታት ንምርካብ ፍቓድ የብልናን።",
+		"schedule_unreachable": "ናይ {name} ሓድሽ መደብ ከነውርድ ኣይከኣልናን።",
+		"schedule_errors": "ናይ {name} ሓድሽ መደብ ጌጋታት ኣለዎ፣ ዝተኣረመ ንጽበ ኣለና።",
+		"schedule_ended": "ናይ {name} መደብ ኣብቂዑ፣ ሓድሽ ንጽበ ኣለና።",
+		"our_problem": "ብናትና ወገን ብዘሎ ጸገም ናይ {name} መደብ ከነሐድስ ኣይከኣልናን።",
+		"scheduled_times": "ኣብ ክንድኡ ዝተመደቡ ሰዓታት ትርእዩ ኣለኹም።",
+		"old_schedule": "ናይ ቅድሚ ሕጂ መደብ ትርእዩ ኣለኹም፣ ዘይተሓደሰ ክኸውን ይኽእል።",
+		"no_schedule": "ክሳብ ሽዑ ምብጋሳቱ ከነርኢ ኣይንኽእልን።"
+	},
 	"arrivals_and_departures": "ምብጻሕን ምብጋስን",
 	"load_more_arrivals": "ተወሳኺ ምብጻሓት ጽዓን",
 	"refresh": "ኣሓድስ",

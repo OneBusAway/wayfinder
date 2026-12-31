@@ -6,6 +6,7 @@
 	import TripDetailsPane from '$components/oba/TripDetailsPane.svelte';
 	import SurveyModal from '$components/surveys/SurveyModal.svelte';
 	import ServiceAlerts from '$components/service-alerts/ServiceAlerts.svelte';
+	import FeedProblems from '$components/stops/FeedProblems.svelte';
 	import OnDemandStopCard from '$components/stops/OnDemandStopCard.svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { env } from '$env/dynamic/public';
@@ -742,6 +743,16 @@
 					<ServiceAlerts {serviceAlerts} stopId={stop.id} routeIds={stop.routeIds ?? []} />
 				</div>
 			{/if}
+
+			<div class="-mx-(--panel-padding)">
+				<FeedProblems
+					stopId={stop.id}
+					routeIds={routeId ? [routeId] : (stop.routeIds ?? [])}
+					{arrivals}
+					{now}
+					updatedAt={lastUpdated}
+				/>
+			</div>
 
 			<OnDemandStopCard
 				{stop}
