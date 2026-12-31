@@ -694,7 +694,13 @@ describe('formatPastDay', () => {
 		['2026-01-30', 'en', 'January 30'],
 		['2025-12-31', 'en', 'December 31, 2025'],
 		['2026-01-30', 'es', '30 de enero'],
-		['2026-01-30', 'zh-CN', '1月30日']
+		['2026-01-30', 'zh-CN', '1月30日'],
+		// The sentence it ends has the period.
+		['2025-12-31', 'ru', '31 декабря 2025 г'],
+		['2025-12-31', 'uk', '31 грудня 2025 р'],
+		// 1404, when it is 1405.
+		['2026-01-30', 'fa', '۱۰ بهمن ۱۴۰۴'],
+		['2026-04-30', 'fa', '۱۰ اردیبهشت']
 	])('writes %s in %s', (day, locale, expected) => {
 		expect(formatPastDay(day, { locale, now, timeZone: 'America/Los_Angeles' })).toBe(expected);
 	});

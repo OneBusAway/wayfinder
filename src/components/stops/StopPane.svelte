@@ -110,7 +110,7 @@
 	/** The rows to list: every arrival, or only the picked route's. */
 	const arrivals = $derived(listed(arrivalsAndDepartures));
 	const hasArrivals = $derived(arrivals.length > 0);
-	/** The last day of a schedule that has ended, so there is nothing further ahead to look for. */
+	/** The last day of a schedule that has ended, so it isn't worth looking further ahead unasked. */
 	const scheduleRanOutOn = $derived(arrivalsAndDepartures?.scheduleRanOutOn);
 	const region = useCurrentRegion();
 	const staleHint = $derived(
@@ -853,9 +853,7 @@
 						{/if}
 					</div>
 				{/if}
-				{#if !scheduleRanOutOn}
-					{@render loadMoreButton()}
-				{/if}
+				{@render loadMoreButton()}
 			{:else}
 				{#if mapRouteCount}
 					<p

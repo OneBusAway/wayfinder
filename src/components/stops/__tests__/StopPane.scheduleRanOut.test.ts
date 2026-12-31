@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
@@ -35,13 +35,15 @@ function open(scheduleRanOutOn: string | null, seeded = false) {
 	return { fetches, rerender };
 }
 
-test('says when the schedule ran out, and looks no further ahead', async () => {
+test('says when the schedule ran out, and looks further ahead only when asked', async () => {
 	const { fetches } = open('2026-01-30');
 	expect(await screen.findByText('The schedule ran out on January 30.')).toBeTruthy();
 	expect(fetches()).toBe(1);
 	expect(screen.queryByText(/No arrivals/)).toBeNull();
 	expect(screen.queryByText('Check the schedule for later service.')).toBeNull();
-	expect(screen.queryByRole('button', { name: 'Load more arrivals' })).toBeNull();
+	// The agency can still add a bus to its live times.
+	await fireEvent.click(screen.getByRole('button', { name: 'Load more arrivals' }));
+	await waitFor(() => expect(fetches()).toBe(2));
 });
 
 test('says so at once on a page that came with its arrivals', () => {
