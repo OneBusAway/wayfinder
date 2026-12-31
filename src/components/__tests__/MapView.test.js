@@ -332,8 +332,6 @@ describe('with a sheet over the bottom of the map', () => {
 	async function renderMap() {
 		const mapProvider = makeProvider();
 		mapProvider.getCenter.mockReturnValue(SEATTLE);
-		mapProvider.setCenter = vi.fn();
-		mapProvider.addUserLocationMarker = vi.fn();
 		const onViewSettled = vi.fn();
 		const props = { handleStopMarkerSelect: vi.fn(), mapProvider, onViewSettled };
 		const { rerender } = render(MapView, { props });
@@ -348,15 +346,6 @@ describe('with a sheet over the bottom of the map', () => {
 		// 200 pixels up, each of 360 / (256 * 2^15) degrees at the equator.
 		const degrees = ((200 * 360) / (256 * 2 ** 15)) * Math.cos((SEATTLE.lat * Math.PI) / 180);
 		expect(lat - SEATTLE.lat).toBeCloseTo(degrees, 4);
-	});
-
-	test("puts the rider's location there", async () => {
-		const { mapProvider } = await renderMap();
-		capturedLocationButtonProps.handleLocationObtained(SEATTLE.lat, SEATTLE.lng);
-		expect(mapProvider.addUserLocationMarker).toHaveBeenCalledWith(SEATTLE);
-		const { lat, lng } = mapProvider.setCenter.mock.lastCall[0];
-		expect(lng).toBeCloseTo(SEATTLE.lng);
-		expect(lat).toBeLessThan(SEATTLE.lat);
 	});
 
 	test('says so again once the home sheet is resized, but not for another panel', async () => {

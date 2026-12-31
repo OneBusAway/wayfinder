@@ -284,34 +284,11 @@
 	// on the way.
 	const MIN_FOLLOW_ZOOM = 9;
 
-	/**
-	 * Where the location button last put the map, clear of the panel, and the rider it's
-	 * there for. Zoomed out, the middle of the map can be in the region next to theirs.
-	 * @type {{ center: { lat: number, lng: number }, rider: { lat: number, lng: number }, scaleZoom: number } | null}
-	 */
-	let riderView = null;
-
-	/** @param {{ lat: number, lng: number }} center */
-	function isStillOnRider(center) {
-		if (!riderView || !mapInstance) return false;
-		const scaleZoom = mapInstance.getScaleZoom();
-		// Zooming in on the middle of the map can leave them out of view. The bit extra is
-		// for ArcGIS, which works its zoom out from the scale.
-		if (scaleZoom > riderView.scaleZoom + 0.1) return false;
-		// A pixel or so, which maps can round by.
-		const tolerance = (2 * 360) / (256 * 2 ** scaleZoom);
-		return (
-			Math.abs(center.lat - riderView.center.lat) < tolerance &&
-			Math.abs(normalizeLongitude(center.lng - riderView.center.lng)) < tolerance
-		);
-	}
-
 	function followRegionUnderMap() {
 		if (!region.pocketMode || !followRegion || !mapInstance) return;
 		const center = mapInstance.getCenter();
 		if (!center || mapInstance.getZoom() < MIN_FOLLOW_ZOOM) return;
-		const { lat, lng } = riderView && isStillOnRider(center) ? riderView.rider : center;
-		followMap(lat, lng);
+		followMap(center.lat, center.lng);
 	}
 
 	// Set while the map is on its way to a region picked from the list: until it
@@ -739,15 +716,9 @@
 	 */
 	function handleLocationObtained(latitude, longitude) {
 		if (!mapInstance) return;
-		// Into the middle of what can be seen, or a sheet might cover the rider's dot.
-		const { x, y } = openAreaOffset();
-		const rider = { lat: latitude, lng: longitude };
-		const scaleZoom = mapInstance.getScaleZoom();
-		const center = placeAtOffset(rider, { x: -x, y: -y }, scaleZoom);
-		riderView = { center, rider, scaleZoom };
-		mapInstance.setCenter(center);
-		mapInstance.addUserLocationMarker(rider);
-		userLocation.set(rider);
+		mapInstance.setCenter({ lat: latitude, lng: longitude });
+		mapInstance.addUserLocationMarker({ lat: latitude, lng: longitude });
+		userLocation.set({ lat: latitude, lng: longitude });
 	}
 
 	// Store event handlers for proper cleanup

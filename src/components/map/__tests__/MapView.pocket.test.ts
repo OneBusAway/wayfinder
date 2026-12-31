@@ -18,13 +18,7 @@ vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$env/dynamic/public', async () => ({
 	env: (await import('../../../tests/lib/pocket/fixtures')).POCKET_ENV
 }));
-let locate: (lat: number, lng: number) => void;
-vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({
-	default: (_: unknown, props: { handleLocationObtained: typeof locate }) => {
-		locate = props.handleLocationObtained;
-		return {};
-	}
-}));
+vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({ default: () => ({}) }));
 vi.mock('$components/map/OnDemandZonesLayer.svelte', () => ({ default: () => ({}) }));
 
 const fetchMock = vi.fn();
@@ -34,7 +28,6 @@ let zoom: number;
 function makeProvider() {
 	return {
 		addMarker: vi.fn(),
-		addUserLocationMarker: vi.fn(),
 		clearAllStopMarkers: vi.fn(),
 		destroy: vi.fn(),
 		enableContextMenu: vi.fn(),
@@ -70,20 +63,6 @@ function regionRequests() {
 	return fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/pocket/region')).length;
 }
 
-function lastAskedLng() {
-	const url = fetchMock.mock.calls.findLast(([url]) => url.startsWith('/api/pocket/region'))![0];
-	return Number(new URL(url, 'http://localhost').searchParams.get('lng'));
-}
-
-/** A panel over the first 400 of 1200 pixels. */
-function coverWithPanel() {
-	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-		this: HTMLElement
-	) {
-		return this.id === 'map' ? new DOMRect(0, 0, 1200, 800) : new DOMRect(400, 0, 800, 800);
-	});
-}
-
 beforeEach(() => {
 	center = SEATTLE.center;
 	zoom = 14;
@@ -100,10 +79,7 @@ beforeEach(() => {
 	setCurrentRegion(SEATTLE);
 });
 
-afterEach(() => {
-	vi.unstubAllGlobals();
-	vi.restoreAllMocks();
-});
+afterEach(() => vi.unstubAllGlobals());
 
 test('opens in the region, with trip planning, and follows the map to another', async () => {
 	const { mapProvider, settle } = await openMap();
@@ -124,36 +100,6 @@ test('waits while a stop is open, and catches up when it closes', async () => {
 
 	await rerender({ followRegion: true });
 	await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
-});
-
-test('a rider put clear of the panel is in their own region, not that of the middle of the map', async () => {
-	zoom = 9;
-	coverWithPanel();
-	const rider = TAMPA.center;
-	const { settle } = await openMap();
-	locate(rider.lat, rider.lng);
-	expect(center.lng).toBeLessThan(rider.lng - 0.5);
-	settle();
-	await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
-	expect(lastAskedLng()).toBeCloseTo(rider.lng);
-
-	// Panned away from them, it's the map that counts again.
-	center = { lat: center.lat, lng: center.lng - 3 };
-	settle();
-	await waitFor(() => expect(lastAskedLng()).toBeCloseTo(center.lng));
-});
-
-test('zoomed in on the middle of the map, with the rider left out of view, it is the map that counts', async () => {
-	zoom = 9;
-	coverWithPanel();
-	const { settle } = await openMap();
-	locate(TAMPA.center.lat, TAMPA.center.lng);
-	settle();
-	await waitFor(() => expect(lastAskedLng()).toBeCloseTo(TAMPA.center.lng));
-
-	zoom = 14;
-	settle();
-	await waitFor(() => expect(lastAskedLng()).toBeCloseTo(center.lng));
 });
 
 test('closing a stop for a picked region leaves the pick alone until the map gets there', async () => {
