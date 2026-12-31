@@ -60,3 +60,8 @@ export function splitId(scoped: string | null | undefined): ScopedId | null {
 	if (!isRegionId(regionId)) return null;
 	return { regionId, id: unescapeId(scoped.slice(at + 1)) };
 }
+
+/** The agency's key in a route's ID, `kcm` of `wa-seattle_kcm_100`, or null for anything else. */
+export function feedOf(scopedRouteId: string): string | null {
+	return splitId(scopedRouteId)?.id.split('_', 1)[0] ?? null;
+}

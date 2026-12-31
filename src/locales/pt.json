@@ -167,6 +167,19 @@
 		"check_schedule": "Consulte os horários para ver as próximas viagens.",
 		"ends_here": "Termina aqui"
 	},
+	"feed_problems": {
+		"live_empty": "{name} não está enviando horários em tempo real no momento.",
+		"live_down": "Não conseguimos obter os horários em tempo real de {name} no momento.",
+		"live_outdated": "Os horários em tempo real de {name} pararam de ser atualizados.",
+		"live_no_access": "Não temos acesso aos horários em tempo real de {name} no momento.",
+		"schedule_unreachable": "Não conseguimos baixar os horários mais recentes de {name}.",
+		"schedule_errors": "Os horários mais recentes de {name} têm erros, e estamos aguardando uma versão corrigida.",
+		"schedule_ended": "Os horários de {name} expiraram, e estamos aguardando os novos.",
+		"our_problem": "Um problema do nosso lado nos impede de atualizar os horários de {name}.",
+		"scheduled_times": "Em vez disso, são exibidos os horários programados.",
+		"old_schedule": "São exibidos horários anteriores, que podem estar desatualizados.",
+		"no_schedule": "Enquanto isso, não podemos exibir as partidas."
+	},
 	"arrivals_and_departures": "Chegadas e partidas",
 	"load_more_arrivals": "Carregar mais chegadas",
 	"refresh": "Atualizar",

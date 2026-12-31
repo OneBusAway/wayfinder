@@ -4,6 +4,7 @@ import { publishedRegion, testBucket, testPocket } from '../helpers/testPocket';
 const holder = vi.hoisted(() => ({ pocket: null as unknown }));
 vi.mock('$lib/server/pocket', () => ({ getPocket: () => holder.pocket }));
 
+import { GET as getProblems } from '../../routes/api/pocket/problems/+server';
 import { GET as getRegion } from '../../routes/api/pocket/region/+server';
 import { GET as getRegions } from '../../routes/api/pocket/regions/+server';
 
@@ -51,8 +52,25 @@ describe('/api/pocket/region', () => {
 	});
 });
 
+describe('/api/pocket/problems', () => {
+	it("gives what is wrong with a region's feeds", async () => {
+		const problems = [{ feed: 'kcm', code: 'live_empty' }];
+		const relayed = vi.fn(async () => problems);
+		holder.pocket = Promise.resolve({ problems: relayed });
+		expect(await ask(getProblems, '?region=zeta')).toEqual({ problems });
+		expect(relayed).toHaveBeenCalledWith('zeta');
+	});
+
+	it('refuses a request without a region', async () => {
+		for (const query of ['', '?region=', '?region=../x']) {
+			await expect(ask(getProblems, query)).rejects.toMatchObject({ status: 400 });
+		}
+	});
+});
+
 it('is not there outside Pocket mode', async () => {
 	holder.pocket = null;
 	await expect(ask(getRegions, '')).rejects.toMatchObject({ status: 404 });
 	await expect(ask(getRegion, '?id=zeta')).rejects.toMatchObject({ status: 404 });
+	await expect(ask(getProblems, '?region=zeta')).rejects.toMatchObject({ status: 404 });
 });

@@ -167,6 +167,19 @@
 		"check_schedule": "Gade orè a pou wè sèvis ki vini pita.",
 		"ends_here": "Fini isit la"
 	},
+	"feed_problems": {
+		"live_empty": "{name} pa voye okenn lè an tan reyèl kounye a.",
+		"live_down": "Nou pa ka jwenn lè an tan reyèl pou {name} kounye a.",
+		"live_outdated": "Lè an tan reyèl pou {name} pa ajou ankò.",
+		"live_no_access": "Nou pa gen aksè a lè an tan reyèl pou {name} kounye a.",
+		"schedule_unreachable": "Nou pa ka telechaje dènye orè pou {name}.",
+		"schedule_errors": "Dènye orè pou {name} gen erè, epi n ap tann yon vèsyon ki korije.",
+		"schedule_ended": "Orè pou {name} fini, epi n ap tann yon nouvo.",
+		"our_problem": "Yon pwoblèm bò kote pa nou anpeche nou mete orè {name} ajou.",
+		"scheduled_times": "Se lè ki pwograme yo ou wè pito.",
+		"old_schedule": "Se yon ansyen orè ou wè, li gendwa pa ajou.",
+		"no_schedule": "Pandan n ap tann, nou pa ka montre depa li yo."
+	},
 	"arrivals_and_departures": "Arive ak depa",
 	"load_more_arrivals": "Chaje plis arive",
 	"refresh": "Aktyalize",

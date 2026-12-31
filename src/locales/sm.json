@@ -167,6 +167,19 @@
 		"check_schedule": "Siaki le fuataga mo auaunaga mulimuli ane.",
 		"ends_here": "E i'u i inei"
 	},
+	"feed_problems": {
+		"live_empty": "E leai ni taimi moni o loʻo maua mai i le {name} i le taimi nei.",
+		"live_down": "E le mafai ona matou maua taimi moni mai le {name} i le taimi nei.",
+		"live_outdated": "Ua taofi le faʻafouina o taimi moni mai le {name}.",
+		"live_no_access": "E leai se matou avanoa i taimi moni mai le {name} i le taimi nei.",
+		"schedule_unreachable": "E le mafai ona matou siiina mai le fuataga aupito fou mai le {name}.",
+		"schedule_errors": "E iai ni mea sese i le fuataga aupito fou mai le {name}, ma o loʻo matou faʻatali mo se mea ua faʻasaʻoina.",
+		"schedule_ended": "Ua uma le fuataga mai le {name}, ma o loʻo matou faʻatali mo se mea fou.",
+		"our_problem": "O se faʻafitauli i la matou itu ua le mafai ai ona faʻafou le fuataga a le {name}.",
+		"scheduled_times": "O taimi ua fuafuaina o loʻo e vaʻaia.",
+		"old_schedule": "O loʻo e vaʻaia se fuataga muamua, atonu e leʻi faʻafouina.",
+		"no_schedule": "Seʻia suia lena tulaga, e le mafai ona matou faʻaalia ana folau atu."
+	},
 	"arrivals_and_departures": "Taunuʻuga ma alu atu",
 	"load_more_arrivals": "Utaina atili taunuʻuga",
 	"refresh": "Faʻafou",

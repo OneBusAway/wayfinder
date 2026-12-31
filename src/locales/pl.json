@@ -167,6 +167,19 @@
 		"check_schedule": "Późniejsze kursy znajdziesz w rozkładzie.",
 		"ends_here": "Kończy tutaj"
 	},
+	"feed_problems": {
+		"live_empty": "Brak bieżących danych o odjazdach na żywo od przewoźnika {name}.",
+		"live_down": "Nie możemy teraz pobrać godzin na żywo od przewoźnika {name}.",
+		"live_outdated": "Godziny na żywo od przewoźnika {name} przestały się aktualizować.",
+		"live_no_access": "Nie mamy teraz dostępu do godzin na żywo od przewoźnika {name}.",
+		"schedule_unreachable": "Nie możemy pobrać najnowszego rozkładu od przewoźnika {name}.",
+		"schedule_errors": "Najnowszy rozkład od przewoźnika {name} zawiera błędy. Czekamy na poprawiony.",
+		"schedule_ended": "Rozkład od przewoźnika {name} stracił ważność. Czekamy na nowy.",
+		"our_problem": "Problem po naszej stronie uniemożliwia aktualizację rozkładu przewoźnika {name}.",
+		"scheduled_times": "Zamiast nich widzisz godziny z rozkładu.",
+		"old_schedule": "Widzisz wcześniejszy rozkład, który może być nieaktualny.",
+		"no_schedule": "Dopóki to się nie zmieni, nie możemy pokazać odjazdów tego przewoźnika."
+	},
 	"arrivals_and_departures": "Przyjazdy i odjazdy",
 	"load_more_arrivals": "Załaduj więcej przyjazdów",
 	"refresh": "Odśwież",

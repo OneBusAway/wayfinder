@@ -10,6 +10,7 @@
 import { webcrypto } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzip as gunzipWithCallback } from 'node:zlib';
+import { readProblems, type FeedProblem } from '$lib/pocket/feedProblems';
 import type {
 	PocketBounds,
 	PocketCredit,
@@ -29,6 +30,14 @@ const MANIFEST_FRESH_MS = 5 * 60_000;
 /** After a failed manifest fetch, how long before the next try. */
 const MANIFEST_RETRY_MS = 30_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
+/**
+ * How long what the relay said of a region's feeds is used. Short: it speaks
+ * only of live feeds that riders have just asked for, so a rider at another
+ * agency's stop can bring out another problem.
+ */
+const PROBLEMS_FRESH_MS = 10_000;
+/** The stop's arrivals are already on the page, so this can be left out. */
+const PROBLEMS_TIMEOUT_MS = 5_000;
 /** A replaced bundle stays open this long, for calls already using it. */
 const CLOSE_REPLACED_AFTER_MS = 60_000;
 /** After a region's newer bundle wouldn't load, how long the open one answers before the next try. */
@@ -161,10 +170,13 @@ export class Pocket {
 	/** The bundle of a region that wouldn't load, when and why, by region. */
 	#unloadable = new Map<string, { sha256: string; at: number; error: unknown }>();
 
+	/** What the relay said of each region's feeds, and when it was asked. */
+	#problems = new Map<string, { askedAt: number; answer: Promise<FeedProblem[]> }>();
+
 	constructor(options: PocketOptions) {
 		// A base URL: `manifest.json` and the manifest's paths are under it.
 		this.#bucketUrl = new URL(options.bucketUrl.replace(/\/*$/, '/'));
-		this.#relayUrl = options.relayUrl;
+		this.#relayUrl = options.relayUrl?.replace(/\/+$/, '') ?? null;
 		this.#compiled = options.compiled;
 		this.#fetch = options.fetch ?? fetch;
 		this.#maxBundleBytes = options.maxBundleBytes ?? DEFAULT_MAX_BUNDLE_BYTES;
@@ -327,6 +339,31 @@ export class Pocket {
 			return loaded.walk?.handle ?? null;
 		} finally {
 			loaded.pins--;
+		}
+	}
+
+	/**
+	 * What is wrong with the region's schedules and real-time feeds, as the
+	 * relay tells it. None when the relay can't say: never rejects for that.
+	 * Ask after a rider's real-time feeds are fetched, not before.
+	 */
+	async problems(regionId: string): Promise<FeedProblem[]> {
+		if (!this.#relayUrl || !(await this.summary(regionId))) return [];
+		const last = this.#problems.get(regionId);
+		if (last && Date.now() - last.askedAt < PROBLEMS_FRESH_MS) return last.answer;
+		const answer = this.#askProblems(this.#relayUrl, regionId);
+		this.#problems.set(regionId, { askedAt: Date.now(), answer });
+		return answer;
+	}
+
+	async #askProblems(relayUrl: string, regionId: string): Promise<FeedProblem[]> {
+		try {
+			const response = await this.#fetch(`${relayUrl}/v1/regions/${regionId}/problems`, {
+				signal: AbortSignal.timeout(PROBLEMS_TIMEOUT_MS)
+			});
+			return response.ok ? readProblems(await response.json()) : [];
+		} catch {
+			return [];
 		}
 	}
 

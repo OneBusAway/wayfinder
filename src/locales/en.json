@@ -209,6 +209,19 @@
 		"check_schedule": "Check the schedule for later service.",
 		"ends_here": "Ends here"
 	},
+	"feed_problems": {
+		"live_empty": "No live times are coming from {name} right now.",
+		"live_down": "We can't get live times from {name} right now.",
+		"live_outdated": "Live times from {name} have stopped updating.",
+		"live_no_access": "We don't have access to live times from {name} right now.",
+		"schedule_unreachable": "We can't download the latest schedule from {name}.",
+		"schedule_errors": "The latest schedule from {name} has errors, and we're waiting for a corrected one.",
+		"schedule_ended": "The schedule from {name} has ended, and we're waiting for a new one.",
+		"our_problem": "A problem on our side is keeping us from updating the schedule of {name}.",
+		"scheduled_times": "You're seeing scheduled times instead.",
+		"old_schedule": "You're seeing an earlier schedule, which may be out of date.",
+		"no_schedule": "Until that changes, we can't show its departures."
+	},
 	"arrivals_and_departures": "Arrivals and departures",
 	"load_more_arrivals": "Load more arrivals",
 	"refresh": "Refresh",

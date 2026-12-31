@@ -167,6 +167,19 @@
 		"check_schedule": "Ka eeg jadwalka adeegga dambe.",
 		"ends_here": "Halkan ayuu ku dhammaadaa"
 	},
+	"feed_problems": {
+		"live_empty": "Hadda waqtiyo toos ah kama imanayaan {name}.",
+		"live_down": "Hadda ma heli karno waqtiyada tooska ah ee {name}.",
+		"live_outdated": "Waqtiyada tooska ah ee {name} way joogsadeen cusboonaysiintooda.",
+		"live_no_access": "Hadda ma haysanno ogolaansho aan ku helno waqtiyada tooska ah ee {name}.",
+		"schedule_unreachable": "Ma soo dejisan karno jadwalkii ugu dambeeyay ee {name}.",
+		"schedule_errors": "Jadwalkii ugu dambeeyay ee {name} khaladaad ayaa ku jira, waxaanan sugaynaa mid la saxay.",
+		"schedule_ended": "Jadwalka {name} wuu dhammaaday, waxaanan sugaynaa mid cusub.",
+		"our_problem": "Dhibaato dhankeenna ah ayaa naga hor istaagaysa inaan cusboonaysiinno jadwalka {name}.",
+		"scheduled_times": "Beddelkeeda waxaad arkaysaa waqtiyada jadwaleysan.",
+		"old_schedule": "Waxaad arkaysaa jadwal hore oo laga yaabo inaan la cusboonaysiin.",
+		"no_schedule": "Ilaa ay taasi isbeddesho, ma tusi karno bixitaannadiisa."
+	},
 	"arrivals_and_departures": "Imaatinka iyo baxsashada",
 	"load_more_arrivals": "Soo rar imaatinno dheeraad ah",
 	"refresh": "Cusbooneysii",

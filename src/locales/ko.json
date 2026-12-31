@@ -167,6 +167,19 @@
 		"check_schedule": "이후 운행은 시간표에서 확인하세요.",
 		"ends_here": "여기가 종점"
 	},
+	"feed_problems": {
+		"live_empty": "현재 {name}의 실시간 정보가 들어오지 않고 있습니다.",
+		"live_down": "현재 {name}의 실시간 정보를 가져올 수 없습니다.",
+		"live_outdated": "{name}의 실시간 정보 업데이트가 중단되었습니다.",
+		"live_no_access": "현재 {name}의 실시간 정보를 이용할 권한이 없습니다.",
+		"schedule_unreachable": "{name}의 최신 시간표를 다운로드할 수 없습니다.",
+		"schedule_errors": "{name}의 최신 시간표에 오류가 있어 수정된 시간표를 기다리고 있습니다.",
+		"schedule_ended": "{name}의 시간표 기간이 끝나 새 시간표를 기다리고 있습니다.",
+		"our_problem": "저희 측 문제로 {name}의 시간표를 업데이트하지 못하고 있습니다.",
+		"scheduled_times": "대신 시간표상의 시간이 표시됩니다.",
+		"old_schedule": "이전 시간표가 표시되며, 최신 정보가 아닐 수 있습니다.",
+		"no_schedule": "이 상황이 해결될 때까지 출발 시간을 표시할 수 없습니다."
+	},
 	"arrivals_and_departures": "도착 및 출발",
 	"load_more_arrivals": "도착 정보 더 보기",
 	"refresh": "새로고침",
