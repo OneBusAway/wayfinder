@@ -81,6 +81,25 @@ describe('problemsAtStop', () => {
 		expect(shown([ended], [arrival('wa-seattle_st_1', 5)], routeIds)).toEqual([ended]);
 	});
 
+	it("judges a picked route's agency by all its departures at the stop", () => {
+		const pickedRouteId = 'wa-seattle_kcm_100';
+		const ended = problem({ code: 'schedule_ended', effect: 'no_schedule' });
+		const st = problem({ feed: 'st', name: 'Sound Transit' });
+		const at = (...arrivals: ReturnType<typeof arrival>[]) =>
+			problemsAtStop([noLiveTimes, ended, st], {
+				routeIds: [pickedRouteId, 'wa-seattle_kcm_101', 'wa-seattle_st_1'],
+				pickedRouteId,
+				arrivals: [...arrivals, arrival('wa-seattle_st_1', 5)],
+				now: NOW
+			});
+
+		expect(at(arrival(pickedRouteId, 5))).toEqual([noLiveTimes]);
+		// The agency's other route is live, or is all that is listed of it.
+		expect(at(arrival(pickedRouteId, 5), arrival('wa-seattle_kcm_101', 9, true))).toEqual([]);
+		expect(at(arrival('wa-seattle_kcm_101', 9))).toEqual([]);
+		expect(at()).toEqual([ended]);
+	});
+
 	it('goes by the routes of the arrivals when the stop does not list its own', () => {
 		expect(shown([noLiveTimes], [arrival('wa-seattle_kcm_100', 5)], [])).toEqual([noLiveTimes]);
 	});

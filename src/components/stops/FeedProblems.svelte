@@ -20,8 +20,11 @@
 
 	interface Props {
 		stopId: string;
-		/** The routes that serve the stop, or the one the rider picked. */
+		/** The routes that serve the stop. */
 		routeIds: readonly string[];
+		/** The one the rider picked, if any. */
+		pickedRouteId?: string | null;
+		/** Every arrival at the stop, not only the picked route's. */
 		arrivals: readonly ArrivalNow[];
 		/** In ms. */
 		now: number;
@@ -32,13 +35,13 @@
 		updatedAt: number | null;
 	}
 
-	let { stopId, routeIds, arrivals, now, updatedAt }: Props = $props();
+	let { stopId, routeIds, pickedRouteId = null, arrivals, now, updatedAt }: Props = $props();
 
 	const regionId = $derived(pocketModeEnabled() ? splitId(stopId)?.regionId : undefined);
 	let answer = $state.raw<{ regionId: string; problems: FeedProblem[] } | null>(null);
 	const problems = $derived(
 		answer && answer.regionId === regionId
-			? problemsAtStop(answer.problems, { routeIds, arrivals, now })
+			? problemsAtStop(answer.problems, { routeIds, pickedRouteId, arrivals, now })
 			: []
 	);
 

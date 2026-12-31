@@ -747,8 +747,9 @@
 			<div class="-mx-(--panel-padding)">
 				<FeedProblems
 					stopId={stop.id}
-					routeIds={routeId ? [routeId] : (stop.routeIds ?? [])}
-					{arrivals}
+					routeIds={stop.routeIds ?? []}
+					pickedRouteId={routeId}
+					arrivals={arrivalsAndDepartures.arrivalsAndDepartures ?? []}
 					{now}
 					updatedAt={autoExtending ? null : lastUpdated}
 				/>

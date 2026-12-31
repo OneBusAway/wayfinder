@@ -64,8 +64,11 @@ export interface ArrivalNow extends ArrivalTimeFields {
 }
 
 interface StopNow {
-	/** The routes that serve the stop, or the one the rider picked. */
+	/** The routes that serve the stop. */
 	routeIds: readonly string[];
+	/** The one the rider picked, if any: only its agency's problems are told. */
+	pickedRouteId?: string | null;
+	/** Every arrival at the stop, not only the picked route's. */
 	arrivals: readonly ArrivalNow[];
 	/** In ms. */
 	now: number;
@@ -74,25 +77,31 @@ interface StopNow {
 /**
  * The problems to tell a rider at a stop: those of the agencies that serve it.
  * One that only takes away live times is told where departures are due soon and
- * none listed is live, however far off. A canceled one has no live time to miss.
+ * none of the agency's is live, however far off. A canceled one has no live time
+ * to miss. With a route picked, its own departures must be due, but the agency's
+ * others at the stop still tell whether live times are coming.
  * The relay knows no timetable, so to it a feed that is empty because nothing
  * runs at night looks like one that is broken. Nor does it know which bundle is
- * open here: that an agency's departures can't be shown is told only where none
- * are listed, since a newer schedule can be here before the relay hears of it.
+ * open here: that an agency's departures can't be shown is told only where the
+ * stop has none of them, since a newer schedule can be here before the relay hears of it.
  */
 export function problemsAtStop(
 	problems: readonly FeedProblem[],
-	{ routeIds, arrivals, now }: StopNow
+	{ routeIds, pickedRouteId = null, arrivals, now }: StopNow
 ): FeedProblem[] {
-	const feeds = new Set([...routeIds, ...arrivals.map(({ routeId }) => routeId)].map(feedOf));
+	const shownRouteIds = pickedRouteId
+		? [pickedRouteId]
+		: [...routeIds, ...arrivals.map(({ routeId }) => routeId)];
+	const feeds = new Set(shownRouteIds.map(feedOf));
 
 	const lacksLiveTimes = (feed: string) => {
 		const times = arrivals
 			.filter(
 				({ routeId, tripStatus }) => feedOf(routeId) === feed && tripStatus?.status !== 'CANCELED'
 			)
-			.map((arrival) => getArrivalTimes(arrival, now));
-		const isDue = times.some(({ displayTime }) => {
+			.map((arrival) => ({ routeId: arrival.routeId, ...getArrivalTimes(arrival, now) }));
+		const isDue = times.some(({ routeId, displayTime }) => {
+			if (pickedRouteId && routeId !== pickedRouteId) return false;
 			const minutes = minutesUntil(displayTime, now);
 			return minutes >= 0 && minutes <= LIVE_EXPECTED_WITHIN_MINUTES;
 		});
