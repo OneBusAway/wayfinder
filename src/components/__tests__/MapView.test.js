@@ -359,6 +359,23 @@ describe('with a sheet over the bottom of the map', () => {
 		expect(lat).toBeLessThan(SEATTLE.lat);
 	});
 
+	test('says so again once the home sheet is resized, but not for another panel', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled, rerender } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		await rerender({ isHome: false });
+		resize(300);
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+		await rerender({ isHome: true });
+		resize(400);
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+	});
+
 	test('marks that place only when asked to', async () => {
 		const { rerender } = await renderMap();
 		const mark = screen.getByTestId('map-center-mark');

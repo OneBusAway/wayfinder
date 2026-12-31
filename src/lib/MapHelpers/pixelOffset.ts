@@ -1,25 +1,16 @@
-interface Place {
-	lat: number;
-	lng: number;
-}
-
-/** A pixel's worth of the map, in radians, at a zoom where the world is 256 * 2^zoom wide. */
-const radiansPerPixel = (scaleZoom: number) => (2 * Math.PI) / (256 * 2 ** scaleZoom);
+import { project, unproject, type LatLng } from '$lib/routeLanes';
 
 /**
- * The place so many pixels right of and below another, on a Web Mercator map.
+ * The place so many pixels right of and below another.
  *
  * @param scaleZoom - From the provider's `getScaleZoom`, not `getZoom`.
  */
 export function placeAtOffset(
-	from: Place,
+	from: LatLng,
 	{ x, y }: { x: number; y: number },
 	scaleZoom: number
-): Place {
-	const radians = radiansPerPixel(scaleZoom);
-	const northing = Math.asinh(Math.tan((from.lat * Math.PI) / 180)) - y * radians;
-	return {
-		lat: (Math.atan(Math.sinh(northing)) * 180) / Math.PI,
-		lng: from.lng + (x * radians * 180) / Math.PI
-	};
+): LatLng {
+	const scale = 2 ** scaleZoom;
+	const point = project(from);
+	return unproject({ x: point.x + x / scale, y: point.y + y / scale });
 }

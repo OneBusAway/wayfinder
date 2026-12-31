@@ -1175,6 +1175,7 @@
 	onMapReady={() => (mapReady = true)}
 	onMapFailed={() => (hasMapSettled = true)}
 	onViewSettled={handleViewSettled}
+	isHome={searchMode === 'home'}
 	isCenterMarked={searchMode === 'home' && isNearbyFromMap}
 	firstSheetHeight={stopSheetOpen || onDemandSheetOpen ? HALF_CSS : HOME_HALF_CSS}
 	bind:mapProvider

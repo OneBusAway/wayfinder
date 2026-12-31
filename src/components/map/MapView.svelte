@@ -61,6 +61,7 @@
 	 * @property {boolean} [isShown] - False while something else stands in for the map.
 	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
 	 *   what panels leave of the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
+	 * @property {boolean} [isHome] - Whether the home panel is open, which lists what's around that point.
 	 * @property {boolean} [isCenterMarked] - Marks that point on the map.
 	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
 	 */
@@ -94,6 +95,7 @@
 		onMapFailed = () => {},
 		isShown = true,
 		onViewSettled = () => {},
+		isHome = true,
 		isCenterMarked = false,
 		isBelowSearchButton = false
 	} = $props();
@@ -494,11 +496,12 @@
 		};
 	}
 
-	// Resizing a phone's sheet moves the middle of what's left of the map.
+	// Resizing a phone's sheet moves the middle of what's left of the map. Other panels'
+	// sheets differ in height, but the home panel should come back to what it had.
 	$effect(() => {
 		if (!openArea) return;
 		const reportSoon = debounce(() => {
-			if (!isDestroyed && hasReportedView && isBrowsingMap) reportView();
+			if (!isDestroyed && hasReportedView && isHome) reportView();
 		}, 300);
 		const observer = new ResizeObserver(([{ contentRect }]) => {
 			isMapOpen = contentRect.height >= MIN_OPEN_HEIGHT_PX;
@@ -810,10 +813,7 @@
 	class="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--sheet-inset,var(--first-sheet-height,0px))] z-4 flex items-center justify-center md:start-(--panel-width) md:bottom-0"
 >
 	<div
-		class={cn(
-			'transition-opacity duration-200 motion-reduce:transition-none',
-			!(isCenterMarked && isMapOpen) && 'opacity-0'
-		)}
+		class="transition-opacity duration-200 data-[shown=false]:opacity-0 motion-reduce:transition-none"
 		data-testid="map-center-mark"
 		data-shown={isCenterMarked && isMapOpen}
 	>

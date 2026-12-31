@@ -161,10 +161,8 @@
 	const nearest = $derived.by(() => {
 		if (!found) return [];
 		const { stops, isFromRider } = found;
-		// The mark on the map moves with every pan, also those too short to ask again for.
-		const isStillHere =
-			!isFromRider && mapCenter && metersBetween(found.origin, mapCenter) < MIN_MOVE_METERS;
-		const origin = isStillHere ? mapCenter! : found.origin;
+		// The mark on the map moves with every pan, before or without another answer.
+		const origin = (!isFromRider && mapCenter) || found.origin;
 		return stops
 			.filter(({ id }) => !excludedIds.includes(id))
 			.map((stop) => ({ stop, meters: metersBetween(origin, { lat: stop.lat, lng: stop.lon }) }))
@@ -175,7 +173,7 @@
 	/** While loading, the place that is asked about first. */
 	const isFromRider = $derived(found ? found.isFromRider : $userLocation.lat !== null);
 
-	const isListFromMap = $derived(!isLoading && nearest.length > 0 && !isFromRider);
+	const isListFromMap = $derived(nearest.length > 0 && !isFromRider);
 	$effect(() => {
 		onFromMapChange?.(isListFromMap);
 		return () => onFromMapChange?.(false);
