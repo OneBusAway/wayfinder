@@ -93,6 +93,13 @@
 			...(rider ? [{ place: rider, isFromRider: true }] : []),
 			...(mapCenter ? [{ place: mapCenter, isFromRider: false }] : [])
 		];
+		// Zoomed out, there's no middle of the map for a list to be of, even while the
+		// rider's own is still on its way.
+		if (!mapCenter && found && !found.isFromRider) {
+			found = null;
+			// Nor should it come back with the panel, when the map may be anywhere.
+			if (memory) memory.nearby = { found, asked: [], emptyPlace };
+		}
 		if (places.length === 0) {
 			// An answer still on its way would bring the list back.
 			abortController?.abort();
@@ -101,9 +108,6 @@
 			found = null;
 			return;
 		}
-		// Zoomed out, there's no middle of the map for a list to be of, even while the
-		// rider's own is still on its way.
-		if (!mapCenter && found && !found.isFromRider) found = null;
 		// While there are stops around the rider, moving the map changes nothing.
 		const isSame =
 			asked.length > 0 &&

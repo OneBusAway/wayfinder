@@ -248,3 +248,21 @@ test('lists the stops around the map again once zoomed back in right by the ride
 	await rerender(byRider);
 	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
 });
+
+test.each([
+	['with the rider asked about', { lat: 10, lng: 10 }],
+	['without knowing where the rider is', { lat: null, lng: null }]
+])('does not bring back a list dropped by zooming out, %s', async (_, rider) => {
+	memory = { nearby: null, arrivals: new Map() };
+	const { rerender, unmount } = render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	userLocation.set(rider);
+	await rerender({ ...props, mapCenter: null });
+	expect(names()).toHaveLength(0);
+	unmount();
+
+	// Opening a stop has zoomed the map in somewhere else since.
+	render(NearbyStops, { props: { ...props, mapCenter: { lat: 48, lng: -122 } } });
+	expect(names()).toHaveLength(0);
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+});

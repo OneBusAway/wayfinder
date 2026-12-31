@@ -505,7 +505,7 @@
 		};
 	}
 
-	/** Whether the open area was resized while another panel was open. */
+	/** Whether the open area was resized, or changed sides, while another panel was open. */
 	let hasMissedResize = false;
 	const reportSoon = debounce(() => {
 		// Not hasReportedView: a region picked again, with the map there already, may never
