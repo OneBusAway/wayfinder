@@ -190,13 +190,15 @@
 	});
 
 	let list = $state<HTMLElement | null>(null);
-	// The row with the focus can be one that a new list doesn't have.
+	// The row with the focus can be one that a new list doesn't have. Putting the list in
+	// another order can take the focus away too, as rows leave the page to be moved.
 	$effect.pre(() => {
 		void nearest;
 		const focused = document.activeElement;
-		if (!focused || !untrack(() => list)?.contains(focused)) return;
+		if (!(focused instanceof HTMLElement) || !untrack(() => list)?.contains(focused)) return;
 		tick().then(() => {
-			if (!focused.isConnected) list?.querySelector('button')?.focus({ preventScroll: true });
+			const row = focused.isConnected ? focused : list?.querySelector('button');
+			if (document.activeElement !== focused) row?.focus({ preventScroll: true });
 		});
 	});
 </script>

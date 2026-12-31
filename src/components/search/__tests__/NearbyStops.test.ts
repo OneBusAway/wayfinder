@@ -159,6 +159,17 @@ test('goes by where the mark is now, also after a move too short to ask again', 
 	expect(nearbyCalls()).toHaveLength(1);
 });
 
+test.each([0, 1])('keeps the focus on a row when the list is put in another order', async (row) => {
+	const at = (lat: number) => ({ ...props, excludedIds: [], mapCenter: { lat, lng: -122 } });
+	const { rerender } = render(NearbyStops, { props: at(47.0012) });
+	await waitFor(() => expect(names()).toEqual(['Pine a', 'Pine b', 'Pine c']), { timeout: 3000 });
+	const button = screen.getAllByRole('button')[row];
+	button.focus();
+	await rerender(at(47.0018));
+	expect(names()).toEqual(['Pine b', 'Pine a', 'Pine c']);
+	await waitFor(() => expect(button).toHaveFocus());
+});
+
 test('keeps the list and its mark while finding that there are no stops around the rider', async () => {
 	const onFromMapChange = vi.fn();
 	render(NearbyStops, { props: { ...props, onFromMapChange } });
