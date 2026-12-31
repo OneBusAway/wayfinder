@@ -197,8 +197,10 @@
 		const focused = document.activeElement;
 		if (!(focused instanceof HTMLElement) || !untrack(() => list)?.contains(focused)) return;
 		tick().then(() => {
+			// Only if it was lost, and not when something else has taken it since.
+			if (document.activeElement && document.activeElement !== document.body) return;
 			const row = focused.isConnected ? focused : list?.querySelector('button');
-			if (document.activeElement !== focused) row?.focus({ preventScroll: true });
+			row?.focus({ preventScroll: true });
 		});
 	});
 </script>
