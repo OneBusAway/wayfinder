@@ -512,7 +512,9 @@
 		// be followed by the map settling. If it's on its way, settling corrects this.
 		if (isDestroyed || !hasFirstReport) return;
 		hasMissedResize = !isHome;
-		if (isHome) reportView();
+		// A sheet that has just covered the map leaves the list as it is, even while
+		// hasReportedView is false. Uncovering it is another resize.
+		if (isHome && isMapOpen) reportView();
 	}, 300);
 
 	// Resizing a phone's sheet moves the middle of what's left of the map. Other panels'

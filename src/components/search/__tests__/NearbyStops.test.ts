@@ -153,3 +153,15 @@ test('goes by where the mark is now, also after a move too short to ask again', 
 	expect(names()).toEqual(['Pine b', 'Pine a', 'Pine c']);
 	expect(nearbyCalls()).toHaveLength(1);
 });
+
+test('keeps the list and its mark while finding that there are no stops around the rider', async () => {
+	const onFromMapChange = vi.fn();
+	render(NearbyStops, { props: { ...props, onFromMapChange } });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	onFromMapChange.mockClear();
+	userLocation.set({ lat: 10, lng: 10 });
+	await waitFor(() => expect(nearbyCalls()).toHaveLength(4), { timeout: 3000 });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	expect(names()).toHaveLength(3);
+	expect(onFromMapChange).not.toHaveBeenCalled();
+});

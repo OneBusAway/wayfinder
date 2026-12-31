@@ -83,7 +83,7 @@ export async function expectBasemap(page: Page, color: Rgb) {
 /** The map, without the panel beside it or the header. */
 const MAP_AREA = { x: 420, y: 60, width: 860, height: 640 };
 
-/** The box around everything on the map in this color, once there's a line's worth of it. */
+/** The box around everything on the map in this color, once there's `minPixels` of it: by default, a line's worth. */
 export async function boxAround(page: Page, color: Rgb, minPixels = 500) {
 	let found = await findColor(page, color, MAP_AREA);
 	await expect

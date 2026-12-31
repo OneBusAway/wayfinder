@@ -458,6 +458,20 @@ describe('with a sheet over the bottom of the map', () => {
 		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
 	});
 
+	test('keeps its word when a sheet covers the map after that region is picked again', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		resize(0);
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+	});
+
 	test('marks that place only when asked to', async () => {
 		const { rerender } = await renderMap();
 		const mark = screen.getByTestId('map-center-mark');

@@ -131,10 +131,11 @@
 				if (isKnownEmpty) continue;
 				const stops = await stopsAround(place, signal);
 				if (signal.aborted) return;
-				found = { stops, origin: place, isFromRider };
 				if (isFromRider) emptyPlace = stops.length === 0 ? place : null;
-				// They may be somewhere this server doesn't cover.
+				// They may be somewhere this server doesn't cover. What's listed stays until
+				// the next place is answered for, or it and its mark would go and come back.
 				if (stops.length > 0) {
+					found = { stops, origin: place, isFromRider };
 					hasAnswer = true;
 					if (memory) memory.nearby = { found, asked: places, emptyPlace };
 					return;
@@ -196,7 +197,8 @@
 		{#snippet icon()}
 			{#if isFromRider}
 				<!-- As the map draws it. -->
-				<span class="mx-0.5 size-3 shrink-0 rounded-full border-2 border-white bg-rider shadow-sm"
+				<span
+					class="mx-0.5 size-3 shrink-0 rounded-full border-2 border-rider-edge bg-rider shadow-sm"
 				></span>
 			{:else}
 				<MapCenterMark class="size-4 shrink-0" />
