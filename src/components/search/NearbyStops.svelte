@@ -135,7 +135,11 @@
 					emptyPlace = stops.length === 0 ? place : null;
 					// Stops around where they were before aren't near them. Without those, the
 					// effect above also notices if the map has moved since.
-					if (stops.length === 0 && found?.isFromRider) found = null;
+					if (stops.length === 0 && found?.isFromRider) {
+						found = null;
+						// The panel can close before the map is answered for. The next one asks.
+						if (memory) memory.nearby = { found, asked: [], emptyPlace };
+					}
 				}
 				// They may be somewhere this server doesn't cover. A list of the map stays until
 				// the next place is answered for, or it and its mark would go and come back.

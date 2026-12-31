@@ -1,9 +1,13 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { userLocation } from '$src/stores/userLocationStore';
+import type { HomeMemory } from '$lib/homeMemory';
 import NearbyStops from '../NearbyStops.svelte';
 
 vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
+
+let memory: HomeMemory | undefined;
+vi.mock('$lib/homeMemory', () => ({ useHomeMemory: () => memory }));
 
 const stopAt = (id: string, lat: number) => ({
 	id,
@@ -18,6 +22,7 @@ const nearbyCalls = () =>
 const names = () => screen.queryAllByText(/^Pine [a-d]\s*$/).map((el) => el.textContent?.trim());
 
 beforeEach(() => {
+	memory = undefined;
 	userLocation.set({ lat: null, lng: null });
 	vi.stubGlobal(
 		'fetch',
@@ -180,4 +185,26 @@ test('drops the last list of the rider once there are no stops around them, and 
 		timeout: 3000
 	});
 	expect(nearbyCalls().filter(([url]) => String(url).includes('lat=47'))).toHaveLength(1);
+});
+
+test('does not bring back that list when the panel closed before the map was answered for', async () => {
+	memory = { nearby: null, arrivals: new Map() };
+	userLocation.set({ lat: 47, lng: -122 });
+	const { unmount } = render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+
+	const answer = vi.mocked(fetch).getMockImplementation()!;
+	vi.mocked(fetch).mockImplementation((url, init) =>
+		String(url).includes('lat=47') ? new Promise(vi.fn()) : answer(url, init)
+	);
+	userLocation.set({ lat: 10, lng: 10 });
+	await waitFor(() => expect(names()).toHaveLength(0), { timeout: 3000 });
+	unmount();
+
+	vi.mocked(fetch).mockImplementation(answer);
+	render(NearbyStops, { props });
+	expect(screen.queryByRole('heading', { name: 'Near you' })).not.toBeInTheDocument();
+	expect(names()).toHaveLength(0);
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	expect(screen.getByRole('heading', { name: MAP_HEADING })).toBeInTheDocument();
 });
