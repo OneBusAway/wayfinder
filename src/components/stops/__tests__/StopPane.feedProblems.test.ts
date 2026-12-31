@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/svelte';
+import { render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 
 vi.mock('svelte-i18n', async () => (await import('../../../tests/helpers/i18n')).englishI18n);
@@ -9,10 +9,14 @@ vi.mock('$lib/pocket/mode', async (original) => ({
 
 import StopPane from '../StopPane.svelte';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
 
-const departure = (routeId: string, tripId: string) => {
-	const time = Date.now() + 10 * 60_000;
+const departure = (routeId: string, tripId: string, inMinutes = 10) => {
+	const time = Date.now() + inMinutes * 60_000;
 	return {
 		routeId,
 		tripId,
@@ -100,4 +104,47 @@ test('speaks only of the picked route', async () => {
 	const { list } = await open('wa-seattle_st_1');
 	await waitFor(() => expect(list.textContent).toContain('Sound Transit'));
 	expect(list.textContent).not.toContain('Metro Transit');
+});
+
+test('finds nothing new in an old answer while the arrivals fail to update', async () => {
+	vi.useFakeTimers();
+	const failed = async () => new Response(null, { status: 500 });
+	const answers: Record<string, () => Promise<Response>> = {
+		'/api/pocket/problems': async () =>
+			Response.json({ problems: [problem('kcm', 'Metro Transit')] }),
+		// Not due yet, so nothing is wrong with having no live time.
+		'/api/oba/arrivals-and-departures-for-stop/wa-seattle_p1': async () =>
+			Response.json({
+				currentTime: Date.now(),
+				data: {
+					entry: {
+						stopId: 'wa-seattle_p1',
+						arrivalsAndDepartures: [departure('wa-seattle_kcm_100', '7', 34)]
+					},
+					references: { routes: [], situations: [] }
+				}
+			})
+	};
+	const request = vi.fn((input: string) => (answers[input.split('?')[0]] ?? failed)());
+	vi.stubGlobal('fetch', request);
+	render(StopPane, {
+		stop: {
+			id: 'wa-seattle_p1',
+			name: 'Pine St',
+			lat: 47.6,
+			lon: -122.3,
+			routeIds: ['wa-seattle_kcm_100']
+		}
+	} as never);
+	await vi.advanceTimersByTimeAsync(1_000);
+	expect(request.mock.calls.map(([input]) => input)).toContain(
+		'/api/pocket/problems?region=wa-seattle'
+	);
+	expect(screen.queryByTestId('feed-problems')).toBeNull();
+
+	vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	answers['/api/oba/arrivals-and-departures-for-stop/wa-seattle_p1'] = failed;
+	await vi.advanceTimersByTimeAsync(10 * 60_000);
+	expect(screen.getByRole('alert')).toBeTruthy();
+	expect(screen.queryByTestId('feed-problems')).toBeNull();
 });

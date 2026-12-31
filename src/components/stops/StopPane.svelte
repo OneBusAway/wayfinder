@@ -134,6 +134,9 @@
 	});
 	// Whether the latest fetch failed. Rows from an earlier fetch stay up, marked stale.
 	let loadFailed = $state(false);
+	// What was said of the feeds is as old as the rows: judged by the clock, rows that
+	// can't be updated would come due and be blamed on an agency by an old answer.
+	const problemsAt = $derived(loadFailed ? (lastUpdated ?? now) : now);
 	lastUpdated = arrivalsAndDeparturesResponse?.currentTime ?? null;
 	let autoExtending = $state(shouldAutoExtendOnSeed(arrivalsAndDeparturesResponse, stop));
 	// Seed alerts from the same server-rendered response so they show on first
@@ -750,7 +753,7 @@
 					routeIds={stop.routeIds ?? []}
 					pickedRouteId={routeId}
 					arrivals={arrivalsAndDepartures.arrivalsAndDepartures ?? []}
-					{now}
+					now={problemsAt}
 					updatedAt={autoExtending ? null : lastUpdated}
 				/>
 			</div>

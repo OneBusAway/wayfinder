@@ -26,7 +26,7 @@
 		pickedRouteId?: string | null;
 		/** Every arrival at the stop, not only the picked route's. */
 		arrivals: readonly ArrivalNow[];
-		/** In ms. */
+		/** In ms. While the arrivals can't be updated, when they last were. */
 		now: number;
 		/**
 		 * When the arrivals were fetched. The relay learns what is wrong with live
