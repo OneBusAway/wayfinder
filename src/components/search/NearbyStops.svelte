@@ -110,7 +110,8 @@
 			asked[0].isFromRider === places[0].isFromRider &&
 			metersBetween(asked[0].place, places[0].place) < MIN_MOVE_METERS &&
 			((found?.isFromRider && found.stops.length > 0) ||
-				metersBetween(asked.at(-1)!.place, places.at(-1)!.place) < MIN_MOVE_METERS);
+				(asked.length === places.length &&
+					metersBetween(asked.at(-1)!.place, places.at(-1)!.place) < MIN_MOVE_METERS));
 		if (isSame) return;
 		asked = places;
 		load(places);

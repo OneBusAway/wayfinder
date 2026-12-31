@@ -327,7 +327,10 @@ describe('with a sheet over the bottom of the map', () => {
 			return new DOMRect(0, 0, 400, isWhole ? 800 : 400);
 		});
 	});
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		document.documentElement.removeAttribute('dir');
+		vi.restoreAllMocks();
+	});
 
 	async function renderMap() {
 		const mapProvider = makeProvider();
@@ -466,7 +469,6 @@ describe('with a sheet over the bottom of the map', () => {
 		const reports = onViewSettled.mock.calls.length;
 		document.documentElement.dir = 'rtl';
 		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
-		document.documentElement.removeAttribute('dir');
 	});
 
 	test('marks that place only when asked to', async () => {

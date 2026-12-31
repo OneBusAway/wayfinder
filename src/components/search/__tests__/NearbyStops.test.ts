@@ -224,11 +224,27 @@ test('drops the list of the map once it is zoomed out, also while the rider is a
 	const onFromMapChange = vi.fn();
 	const { rerender } = render(NearbyStops, { props: { ...props, onFromMapChange } });
 	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
-	vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+	// Never answers, but can be called off, or it would hold up the next test's requests.
+	vi.mocked(fetch).mockImplementation(
+		(_, init) =>
+			new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject()))
+	);
 	userLocation.set({ lat: 10, lng: 10 });
 	await waitFor(() => expect(nearbyCalls()).toHaveLength(2), { timeout: 3000 });
 	expect(names()).toHaveLength(3);
 	await rerender({ ...props, onFromMapChange, mapCenter: null });
 	expect(names()).toHaveLength(0);
 	expect(onFromMapChange).toHaveBeenLastCalledWith(false);
+});
+
+test('lists the stops around the map again once zoomed back in right by the rider', async () => {
+	// Close enough to the rider to pass for the same place, but with stops in reach.
+	const byRider = { ...props, mapCenter: { lat: 9.9995, lng: 10 } };
+	userLocation.set({ lat: 10, lng: 10 });
+	const { rerender } = render(NearbyStops, { props: byRider });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	await rerender({ ...props, mapCenter: null });
+	expect(names()).toHaveLength(0);
+	await rerender(byRider);
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
 });
