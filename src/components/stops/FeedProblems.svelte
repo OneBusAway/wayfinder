@@ -26,22 +26,22 @@
 		pickedRouteId?: string | null;
 		/** Every arrival at the stop, not only the picked route's. */
 		arrivals: readonly ArrivalNow[];
-		/** In ms. While the arrivals can't be updated, when they last were. */
-		now: number;
 		/**
-		 * When the arrivals were fetched. The relay learns what is wrong with live
-		 * times by fetching them for riders, so it is asked after each time.
+		 * When the arrivals were fetched, in ms, or null while they still are. The relay
+		 * learns what is wrong with live times by fetching them for riders, so it is
+		 * asked after each time. They are judged as of then: by the clock, arrivals that
+		 * can't be updated would come due and be blamed on an agency by an old answer.
 		 */
 		updatedAt: number | null;
 	}
 
-	let { stopId, routeIds, pickedRouteId = null, arrivals, now, updatedAt }: Props = $props();
+	let { stopId, routeIds, pickedRouteId = null, arrivals, updatedAt }: Props = $props();
 
 	const regionId = $derived(pocketModeEnabled() ? splitId(stopId)?.regionId : undefined);
 	let answer = $state.raw<{ regionId: string; problems: FeedProblem[] } | null>(null);
 	const problems = $derived(
-		answer && answer.regionId === regionId
-			? problemsAtStop(answer.problems, { routeIds, pickedRouteId, arrivals, now })
+		updatedAt !== null && answer && answer.regionId === regionId
+			? problemsAtStop(answer.problems, { routeIds, pickedRouteId, arrivals, now: updatedAt })
 			: []
 	);
 

@@ -23,7 +23,6 @@ const props = {
 	stopId: 'wa-seattle_p1',
 	routeIds: ['wa-seattle_kcm_100'],
 	arrivals: [],
-	now: NOW,
 	updatedAt: NOW
 };
 
@@ -79,14 +78,21 @@ describe('FeedProblems', () => {
 
 		await rerender({ ...props, updatedAt: NOW });
 		await waitFor(() => expect(text()).not.toBe(''));
-		// A moving clock is not an update.
-		await rerender({ ...props, now: NOW + 10_000 });
+		// The same arrivals again are not an update.
+		await rerender({ ...props, arrivals: [] });
 		expect(request).toHaveBeenCalledTimes(1);
 
 		problems = [];
 		await rerender({ ...props, updatedAt: NOW + 30_000 });
 		await waitFor(() => expect(text()).toBe(''));
 		expect(request).toHaveBeenCalledTimes(2);
+	});
+
+	test('says nothing of arrivals that are still being looked for', async () => {
+		const { rerender } = render(FeedProblems, props);
+		await waitFor(() => expect(text()).not.toBe(''));
+		await rerender({ ...props, updatedAt: null });
+		expect(text()).toBe('');
 	});
 
 	test('shows nothing without an answer', async () => {
