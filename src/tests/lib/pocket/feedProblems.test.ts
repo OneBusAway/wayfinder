@@ -73,6 +73,14 @@ describe('problemsAtStop', () => {
 		}
 	});
 
+	it("does not say that departures can't be shown while some are listed", () => {
+		const ended = problem({ code: 'schedule_ended', effect: 'no_schedule' });
+		const routeIds = ['wa-seattle_kcm_100', 'wa-seattle_st_1'];
+		expect(shown([ended], [arrival('wa-seattle_kcm_100', 50)], routeIds)).toEqual([]);
+		// Another agency's departures say nothing of this one's.
+		expect(shown([ended], [arrival('wa-seattle_st_1', 5)], routeIds)).toEqual([ended]);
+	});
+
 	it('goes by the routes of the arrivals when the stop does not list its own', () => {
 		expect(shown([noLiveTimes], [arrival('wa-seattle_kcm_100', 5)], [])).toEqual([noLiveTimes]);
 	});

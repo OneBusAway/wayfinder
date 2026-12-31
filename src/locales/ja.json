@@ -178,7 +178,7 @@
 		"our_problem": "当方の問題により、{name}の時刻表を更新できません。",
 		"scheduled_times": "代わりに時刻表の時刻を表示しています。",
 		"old_schedule": "以前の時刻表を表示しています。最新でない可能性があります。",
-		"no_schedule": "それまでは出発時刻を表示できません。"
+		"no_schedule": "この状況が解消されるまで、出発時刻を表示できません。"
 	},
 	"arrivals_and_departures": "到着・出発",
 	"load_more_arrivals": "さらに到着を読み込む",

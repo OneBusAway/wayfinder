@@ -178,7 +178,7 @@
 		"our_problem": "저희 측 문제로 {name}의 시간표를 업데이트하지 못하고 있습니다.",
 		"scheduled_times": "대신 시간표상의 시간이 표시됩니다.",
 		"old_schedule": "이전 시간표가 표시되며, 최신 정보가 아닐 수 있습니다.",
-		"no_schedule": "그때까지는 출발 시간을 표시할 수 없습니다."
+		"no_schedule": "이 상황이 해결될 때까지 출발 시간을 표시할 수 없습니다."
 	},
 	"arrivals_and_departures": "도착 및 출발",
 	"load_more_arrivals": "도착 정보 더 보기",

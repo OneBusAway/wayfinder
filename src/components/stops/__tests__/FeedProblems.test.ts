@@ -59,6 +59,8 @@ describe('FeedProblems', () => {
 		await waitFor(() => expect(text()).toContain('Buses are free today.'));
 		expect(text()).toContain('A new kind of problem.');
 		expect(text()).toContain('A new effect.');
+		// So that a screen reader in another language reads it as English.
+		expect(screen.getByText('A new effect.').lang).toBe('en');
 	});
 
 	test('shows two problems of one feed with one code', async () => {

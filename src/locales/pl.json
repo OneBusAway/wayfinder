@@ -178,7 +178,7 @@
 		"our_problem": "Problem po naszej stronie uniemożliwia aktualizację rozkładu przewoźnika {name}.",
 		"scheduled_times": "Zamiast nich widzisz godziny z rozkładu.",
 		"old_schedule": "Widzisz wcześniejszy rozkład, który może być nieaktualny.",
-		"no_schedule": "Do tego czasu nie możemy pokazać odjazdów tego przewoźnika."
+		"no_schedule": "Dopóki to się nie zmieni, nie możemy pokazać odjazdów tego przewoźnika."
 	},
 	"arrivals_and_departures": "Przyjazdy i odjazdy",
 	"load_more_arrivals": "Załaduj więcej przyjazdów",

@@ -178,7 +178,7 @@
 		"our_problem": "由于我们这边出现问题，暂时无法更新 {name} 的时刻表。",
 		"scheduled_times": "当前显示的是计划时间。",
 		"old_schedule": "当前显示的是较早的时刻表，可能不是最新的。",
-		"no_schedule": "在此之前，我们无法显示其发车时间。"
+		"no_schedule": "在情况改变之前，我们无法显示其发车时间。"
 	},
 	"arrivals_and_departures": "到站与发车",
 	"load_more_arrivals": "加载更多到站信息",

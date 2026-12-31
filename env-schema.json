@@ -180,7 +180,7 @@
 		"type": "url",
 		"allowEmpty": true,
 		"requiredWith": "PUBLIC_POCKET_BUCKET_URL",
-		"description": "Address of the OneBusAway Pocket real-time relay, which passes on feeds that need an agency's key"
+		"description": "Address of the OneBusAway Pocket real-time relay, which passes on agencies' real-time feeds and says what is wrong with them"
 	},
 	"PUBLIC_POCKET_DEFAULT_REGION": {
 		"required": false,

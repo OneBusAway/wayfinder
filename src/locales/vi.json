@@ -178,7 +178,7 @@
 		"our_problem": "Một sự cố từ phía chúng tôi khiến lịch trình của {name} chưa thể được cập nhật.",
 		"scheduled_times": "Thay vào đó, bạn đang xem giờ theo lịch trình.",
 		"old_schedule": "Bạn đang xem lịch trình cũ hơn, có thể chưa được cập nhật.",
-		"no_schedule": "Cho đến lúc đó, chúng tôi không thể hiển thị các chuyến khởi hành của họ."
+		"no_schedule": "Cho đến khi điều này thay đổi, chúng tôi không thể hiển thị các chuyến khởi hành của họ."
 	},
 	"arrivals_and_departures": "Đến và đi",
 	"load_more_arrivals": "Tải thêm chuyến đến",

@@ -76,7 +76,9 @@ interface StopNow {
  * One that only takes away live times is told where departures are due soon and
  * none listed is live, however far off. A canceled one has no live time to miss.
  * The relay knows no timetable, so to it a feed that is empty because nothing
- * runs at night looks like one that is broken.
+ * runs at night looks like one that is broken. Nor does it know which bundle is
+ * open here: that an agency's departures can't be shown is told only where none
+ * are listed, since a newer schedule can be here before the relay hears of it.
  */
 export function problemsAtStop(
 	problems: readonly FeedProblem[],
@@ -97,9 +99,13 @@ export function problemsAtStop(
 		return isDue && !times.some(({ isPredicted }) => isPredicted);
 	};
 
-	return problems.filter(
-		({ feed, effect }) => feeds.has(feed) && (effect !== 'scheduled_times' || lacksLiveTimes(feed))
-	);
+	const holdsHere = ({ feed, effect }: FeedProblem) => {
+		if (effect === 'scheduled_times') return lacksLiveTimes(feed);
+		if (effect === 'no_schedule') return !arrivals.some(({ routeId }) => feedOf(routeId) === feed);
+		return true;
+	};
+
+	return problems.filter((problem) => feeds.has(problem.feed) && holdsHere(problem));
 }
 
 /**

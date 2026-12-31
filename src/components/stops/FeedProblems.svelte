@@ -75,7 +75,7 @@
 							.join(' ')}
 					</p>
 				{:else}
-					<p dir="auto">{problem.text}</p>
+					<p lang="en" dir="auto">{problem.text}</p>
 				{/if}
 			</li>
 		{/each}
