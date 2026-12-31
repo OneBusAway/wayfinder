@@ -219,3 +219,16 @@ test('does not bring back that list when the panel closed before the map was ans
 	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
 	expect(screen.getByRole('heading', { name: MAP_HEADING })).toBeInTheDocument();
 });
+
+test('drops the list of the map once it is zoomed out, also while the rider is asked about', async () => {
+	const onFromMapChange = vi.fn();
+	const { rerender } = render(NearbyStops, { props: { ...props, onFromMapChange } });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	vi.mocked(fetch).mockImplementation(() => new Promise(() => {}));
+	userLocation.set({ lat: 10, lng: 10 });
+	await waitFor(() => expect(nearbyCalls()).toHaveLength(2), { timeout: 3000 });
+	expect(names()).toHaveLength(3);
+	await rerender({ ...props, onFromMapChange, mapCenter: null });
+	expect(names()).toHaveLength(0);
+	expect(onFromMapChange).toHaveBeenLastCalledWith(false);
+});

@@ -101,6 +101,9 @@
 			found = null;
 			return;
 		}
+		// Zoomed out, there's no middle of the map for a list to be of, even while the
+		// rider's own is still on its way.
+		if (!mapCenter && found && !found.isFromRider) found = null;
 		// While there are stops around the rider, moving the map changes nothing.
 		const isSame =
 			asked.length > 0 &&

@@ -526,8 +526,12 @@
 			reportSoon();
 		});
 		observer.observe(openArea);
+		// Another language can put the panel on the other side, with as much map left.
+		const directionObserver = new MutationObserver(reportSoon);
+		directionObserver.observe(document.documentElement, { attributeFilter: ['dir'] });
 		return () => {
 			observer.disconnect();
+			directionObserver.disconnect();
 			reportSoon.cancel();
 		};
 	});

@@ -461,6 +461,14 @@ describe('with a sheet over the bottom of the map', () => {
 		expect(onViewSettled).toHaveBeenCalledTimes(reports);
 	});
 
+	test('says so again when a change of language moves the panel to the other side', async () => {
+		const { onViewSettled } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		document.documentElement.dir = 'rtl';
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+		document.documentElement.removeAttribute('dir');
+	});
+
 	test('marks that place only when asked to', async () => {
 		const { rerender } = await renderMap();
 		const mark = screen.getByTestId('map-center-mark');
