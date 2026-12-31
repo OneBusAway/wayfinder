@@ -131,8 +131,13 @@
 				if (isKnownEmpty) continue;
 				const stops = await stopsAround(place, signal);
 				if (signal.aborted) return;
-				if (isFromRider) emptyPlace = stops.length === 0 ? place : null;
-				// They may be somewhere this server doesn't cover. What's listed stays until
+				if (isFromRider) {
+					emptyPlace = stops.length === 0 ? place : null;
+					// Stops around where they were before aren't near them. Without those, the
+					// effect above also notices if the map has moved since.
+					if (stops.length === 0 && found?.isFromRider) found = null;
+				}
+				// They may be somewhere this server doesn't cover. A list of the map stays until
 				// the next place is answered for, or it and its mark would go and come back.
 				if (stops.length > 0) {
 					found = { stops, origin: place, isFromRider };

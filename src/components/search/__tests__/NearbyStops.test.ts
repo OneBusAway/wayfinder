@@ -165,3 +165,19 @@ test('keeps the list and its mark while finding that there are no stops around t
 	expect(names()).toHaveLength(3);
 	expect(onFromMapChange).not.toHaveBeenCalled();
 });
+
+test('drops the last list of the rider once there are no stops around them, and goes by where the map is by then', async () => {
+	userLocation.set({ lat: 47, lng: -122 });
+	const { rerender } = render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+
+	// Finding the rider moves the map too, which settles while they are asked about.
+	userLocation.set({ lat: 10, lng: 10 });
+	await waitFor(() => expect(nearbyCalls()).toHaveLength(2), { timeout: 3000 });
+	await rerender({ ...props, mapCenter: { lat: 10, lng: 10.01 } });
+	await waitFor(() => expect(names()).toHaveLength(0), { timeout: 3000 });
+	await waitFor(() => expect(nearbyCalls().at(-1)![0]).toContain('lng=10.01&radius=1600'), {
+		timeout: 3000
+	});
+	expect(nearbyCalls().filter(([url]) => String(url).includes('lat=47'))).toHaveLength(1);
+});
