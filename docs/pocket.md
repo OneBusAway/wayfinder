@@ -76,10 +76,11 @@ The code is in `src/lib/server/pocket/`.
   `/api/pocket/problems`, and `src/lib/pocket/feedProblems.ts` picks what matters at that stop. The
   words are in `feed_problems` in `src/locales/`. For a problem Wayfinder has no words for, riders see
   the relay's own, in English.
-- **A schedule that ran out.** Once a stop's last scheduled day has passed, its arrivals carry that day
-  as `scheduleRanOutOn`, which the OneBusAway API doesn't have. `StopPane.svelte` then says when the
-  schedule ran out, and looks for later buses only when asked to load more: an agency can still add
-  one to its live times.
+- **A schedule that ran out.** Once the schedules of all the agencies at a stop have ended, its arrivals
+  carry the last day as `scheduleRanOutOn`, which the OneBusAway API doesn't have. Where only most of
+  an agency's schedule has ended, the module goes by the stop's own last day.
+  `StopPane.svelte` then says when the schedule ran out, and looks for later buses only when asked to
+  load more: an agency can still add one to its live times.
 - **The OneBusAway API.** `oba.ts` has the same methods as the OneBusAway SDK and gives the same
   responses. `src/lib/obaSdk.js` uses it in Pocket mode, so most API routes and pages are the same code
   in both modes.

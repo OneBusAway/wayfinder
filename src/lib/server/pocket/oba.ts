@@ -512,7 +512,7 @@ async function arrivals(
 				nearbyStopIds: [],
 				situationIds: situations.ids,
 				stopId: scopedStopId,
-				// Not in the OneBusAway API: the last day the stop's schedule covered, once it has passed.
+				// Not in the OneBusAway API: the last day of the schedule here, once it has ended.
 				scheduleRanOutOn: found.ran_out_on ? toIsoDate(found.ran_out_on) : null
 			}
 		},
