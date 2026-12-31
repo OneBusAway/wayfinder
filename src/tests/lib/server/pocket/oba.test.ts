@@ -172,6 +172,15 @@ describe('searches in the region being looked at', () => {
 });
 
 describe('arrivals', () => {
+	it('say the last day of a schedule that has run out, and nothing before then', async () => {
+		expect((await arrivalsOf('test-region_p1')).entry.scheduleRanOutOn).toBeNull();
+
+		vi.setSystemTime(Date.UTC(2030, 0, 15, 20));
+		const { entry } = await arrivalsOf('test-region_p1');
+		expect(entry.arrivalsAndDepartures).toEqual([]);
+		expect(entry.scheduleRanOutOn).toBe('2026-12-31');
+	});
+
 	it('come from the schedule when the feeds fail', async () => {
 		const { entry, references, byTrip } = await arrivalsOf('test-region_p1', { minutesAfter: 60 });
 

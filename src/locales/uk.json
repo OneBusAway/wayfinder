@@ -165,6 +165,7 @@
 		"updating": "Оновлення",
 		"check_connection": "Перевірте з'єднання та спробуйте ще раз.",
 		"check_schedule": "Пізніші рейси дивіться в розкладі.",
+		"schedule_ran_out": "Розклад закінчився {date}.",
 		"ends_here": "Кінцева тут"
 	},
 	"feed_problems": {

@@ -165,6 +165,7 @@
 		"updating": "جاري التحديث",
 		"check_connection": "تحقّق من اتصالك ثم حاول مرة أخرى.",
 		"check_schedule": "راجع الجدول لمعرفة الرحلات اللاحقة.",
+		"schedule_ran_out": "انتهى الجدول في {date}.",
 		"ends_here": "تنتهي هنا"
 	},
 	"feed_problems": {

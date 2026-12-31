@@ -165,6 +165,7 @@
 		"updating": "업데이트 중",
 		"check_connection": "연결 상태를 확인한 후 다시 시도해 주세요.",
 		"check_schedule": "이후 운행은 시간표에서 확인하세요.",
+		"schedule_ran_out": "시간표가 {date}에 끝났습니다.",
 		"ends_here": "여기가 종점"
 	},
 	"feed_problems": {

@@ -165,6 +165,7 @@
 		"updating": "Haaromsaa jira",
 		"check_connection": "Quunnamtii interneetii kee mirkaneessi, achiis irra deebi'ii yaali.",
 		"check_schedule": "Tajaajila booda jiruuf sagantaa ilaali.",
+		"schedule_ran_out": "Sagantaan {date} irratti xumurameera.",
 		"ends_here": "Asitti xumurama"
 	},
 	"feed_problems": {

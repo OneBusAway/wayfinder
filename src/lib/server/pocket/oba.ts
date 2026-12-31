@@ -64,7 +64,8 @@ import {
 	serviceDateAt,
 	serviceDateFromIso,
 	serviceDateFromMs,
-	serviceDateToMs
+	serviceDateToMs,
+	toIsoDate
 } from './time';
 
 /** Regions looked in for one area of the map: more only overlap at its edges. */
@@ -510,7 +511,9 @@ async function arrivals(
 				limitExceeded: false,
 				nearbyStopIds: [],
 				situationIds: situations.ids,
-				stopId: scopedStopId
+				stopId: scopedStopId,
+				// Not in the OneBusAway API: the last day of the schedule here, once it has ended.
+				scheduleRanOutOn: found.ran_out_on ? toIsoDate(found.ran_out_on) : null
 			}
 		},
 		references

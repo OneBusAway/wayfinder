@@ -140,6 +140,38 @@ export function formatClockTime(minutesSinceMidnight) {
 }
 
 /**
+ * A day gone by, with its year unless that is this year's in the locale's own calendar
+ * (Persian years turn in March). Meant to end a sentence: it has no period of its own,
+ * as Russian and Ukrainian put after a year.
+ *
+ * @param {string} day - `YYYY-MM-DD`
+ * @param {{ locale?: string | null, now: number, timeZone?: string }} options
+ * @returns {string}
+ *
+ * @example
+ * formatPastDay('2026-01-30', { locale: 'en', now: Date.now() })  // Returns 'January 30' in 2026
+ */
+export function formatPastDay(day, { locale, now, timeZone }) {
+	/**
+	 * @param {string} isoDay
+	 * @param {Intl.DateTimeFormatOptions} options
+	 */
+	const format = (isoDay, options) =>
+		// English for a language Intl lacks (Haitian Creole, Samoan), not the device's own.
+		new Intl.DateTimeFormat(locale ? [locale, 'en'] : undefined, {
+			...options,
+			timeZone: 'UTC'
+		}).format(new Date(isoDay));
+	const today = msToPlainDateTime(now, timeZone).toPlainDate().toString();
+	const isThisYear = format(day, { year: 'numeric' }) === format(today, { year: 'numeric' });
+	return format(day, {
+		month: 'long',
+		day: 'numeric',
+		year: isThisYear ? undefined : 'numeric'
+	}).replace(/\.$/, '');
+}
+
+/**
  * Show the time in "h:mm AM/PM" format for a given number of seconds since midnight.
  *
  * @param {number} secondsSinceMidnight - Number of seconds since midnight

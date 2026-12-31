@@ -11,7 +11,8 @@ import {
 	formatDepartureDisplay,
 	formatLastUpdated,
 	convertToISO8601,
-	formatClockTime
+	formatClockTime,
+	formatPastDay
 } from '$lib/dateTimeFormat';
 
 const INVALID_INPUTS = [null, undefined, 'invalid', Infinity, -Infinity, NaN];
@@ -683,6 +684,35 @@ describe('convertToISO8601', () => {
 		expect(convertToISO8601('11-01-2026', '1:30 AM', 'America/Los_Angeles')).toBe(
 			'2026-11-01T01:30:00-07:00'
 		);
+	});
+});
+
+describe('formatPastDay', () => {
+	const now = Date.UTC(2026, 11, 31, 12);
+
+	it.each([
+		['2026-01-30', 'en', 'January 30'],
+		['2025-12-31', 'en', 'December 31, 2025'],
+		['2026-01-30', 'es', '30 de enero'],
+		['2026-01-30', 'zh-CN', '1月30日'],
+		// The sentence it ends has the period.
+		['2025-12-31', 'ru', '31 декабря 2025 г'],
+		['2025-12-31', 'uk', '31 грудня 2025 р'],
+		// 1404, when it is 1405.
+		['2026-01-30', 'fa', '۱۰ بهمن ۱۴۰۴'],
+		['2026-04-30', 'fa', '۱۰ اردیبهشت'],
+		// Intl has no Haitian Creole.
+		['2026-01-30', 'ht', 'January 30']
+	])('writes %s in %s', (day, locale, expected) => {
+		expect(formatPastDay(day, { locale, now, timeZone: 'America/Los_Angeles' })).toBe(expected);
+	});
+
+	it("goes by the region's year", () => {
+		const newYear = Date.UTC(2027, 0, 1, 3);
+		const inZone = (timeZone) =>
+			formatPastDay('2026-12-30', { locale: 'en', now: newYear, timeZone });
+		expect(inZone('America/Los_Angeles')).toBe('December 30');
+		expect(inZone('Australia/Sydney')).toBe('December 30, 2026');
 	});
 });
 
