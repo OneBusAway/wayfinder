@@ -196,10 +196,11 @@
 		{#snippet icon()}
 			{#if isFromRider}
 				<!-- As the map draws it. -->
-				<span class="mx-0.5 size-3 rounded-full border-2 border-white bg-[#007BFF] shadow-sm"
+				<span
+					class="mx-0.5 size-3 shrink-0 rounded-full border-2 border-white bg-[#007BFF] shadow-sm"
 				></span>
 			{:else}
-				<MapCenterMark class="size-4" />
+				<MapCenterMark class="size-4 shrink-0" />
 			{/if}
 		{/snippet}
 	</PanelHeading>

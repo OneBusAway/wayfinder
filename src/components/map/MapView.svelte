@@ -477,17 +477,24 @@
 	}
 
 	const MIN_NEARBY_ZOOM = 13;
-	/** With less of the map than this in view, a sheet is all but covering it. */
-	const MIN_OPEN_HEIGHT_PX = 120;
+	/**
+	 * With less of the map than this in view, a sheet is all but covering it. A phone on
+	 * its side can have under 100 above a half-open sheet, where the map can still be panned.
+	 */
+	const MIN_OPEN_HEIGHT_PX = 60;
 
 	/** What panels and sheets leave of the map. @type {HTMLElement | undefined} */
 	let openArea = $state();
 	let isMapOpen = $state(true);
+	/** Whether the last place reported still stands: not once another region is picked. */
 	let hasReportedView = false;
 
-	/** How far the middle of the open area is from the middle of the whole map, in pixels. */
+	/**
+	 * How far the middle of the open area is from the middle of the whole map, in pixels.
+	 * None under a sheet that covers the map: the sliver left is at its very edge.
+	 */
 	function openAreaOffset() {
-		if (!openArea || !mapElement) return { x: 0, y: 0 };
+		if (!openArea || !mapElement || !isMapOpen) return { x: 0, y: 0 };
 		const open = openArea.getBoundingClientRect();
 		const whole = mapElement.getBoundingClientRect();
 		return {
@@ -712,6 +719,7 @@
 		// Before the map is ready: a region can be picked while it still loads.
 		regionChosenHandler = () => {
 			isHeadingToRegion = true;
+			hasReportedView = false;
 			// A shared trip that was still to open doesn't: see SearchPane.
 			isTripPlanModeActive = false;
 		};

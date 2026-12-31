@@ -376,6 +376,31 @@ describe('with a sheet over the bottom of the map', () => {
 		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
 	});
 
+	test('under a sheet that covers the map, only says so for another region', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { mapProvider, onViewSettled } = await renderMap();
+		const settle = mapProvider.eventListeners.mock.calls[0][1];
+		const reports = onViewSettled.mock.calls.length;
+		resize(0);
+		settle();
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		mapProvider.getCenter.mockReturnValue({ lat: 27.9, lng: -82.5 });
+		settle();
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+		// The middle of the whole map, not of the sliver that's left.
+		expect(onViewSettled).toHaveBeenLastCalledWith({
+			lat: expect.closeTo(27.9),
+			lng: expect.closeTo(-82.5)
+		});
+	});
+
 	test('marks that place only when asked to', async () => {
 		const { rerender } = await renderMap();
 		const mark = screen.getByTestId('map-center-mark');
