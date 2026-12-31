@@ -238,7 +238,7 @@
 	const hasResults = $derived(itineraries.length > 0);
 </script>
 
-{#snippet results(destination: string)}
+{#snippet results(destination: string, searchDate: string | undefined)}
 	{#if hasResults}
 		<Accordion.Root
 			type="single"
@@ -248,7 +248,7 @@
 			{#each itineraries as itinerary, index (index)}
 				<Accordion.Item value={String(index)} class="data-[state=open]:bg-muted/60">
 					<Accordion.Trigger variant="row">
-						<ItinerarySummary {itinerary} {isDark} />
+						<ItinerarySummary {itinerary} {searchDate} {isDark} />
 					</Accordion.Trigger>
 					<Accordion.Content class="px-(--panel-padding) pt-1 pb-4.5">
 						{#if index === activeIndex}
