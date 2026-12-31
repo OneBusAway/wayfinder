@@ -94,7 +94,8 @@
 		"stops": "Dhaabbiiwwan",
 		"places": "Bakkeewwan",
 		"no_routes_hint": "Lakkoofsa sararaa yookaan bakka sararichi tajaajilu yaali.",
-		"nearby": "Naannoo"
+		"near_you": "Naannoo kee",
+		"near_map_center": "Naannoo gidduu kaartaa"
 	},
 	"sheet": {
 		"close": "Cufi",

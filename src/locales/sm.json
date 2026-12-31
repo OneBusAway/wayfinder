@@ -94,7 +94,8 @@
 		"stops": "Nofoaga Taofi",
 		"places": "Nofoaga",
 		"no_routes_hint": "Taumafai i se numera o le auala po o se nofoaga e alu i ai.",
-		"nearby": "Latalata ane"
+		"near_you": "Latalata ane ia te oe",
+		"near_map_center": "Latalata i le ogatotonu o le faʻafanua"
 	},
 	"sheet": {
 		"close": "Tapuni",

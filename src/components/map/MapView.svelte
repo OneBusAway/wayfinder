@@ -12,6 +12,8 @@
 	import { cn } from '$lib/utils/shadcn';
 	import { longitudeSpan, nearView, normalizeLongitude } from '$lib/MapHelpers/nearView';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
+	import { placeAtOffset } from '$lib/MapHelpers/pixelOffset';
+	import MapCenterMark from './MapCenterMark.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
 	import OnDemandZonesLayer from './OnDemandZonesLayer.svelte';
@@ -58,7 +60,8 @@
 	 *   but has no streets to show. Those can be asked for again, and what's drawn over them stays.
 	 * @property {boolean} [isShown] - False while something else stands in for the map.
 	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
-	 *   the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
+	 *   what panels leave of the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
+	 * @property {boolean} [isCenterMarked] - Marks that point on the map.
 	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
 	 */
 	/**
@@ -91,6 +94,7 @@
 		onMapFailed = () => {},
 		isShown = true,
 		onViewSettled = () => {},
+		isCenterMarked = false,
 		isBelowSearchButton = false
 	} = $props();
 
@@ -471,13 +475,52 @@
 	}
 
 	const MIN_NEARBY_ZOOM = 13;
+	/** With less of the map than this in view, a sheet is all but covering it. */
+	const MIN_OPEN_HEIGHT_PX = 120;
+
+	/** What panels and sheets leave of the map. @type {HTMLElement | undefined} */
+	let openArea = $state();
+	let isMapOpen = $state(true);
+	let hasReportedView = false;
+
+	/** How far the middle of the open area is from the middle of the whole map, in pixels. */
+	function openAreaOffset() {
+		if (!openArea || !mapElement) return { x: 0, y: 0 };
+		const open = openArea.getBoundingClientRect();
+		const whole = mapElement.getBoundingClientRect();
+		return {
+			x: open.left + open.width / 2 - (whole.left + whole.width / 2),
+			y: open.top + open.height / 2 - (whole.top + whole.height / 2)
+		};
+	}
+
+	// Resizing a phone's sheet moves the middle of what's left of the map.
+	$effect(() => {
+		if (!openArea) return;
+		const reportSoon = debounce(() => {
+			if (!isDestroyed && hasReportedView && isBrowsingMap) reportView();
+		}, 300);
+		const observer = new ResizeObserver(([{ contentRect }]) => {
+			isMapOpen = contentRect.height >= MIN_OPEN_HEIGHT_PX;
+			reportSoon();
+		});
+		observer.observe(openArea);
+		return () => {
+			observer.disconnect();
+			reportSoon.cancel();
+		};
+	});
 
 	function reportView() {
 		if (!mapInstance) return;
+		// Under a sheet at its full height, the list stays that of the last place in view.
+		if (hasReportedView && !isMapOpen) return;
 		// Not getZoom: a custom ArcGIS basemap can number its levels any way, or not at all.
 		// The bit extra is for whole levels that ArcGIS works out as a hair less.
-		const isClose = mapInstance.getScaleZoom() + 0.1 >= MIN_NEARBY_ZOOM;
-		const center = isClose ? mapInstance.getCenter() : null;
+		const scaleZoom = mapInstance.getScaleZoom();
+		const mapCenter = scaleZoom + 0.1 >= MIN_NEARBY_ZOOM ? mapInstance.getCenter() : null;
+		const center = mapCenter && placeAtOffset(mapCenter, openAreaOffset(), scaleZoom);
+		hasReportedView = true;
 		onViewSettled(center ? { lat: center.lat, lng: normalizeLongitude(center.lng) } : null);
 	}
 
@@ -644,7 +687,11 @@
 	 */
 	function handleLocationObtained(latitude, longitude) {
 		if (!mapInstance) return;
-		mapInstance.setCenter({ lat: latitude, lng: longitude });
+		// Into the middle of what can be seen, or a sheet might cover the rider's dot.
+		const { x, y } = openAreaOffset();
+		mapInstance.setCenter(
+			placeAtOffset({ lat: latitude, lng: longitude }, { x: -x, y: -y }, mapInstance.getScaleZoom())
+		);
 		mapInstance.addUserLocationMarker({ lat: latitude, lng: longitude });
 		userLocation.set({ lat: latitude, lng: longitude });
 	}
@@ -756,6 +803,22 @@
 	{#if selectedTrip && showRouteMap && !stop}
 		<RouteMap mapProvider={mapInstance} tripId={selectedTrip?.tripId} currentSelectedStop={stop} />
 	{/if}
+</div>
+
+<div
+	bind:this={openArea}
+	class="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--sheet-inset,var(--first-sheet-height,0px))] z-4 flex items-center justify-center md:start-(--panel-width) md:bottom-0"
+>
+	<div
+		class={cn(
+			'transition-opacity duration-200 motion-reduce:transition-none',
+			!(isCenterMarked && isMapOpen) && 'opacity-0'
+		)}
+		data-testid="map-center-mark"
+		data-shown={isCenterMarked && isMapOpen}
+	>
+		<MapCenterMark class="size-9" isOnMap />
+	</div>
 </div>
 
 <div class="controls">

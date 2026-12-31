@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { locale, t } from 'svelte-i18n';
+	import MapCenterMark from '$components/map/MapCenterMark.svelte';
 	import PanelHeading from '$components/PanelHeading.svelte';
 	import SkeletonRows from '$components/SkeletonRows.svelte';
 	import StopRow from '$components/stops/StopRow.svelte';
@@ -30,9 +31,17 @@
 		/** Stops listed elsewhere in the panel. */
 		excludedIds: string[];
 		onStopClick: (stop: Stop) => void;
+		/** Called with whether the stops listed are those around the middle of the map. */
+		onFromMapChange?: (isFromMap: boolean) => void;
 	}
 
-	let { mapCenter, isFindingPlace = false, excludedIds, onStopClick }: Props = $props();
+	let {
+		mapCenter,
+		isFindingPlace = false,
+		excludedIds,
+		onStopClick,
+		onFromMapChange
+	}: Props = $props();
 
 	const MAX_STOPS = 3;
 	/** The second is for when there are none within the first. */
@@ -151,12 +160,25 @@
 
 	const nearest = $derived.by(() => {
 		if (!found) return [];
-		const { stops, origin } = found;
+		const { stops, isFromRider } = found;
+		// The mark on the map moves with every pan, also those too short to ask again for.
+		const isStillHere =
+			!isFromRider && mapCenter && metersBetween(found.origin, mapCenter) < MIN_MOVE_METERS;
+		const origin = isStillHere ? mapCenter! : found.origin;
 		return stops
 			.filter(({ id }) => !excludedIds.includes(id))
 			.map((stop) => ({ stop, meters: metersBetween(origin, { lat: stop.lat, lng: stop.lon }) }))
 			.sort((a, b) => a.meters - b.meters)
 			.slice(0, MAX_STOPS);
+	});
+
+	/** While loading, the place that is asked about first. */
+	const isFromRider = $derived(found ? found.isFromRider : $userLocation.lat !== null);
+
+	const isListFromMap = $derived(!isLoading && nearest.length > 0 && !isFromRider);
+	$effect(() => {
+		onFromMapChange?.(isListFromMap);
+		return () => onFromMapChange?.(false);
 	});
 
 	let list = $state<HTMLElement | null>(null);
@@ -171,14 +193,28 @@
 	});
 </script>
 
+{#snippet heading()}
+	<PanelHeading text={isFromRider ? $t('search.near_you') : $t('search.near_map_center')}>
+		{#snippet icon()}
+			{#if isFromRider}
+				<!-- As the map draws it. -->
+				<span class="mx-0.5 size-3 rounded-full border-2 border-white bg-[#007BFF] shadow-sm"
+				></span>
+			{:else}
+				<MapCenterMark class="size-4" />
+			{/if}
+		{/snippet}
+	</PanelHeading>
+{/snippet}
+
 {#if isLoading}
 	<section>
-		<PanelHeading text={$t('search.nearby')} />
+		{@render heading()}
 		<SkeletonRows count={MAX_STOPS} />
 	</section>
 {:else if nearest.length > 0}
 	<section bind:this={list}>
-		<PanelHeading text={$t('search.nearby')} />
+		{@render heading()}
 		{#each nearest as { stop, meters } (stop.id)}
 			<StopRow
 				{stop}

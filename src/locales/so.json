@@ -94,7 +94,8 @@
 		"stops": "Joogsiyo",
 		"places": "Meelo",
 		"no_routes_hint": "Isku day lambarka waddada ama meel ay marto.",
-		"nearby": "Agagaarka"
+		"near_you": "Agagaarkaaga",
+		"near_map_center": "Agagaarka bartamaha khariidadda"
 	},
 	"sheet": {
 		"close": "Xidh",

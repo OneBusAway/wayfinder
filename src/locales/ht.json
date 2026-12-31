@@ -94,7 +94,8 @@
 		"stops": "Arè",
 		"places": "Kote",
 		"no_routes_hint": "Eseye yon nimewo wout oswa yon kote li pase.",
-		"nearby": "Toupre"
+		"near_you": "Toupre ou",
+		"near_map_center": "Toupre mitan kat la"
 	},
 	"sheet": {
 		"close": "Fèmen",

@@ -84,7 +84,7 @@ export async function expectBasemap(page: Page, color: Rgb) {
 const MAP_AREA = { x: 420, y: 60, width: 860, height: 640 };
 
 /** The box around everything on the map in this color, once there's a line's worth of it. */
-export async function boxAround(page: Page, color: Rgb) {
+export async function boxAround(page: Page, color: Rgb, minPixels = 500) {
 	let found = await findColor(page, color, MAP_AREA);
 	await expect
 		.poll(async () => {
@@ -93,7 +93,7 @@ export async function boxAround(page: Page, color: Rgb) {
 			// The map may still be on its way there.
 			return JSON.stringify(previous.box) === JSON.stringify(found.box) ? found.count : 0;
 		})
-		.toBeGreaterThan(500);
+		.toBeGreaterThan(minPixels);
 	return found.box;
 }
 

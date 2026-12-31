@@ -72,7 +72,7 @@ test('goes by the map once it settles, when there are no stops around the rider'
 
 test('is not there without a place to go by', () => {
 	render(NearbyStops, { props: { ...props, mapCenter: null } });
-	expect(screen.queryByRole('heading', { name: 'Nearby' })).not.toBeInTheDocument();
+	expect(screen.queryByRole('heading')).not.toBeInTheDocument();
 });
 
 test('drops the list of the last place once the map is zoomed out, with none around the rider', async () => {
@@ -114,4 +114,42 @@ test('tries again when the server turns it away', async () => {
 	await vi.advanceTimersByTimeAsync(6000);
 	expect(names()).toHaveLength(3);
 	vi.useRealTimers();
+});
+
+const MAP_HEADING = 'Near the center of the map';
+
+test('says the list is of the map, and has that marked there until it goes', async () => {
+	const onFromMapChange = vi.fn();
+	const { unmount } = render(NearbyStops, { props: { ...props, onFromMapChange } });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	expect(screen.getByRole('heading', { name: MAP_HEADING })).toBeInTheDocument();
+	expect(onFromMapChange).toHaveBeenLastCalledWith(true);
+	unmount();
+	expect(onFromMapChange).toHaveBeenLastCalledWith(false);
+});
+
+test('says the list is of the rider, with nothing to mark on the map', async () => {
+	userLocation.set({ lat: 47, lng: -122 });
+	const onFromMapChange = vi.fn();
+	render(NearbyStops, { props: { ...props, onFromMapChange } });
+	expect(screen.getByRole('heading', { name: 'Near you' })).toBeInTheDocument();
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	expect(screen.getByRole('heading', { name: 'Near you' })).toBeInTheDocument();
+	expect(onFromMapChange).not.toHaveBeenCalledWith(true);
+});
+
+test('says so when it went by the map for want of stops around the rider', async () => {
+	userLocation.set({ lat: 10, lng: 10 });
+	render(NearbyStops, { props });
+	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
+	expect(screen.getByRole('heading', { name: MAP_HEADING })).toBeInTheDocument();
+});
+
+test('goes by where the mark is now, also after a move too short to ask again', async () => {
+	const at = (lat: number) => ({ ...props, excludedIds: [], mapCenter: { lat, lng: -122 } });
+	const { rerender } = render(NearbyStops, { props: at(47.0012) });
+	await waitFor(() => expect(names()).toEqual(['Pine a', 'Pine b', 'Pine c']), { timeout: 3000 });
+	await rerender(at(47.0018));
+	expect(names()).toEqual(['Pine b', 'Pine a', 'Pine c']);
+	expect(nearbyCalls()).toHaveLength(1);
 });

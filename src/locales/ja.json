@@ -94,7 +94,8 @@
 		"stops": "停留所",
 		"places": "場所",
 		"no_routes_hint": "路線番号か、路線が通る場所の名前でお試しください。",
-		"nearby": "付近"
+		"near_you": "現在地の付近",
+		"near_map_center": "地図の中心付近"
 	},
 	"sheet": {
 		"close": "閉じる",

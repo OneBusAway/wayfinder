@@ -94,7 +94,8 @@
 		"stops": "정류장",
 		"places": "장소",
 		"no_routes_hint": "노선 번호나 노선이 지나는 장소로 검색해 보세요.",
-		"nearby": "주변"
+		"near_you": "내 주변",
+		"near_map_center": "지도 중심 주변"
 	},
 	"sheet": {
 		"close": "닫기",

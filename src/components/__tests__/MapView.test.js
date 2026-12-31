@@ -284,7 +284,9 @@ test('says where the map is once a trip plan or route that moved it is closed', 
 	mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: 200 });
 	await rerender({ showRouteMap: false });
 
-	await vi.waitFor(() => expect(onViewSettled).toHaveBeenLastCalledWith({ lat: 47.6, lng: -160 }));
+	await vi.waitFor(() =>
+		expect(onViewSettled).toHaveBeenLastCalledWith({ lat: expect.closeTo(47.6), lng: -160 })
+	);
 });
 
 test.each([
@@ -309,6 +311,61 @@ test.each([
 	} else {
 		expect(onViewSettled).toHaveBeenLastCalledWith(null);
 	}
+});
+
+describe('with a sheet over the bottom of the map', () => {
+	const SEATTLE = { lat: 47.6, lng: -122.3 };
+
+	beforeEach(() => {
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => ({ data: { list: [], references: { routes: [] } } })
+		});
+		// The map is 400 by 800, and the sheet covers the lower half.
+		vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+			const isWhole = this.id === 'map';
+			return new DOMRect(0, 0, 400, isWhole ? 800 : 400);
+		});
+	});
+	afterEach(() => vi.restoreAllMocks());
+
+	async function renderMap() {
+		const mapProvider = makeProvider();
+		mapProvider.getCenter.mockReturnValue(SEATTLE);
+		mapProvider.setCenter = vi.fn();
+		mapProvider.addUserLocationMarker = vi.fn();
+		const onViewSettled = vi.fn();
+		const props = { handleStopMarkerSelect: vi.fn(), mapProvider, onViewSettled };
+		const { rerender } = render(MapView, { props });
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalled());
+		return { mapProvider, onViewSettled, rerender };
+	}
+
+	test('says what is in the middle of the part in view', async () => {
+		const { onViewSettled } = await renderMap();
+		const { lat, lng } = onViewSettled.mock.lastCall[0];
+		expect(lng).toBeCloseTo(SEATTLE.lng);
+		// 200 pixels up, each of 360 / (256 * 2^15) degrees at the equator.
+		const degrees = ((200 * 360) / (256 * 2 ** 15)) * Math.cos((SEATTLE.lat * Math.PI) / 180);
+		expect(lat - SEATTLE.lat).toBeCloseTo(degrees, 4);
+	});
+
+	test("puts the rider's location there", async () => {
+		const { mapProvider } = await renderMap();
+		capturedLocationButtonProps.handleLocationObtained(SEATTLE.lat, SEATTLE.lng);
+		expect(mapProvider.addUserLocationMarker).toHaveBeenCalledWith(SEATTLE);
+		const { lat, lng } = mapProvider.setCenter.mock.lastCall[0];
+		expect(lng).toBeCloseTo(SEATTLE.lng);
+		expect(lat).toBeLessThan(SEATTLE.lat);
+	});
+
+	test('marks that place only when asked to', async () => {
+		const { rerender } = await renderMap();
+		const mark = screen.getByTestId('map-center-mark');
+		expect(mark).toHaveAttribute('data-shown', 'false');
+		await rerender({ isCenterMarked: true });
+		expect(mark).toHaveAttribute('data-shown', 'true');
+	});
 });
 
 describe('incomplete and failed stop loads', () => {

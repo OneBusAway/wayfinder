@@ -94,7 +94,8 @@
 		"stops": "Mga hintuan",
 		"places": "Mga lugar",
 		"no_routes_hint": "Subukan ang numero ng ruta o isang lugar na dinaraanan nito.",
-		"nearby": "Malapit"
+		"near_you": "Malapit sa iyo",
+		"near_map_center": "Malapit sa gitna ng mapa"
 	},
 	"sheet": {
 		"close": "Isara",

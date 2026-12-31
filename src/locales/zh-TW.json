@@ -94,7 +94,8 @@
 		"stops": "站牌",
 		"places": "地點",
 		"no_routes_hint": "請嘗試輸入路線編號或沿線地點。",
-		"nearby": "附近"
+		"near_you": "您附近",
+		"near_map_center": "地圖中心附近"
 	},
 	"sheet": {
 		"close": "關閉",

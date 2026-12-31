@@ -94,7 +94,8 @@
 		"stops": "መዕረፊታት",
 		"places": "ቦታታት",
 		"no_routes_hint": "ቁጽሪ መስመር ወይ እቲ መስመር ዝበጽሖ ቦታ ፈትን።",
-		"nearby": "ኣብ ቀረባ"
+		"near_you": "ኣብ ቀረባኹም",
+		"near_map_center": "ኣብ ቀረባ ማእከል ካርታ"
 	},
 	"sheet": {
 		"close": "ዕጸው",

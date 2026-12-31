@@ -94,7 +94,8 @@
 		"stops": "Paradas",
 		"places": "Lugares",
 		"no_routes_hint": "Prueba con un número de ruta o un lugar por donde pase.",
-		"nearby": "Cerca"
+		"near_you": "Cerca de ti",
+		"near_map_center": "Cerca del centro del mapa"
 	},
 	"sheet": {
 		"close": "Cerrar",
