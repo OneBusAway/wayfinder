@@ -700,7 +700,9 @@ describe('formatPastDay', () => {
 		['2025-12-31', 'uk', '31 грудня 2025 р'],
 		// 1404, when it is 1405.
 		['2026-01-30', 'fa', '۱۰ بهمن ۱۴۰۴'],
-		['2026-04-30', 'fa', '۱۰ اردیبهشت']
+		['2026-04-30', 'fa', '۱۰ اردیبهشت'],
+		// Intl has no Haitian Creole.
+		['2026-01-30', 'ht', 'January 30']
 	])('writes %s in %s', (day, locale, expected) => {
 		expect(formatPastDay(day, { locale, now, timeZone: 'America/Los_Angeles' })).toBe(expected);
 	});

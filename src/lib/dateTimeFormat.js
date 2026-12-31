@@ -157,9 +157,11 @@ export function formatPastDay(day, { locale, now, timeZone }) {
 	 * @param {Intl.DateTimeFormatOptions} options
 	 */
 	const format = (isoDay, options) =>
-		new Intl.DateTimeFormat(locale ?? undefined, { ...options, timeZone: 'UTC' }).format(
-			new Date(isoDay)
-		);
+		// English for a language Intl lacks (Haitian Creole, Samoan), not the device's own.
+		new Intl.DateTimeFormat(locale ? [locale, 'en'] : undefined, {
+			...options,
+			timeZone: 'UTC'
+		}).format(new Date(isoDay));
 	const today = msToPlainDateTime(now, timeZone).toPlainDate().toString();
 	const isThisYear = format(day, { year: 'numeric' }) === format(today, { year: 'numeric' });
 	return format(day, {

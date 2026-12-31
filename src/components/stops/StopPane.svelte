@@ -836,6 +836,13 @@
 										})
 									}
 								})}
+								hint={noMoreArrivals
+									? formatTimeWindowMessage(
+											'no_arrivals_found_in_next_hours',
+											'no_arrivals_found_in_next_minutes',
+											minutesAfter
+										)
+									: undefined}
 							/>
 						{:else}
 							<PanelNote

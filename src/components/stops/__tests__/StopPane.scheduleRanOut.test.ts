@@ -43,7 +43,9 @@ test('says when the schedule ran out, and looks further ahead only when asked', 
 	expect(screen.queryByText('Check the schedule for later service.')).toBeNull();
 	// The agency can still add a bus to its live times.
 	await fireEvent.click(screen.getByRole('button', { name: 'Load more arrivals' }));
-	await waitFor(() => expect(fetches()).toBe(2));
+	expect(await screen.findByText('No arrivals found in the next 65 minutes')).toBeTruthy();
+	expect(screen.getByText('The schedule ran out on January 30.')).toBeTruthy();
+	expect(fetches()).toBe(2);
 });
 
 test('says so at once on a page that came with its arrivals', () => {
