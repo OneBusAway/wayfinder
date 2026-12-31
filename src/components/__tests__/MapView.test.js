@@ -401,6 +401,34 @@ describe('with a sheet over the bottom of the map', () => {
 		});
 	});
 
+	test('under such a sheet, a load that ends on the way to a region is not the last word', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { mapProvider, onViewSettled, rerender } = await renderMap();
+		const settle = mapProvider.eventListeners.mock.calls[0][1];
+		await rerender({ showRouteMap: true });
+		await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
+		resize(0);
+		const reports = onViewSettled.mock.calls.length;
+
+		// Picking a region closes the route, which loads the stops wherever the map is by then.
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		await rerender({ showRouteMap: false });
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+
+		mapProvider.getCenter.mockReturnValue({ lat: 27.9, lng: -82.5 });
+		settle();
+		await vi.waitFor(() =>
+			expect(onViewSettled).toHaveBeenLastCalledWith({
+				lat: expect.closeTo(27.9),
+				lng: expect.closeTo(-82.5)
+			})
+		);
+	});
+
 	test('marks that place only when asked to', async () => {
 		const { rerender } = await renderMap();
 		const mark = screen.getByTestId('map-center-mark');

@@ -530,7 +530,8 @@
 		const scaleZoom = mapInstance.getScaleZoom();
 		const mapCenter = scaleZoom + 0.1 >= MIN_NEARBY_ZOOM ? mapInstance.getCenter() : null;
 		const center = mapCenter && placeAtOffset(mapCenter, openAreaOffset(), scaleZoom);
-		hasReportedView = true;
+		// A load that ends while the map is still on its way there is of some other place.
+		hasReportedView = !isHeadingToRegion;
 		onViewSettled(center ? { lat: center.lat, lng: normalizeLongitude(center.lng) } : null);
 	}
 
