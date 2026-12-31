@@ -28,11 +28,28 @@ const radioQuestion = (id: number): SurveyQuestion => ({
 	required: true
 });
 
+const textQuestion = (id: number): SurveyQuestion => ({
+	content: { label_text: `Question ${id}`, type: 'text' },
+	id,
+	required: true
+});
+
 function useSurvey(questionCount: number): Survey {
 	const survey: Survey = {
 		id: 7,
 		name: 'Rider survey',
 		questions: Array.from({ length: questionCount }, (_, i) => radioQuestion(i + 1)),
+		show_on_map: true
+	};
+	surveyStore.set(survey);
+	return survey;
+}
+
+function useCustomSurvey(questions: SurveyQuestion[]): Survey {
+	const survey: Survey = {
+		id: 7,
+		name: 'Rider survey',
+		questions,
 		show_on_map: true
 	};
 	surveyStore.set(survey);
@@ -153,5 +170,63 @@ describe('SurveyModal', () => {
 
 		await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 		expect(skipSurvey).not.toHaveBeenCalled();
+	});
+
+	test('rejects an unanswered required text hero question', async () => {
+		useCustomSurvey([textQuestion(1)]);
+		render(SurveyModal, { props: { open: true } });
+
+		await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+		expect(await screen.findByText('survey.required_answer')).toBeInTheDocument();
+		expect(submitHeroQuestion).not.toHaveBeenCalled();
+	});
+
+	test('rejects a whitespace-only answer for a required text hero question', async () => {
+		useCustomSurvey([textQuestion(1)]);
+		render(SurveyModal, { props: { open: true } });
+
+		await user.type(screen.getByLabelText(/Question 1/), '   ');
+		await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+		expect(await screen.findByText('survey.required_answer')).toBeInTheDocument();
+		expect(submitHeroQuestion).not.toHaveBeenCalled();
+	});
+
+	test('rejects an unanswered required text follow-up question', async () => {
+		useCustomSurvey([radioQuestion(1), textQuestion(2)]);
+		render(SurveyModal, {
+			props: { open: true, skipHeroQuestion: true, surveyPublicId: 'response-1' }
+		});
+
+		await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+		expect(await screen.findByText('survey.required_answer')).toBeInTheDocument();
+		expect(updateSurveyResponse).not.toHaveBeenCalled();
+	});
+
+	test('rejects a whitespace-only answer for a required text follow-up question', async () => {
+		useCustomSurvey([radioQuestion(1), textQuestion(2)]);
+		render(SurveyModal, {
+			props: { open: true, skipHeroQuestion: true, surveyPublicId: 'response-1' }
+		});
+
+		await user.type(screen.getByLabelText(/Question 2/), '   ');
+		await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+		expect(await screen.findByText('survey.required_answer')).toBeInTheDocument();
+		expect(updateSurveyResponse).not.toHaveBeenCalled();
+	});
+
+	test('submits a non-empty answer for a required text hero question', async () => {
+		useCustomSurvey([textQuestion(1)]);
+		vi.mocked(submitHeroQuestion).mockResolvedValue('response-1');
+		render(SurveyModal, { props: { open: true } });
+
+		await user.type(screen.getByLabelText(/Question 1/), 'Great service');
+		await user.click(screen.getByRole('button', { name: 'survey.submit' }));
+
+		expect(submitHeroQuestion).toHaveBeenCalledTimes(1);
+		await screen.findByText('survey.thank_you');
 	});
 });

@@ -83,19 +83,22 @@
 		};
 	}
 
+	function isMissingAnswer(answer: SurveyAnswer | undefined): boolean {
+		return !answer || (Array.isArray(answer) ? answer.length === 0 : answer.trim() === '');
+	}
+
 	function validateAnswers() {
 		let valid = true;
 		errors = new Array(currentSurvey?.questions.length ?? 0).fill(false);
 
 		if (!heroQuestionAnswered && !skipHeroQuestion) {
-			if (heroQuestion?.required && (!userAnswers[0] || userAnswers[0].length === 0)) {
+			if (heroQuestion?.required && isMissingAnswer(userAnswers[0])) {
 				errors[0] = true;
 				valid = false;
 			}
 		} else {
 			remainingQuestions.forEach((question, index) => {
-				const answer = userAnswers[index + 1];
-				if (question.required && (!answer || (Array.isArray(answer) && answer.length === 0))) {
+				if (question.required && isMissingAnswer(userAnswers[index + 1])) {
 					errors[index + 1] = true;
 					valid = false;
 				}
