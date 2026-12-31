@@ -165,6 +165,7 @@
 		"updating": "Waa la cusboonaysiinayaa",
 		"check_connection": "Hubi xiriirkaaga internetka, kadibna mar kale isku day.",
 		"check_schedule": "Ka eeg jadwalka adeegga dambe.",
+		"schedule_ran_out": "Jadwalku wuxuu dhammaaday {date}.",
 		"ends_here": "Halkan ayuu ku dhammaadaa"
 	},
 	"feed_problems": {

@@ -36,6 +36,11 @@ export function serviceDateFromMs(ms: number, timeZone: string): number {
 	);
 }
 
+/** 20261130 is `2026-11-30`. */
+export function toIsoDate(serviceDate: number): string {
+	return toPlainDate(serviceDate).toString();
+}
+
 /** `2026-11-30` is 20261130; null for anything that isn't a date. */
 export function serviceDateFromIso(date: string): number | null {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;

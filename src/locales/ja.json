@@ -165,6 +165,7 @@
 		"updating": "更新中",
 		"check_connection": "接続を確認して、もう一度お試しください。",
 		"check_schedule": "以降の便は時刻表でご確認ください。",
+		"schedule_ran_out": "時刻表は{date}で終了しました。",
 		"ends_here": "ここが終点"
 	},
 	"feed_problems": {

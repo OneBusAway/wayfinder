@@ -204,6 +204,7 @@
 		"updating": "अपडेट हो रहा है",
 		"check_connection": "अपना कनेक्शन जांचें, फिर पुनः प्रयास करें।",
 		"check_schedule": "बाद की सेवा के लिए समय सारणी देखें।",
+		"schedule_ran_out": "समय-सारणी {date} को समाप्त हो गई।",
 		"ends_here": "यहाँ समाप्त"
 	},
 	"feed_problems": {

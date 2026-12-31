@@ -207,6 +207,7 @@
 		"updating": "Updating",
 		"check_connection": "Check your connection, then try again.",
 		"check_schedule": "Check the schedule for later service.",
+		"schedule_ran_out": "The schedule ran out on {date}.",
 		"ends_here": "Ends here"
 	},
 	"feed_problems": {

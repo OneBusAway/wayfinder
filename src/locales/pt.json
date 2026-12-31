@@ -165,6 +165,7 @@
 		"updating": "Atualizando",
 		"check_connection": "Verifique sua conexão e tente novamente.",
 		"check_schedule": "Consulte os horários para ver as próximas viagens.",
+		"schedule_ran_out": "O horário terminou em {date}.",
 		"ends_here": "Termina aqui"
 	},
 	"feed_problems": {

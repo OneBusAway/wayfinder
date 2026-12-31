@@ -11,7 +11,7 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { env } from '$env/dynamic/public';
 	import '$lib/i18n.js';
-	import { t } from 'svelte-i18n';
+	import { locale, t } from 'svelte-i18n';
 	import { submitHeroQuestion, skipSurvey } from '$lib/Surveys/surveyUtils';
 	import { surveyStore, markSurveyAnswered } from '$stores/surveyStore';
 	import { getUserId } from '$lib/utils/user';
@@ -28,7 +28,7 @@
 	import { Button } from '$components/ui/button';
 	import SkeletonRows from '$components/SkeletonRows.svelte';
 	import { CircleAlert, RefreshCw } from '@lucide/svelte';
-	import { msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
+	import { formatPastDay, msToLocalArrivalDepartureTimeString } from '$lib/dateTimeFormat';
 	import { getArrivalTimes } from '$lib/arrivalTimes';
 	import { isolate } from '$lib/bidi';
 	import { arrivalVehicleKey } from '$lib/stopVehicles';
@@ -40,7 +40,7 @@
 	 * @typedef {import('$lib/types').Stop} Stop
 	 *
 	 * @typedef {ArrivalAndDepartureListResponse['data']['entry']['arrivalsAndDepartures'][number]} ArrivalsAndDeparture
-	 * @typedef {ArrivalAndDepartureListResponse['data']['entry'] & { stopId?: string }} ArrivalsEntry
+	 * @typedef {ArrivalAndDepartureListResponse['data']['entry'] & { stopId?: string, scheduleRanOutOn?: string | null }} ArrivalsEntry
 	 * @typedef {string | string[]} SurveyAnswer
 	 * @typedef {import('$stores/surveyStore').SurveyQuestion} SurveyQuestion
 	 * @typedef {import('$stores/surveyStore').Survey} StopSurvey
@@ -110,6 +110,10 @@
 	/** The rows to list: every arrival, or only the picked route's. */
 	const arrivals = $derived(listed(arrivalsAndDepartures));
 	const hasArrivals = $derived(arrivals.length > 0);
+	/** The last day of a schedule that has ended, so there is nothing further ahead to look for. */
+	const scheduleRanOutOn = $derived(
+		hasArrivals ? null : (arrivalsAndDepartures?.scheduleRanOutOn ?? null)
+	);
 	const region = useCurrentRegion();
 	const staleHint = $derived(
 		[
@@ -230,6 +234,7 @@
 		return Boolean(
 			response?.data?.entry &&
 				listed(response.data.entry).length === 0 &&
+				!(/** @type {ArrivalsEntry} */ (response.data.entry).scheduleRanOutOn) &&
 				(currentStop?.routeIds?.length ?? 0) > 0
 		);
 	}
@@ -320,7 +325,7 @@
 				serviceAlerts = filterActiveAlerts(data?.data?.references?.situations || []);
 
 				const nextIncrement =
-					allowAutoExtend && stop?.routeIds?.length > 0
+					allowAutoExtend && stop?.routeIds?.length > 0 && !entry?.scheduleRanOutOn
 						? getAutoExtensionIncrement(currentMinutes)
 						: null;
 
@@ -822,6 +827,18 @@
 					<div class="-mx-(--panel-padding) border-y border-border">
 						{#if isFlexOnlyStop}
 							<PanelNote title={$t('ondemand.flex_only_empty_arrivals')} />
+						{:else if scheduleRanOutOn}
+							<PanelNote
+								title={$t('arrivals.schedule_ran_out', {
+									values: {
+										date: formatPastDay(scheduleRanOutOn, {
+											locale: $locale,
+											now,
+											timeZone: region.timezone
+										})
+									}
+								})}
+							/>
 						{:else}
 							<PanelNote
 								title={formatTimeWindowMessage(
@@ -838,7 +855,9 @@
 						{/if}
 					</div>
 				{/if}
-				{@render loadMoreButton()}
+				{#if !scheduleRanOutOn}
+					{@render loadMoreButton()}
+				{/if}
 			{:else}
 				{#if mapRouteCount}
 					<p

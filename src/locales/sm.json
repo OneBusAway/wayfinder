@@ -165,6 +165,7 @@
 		"updating": "O loʻo faʻafouina",
 		"check_connection": "Siaki lau fesoʻotaʻiga i le initaneti, ona toe taumafai lea.",
 		"check_schedule": "Siaki le fuataga mo auaunaga mulimuli ane.",
+		"schedule_ran_out": "Na uma le faasologa taimi i le {date}.",
 		"ends_here": "E i'u i inei"
 	},
 	"feed_problems": {

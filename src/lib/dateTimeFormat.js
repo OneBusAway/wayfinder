@@ -140,6 +140,26 @@ export function formatClockTime(minutesSinceMidnight) {
 }
 
 /**
+ * A day gone by, with its year unless that is this year's.
+ *
+ * @param {string} day - `YYYY-MM-DD`
+ * @param {{ locale?: string | null, now: number, timeZone?: string }} options
+ * @returns {string}
+ *
+ * @example
+ * formatPastDay('2026-01-30', { locale: 'en', now: Date.now() })  // Returns 'January 30' in 2026
+ */
+export function formatPastDay(day, { locale, now, timeZone }) {
+	const date = Temporal.PlainDate.from(day);
+	return new Intl.DateTimeFormat(locale ?? undefined, {
+		month: 'long',
+		day: 'numeric',
+		year: date.year === msToPlainDateTime(now, timeZone).year ? undefined : 'numeric',
+		timeZone: 'UTC'
+	}).format(new Date(Date.UTC(date.year, date.month - 1, date.day)));
+}
+
+/**
  * Show the time in "h:mm AM/PM" format for a given number of seconds since midnight.
  *
  * @param {number} secondsSinceMidnight - Number of seconds since midnight

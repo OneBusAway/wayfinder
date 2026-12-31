@@ -109,7 +109,8 @@ test('speaks only of the picked route', async () => {
 test.each(['a refresh', 'Load more'])(
 	'finds nothing new in an old answer when %s fails',
 	async (what) => {
-		vi.useFakeTimers();
+		// Late in a minute, as minutes away are counted by the clock's.
+		vi.useFakeTimers({ now: Date.UTC(2026, 11, 31, 20, 0, 55) });
 		const failed = async () => new Response(null, { status: 500 });
 		const answers: Record<string, () => Promise<Response>> = {
 			'/api/pocket/problems': async () =>
