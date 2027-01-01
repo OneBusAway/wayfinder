@@ -406,7 +406,7 @@ export function project({ lat, lng }: LatLng): Point {
 	};
 }
 
-function unproject({ x, y }: Point): LatLng {
+export function unproject({ x, y }: Point): LatLng {
 	const mercator = Math.PI * (1 - (2 * y) / WORLD_SIZE);
 	return {
 		lat: (Math.atan(Math.sinh(mercator)) * 180) / Math.PI,

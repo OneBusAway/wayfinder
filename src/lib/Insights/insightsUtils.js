@@ -7,11 +7,10 @@ const ANALYTICS_ID_KEY = 'wayfinder.analyticsId';
 
 /**
  * Returns a persisted anonymous per-browser analytics id, generating and storing one on
- * first use. Umami derives its visitor/session id from IP + User-Agent + a monthly salt
- * unless the event payload carries an `id`; forwarding a stable client-generated id keeps
- * a returning visitor's session stable across IP changes (e.g. switching networks) instead
- * of minting a "new visitor" on every IP change and inflating MAU. (True through Umami v3.2;
- * v3.3+ hash the IP back in, so the shared server must stay pinned to <= v3.2.)
+ * first use. Umami derives its visitor id from IP + User-Agent + a monthly salt, and this id
+ * keeps apart visitors who share an address and a browser. Through v3.2 it replaced the rest,
+ * so a visitor who switched networks stayed one visitor; v3.3+ hash the address in as well,
+ * and `steadyAddress` in `$lib/server/visitorAddress` keeps that from counting them again.
  *
  * Never throws: storage can be unavailable (private browsing, blocked storage, SSR) — in
  * that case this returns undefined and the envelope simply omits `id`.

@@ -94,7 +94,6 @@
 		"stops": "Paradas",
 		"places": "Locais",
 		"no_routes_hint": "Tente um número de linha ou um local por onde ela passa.",
-		"nearby": "Por perto",
 		"agency": "Operadora",
 		"all_agencies": "Todas as operadoras",
 		"service_type": "Tipo de serviço",
@@ -102,7 +101,9 @@
 		"light_rail": "VLT",
 		"subway": "Metrô",
 		"other_services": "Outros",
-		"clear_filters": "Limpar filtros"
+		"clear_filters": "Limpar filtros",
+		"near_you": "Perto de você",
+		"near_map_center": "Perto do centro do mapa"
 	},
 	"sheet": {
 		"close": "Fechar",

@@ -94,7 +94,6 @@
 		"stops": "ປ້າຍ",
 		"places": "ສະຖານທີ່",
 		"no_routes_hint": "ລອງໃຊ້ເລກເສັ້ນທາງ ຫຼື ສະຖານທີ່ທີ່ເສັ້ນທາງນັ້ນຜ່ານ.",
-		"nearby": "ໃກ້ຄຽງ",
 		"agency": "ໜ່ວຍງານ",
 		"all_agencies": "ທຸກໜ່ວຍງານ",
 		"service_type": "ປະເພດບໍລິການ",
@@ -102,7 +101,9 @@
 		"light_rail": "ລົດໄຟຟ້າລາງເບົາ",
 		"subway": "ລົດໄຟໃຕ້ດິນ",
 		"other_services": "ອື່ນໆ",
-		"clear_filters": "ລ້າງຕົວກອງ"
+		"clear_filters": "ລ້າງຕົວກອງ",
+		"near_you": "ໃກ້ທ່ານ",
+		"near_map_center": "ໃກ້ໃຈກາງແຜນທີ່"
 	},
 	"sheet": {
 		"close": "ປິດ",

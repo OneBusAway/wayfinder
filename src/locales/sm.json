@@ -94,7 +94,6 @@
 		"stops": "Nofoaga Taofi",
 		"places": "Nofoaga",
 		"no_routes_hint": "Taumafai i se numera o le auala po o se nofoaga e alu i ai.",
-		"nearby": "Latalata ane",
 		"agency": "Faalapotopotoga",
 		"all_agencies": "Faalapotopotoga uma",
 		"service_type": "Ituaiga auaunaga",
@@ -102,7 +101,9 @@
 		"light_rail": "Nofoaafi māmā",
 		"subway": "Nofoaafi i lalo o le eleele",
 		"other_services": "Isi",
-		"clear_filters": "Aveese faamama"
+		"clear_filters": "Aveese faamama",
+		"near_you": "Latalata ane ia te oe",
+		"near_map_center": "Latalata i le ogatotonu o le faʻafanua"
 	},
 	"sheet": {
 		"close": "Tapuni",

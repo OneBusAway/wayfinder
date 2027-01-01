@@ -131,7 +131,6 @@
 		"stops": "स्टॉप",
 		"places": "स्थान",
 		"no_routes_hint": "मार्ग संख्या या उस पर पड़ने वाला कोई स्थान आज़माएं।",
-		"nearby": "आस-पास",
 		"agency": "एजेंसी",
 		"all_agencies": "सभी एजेंसियाँ",
 		"service_type": "सेवा का प्रकार",
@@ -139,7 +138,9 @@
 		"light_rail": "लाइट रेल",
 		"subway": "सबवे",
 		"other_services": "अन्य",
-		"clear_filters": "फ़िल्टर हटाएँ"
+		"clear_filters": "फ़िल्टर हटाएँ",
+		"near_you": "आपके आस-पास",
+		"near_map_center": "नक्शे के केंद्र के आस-पास"
 	},
 	"sheet": {
 		"close": "बंद करें",

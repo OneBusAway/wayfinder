@@ -94,7 +94,6 @@
 		"stops": "ማቆሚያዎች",
 		"places": "ቦታዎች",
 		"no_routes_hint": "የመንገድ ቁጥር ወይም መንገዱ የሚያገለግለውን ቦታ ይሞክሩ።",
-		"nearby": "በአቅራቢያ",
 		"agency": "የትራንስፖርት ድርጅት",
 		"all_agencies": "ሁሉም ድርጅቶች",
 		"service_type": "የአገልግሎት ዓይነት",
@@ -102,7 +101,9 @@
 		"light_rail": "ቀላል ባቡር",
 		"subway": "የምድር ውስጥ ባቡር",
 		"other_services": "ሌላ",
-		"clear_filters": "ማጣሪያዎችን አጽዳ"
+		"clear_filters": "ማጣሪያዎችን አጽዳ",
+		"near_you": "በአቅራቢያዎ",
+		"near_map_center": "በካርታው መሃል አቅራቢያ"
 	},
 	"sheet": {
 		"close": "ዝጋ",

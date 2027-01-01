@@ -23,13 +23,14 @@ export function onDemandServicePath(id: string): string {
 /**
  * Guards feed-supplied URLs before they reach an href: only absolute http(s)
  * URLs survive, so a `javascript:` or `data:` value can never become a link.
- * @returns the value unchanged, or null
+ * @returns the trimmed URL, or null
  */
 export function httpUrlOrNull(value: unknown): string | null {
 	if (typeof value !== 'string') return null;
+	const url = value.trim();
 	try {
-		const { protocol } = new URL(value);
-		return protocol === 'http:' || protocol === 'https:' ? value : null;
+		const { protocol } = new URL(url);
+		return protocol === 'http:' || protocol === 'https:' ? url : null;
 	} catch {
 		return null;
 	}

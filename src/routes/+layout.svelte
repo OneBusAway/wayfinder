@@ -10,6 +10,7 @@
 	import { locale, t } from 'svelte-i18n';
 	import { onMount } from 'svelte';
 	import analytics from '$lib/Insights';
+	import { reportRegionViews } from '$lib/Insights/regionViews.svelte';
 	import { initSystemTheme } from '$lib/systemTheme.js';
 	import { env } from '$env/dynamic/public';
 	import { page } from '$app/stores';
@@ -31,6 +32,8 @@
 	useCurrentRegion();
 	$effect.pre(() => adoptPageData($page.data?.pocket));
 
+	reportRegionViews();
+
 	config.autoAddCss = false; // Tell Font Awesome to skip adding the CSS automatically since it's being imported above
 
 	onMount(() => {
@@ -42,7 +45,8 @@
 			root.classList.toggle('rtl', isRTL(lang));
 		});
 
-		analytics.reportPageView('/');
+		// A stop's page reports its own view.
+		if ($page.route?.id !== '/stops/[stopID]') analytics.reportPageView('/');
 	});
 </script>
 

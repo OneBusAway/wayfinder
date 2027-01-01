@@ -94,7 +94,6 @@
 		"stops": "ایستگاه‌ها",
 		"places": "مکان‌ها",
 		"no_routes_hint": "شماره خط یا مکانی در مسیر آن را امتحان کنید.",
-		"nearby": "نزدیک",
 		"agency": "شرکت حمل‌ونقل",
 		"all_agencies": "همه شرکت‌ها",
 		"service_type": "نوع سرویس",
@@ -102,7 +101,9 @@
 		"light_rail": "قطار سبک شهری",
 		"subway": "مترو",
 		"other_services": "سایر",
-		"clear_filters": "پاک کردن فیلترها"
+		"clear_filters": "پاک کردن فیلترها",
+		"near_you": "نزدیک شما",
+		"near_map_center": "نزدیک مرکز نقشه"
 	},
 	"sheet": {
 		"close": "بستن",

@@ -94,7 +94,6 @@
 		"stops": "Arrêts",
 		"places": "Lieux",
 		"no_routes_hint": "Essayez un numéro de ligne ou un lieu desservi.",
-		"nearby": "À proximité",
 		"agency": "Exploitant",
 		"all_agencies": "Tous les exploitants",
 		"service_type": "Type de service",
@@ -102,7 +101,9 @@
 		"light_rail": "Métro léger",
 		"subway": "Métro",
 		"other_services": "Autre",
-		"clear_filters": "Effacer les filtres"
+		"clear_filters": "Effacer les filtres",
+		"near_you": "Près de vous",
+		"near_map_center": "Près du centre de la carte"
 	},
 	"sheet": {
 		"close": "Fermer",

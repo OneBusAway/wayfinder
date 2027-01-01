@@ -94,7 +94,6 @@
 		"stops": "Mga hintuan",
 		"places": "Mga lugar",
 		"no_routes_hint": "Subukan ang numero ng ruta o isang lugar na dinaraanan nito.",
-		"nearby": "Malapit",
 		"agency": "Ahensya",
 		"all_agencies": "Lahat ng ahensya",
 		"service_type": "Uri ng serbisyo",
@@ -102,7 +101,9 @@
 		"light_rail": "Light rail",
 		"subway": "Subway",
 		"other_services": "Iba pa",
-		"clear_filters": "I-clear ang mga filter"
+		"clear_filters": "I-clear ang mga filter",
+		"near_you": "Malapit sa iyo",
+		"near_map_center": "Malapit sa gitna ng mapa"
 	},
 	"sheet": {
 		"close": "Isara",

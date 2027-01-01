@@ -94,7 +94,6 @@
 		"stops": "Joogsiyo",
 		"places": "Meelo",
 		"no_routes_hint": "Isku day lambarka waddada ama meel ay marto.",
-		"nearby": "Agagaarka",
 		"agency": "Hay'adda",
 		"all_agencies": "Dhammaan hay'adaha",
 		"service_type": "Nooca adeegga",
@@ -102,7 +101,9 @@
 		"light_rail": "Tareenka fudud",
 		"subway": "Tareenka dhulka hoostiisa",
 		"other_services": "Kale",
-		"clear_filters": "Tirtir shaandhaynta"
+		"clear_filters": "Tirtir shaandhaynta",
+		"near_you": "Agagaarkaaga",
+		"near_map_center": "Agagaarka bartamaha khariidadda"
 	},
 	"sheet": {
 		"close": "Xidh",

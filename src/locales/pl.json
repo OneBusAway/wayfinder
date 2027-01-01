@@ -94,7 +94,6 @@
 		"stops": "Przystanki",
 		"places": "Miejsca",
 		"no_routes_hint": "Wpisz numer trasy lub miejsce, przez które przebiega.",
-		"nearby": "W pobliżu",
 		"agency": "Przewoźnik",
 		"all_agencies": "Wszyscy przewoźnicy",
 		"service_type": "Rodzaj transportu",
@@ -102,7 +101,9 @@
 		"light_rail": "Lekka kolej",
 		"subway": "Metro",
 		"other_services": "Inne",
-		"clear_filters": "Wyczyść filtry"
+		"clear_filters": "Wyczyść filtry",
+		"near_you": "W pobliżu Ciebie",
+		"near_map_center": "W pobliżu środka mapy"
 	},
 	"sheet": {
 		"close": "Zamknij",

@@ -94,7 +94,6 @@
 		"stops": "Dhaabbiiwwan",
 		"places": "Bakkeewwan",
 		"no_routes_hint": "Lakkoofsa sararaa yookaan bakka sararichi tajaajilu yaali.",
-		"nearby": "Naannoo",
 		"agency": "Dhaabbata",
 		"all_agencies": "Dhaabbilee hunda",
 		"service_type": "Gosa tajaajilaa",
@@ -102,7 +101,9 @@
 		"light_rail": "Baabura salphaa",
 		"subway": "Baabura lafa jalaa",
 		"other_services": "Kan biraa",
-		"clear_filters": "Calaltuu haqi"
+		"clear_filters": "Calaltuu haqi",
+		"near_you": "Naannoo kee",
+		"near_map_center": "Naannoo gidduu kaartaa"
 	},
 	"sheet": {
 		"close": "Cufi",

@@ -94,7 +94,6 @@
 		"stops": "المحطات",
 		"places": "الأماكن",
 		"no_routes_hint": "جرّب رقم مسار أو مكانًا يمر به.",
-		"nearby": "بالقرب منك",
 		"agency": "هيئة النقل",
 		"all_agencies": "جميع الهيئات",
 		"service_type": "نوع الخدمة",
@@ -102,7 +101,9 @@
 		"light_rail": "قطار خفيف",
 		"subway": "مترو الأنفاق",
 		"other_services": "أخرى",
-		"clear_filters": "مسح عوامل التصفية"
+		"clear_filters": "مسح عوامل التصفية",
+		"near_you": "بالقرب منك",
+		"near_map_center": "بالقرب من وسط الخريطة"
 	},
 	"sheet": {
 		"close": "إغلاق",

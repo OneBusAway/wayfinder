@@ -281,6 +281,8 @@
 	}
 	// Null when zoomed out too far for it to be where the rider is looking.
 	let mapCenter = $state.raw(null);
+	// Whether the stops nearby are those around that point, and not around the rider.
+	let isNearbyFromMap = $state(false);
 	let hasMapSettled = $state(false);
 
 	// The list a route was picked from, for going back to.
@@ -1057,6 +1059,7 @@
 			{handleFavoriteRouteClick}
 			{mapCenter}
 			isFindingPlace={!hasMapSettled}
+			onNearbyFromMapChange={(isFromMap) => (isNearbyFromMap = isFromMap)}
 			openStop={selectedStopData}
 			{handleStopMarkerSelect}
 			{handleMapStopMarkerSelect}
@@ -1221,6 +1224,8 @@
 	onMapReady={() => (mapReady = true)}
 	onMapFailed={() => (hasMapSettled = true)}
 	onViewSettled={handleViewSettled}
+	isHome={searchMode === 'home'}
+	isCenterMarked={searchMode === 'home' && isNearbyFromMap}
 	firstSheetHeight={stopSheetOpen || onDemandSheetOpen ? HALF_CSS : HOME_HALF_CSS}
 	bind:mapProvider
 	bind:isMapShown

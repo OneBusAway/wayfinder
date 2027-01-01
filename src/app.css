@@ -36,6 +36,9 @@
 	--on-time: #1c6b36;
 	--late: #5b2fc4;
 	--early: #b3261e;
+	/* The rider's dot, as the map providers draw it, in dark mode too. */
+	--rider: #007bff;
+	--rider-edge: #ffffff;
 	/* What stands in for the map while it loads, close to the basemap's own colors. */
 	--map-ground: #f2f3f0;
 	--map-street: #e9ebe7;
@@ -137,6 +140,8 @@
 
 @theme inline {
 	--color-link: var(--link);
+	--color-rider: var(--rider);
+	--color-rider-edge: var(--rider-edge);
 	--color-on-time: var(--on-time);
 	--color-late: var(--late);
 	--color-early: var(--early);

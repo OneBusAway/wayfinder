@@ -94,7 +94,6 @@
 		"stops": "Paradas",
 		"places": "Lugares",
 		"no_routes_hint": "Prueba con un número de ruta o un lugar por donde pase.",
-		"nearby": "Cerca",
 		"agency": "Agencia",
 		"all_agencies": "Todas las agencias",
 		"service_type": "Tipo de servicio",
@@ -102,7 +101,9 @@
 		"light_rail": "Tren ligero",
 		"subway": "Metro",
 		"other_services": "Otros",
-		"clear_filters": "Borrar filtros"
+		"clear_filters": "Borrar filtros",
+		"near_you": "Cerca de ti",
+		"near_map_center": "Cerca del centro del mapa"
 	},
 	"sheet": {
 		"close": "Cerrar",

@@ -32,9 +32,7 @@
 	const errorId = `${id}-error`;
 
 	let type = $derived(question.content.type);
-	let externalUrl = $derived(
-		httpUrlOrNull(typeof question.content.url === 'string' ? question.content.url.trim() : null)
-	);
+	let externalUrl = $derived(httpUrlOrNull(question.content.url));
 	let selected = $derived(Array.isArray(value) ? value : []);
 
 	let compact = $derived(variant === 'compact');
