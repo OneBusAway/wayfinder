@@ -81,6 +81,12 @@ describe('onDemandServicePath', () => {
 });
 
 describe('httpUrlOrNull', () => {
+	it('trims surrounding whitespace before returning a feed URL', () => {
+		expect(httpUrlOrNull('  https://example.com/book?route=1  ')).toBe(
+			'https://example.com/book?route=1'
+		);
+	});
+
 	it.each(['https://example.com/book', 'http://example.com'])('keeps %s', (url) => {
 		expect(httpUrlOrNull(url)).toBe(url);
 	});
