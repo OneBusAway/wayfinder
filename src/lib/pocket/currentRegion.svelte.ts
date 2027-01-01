@@ -219,6 +219,12 @@ function distanceTo(point: Point, target: Point): number {
 	);
 }
 
+function isInside(point: Point, { bounds }: PocketRegion): boolean {
+	const { north, south, east, west } = bounds;
+	const lng = wrapLongitude(point.lng);
+	return point.lat <= north && point.lat >= south && lng <= east && lng >= west;
+}
+
 /**
  * Regions overlap, so near an edge a point is in several. Stay in the current
  * one while the point is in it and nearer its center than the other's; a region
@@ -226,16 +232,23 @@ function distanceTo(point: Point, target: Point): number {
  */
 function belongsToCurrent(point: Point, other: PocketRegion): boolean {
 	if (!region) return false;
-	const { north, south, east, west } = region.bounds;
-	const lng = wrapLongitude(point.lng);
-	const isInside = point.lat <= north && point.lat >= south && lng <= east && lng >= west;
-	return isInside && distanceTo(point, region.center) <= distanceTo(point, other.center);
+	return (
+		isInside(point, region) && distanceTo(point, region.center) <= distanceTo(point, other.center)
+	);
 }
 
 function moveTo(point: Point, found: PocketRegion | null, chosenBy: RegionSource): void {
 	// No region there (open country, the sea): keep the one we have.
 	if (!found || found.id === region?.id || belongsToCurrent(point, found)) return;
 	setCurrentRegion(found, chosenBy);
+}
+
+/**
+ * Takes the rider's own location as showing that they are in the region the page opened
+ * in by default. Following the map wouldn't: the region doesn't change.
+ */
+export function confirmRegionAt(lat: number, lng: number): void {
+	if (region && source === 'default' && isInside({ lat, lng }, region)) source = 'located';
 }
 
 /** Forgets the map's last position, so its region is asked for again. */

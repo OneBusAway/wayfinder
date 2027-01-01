@@ -7,7 +7,12 @@
 
 	import { MapSource } from '$config/mapSource.js';
 	import { debounce } from '$lib/utils';
-	import { followMap, stopFollowing, useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+	import {
+		confirmRegionAt,
+		followMap,
+		stopFollowing,
+		useCurrentRegion
+	} from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import { cn } from '$lib/utils/shadcn';
 	import { longitudeSpan, nearView, normalizeLongitude } from '$lib/MapHelpers/nearView';
@@ -647,6 +652,7 @@
 		mapInstance.setCenter({ lat: latitude, lng: longitude });
 		mapInstance.addUserLocationMarker({ lat: latitude, lng: longitude });
 		userLocation.set({ lat: latitude, lng: longitude });
+		confirmRegionAt(latitude, longitude);
 	}
 
 	// Store event handlers for proper cleanup

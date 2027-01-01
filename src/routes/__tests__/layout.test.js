@@ -1,6 +1,8 @@
 /* eslint-disable no-restricted-syntax */
 import { render } from '@testing-library/svelte';
 import { describe, expect, test, vi, beforeEach } from 'vitest';
+import { page } from '$app/stores';
+import analytics from '$lib/Insights';
 import { isRTL } from '$lib/i18n';
 import Layout from '$src/routes/+layout.svelte';
 import en from '../../locales/en.json';
@@ -49,6 +51,24 @@ vi.mock('$lib/Insights', () => ({
 vi.mock('$components/navigation/Header.svelte', () => ({
 	default: () => null
 }));
+
+describe('Layout page view', () => {
+	const openAt = (id) =>
+		vi.mocked(page.subscribe).mockImplementation((fn) => {
+			fn({ url: new URL('https://example.com/'), params: {}, route: { id }, data: {} });
+			return () => {};
+		});
+
+	test.each([
+		['the map', '/(map)', 1],
+		["a stop's page, which reports itself", '/stops/[stopID]', 0]
+	])('on %s', (_, id, views) => {
+		vi.mocked(analytics.reportPageView).mockClear();
+		openAt(id);
+		render(Layout);
+		expect(analytics.reportPageView).toHaveBeenCalledTimes(views);
+	});
+});
 
 describe('Layout skip-to-content link', () => {
 	beforeEach(() => {

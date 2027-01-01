@@ -63,9 +63,10 @@ export type PocketRegionSource = 'url' | 'cookie' | 'ip' | 'default';
 
 /**
  * How the region a tab is in now was chosen: as its page started, or since then by
- * the rider picking it from the list, opening something in it, or moving the map.
+ * the rider picking it from the list, opening something in it, moving the map, or
+ * sharing their location.
  */
-export type RegionSource = PocketRegionSource | 'picked' | 'opened' | 'map';
+export type RegionSource = PocketRegionSource | 'picked' | 'opened' | 'map' | 'located';
 
 /** What the root layout hands every page in Pocket mode. */
 export interface PocketPageData {

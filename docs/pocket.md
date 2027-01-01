@@ -143,7 +143,8 @@ it is about:
 
 - `region` is its ID, such as `wa-seattle`. For a stop or a route, it is the region of that stop or route.
 - `region_source` is how the rider came to be there: `url`, `cookie` (their last visit), `ip`, `default`,
-  `picked` (from the list), `opened` (a stop, route or trip) or `map` (by moving it).
+  `picked` (from the list), `opened` (a stop, route or trip), `map` (by moving it) or `located` (they
+  shared their location in the default region).
 
 A rider who moves to another region and stays five seconds is counted there with a page view of
 `/region`, whose `from` is the region they left.

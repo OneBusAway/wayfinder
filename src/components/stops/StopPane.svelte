@@ -445,7 +445,7 @@
 			noMoreArrivals = newFurthest <= previousFurthest;
 			if (noMoreArrivals) noMoreArrivalsBoundary = newFurthest;
 		}
-		analytics.reportArrivalClicked('Loaded more arrivals', stop.id);
+		analytics.reportArrivalClicked('Loaded more arrivals', stop?.id);
 	}
 
 	// Derived so the effects below re-run when the id changes, not when the same

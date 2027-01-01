@@ -11,6 +11,7 @@ import analytics from '$lib/Insights';
 import { reportRegionViews, SETTLE_MS } from '$lib/Insights/regionViews.svelte';
 import {
 	adoptPageData,
+	confirmRegionAt,
 	resetCurrentRegionForTesting,
 	setCurrentRegion,
 	switchToRegionOf
@@ -65,6 +66,16 @@ describe('reportRegionViews', () => {
 		setCurrentRegion(SEATTLE);
 		settle();
 		expect(analytics.reportRegionView).not.toHaveBeenCalled();
+	});
+
+	it('reports the default region once the rider shares a location in it', () => {
+		open('default');
+		confirmRegionAt(TAMPA.center.lat, TAMPA.center.lng);
+		settle();
+		expect(analytics.reportRegionView).not.toHaveBeenCalled();
+		confirmRegionAt(SEATTLE.center.lat, SEATTLE.center.lng);
+		settle();
+		expect(vi.mocked(analytics.reportRegionView).mock.calls).toEqual([[null]]);
 	});
 
 	it('reports the default region once the rider opens something in it', async () => {

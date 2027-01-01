@@ -45,7 +45,8 @@
 			root.classList.toggle('rtl', isRTL(lang));
 		});
 
-		analytics.reportPageView('/');
+		// A stop's page reports its own view.
+		if ($page.route?.id !== '/stops/[stopID]') analytics.reportPageView('/');
 	});
 </script>
 
