@@ -68,3 +68,23 @@ it('fits the latest bounds once a zoom that was under way ends', () => {
 	map.fire('moveend');
 	expect(fitBounds).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+	['setCenter', () => provider.setCenter({ lat: 47, lng: -122 })],
+	['panTo', () => provider.panTo(47, -122)],
+	['flyTo', () => provider.flyTo(47, -122)]
+])('drops a fit that waits for a zoom once %s sends the map elsewhere', (_name, move) => {
+	const fitBounds = vi.spyOn(map, 'fitBounds').mockReturnValue(map);
+	for (const method of ['setView', 'panTo', 'flyTo'] as const) {
+		vi.spyOn(map, method).mockReturnValue(map);
+	}
+	const zooming = map as L.Map & { _animatingZoom: boolean };
+
+	zooming._animatingZoom = true;
+	provider.fitToBounds({ north: 48, south: 47, east: -122, west: -123 });
+	move();
+	zooming._animatingZoom = false;
+	map.fire('moveend');
+
+	expect(fitBounds).not.toHaveBeenCalled();
+});

@@ -805,6 +805,7 @@ export default class OpenStreetMapProvider {
 
 	setCenter(latLng) {
 		if (!browser || !this.map) return;
+		this._dropWaitingFit();
 		this.map.setView([latLng.lat, latLng.lng]);
 	}
 
@@ -1360,9 +1361,7 @@ export default class OpenStreetMapProvider {
 		);
 		const fit = () =>
 			this.map?.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true });
-		// Only the latest is still wanted.
-		if (this._waitingFit) this.map.off('moveend', this._waitingFit);
-		this._waitingFit = null;
+		this._dropWaitingFit();
 		// Leaflet ignores anywhere it is sent while it animates a zoom.
 		if (this.map._animatingZoom) {
 			this._waitingFit = fit;
@@ -1372,12 +1371,19 @@ export default class OpenStreetMapProvider {
 		}
 	}
 
+	/** Only the latest place the map was sent to is still wanted. */
+	_dropWaitingFit() {
+		if (this._waitingFit) this.map.off('moveend', this._waitingFit);
+		this._waitingFit = null;
+	}
+
 	getPolylinesCount() {
 		return this.polylines.length;
 	}
 
 	panTo(lat, lng) {
 		if (!browser || !this.map) return;
+		this._dropWaitingFit();
 		this.map.panTo([lat, lng]);
 	}
 
@@ -1396,6 +1402,7 @@ export default class OpenStreetMapProvider {
 			center = this.map.unproject(point, zoom);
 		}
 
+		this._dropWaitingFit();
 		this.map.flyTo(center, zoom, { animate: options.animate ?? true });
 	}
 
@@ -1548,6 +1555,7 @@ export default class OpenStreetMapProvider {
 			// Fallback in case the view doesn't change enough to fire `moveend`.
 			setTimeout(reveal, duration * 1000 + 250);
 
+			this._dropWaitingFit();
 			this.map.flyToBounds(bounds, {
 				...toLeafletPadding(options.padding),
 				maxZoom: options.maxZoom ?? 16,

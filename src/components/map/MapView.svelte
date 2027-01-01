@@ -206,12 +206,12 @@
 	// Only the newest load may change the two above.
 	let latestStopLoad = 0;
 
-	// False while an open stop, route or trip has the rider's attention.
-	let isBrowsingMap = $derived(followRegion && mapMode === Modes.NORMAL);
+	// False while an open stop, route or trip, or the whole network, has the rider's attention.
+	let isBrowsingMap = $derived(followRegion && showsStops);
 
 	$effect(() => {
 		// A map that isn't there has a note of its own.
-		if (failedStopLoads === 0 || !isBrowsingMap || !showsStops || !isShown) return;
+		if (failedStopLoads === 0 || !isBrowsingMap || !isShown) return;
 		const id = untrack(() => {
 			// Any toast still up here is someone else's: ours is dismissed before this
 			// runs again. Don't take away the only way to retry a failed route or search.
@@ -686,7 +686,7 @@
 	function syncMarkers() {
 		pendingMarkerSync ??= requestAnimationFrame(() => {
 			pendingMarkerSync = null;
-			// The mode may have changed since, and other modes have no stops.
+			// Something else may have taken the stops' place since.
 			if (isDestroyed || !mapInstance || !showsStops) return;
 			const activeMap = mapInstance;
 
@@ -914,7 +914,7 @@
 </div>
 
 <div class="controls">
-	{#if stopsLimited && isBrowsingMap && showsStops}
+	{#if stopsLimited && isBrowsingMap}
 		<!-- Centered on what the panel leaves of the map. Long translations wrap. -->
 		<div
 			class="absolute bottom-[calc(var(--sheet-inset,0px)+1.75rem)] left-1/2 z-5 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg glass md:bottom-6 md:left-[calc(50%+var(--panel-width)/2)] md:max-w-[calc(100%-var(--panel-width)-8rem)] md:rtl:left-[calc(50%-var(--panel-width)/2)]"
