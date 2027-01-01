@@ -118,6 +118,8 @@
 		mapCenter?: { lat: number; lng: number } | null;
 		/** It isn't known yet where the map is. */
 		isFindingPlace?: boolean;
+		/** Called with whether the stops nearby are those around the middle of the map. */
+		onNearbyFromMapChange?: (isFromMap: boolean) => void;
 		/** The stop open beside the search, which a trip planned from here starts at. */
 		openStop?: Stop | null;
 		mapProvider: MapProvider;
@@ -132,6 +134,7 @@
 		handleFavoriteRouteClick,
 		mapCenter = null,
 		isFindingPlace = false,
+		onNearbyFromMapChange,
 		openStop = null,
 		handleStopMarkerSelect,
 		// For taps on the marker this pane drops on the map. Unlike picking a search
@@ -929,6 +932,7 @@
 							{mapCenter}
 							{isFindingPlace}
 							excludedIds={savedStopIds}
+							onFromMapChange={onNearbyFromMapChange}
 							onStopClick={(stop) => leaveFor(() => handleStopMarkerSelect(stop))}
 						/>
 						<DataCredits />

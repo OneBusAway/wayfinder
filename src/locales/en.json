@@ -131,7 +131,8 @@
 		"stops": "Stops",
 		"places": "Places",
 		"no_routes_hint": "Try a route number or a place it serves.",
-		"nearby": "Nearby"
+		"near_you": "Near you",
+		"near_map_center": "Near the center of the map"
 	},
 	"sheet": {
 		"close": "Close",

@@ -94,7 +94,8 @@
 		"stops": "Trạm dừng",
 		"places": "Địa điểm",
 		"no_routes_hint": "Hãy thử số tuyến đường hoặc một địa điểm mà tuyến đi qua.",
-		"nearby": "Gần đây"
+		"near_you": "Gần bạn",
+		"near_map_center": "Gần giữa bản đồ"
 	},
 	"sheet": {
 		"close": "Đóng",

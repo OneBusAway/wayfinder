@@ -94,7 +94,8 @@
 		"stops": "Arrêts",
 		"places": "Lieux",
 		"no_routes_hint": "Essayez un numéro de ligne ou un lieu desservi.",
-		"nearby": "À proximité"
+		"near_you": "Près de vous",
+		"near_map_center": "Près du centre de la carte"
 	},
 	"sheet": {
 		"close": "Fermer",
