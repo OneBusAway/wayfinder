@@ -1358,7 +1358,18 @@ export default class OpenStreetMapProvider {
 			[bounds.south, bounds.west],
 			[bounds.north, bounds.east]
 		);
-		this.map.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true });
+		const fit = () =>
+			this.map?.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true });
+		// Only the latest is still wanted.
+		if (this._waitingFit) this.map.off('moveend', this._waitingFit);
+		this._waitingFit = null;
+		// Leaflet ignores anywhere it is sent while it animates a zoom.
+		if (this.map._animatingZoom) {
+			this._waitingFit = fit;
+			this.map.once('moveend', fit);
+		} else {
+			fit();
+		}
 	}
 
 	getPolylinesCount() {

@@ -18,6 +18,7 @@ beforeEach(() => {
 	map = L.map(document.createElement('div')).setView([47.6, -122.3], 12);
 	provider = new OpenStreetMapProvider(vi.fn());
 	provider.map = map as never;
+	provider.L = L as never;
 	vi.spyOn(provider._network, 'routeAt').mockReturnValue('r1');
 	provider.enableContextMenu();
 });
@@ -48,4 +49,22 @@ it('only closes a context menu that was open before the routes were drawn', () =
 	expect(onSelect).not.toHaveBeenCalled();
 	click();
 	expect(onSelect).toHaveBeenCalledTimes(1);
+});
+
+it('fits the latest bounds once a zoom that was under way ends', () => {
+	const fitBounds = vi.spyOn(map, 'fitBounds').mockReturnValue(map);
+	const zooming = map as L.Map & { _animatingZoom: boolean };
+	const boundsAt = (south: number) => ({ north: south + 1, south, east: -122, west: -123 });
+
+	zooming._animatingZoom = true;
+	provider.fitToBounds(boundsAt(45));
+	provider.fitToBounds(boundsAt(47));
+	expect(fitBounds).not.toHaveBeenCalled();
+
+	zooming._animatingZoom = false;
+	map.fire('moveend');
+	expect(fitBounds).toHaveBeenCalledTimes(1);
+	expect((fitBounds.mock.calls[0][0] as L.LatLngBounds).getSouth()).toBe(47);
+	map.fire('moveend');
+	expect(fitBounds).toHaveBeenCalledTimes(1);
 });
