@@ -90,6 +90,33 @@ describe('regionNetwork', () => {
 		expect(call.mock.calls.length).toBe(calls);
 	});
 
+	it('starts over when a new bundle is opened while it reads', async () => {
+		const pocket = holder.pocket as Pocket;
+		const old = await pocket.region('test-region');
+		const renewed = { ...old, sha256: 'renewed' } as typeof old;
+		let reads = 0;
+		const region = vi.spyOn(pocket, 'region').mockImplementation(async () => {
+			return reads > 1 ? renewed : old;
+		});
+		const line = (lat: number) => [
+			{ lat, lon: -122.3 },
+			{ lat, lon: -122.4 }
+		];
+		const call = vi.mocked(pocket.call).getMockImplementation()!;
+		vi.mocked(pocket.call).mockImplementation(async (id, method, args) => {
+			if (method !== 'route_shapes') return call(id, method, args);
+			return [line(++reads > 1 ? 48 : 47)];
+		});
+
+		const network = await regionNetwork('test-region');
+		expect(network?.routes.length).toBeGreaterThan(1);
+		// Not the line read from the old one.
+		for (const { lines } of network?.routes ?? [])
+			expect(lines).toEqual([encodePolyline(line(48))]);
+		expect(await regionNetwork('test-region')).toBe(network);
+		region.mockRestore();
+	});
+
 	it('has nothing for a region that is not published', async () => {
 		expect(await regionNetwork('nowhere')).toBeNull();
 		expect(await regionVehicles('nowhere')).toBeNull();

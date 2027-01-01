@@ -295,10 +295,15 @@
 	// follows the map again once they move it themselves.
 	let isFittingNetwork = false;
 	/** @type {string | null} */
-	let fittedCenter = null;
+	let fittedView = null;
 
-	/** @param {{ lat: number, lng: number }} center */
-	const centerKey = ({ lat, lng }) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
+	/** Where the map is, to tell whether it has moved since. */
+	function viewKey() {
+		const center = mapInstance?.getCenter();
+		if (!mapInstance || !center) return null;
+		const zoom = mapInstance.getScaleZoom();
+		return [center.lat.toFixed(4), center.lng.toFixed(4), zoom.toFixed(2)].join();
+	}
 
 	let latestNetworkFit = 0;
 
@@ -313,18 +318,19 @@
 		if (fit === latestNetworkFit) debouncedLoadMarkers?.();
 	}
 
-	function noteFittedCenter() {
-		if (!isFittingNetwork) return;
+	function noteFittedView() {
+		const view = viewKey();
+		if (isFittingNetwork) fittedView = view;
+		// Moved by the rider, who may come back to the very same place.
+		else if (view !== fittedView) fittedView = null;
 		isFittingNetwork = false;
-		const center = mapInstance?.getCenter();
-		fittedCenter = center ? centerKey(center) : null;
 	}
 
 	function followRegionUnderMap() {
 		if (!region.pocketMode || isRegionHeld || !mapInstance) return;
 		const center = mapInstance.getCenter();
 		if (!center || mapInstance.getZoom() < MIN_FOLLOW_ZOOM) return;
-		if (isFittingNetwork || centerKey(center) === fittedCenter) return;
+		if (isFittingNetwork || viewKey() === fittedView) return;
 		followMap(center.lat, center.lng);
 	}
 
@@ -448,7 +454,7 @@
 
 			debouncedLoadMarkers = debounce(async () => {
 				isHeadingToRegion = false;
-				noteFittedCenter();
+				noteFittedView();
 				if (!isDestroyed) followRegionUnderMap();
 				if (isDestroyed || mapMode !== Modes.NORMAL || !mapInstance) {
 					return;
@@ -678,8 +684,8 @@
 		if (!(event instanceof CustomEvent) || !mapInstance) return;
 		const { darkMode } = /** @type {CustomEvent<{ darkMode: boolean }>} */ (event).detail;
 		const isReloading = mapInstance.setTheme(darkMode ? 'dark' : 'light');
-		// The other theme's streets may well arrive where these didn't.
-		if (isBasemapMissing && isReloading) reportWhenDrawn(mapInstance);
+		// The other theme's streets may arrive where these didn't, or the other way around.
+		if (isReloading) reportWhenDrawn(mapInstance);
 	}
 
 	/**

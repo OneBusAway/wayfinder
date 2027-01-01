@@ -519,6 +519,31 @@ test('shows a map without streets once a change of theme brings them', async () 
 	await vi.waitFor(() => expect(onMapShown).toHaveBeenCalledOnce());
 });
 
+test('says so when a change of theme loses the streets', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	global.fetch = vi.fn().mockResolvedValue({
+		ok: true,
+		json: async () => ({ data: { list: [], references: { routes: [] } } })
+	});
+	const mapProvider = {
+		...makeProvider(),
+		whenDrawn: vi.fn().mockResolvedValue(undefined),
+		reloadBasemap: vi.fn()
+	};
+	const onMapShown = vi.fn();
+	const onMapFailed = vi.fn();
+	render(MapView, {
+		props: { handleStopMarkerSelect: vi.fn(), mapProvider, onMapShown, onMapFailed }
+	});
+	await vi.waitFor(() => expect(mapProvider.setTheme).toHaveBeenCalledOnce());
+	await vi.waitFor(() => expect(onMapShown).toHaveBeenCalledOnce());
+
+	mapProvider.setTheme.mockReturnValue(true);
+	mapProvider.whenDrawn.mockRejectedValue(new Error('no style'));
+	window.dispatchEvent(new CustomEvent('themeChange', { detail: { darkMode: true } }));
+	await vi.waitFor(() => expect(onMapFailed).toHaveBeenCalledWith(expect.any(Function)));
+});
+
 describe('MapView map mode', () => {
 	beforeEach(() => {
 		capturedStopRoutesLayerProps = null;

@@ -168,6 +168,25 @@ describe('NetworkLayer', () => {
 		await vi.waitFor(() => expect(view?.onVehicleCount).toHaveBeenLastCalledWith(null));
 	});
 
+	it('keeps the newest positions when an older answer comes after them', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		try {
+			const slow = Promise.withResolvers<typeof VEHICLES>();
+			loadNetworkVehicles.mockReturnValueOnce(slow.promise).mockResolvedValueOnce([VEHICLES[0]]);
+			const { provider, view } = setup();
+			await vi.waitFor(() => expect(loadNetworkVehicles).toHaveBeenCalledTimes(1));
+			vi.advanceTimersByTime(30_000);
+			await vi.waitFor(() => expect(view?.onVehicleCount).toHaveBeenLastCalledWith(1));
+
+			slow.resolve([VEHICLES[0], VEHICLES[0]]);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect(view?.onVehicleCount).toHaveBeenLastCalledWith(1);
+			expect(provider.drawNetworkVehicles.mock.lastCall?.[0]).toHaveLength(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('leaves the map as it is for a region with too many routes', async () => {
 		loadNetwork.mockResolvedValue(null);
 		const { provider, onShown } = setup();

@@ -52,8 +52,22 @@ async function readNetwork(region: LoadedRegion): Promise<RegionNetwork | null> 
 			await new Promise((resolve) => setImmediate(resolve));
 		}
 	}
+	// Each call reads the bundle open by then, so a new one opened on the way would leave
+	// lines of both.
+	const open = await pocket.region(region.id);
+	if (open?.sha256 !== region.sha256) return open && networkOf(open);
 	// Without lines there is nothing to draw in place of the stops.
 	return routes.length > 0 ? { routes } : null;
+}
+
+function networkOf(region: LoadedRegion): Promise<RegionNetwork | null> {
+	let network = networks.get(region);
+	if (!network) {
+		network = readNetwork(region);
+		networks.set(region, network);
+		network.catch(() => networks.delete(region));
+	}
+	return network;
 }
 
 /**
@@ -63,14 +77,7 @@ async function readNetwork(region: LoadedRegion): Promise<RegionNetwork | null> 
 export const regionNetwork = answering(async (regionId: string): Promise<RegionNetwork | null> => {
 	const pocket = await requirePocket();
 	const region = await pocket.region(regionId);
-	if (!region) return null;
-	let network = networks.get(region);
-	if (!network) {
-		network = readNetwork(region);
-		networks.set(region, network);
-		network.catch(() => networks.delete(region));
-	}
-	return network;
+	return region && networkOf(region);
 });
 
 /** To be raised when {@link RegionNetwork} changes, or browsers would keep the old one. */

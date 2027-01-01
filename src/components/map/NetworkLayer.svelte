@@ -149,10 +149,16 @@
 		const id = regionId;
 		if (!network || !id) return;
 		const requests = new AbortController();
+		let asked = 0;
+		let placed = 0;
 		async function refresh() {
+			const request = ++asked;
 			try {
 				const loaded = await loadNetworkVehicles(id as string, requests.signal);
-				if (!requests.signal.aborted) vehicles = loaded;
+				// A slow answer can come after the one to the next request.
+				if (requests.signal.aborted || request < placed) return;
+				placed = request;
+				vehicles = loaded;
 			} catch (error) {
 				// The dots stay where they were last known to be.
 				if (!requests.signal.aborted) console.error('Error loading the vehicles to draw:', error);

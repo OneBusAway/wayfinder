@@ -47,6 +47,8 @@ function makeProvider() {
 		clearNetwork: vi.fn(),
 		drawNetwork: vi.fn(),
 		drawNetworkVehicles: vi.fn(),
+		whenDrawn: vi.fn().mockResolvedValue(undefined),
+		reloadBasemap: vi.fn(),
 		fitToBounds: vi.fn(),
 		styleNetwork: vi.fn()
 	};
@@ -175,6 +177,51 @@ describe('with the network narrowed down to some routes', () => {
 		await rerender({ network: null });
 		await settled();
 		expect(useCurrentRegion().id).toBe('wa-seattle');
+	});
+
+	test('follows a zoom in on the middle of where a pick left the map', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		center = TAMPA.center;
+		await settled();
+		await rerender({ network: null });
+		await settled();
+		expect(useCurrentRegion().id).toBe('wa-seattle');
+
+		zoom = 15;
+		settle();
+		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+	});
+
+	test('follows the rider back to where a pick once left the map', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		center = TAMPA.center;
+		await settled();
+		await rerender({ network: null });
+
+		center = SEATTLE.center;
+		settle();
+		await settled();
+		center = TAMPA.center;
+		settle();
+		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+	});
+
+	test('gives the map back to the stops when a change of theme loses the streets', async () => {
+		const logged = vi.spyOn(console, 'error').mockReturnValue(undefined);
+		const { mapProvider, rerender } = await openMap();
+		await rerender({ network: networkOf(null) });
+		await waitFor(() => expect(mapProvider.drawNetwork).toHaveBeenCalled());
+		expect(mapProvider.clearNetwork).not.toHaveBeenCalled();
+
+		mapProvider.setTheme.mockReturnValue(true);
+		mapProvider.whenDrawn.mockRejectedValue(new Error('no style'));
+		window.dispatchEvent(new CustomEvent('themeChange', { detail: { darkMode: true } }));
+		await waitFor(() => expect(mapProvider.clearNetwork).toHaveBeenCalled());
+		logged.mockRestore();
 	});
 
 	test('follows the first move after a pick the map was already there for', async () => {
