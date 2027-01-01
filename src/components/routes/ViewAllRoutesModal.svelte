@@ -67,6 +67,7 @@
 		element = $bindable(null)
 	}: Props = $props();
 
+	let sheet = $state<ReturnType<typeof BottomSheet> | null>(null);
 	let loading = $state(false);
 	let loadError = $state(false);
 	let queryInput = $state<HTMLInputElement | null>(null);
@@ -90,6 +91,7 @@
 
 	function pick(picked: Partial<RouteFilter>) {
 		list.filterBy({ ...list.filter, ...picked });
+		sheet?.scrollToTop();
 	}
 
 	// The button goes away with the empty list it is in.
@@ -237,7 +239,7 @@
 	<Button onclick={clearFilter} size="lg" variant="outline">{$t('search.clear_filters')}</Button>
 {/snippet}
 
-<BottomSheet bind:snap bind:element bind:scrollTop={list.scrollTop}>
+<BottomSheet bind:this={sheet} bind:snap bind:element bind:scrollTop={list.scrollTop}>
 	{#snippet header()}
 		<PanelHeader title={$t('search.all_routes')} onBack={closePane} />
 		{#if list.routes.length > 0 && !loading}

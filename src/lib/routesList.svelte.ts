@@ -27,7 +27,6 @@ export class RoutesList {
 	}
 
 	filterBy({ agencyId, mode: picked }: RouteFilter) {
-		this.scrollTop = 0;
 		// The agency may not run the kind of service that was picked with the last one.
 		const mode = routeModes(this.routes, agencyId).find((offered) => offered === picked) ?? null;
 		if (agencyId === null && mode === null) return this.clearFilter();

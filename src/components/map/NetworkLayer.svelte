@@ -26,8 +26,11 @@
 		view: NetworkView | null;
 		/** Called as the routes are drawn, and as they are taken away. */
 		onShown?: (isShown: boolean) => void;
-		/** Called as the map starts to move to the routes it is narrowed down to. */
-		onFit?: () => void;
+		/**
+		 * Called as the map starts to move to the routes it is narrowed down to, with a
+		 * promise of it being there from the providers that give one.
+		 */
+		onFit?: (moved: unknown) => void;
 	}
 
 	let { mapProvider, regionId, view, onShown, onFit }: Props = $props();
@@ -114,8 +117,8 @@
 		const bounds = networkBounds(routes);
 		if (!bounds) return;
 		untrack(() => {
-			onFit?.();
-			provider.fitToBounds(bounds, { padding: view?.getFitPadding() });
+			const moved = provider.fitToBounds(bounds, { padding: view?.getFitPadding() });
+			onFit?.(moved);
 		});
 	});
 

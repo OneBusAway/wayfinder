@@ -300,6 +300,19 @@
 	/** @param {{ lat: number, lng: number }} center */
 	const centerKey = ({ lat, lng }) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
 
+	let latestNetworkFit = 0;
+
+	/** @param {unknown} moved - A promise from the providers that say when they are done. */
+	async function handleNetworkFit(moved) {
+		const fit = ++latestNetworkFit;
+		isFittingNetwork = true;
+		// Queued by an earlier move, it would take the map for settled partway there.
+		debouncedLoadMarkers?.cancel();
+		await moved;
+		// Queued here too, as a map that was already there reports no move.
+		if (fit === latestNetworkFit) debouncedLoadMarkers?.();
+	}
+
 	function noteFittedCenter() {
 		if (!isFittingNetwork) return;
 		isFittingNetwork = false;
@@ -765,7 +778,7 @@
 			regionId={region.id}
 			view={mapMode === Modes.NORMAL && !isBasemapMissing ? network : null}
 			onShown={(isShown) => (isNetworkShown = isShown)}
-			onFit={() => (isFittingNetwork = true)}
+			onFit={handleNetworkFit}
 		/>
 	{/if}
 

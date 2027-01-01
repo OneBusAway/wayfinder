@@ -1,6 +1,6 @@
 import { render, waitFor } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
 	resetCurrentRegionForTesting,
 	setCurrentRegion,
@@ -107,18 +107,8 @@ test('waits while a stop is open, and catches up when it closes', async () => {
 	await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
 });
 
-test('keeps the region of the routes it is narrowed down to until the rider moves the map', async () => {
-	const answer = fetchMock.getMockImplementation()!;
-	fetchMock.mockImplementation(async (url: string) => {
-		if (url.startsWith('/api/pocket/network')) {
-			const routes = [{ id: 'r_1', color: null, isBus: true, lines: ['_p~iF~ps|U_ulLnnqC'] }];
-			return { ok: true, json: async () => ({ network: { routes } }) };
-		}
-		if (url.startsWith('/api/pocket/vehicles')) {
-			return { ok: true, json: async () => ({ vehicles: [] }) };
-		}
-		return answer(url);
-	});
+describe('with the network narrowed down to some routes', () => {
+	const settled = () => new Promise((resolve) => setTimeout(resolve, 400));
 	const networkOf = (shown: Set<string> | null) => ({
 		matched: null,
 		pointed: null,
@@ -128,27 +118,76 @@ test('keeps the region of the routes it is narrowed down to until the rider move
 		onRouteSelect: vi.fn(),
 		onVehicleCount: vi.fn()
 	});
-	const settled = () => new Promise((resolve) => setTimeout(resolve, 400));
-	const { mapProvider, rerender, settle } = await openMap();
-	await rerender({ network: networkOf(new Set(['r_1'])) });
-	await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
 
-	// Moving to them leaves the middle of the map in another region.
-	center = TAMPA.center;
-	settle();
-	await settled();
-	expect(useCurrentRegion().id).toBe('wa-seattle');
+	beforeEach(() => {
+		const answer = fetchMock.getMockImplementation()!;
+		const routes = [{ id: 'r_1', color: null, isBus: true, lines: ['_p~iF~ps|U_ulLnnqC'] }];
+		fetchMock.mockImplementation(async (url: string) => {
+			if (url.startsWith('/api/pocket/network')) {
+				return { ok: true, json: async () => ({ network: { routes } }) };
+			}
+			if (url.startsWith('/api/pocket/vehicles')) {
+				return { ok: true, json: async () => ({ vehicles: [] }) };
+			}
+			return answer(url);
+		});
+	});
 
-	// Neither showing every route again nor closing the list is the rider going there.
-	await rerender({ network: networkOf(null) });
-	await settled();
-	await rerender({ network: null });
-	await settled();
-	expect(useCurrentRegion().id).toBe('wa-seattle');
+	test('keeps the region until the rider moves the map', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
 
-	center = { lat: TAMPA.center.lat + 0.01, lng: TAMPA.center.lng };
-	settle();
-	await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+		// Moving to them leaves the middle of the map in another region.
+		center = TAMPA.center;
+		settle();
+		await settled();
+		expect(useCurrentRegion().id).toBe('wa-seattle');
+
+		// Neither showing every route again nor closing the list is the rider going there.
+		await rerender({ network: networkOf(null) });
+		await settled();
+		await rerender({ network: null });
+		await settled();
+		expect(useCurrentRegion().id).toBe('wa-seattle');
+
+		center = { lat: TAMPA.center.lat + 0.01, lng: TAMPA.center.lng };
+		settle();
+		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+	});
+
+	test('keeps it through a second pick made as the map settles from the first', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalledTimes(1));
+		settle();
+
+		const { promise: moved, resolve: arrive } = Promise.withResolvers<void>();
+		mapProvider.fitToBounds.mockReturnValue(moved);
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		expect(mapProvider.fitToBounds).toHaveBeenCalledTimes(2);
+		center = { lat: 40, lng: -100 };
+		await settled();
+		center = TAMPA.center;
+		arrive();
+		await settled();
+
+		await rerender({ network: null });
+		await settled();
+		expect(useCurrentRegion().id).toBe('wa-seattle');
+	});
+
+	test('follows the first move after a pick the map was already there for', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		await settled();
+		await rerender({ network: null });
+
+		center = TAMPA.center;
+		settle();
+		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+	});
 });
 
 test('closing a stop for a picked region leaves the pick alone until the map gets there', async () => {

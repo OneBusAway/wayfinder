@@ -877,6 +877,18 @@ describe('ViewAllRoutesModal', () => {
 			expect(screen.queryByLabelText('Type of service')).not.toBeInTheDocument();
 		});
 
+		test('starts at the top of what a pick leaves', async () => {
+			const user = userEvent.setup();
+			const { list } = renderRoutes();
+			const agency = await screen.findByLabelText('Agency');
+			const scroller = routeRows()[0].closest('.overflow-y-auto');
+			scroller.scrollTop = 300;
+			await fireEvent.scroll(scroller);
+			expect(list.scrollTop).toBe(300);
+			await user.selectOptions(agency, 'Sound Transit');
+			expect(scroller.scrollTop).toBe(0);
+		});
+
 		test('offers no choice where there is only one', async () => {
 			renderRoutes([route('40', 3, 'Metro')]);
 			await screen.findByPlaceholderText('Search for routes');
