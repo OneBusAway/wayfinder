@@ -1,12 +1,13 @@
 <!--
 	@component
 	The stops closest to the rider or, when it isn't known where they are, to the
-	middle of the map.
+	middle of the map, after the alerts of the agencies that serve the stops there.
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { locale, t } from 'svelte-i18n';
 	import PanelHeading from '$components/PanelHeading.svelte';
+	import NearbyAlerts from '$components/search/NearbyAlerts.svelte';
 	import SkeletonRows from '$components/SkeletonRows.svelte';
 	import StopRow from '$components/stops/StopRow.svelte';
 	import { formatDistance } from '$lib/distanceUtils';
@@ -171,6 +172,7 @@
 	});
 </script>
 
+<NearbyAlerts stops={found?.stops ?? []} />
 {#if isLoading}
 	<section>
 		<PanelHeading text={$t('search.nearby')} />

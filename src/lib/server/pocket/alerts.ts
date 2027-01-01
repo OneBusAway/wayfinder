@@ -1,6 +1,6 @@
 /**
- * Service alerts: as OneBusAway "situations" for a stop or a trip, and as
- * the one GTFS-Realtime alert a region's pages open with.
+ * Service alerts as OneBusAway "situations": those of a stop or a trip, and a
+ * region's alerts about whole agencies.
  */
 import { scopeId } from '$lib/pocket/ids';
 import { constantCase, type RegionIndex } from './obaShapes';
@@ -124,48 +124,29 @@ export class SituationList {
 	}
 }
 
-/** How recently an alert must have begun to open the region's pages, as in classic mode. */
+/** How recently an alert must have begun to be on the region's first page, as in classic mode. */
 const NEW_FOR_SECS = 24 * 60 * 60;
 
 /**
- * The alert to open the region's pages with: the first in effect now that is
- * about a whole agency, not some of its routes or stops, matters, and began
- * within the last day (so a notice that runs for months doesn't greet every
- * visit; it still shows with the stops it affects).
+ * The alerts for the region's first page, which shows them to riders near their
+ * agencies' stops: those in effect now that are about a whole agency, not some of
+ * its routes or stops, matter, and began within the last day (so a notice that
+ * runs for months isn't there on every visit; it still shows with the stops it
+ * affects).
  */
-export function regionWideAlert(
+export function agencyWideAlerts(
 	alerts: RegionAlert[],
 	nowSecs: number = Date.now() / 1000
-): RegionAlert | null {
-	return (
-		alerts.find(
-			(alert) =>
-				alert.active_now &&
-				(alert.severity === 'Severe' || alert.severity === 'Warning') &&
-				alert.route_ids.length === 0 &&
-				alert.stop_ids.length === 0 &&
-				alert.place_ids.length === 0 &&
-				alert.periods.some(
-					({ start }) => start !== null && start <= nowSecs && start >= nowSecs - NEW_FOR_SECS
-				)
-		) ?? null
+): RegionAlert[] {
+	return alerts.filter(
+		(alert) =>
+			alert.active_now &&
+			(alert.severity === 'Severe' || alert.severity === 'Warning') &&
+			alert.route_ids.length === 0 &&
+			alert.stop_ids.length === 0 &&
+			alert.place_ids.length === 0 &&
+			alert.periods.some(
+				({ start }) => start !== null && start <= nowSecs && start >= nowSecs - NEW_FOR_SECS
+			)
 	);
-}
-
-/** An alert as `gtfs-realtime-bindings` writes one in JSON, which `AlertsModal` reads. */
-export function gtfsRealtimeAlert(index: RegionIndex, alert: RegionAlert) {
-	const text = (value: string | null) => (value ? { translation: [{ text: value }] } : undefined);
-	return {
-		activePeriod: alert.periods.map(({ start, end }) => ({
-			...(start !== null && { start: String(start) }),
-			...(end !== null && { end: String(end) })
-		})),
-		informedEntity: agencyIds(index, alert).map((agencyId) => ({ agencyId })),
-		cause: alert.cause ? constantCase(alert.cause) : undefined,
-		effect: alert.effect ? constantCase(alert.effect) : undefined,
-		severityLevel: alert.severity ? constantCase(alert.severity) : undefined,
-		headerText: text(alert.alert.title),
-		descriptionText: text(alert.alert.body),
-		url: text(alert.alert.url)
-	};
 }

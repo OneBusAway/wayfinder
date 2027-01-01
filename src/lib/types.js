@@ -176,7 +176,7 @@
  * @typedef {import('onebusaway-sdk/resources/shared').References.Situation.AllAffect} OBAAlertAffect
  * @typedef {{ [Key in keyof OBAAlertAffect]?: OBAAlertAffect[Key] | null }} ServiceAlertAffect
  * @typedef {Partial<Pick<OBASituation,
- * 	'id' | 'summary' | 'description' | 'severity' | 'activeWindows' | 'consequences'>>
+ * 	'id' | 'summary' | 'description' | 'severity' | 'activeWindows' | 'consequences' | 'url'>>
  * 	& { allAffects?: ServiceAlertAffect[], reason?: string, advice?: OBASituation['description'] }} ServiceAlert
  */
 

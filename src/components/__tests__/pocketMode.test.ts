@@ -122,33 +122,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the map page', () => {
-	test("is named after the region, and loads each region's alert once", async () => {
+	test('is named after the region, and opens with no alert or survey', async () => {
 		render(MapExperience);
 		await waitFor(() => expect(document.title).toBe('Seattle'));
 		setCurrentRegion(TAMPA);
 		await waitFor(() => expect(document.title).toBe('Tampa Bay'));
-		setCurrentRegion(SEATTLE);
-		await tick();
-		// Each names its region: another tab's choice in the cookie doesn't answer for it.
-		expect(requests('/api/oba/alerts')).toEqual([
-			'/api/oba/alerts?region=wa-seattle',
-			'/api/oba/alerts?region=fl-tampa'
-		]);
+		expect(requests('/api/oba/alerts')).toHaveLength(0);
 		expect(requests('/api/oba/surveys')).toHaveLength(0);
-	});
-
-	test("loads a region's alert again when the rider left before it arrived", async () => {
-		let answerFirst!: (response: unknown) => void;
-		fetchMock.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));
-		render(MapExperience);
-		await waitFor(() => expect(requests('/api/oba/alerts')).toHaveLength(1));
-		setCurrentRegion(TAMPA);
-		await waitFor(() => expect(requests('/api/oba/alerts')).toHaveLength(2));
-		answerFirst({ ok: true, status: 200, json: async () => ({ headerText: {} }) });
-		await tick();
-
-		setCurrentRegion(SEATTLE);
-		await waitFor(() => expect(requests('/api/oba/alerts')).toHaveLength(3));
 	});
 
 	test('opens at coordinates in the address, however far they are', () => {

@@ -1,5 +1,4 @@
 /* eslint-disable no-restricted-syntax */
-import { json } from '@sveltejs/kit';
 import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
 import { buildURL } from '$lib/urls';
 import { getAgencyFilter, alertBelongsToAgency } from '$lib/agencyFilter.js';
@@ -12,15 +11,9 @@ import {
 	warnSidecarNotConfigured
 } from '$lib/sidecarConfig.js';
 
-/** The region's alert in the same JSON, or 204 when there is none. */
-async function pocketAlert() {
-	const { contextRegionAlert } = await import('$lib/server/pocket/oba');
-	const alert = await contextRegionAlert();
-	return alert ? json(alert) : new Response(null, { status: 204 });
-}
-
 export async function GET() {
-	if (isPocketMode()) return pocketAlert();
+	// Many agencies' alerts, most of them about somewhere else: /api/pocket/alerts has them.
+	if (isPocketMode()) return new Response(null, { status: 204 });
 
 	const baseURL = getSidecarBaseURL();
 	const regionPath = getSidecarRegionPath();

@@ -34,6 +34,22 @@ describe('one alert', () => {
 		expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
 	});
 
+	test('links to more about it, if that is a web address', async () => {
+		const url = { value: 'https://agency.example/detour' };
+		const { unmount } = show([{ ...detour, url }]);
+		await userEvent.click(screen.getByRole('button'));
+		expect(await screen.findByRole('link', { name: 'More info' })).toHaveAttribute(
+			'href',
+			url.value
+		);
+		unmount();
+
+		show([{ ...detour, url: { value: 'javascript:alert(1)' } }]);
+		await userEvent.click(screen.getByRole('button'));
+		await screen.findByRole('dialog');
+		expect(screen.queryByRole('link')).not.toBeInTheDocument();
+	});
+
 	test('without a summary is told by its description', () => {
 		show([{ id: 'a', description: { value: 'Temporary stop closure' } } as ServiceAlert]);
 		expect(screen.getByRole('button')).toHaveAccessibleName(/Info.*Temporary stop closure/s);
