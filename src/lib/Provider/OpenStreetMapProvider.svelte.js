@@ -50,6 +50,7 @@ import {
 } from '$lib/mapPanes.js';
 import { quietBasemap } from '$lib/MapHelpers/quietBasemap';
 import { createBasemapLayer } from '$lib/MapHelpers/syncedBasemap';
+import { BasemapNetwork } from '$lib/MapHelpers/basemapNetwork';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
@@ -124,6 +125,13 @@ function exactPolyline(L, points, options) {
 }
 
 export default class OpenStreetMapProvider {
+	/** Every route of the region and its vehicles, while they are all drawn. */
+	_network = new BasemapNetwork();
+	/** Whether the click being handled closes the context menu, and is to do nothing else. */
+	_isClosingMenu = false;
+	_onNetworkClick = null;
+	_onNetworkHover = null;
+
 	constructor(handleStopMarkerSelect) {
 		this.handleStopMarkerSelect = handleStopMarkerSelect;
 		this.map = null;
@@ -904,6 +912,7 @@ export default class OpenStreetMapProvider {
 			// move the streets away from the stops.
 			interactive: false
 		}).addTo(this.map);
+		this._network.attach(this.maplibreLayer.getMaplibreMap());
 
 		const isThemed = basemap === 'light' || basemap === 'dark';
 		this.maplibreLayer.getMaplibreMap().setStyle(
@@ -1195,6 +1204,74 @@ export default class OpenStreetMapProvider {
 	}
 
 	/**
+	 * Draws every route of the region, replacing any drawn before. Apart from
+	 * the routes of an open stop or route: clearAllPolylines leaves these be.
+	 *
+	 * @param {import('$lib/network/types').NetworkLine[]} routes
+	 * @param {{ onSelect?: (routeId: string) => void }} [handlers]
+	 */
+	drawNetwork(routes, { onSelect } = {}) {
+		this.clearNetwork();
+		if (!browser || !this.map) return;
+		this._network.setRoutes(
+			routes.map(({ id, lines, color, weight, opacity }) => ({
+				id,
+				color,
+				weight,
+				opacity,
+				lines: lines.map((encoded) => PolylineUtil.decode(encoded).map(([lat, lng]) => [lng, lat]))
+			}))
+		);
+		if (!onSelect) return;
+
+		// The lines are part of the basemap, which doesn't hear of clicks: Leaflet does.
+		this._onNetworkClick = (event) => {
+			if (this._isClosingMenu) return;
+			const routeId = this._network.routeAt(event.latlng);
+			if (routeId) onSelect(routeId);
+		};
+		// Once a frame, and not while the map is being dragged.
+		let hoverFrame = 0;
+		this._onNetworkHover = (event) => {
+			if (hoverFrame || event.originalEvent?.buttons) return;
+			hoverFrame = requestAnimationFrame(() => {
+				hoverFrame = 0;
+				if (!this.map || !this._onNetworkHover) return;
+				this.map.getContainer().style.cursor = this._network.routeAt(event.latlng) ? 'pointer' : '';
+			});
+		};
+		this.map.on('click', this._onNetworkClick);
+		this.map.on('mousemove', this._onNetworkHover);
+	}
+
+	/**
+	 * @param {Map<string, import('$lib/network/types').NetworkLineStyle>} styles - Of the routes whose style has changed
+	 * @param {string | null} [frontRouteId] - The route to draw over the others
+	 */
+	styleNetwork(styles, frontRouteId = null) {
+		this._network.setStyles(styles, frontRouteId);
+	}
+
+	/**
+	 * Where the region's vehicles are now, replacing the dots drawn before.
+	 *
+	 * @param {import('$lib/network/types').NetworkDot[]} dots
+	 */
+	drawNetworkVehicles(dots) {
+		this._network.setDots(dots);
+	}
+
+	clearNetwork() {
+		this._network.clear();
+		if (!this.map || !this._onNetworkClick) return;
+		this.map.off('click', this._onNetworkClick);
+		this.map.off('mousemove', this._onNetworkHover);
+		this.map.getContainer().style.cursor = '';
+		this._onNetworkClick = null;
+		this._onNetworkHover = null;
+	}
+
+	/**
 	 * Draws an on-demand zone. Kept off this.polylines so route fitting and
 	 * clearAllPolylines never touch zones.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
@@ -1470,6 +1547,10 @@ export default class OpenStreetMapProvider {
 
 	enableContextMenu() {
 		if (!this.map) return;
+		// The menu closes itself on preclick: listening before there is one hears of it first.
+		this.map.on('preclick', () => {
+			this._isClosingMenu = Boolean(this.contextMenuPopup?.isOpen());
+		});
 		this.map.on('contextmenu', (e) => {
 			this.showContextMenu(e.latlng);
 		});
@@ -1538,10 +1619,12 @@ export default class OpenStreetMapProvider {
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.clearNetwork();
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();
 		this.removeZoomControl();
+		this._network.attach(null);
 		this.map.remove?.();
 		this.map = null;
 		this.maplibreLayer = null;

@@ -119,6 +119,7 @@
 		"placeholder": "Search stops, routes, places",
 		"search": "Search",
 		"search_for_routes": "Search for routes",
+		"vehicles_on_map": "{count, plural, one {# vehicle on the map now} other {# vehicles on the map now}}",
 		"no_routes_found": "No routes found",
 		"no_results": "No stops, routes or places match \"{query}\".",
 		"no_results_hint": "Check the spelling, or try a stop number, route or street name.",

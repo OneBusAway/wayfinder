@@ -1,0 +1,51 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+// The setup file's navigator has no name, which Leaflet reads as it loads.
+vi.hoisted(() => {
+	Object.assign(navigator, { userAgent: 'test', platform: 'test' });
+});
+
+vi.mock('$app/environment', () => ({ browser: true }));
+
+import L from 'leaflet';
+import OpenStreetMapProvider from '../OpenStreetMapProvider.svelte.js';
+
+let provider: OpenStreetMapProvider;
+let map: L.Map;
+
+beforeEach(() => {
+	vi.stubGlobal('L', L);
+	map = L.map(document.createElement('div')).setView([47.6, -122.3], 12);
+	provider = new OpenStreetMapProvider(vi.fn());
+	provider.map = map as never;
+	vi.spyOn(provider._network, 'routeAt').mockReturnValue('r1');
+	provider.enableContextMenu();
+});
+
+afterEach(() => {
+	map.remove();
+	vi.unstubAllGlobals();
+});
+
+function click() {
+	const latlng = L.latLng(47.6, -122.3);
+	map.fire('preclick', { latlng });
+	map.fire('click', { latlng });
+}
+
+it('opens the route of a line that is clicked', () => {
+	const onSelect = vi.fn();
+	provider.drawNetwork([], { onSelect });
+	click();
+	expect(onSelect).toHaveBeenCalledWith('r1');
+});
+
+it('only closes a context menu that was open before the routes were drawn', () => {
+	const onSelect = vi.fn();
+	provider.showContextMenu(L.latLng(47.6, -122.3));
+	provider.drawNetwork([], { onSelect });
+	click();
+	expect(onSelect).not.toHaveBeenCalled();
+	click();
+	expect(onSelect).toHaveBeenCalledTimes(1);
+});

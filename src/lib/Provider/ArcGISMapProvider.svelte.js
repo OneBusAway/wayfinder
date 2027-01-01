@@ -34,12 +34,13 @@ import {
 	laneCasingColor
 } from '$lib/routeLanes';
 import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
+import { isFadedStyle, restyledDots } from '$lib/network/style';
 import { resolveCustomBasemap } from '$lib/arcgisBasemap';
 import { mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import { t } from 'svelte-i18n';
 
-/** @typedef {import('@arcgis/core/Graphic.js').default & { _halo?: import('@arcgis/core/Graphic.js').default | null, _onZoneClick?: (() => void) | null }} ArcGISPolygonHandle */
+/** @typedef {import('@arcgis/core/Graphic.js').default & { _halo?: import('@arcgis/core/Graphic.js').default | null, _onClick?: (() => void) | null }} ArcGISPolygonHandle */
 
 const DEFAULT_BASEMAP = 'streets-navigation-vector';
 const DARK_BASEMAP = 'dark-gray-vector';
@@ -70,6 +71,13 @@ const POINTS_PER_PIXEL = 0.75;
 
 /** ArcGIS Maps SDK implementation of Wayfinder's map-provider contract. */
 export default class ArcGISMapProvider {
+	/** The lines of every route of the region, by route, while they are all drawn. */
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	_networkLines = new Map();
+	/** The vehicles as last drawn, each in the same place as its graphic in the layer. */
+	_networkDots = [];
+
 	/**
 	 * @param {string} apiKey
 	 * @param {import('$lib/arcgisBasemap').CustomBasemapSettings | null | undefined} customBasemap
@@ -193,6 +201,8 @@ export default class ArcGISMapProvider {
 
 		try {
 			this.customOverlayLayer = this.customBasemap?.overlay ? this._createCustomLayer() : null;
+			this.networkLayer = new this.GraphicsLayer({ title: 'Wayfinder all routes' });
+			this.networkVehicleLayer = new this.GraphicsLayer({ title: 'Wayfinder all vehicles' });
 			this.zoneLayer = new this.GraphicsLayer({ title: 'Wayfinder on-demand zones' });
 			this.routeStopLayer = new this.GraphicsLayer({ title: 'Wayfinder route stops' });
 			this.vehicleLayer = new this.GraphicsLayer({ title: 'Wayfinder vehicles' });
@@ -204,6 +214,8 @@ export default class ArcGISMapProvider {
 				basemap: this._createBasemap(),
 				layers: [
 					...(this.customOverlayLayer ? [this.customOverlayLayer] : []),
+					this.networkLayer,
+					this.networkVehicleLayer,
 					this.zoneLayer,
 					this.routeCasingLayer,
 					this.routeLineLayer,
@@ -307,9 +319,13 @@ export default class ArcGISMapProvider {
 		);
 		this.mapClickHandle = this._trackHandle(
 			this.view.on('click', async (event) => {
+				// The right button's click is for the context menu.
+				if (event.button === 2) return;
+				const isClosingMenu = Boolean(this.contextMenuComponent);
 				try {
 					const response = await this.view?.hitTest(event);
-					this._handleHitTestResults(this._withoutCones(response?.results ?? [], event));
+					const results = this._withoutCones(response?.results ?? [], event);
+					this._handleHitTestResults(results, { isClosingMenu });
 				} catch (error) {
 					if (this.view && !this._destroyed) console.warn('ArcGIS hitTest failed', error);
 				}
@@ -529,13 +545,15 @@ export default class ArcGISMapProvider {
 		});
 	}
 
-	_handleHitTestResults(results) {
+	_handleHitTestResults(results, { isClosingMenu = false } = {}) {
 		const hit = results.find(({ graphic }) =>
 			[this.routeStopLayer, this.vehicleLayer].includes(graphic?.layer)
 		);
 		const attributes = hit?.graphic?.attributes;
 		if (!attributes) {
-			this._handleZoneHit(results);
+			// A click that closes the context menu does nothing else.
+			if (isClosingMenu) this.closeContextMenu();
+			else this._handleShapeHit(results);
 			return;
 		}
 		if (attributes.kind === 'route-stop') {
@@ -548,9 +566,10 @@ export default class ArcGISMapProvider {
 		}
 	}
 
-	_handleZoneHit(results) {
-		const zone = results.find(({ graphic }) => graphic?._onZoneClick);
-		zone?.graphic._onZoneClick();
+	/** The topmost zone or route of the network that was hit, a faded route only if nothing else was. */
+	_handleShapeHit(results) {
+		const shapes = results.map(({ graphic }) => graphic).filter((graphic) => graphic?._onClick);
+		(shapes.find((graphic) => !graphic._isFaded) ?? shapes[0])?._onClick();
 	}
 
 	_cleanupPopupComponent() {
@@ -723,7 +742,12 @@ export default class ArcGISMapProvider {
 			while (this._pointerEvent && this._hasPointTargets()) {
 				const tested = this._pointerEvent;
 				const response = await this.view?.hitTest(tested, {
-					include: [this.vehicleLayer, this.routePromotedLayer, this.routeLineLayer]
+					include: [
+						this.vehicleLayer,
+						this.routePromotedLayer,
+						this.routeLineLayer,
+						...(this._networkLines.size ? [this.networkLayer] : [])
+					]
 				});
 				// The pointer left the map meanwhile.
 				if (!this._pointerEvent) return;
@@ -731,7 +755,8 @@ export default class ArcGISMapProvider {
 				const targets = this._withoutCones(response?.results ?? [], tested).map(
 					({ graphic }) =>
 						this.vehicleMarkers.find((marker) => marker.graphic === graphic) ??
-						this.polylines.find((line) => line === graphic && line.handlers)
+						this.polylines.find((line) => line === graphic && line.handlers) ??
+						[...this._networkLines.values()].find((line) => line === graphic && line._onClick)
 				);
 				this._setPointed(targets.find(Boolean) ?? null);
 			}
@@ -743,7 +768,11 @@ export default class ArcGISMapProvider {
 	}
 
 	_hasPointTargets() {
-		return this.vehicleMarkers.length > 0 || this.polylines.some(({ handlers }) => handlers);
+		return (
+			this.vehicleMarkers.length > 0 ||
+			this._networkLines.size > 0 ||
+			this.polylines.some(({ handlers }) => handlers)
+		);
 	}
 
 	_handlePointerLeave() {
@@ -759,8 +788,9 @@ export default class ArcGISMapProvider {
 		target?.handlers?.onPoint?.(true);
 		if (!this.view?.container) return;
 		this.view.container.title = target?.tooltip ?? '';
-		// Only a vehicle can be picked.
-		this.view.container.style.cursor = this.vehicleMarkers.includes(target) ? 'pointer' : '';
+		// Only a vehicle or a route of the network can be picked.
+		const isPickable = this.vehicleMarkers.includes(target) || target?._onClick;
+		this.view.container.style.cursor = isPickable ? 'pointer' : '';
 	}
 
 	updateVehicleMarker(
@@ -1295,6 +1325,97 @@ export default class ArcGISMapProvider {
 	}
 
 	/**
+	 * Draws every route of the region, replacing any drawn before. Apart from
+	 * the routes of an open stop or route: clearAllPolylines leaves these be.
+	 *
+	 * @param {import('$lib/network/types').NetworkLine[]} routes
+	 * @param {{ onSelect?: (routeId: string) => void }} [handlers]
+	 */
+	drawNetwork(routes, { onSelect } = {}) {
+		this.clearNetwork();
+		if (!this.networkLayer) return;
+		const graphics = routes.map((route) => {
+			const graphic = new this.Graphic({
+				geometry: new this.Polyline({
+					paths: route.lines.map((encoded) =>
+						PolylineUtil.decode(encoded).map(([lat, lon]) => [lon, lat])
+					),
+					spatialReference: { wkid: 4326 }
+				}),
+				symbol: this._createNetworkSymbol(route)
+			});
+			graphic._onClick = onSelect ? () => onSelect(route.id) : null;
+			graphic._isFaded = isFadedStyle(route);
+			this._networkLines.set(route.id, graphic);
+			return graphic;
+		});
+		this.networkLayer.addMany(graphics);
+	}
+
+	/** @param {import('$lib/network/types').NetworkLineStyle} style - Its weight is in pixels */
+	_createNetworkSymbol({ color, weight, opacity }) {
+		return this._createRouteSymbol(color, weight * POINTS_PER_PIXEL, opacity);
+	}
+
+	/**
+	 * @param {Map<string, import('$lib/network/types').NetworkLineStyle>} styles - Of the routes whose style has changed
+	 * @param {string | null} [frontRouteId] - The route to draw over the others
+	 */
+	styleNetwork(styles, frontRouteId = null) {
+		for (const [routeId, graphic] of this._networkLines) {
+			const style = styles.get(routeId);
+			if (!style) continue;
+			graphic.symbol = this._createNetworkSymbol(style);
+			graphic._isFaded = isFadedStyle(style);
+		}
+		const front = frontRouteId && this._networkLines.get(frontRouteId);
+		if (front) this.networkLayer?.graphics.reorder(front, this.networkLayer.graphics.length - 1);
+	}
+
+	/**
+	 * Where the region's vehicles are now, replacing the dots drawn before.
+	 *
+	 * @param {import('$lib/network/types').NetworkDot[]} dots
+	 */
+	drawNetworkVehicles(dots) {
+		if (!this.networkVehicleLayer) return;
+		const symbolOf = (dot) =>
+			new this.SimpleMarkerSymbol({
+				style: 'circle',
+				size: dot.radius * 2 * POINTS_PER_PIXEL,
+				color: this._colorWithOpacity(dot.color, dot.opacity),
+				outline: {
+					color: this._colorWithOpacity('#ffffff', dot.opacity),
+					width: 1.5 * POINTS_PER_PIXEL
+				}
+			});
+		const { graphics } = this.networkVehicleLayer;
+		const restyled = restyledDots(this._networkDots, dots);
+		this._networkDots = dots;
+		if (restyled) {
+			for (const i of restyled) graphics.at(i).symbol = symbolOf(dots[i]);
+			return;
+		}
+		graphics.removeAll();
+		graphics.addMany(
+			dots.map(
+				(dot) =>
+					new this.Graphic({
+						geometry: new this.Point({ latitude: dot.lat, longitude: dot.lon }),
+						symbol: symbolOf(dot)
+					})
+			)
+		);
+	}
+
+	clearNetwork() {
+		this.drawNetworkVehicles([]);
+		if (this._pointed?._onClick) this._setPointed(null);
+		this.networkLayer?.removeAll();
+		this._networkLines.clear();
+	}
+
+	/**
 	 * Draws an on-demand zone in its own layer beneath the routes. ArcGIS wants
 	 * clockwise exterior rings and counter-clockwise holes.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
@@ -1317,7 +1438,7 @@ export default class ArcGISMapProvider {
 			});
 			this.zoneLayer.add(graphic._halo);
 		}
-		graphic._onZoneClick = style.interactive && style.onClick ? style.onClick : null;
+		graphic._onClick = style.interactive && style.onClick ? style.onClick : null;
 		this.zoneLayer.add(graphic);
 		this.polygons.push(graphic);
 		return graphic;
@@ -1568,6 +1689,8 @@ export default class ArcGISMapProvider {
 		this.view = null;
 		this.map = null;
 		this.customOverlayLayer = null;
+		this.networkLayer = null;
+		this.networkVehicleLayer = null;
 		this.zoneLayer = null;
 		this.routeStopLayer = null;
 		this.vehicleLayer = null;

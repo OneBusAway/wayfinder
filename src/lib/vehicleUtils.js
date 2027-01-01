@@ -144,7 +144,7 @@ export function removeInactiveMarkers(activeKeys, mapProvider, polledRouteIds = 
 	}
 }
 
-const VEHICLE_POLL_INTERVAL_MS = 30000;
+export const VEHICLE_POLL_INTERVAL_MS = 30000;
 
 /**
  * Polls several routes' vehicles on one interval.

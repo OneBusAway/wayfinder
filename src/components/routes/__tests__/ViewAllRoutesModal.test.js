@@ -1,10 +1,14 @@
 /* eslint-disable no-restricted-syntax */
-import { render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { expect, test, describe, vi, beforeEach, afterEach } from 'vitest';
+import { expect, test, describe, vi, beforeEach, afterAll, afterEach } from 'vitest';
 import ViewAllRoutesModal from '../ViewAllRoutesModal.svelte';
 import { RoutesList } from '$lib/routesList.svelte';
+import { resetCurrentRegionForTesting, setCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 import { mockRoutesListData } from '../../../tests/fixtures/obaData.js';
+
+// The region only changes in a browser.
+vi.mock('$app/environment', () => ({ browser: true }));
 
 // Allow child components to render naturally - they should be properly implemented
 
@@ -45,6 +49,9 @@ describe('ViewAllRoutesModal', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
 	});
+
+	// A sheet that closes updates the page a moment later, while there has to be one.
+	afterAll(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
 	test('renders modal with loading state initially', async () => {
 		// Mock successful API response
@@ -821,6 +828,121 @@ describe('ViewAllRoutesModal', () => {
 		await waitFor(() => {
 			const routeItems = routeRows();
 			expect(routeItems.length).toBeGreaterThan(0);
+		});
+	});
+
+	describe('where the map draws every route behind the list', () => {
+		function renderOverMap(props = {}) {
+			global.fetch.mockResolvedValue({
+				ok: true,
+				json: async () => ({ routes: mockRoutesListData })
+			});
+			const onMatch = vi.fn();
+			const onRoutePoint = vi.fn();
+			const view = render(ViewAllRoutesModal, {
+				props: {
+					handleModalRouteClick: mockHandleModalRouteClick,
+					closePane: mockClosePane,
+					onMatch,
+					onRoutePoint,
+					...props
+				}
+			});
+			return { onMatch, onRoutePoint, ...view };
+		}
+
+		test('says which routes a search leaves, and that an empty one leaves them all', async () => {
+			const user = userEvent.setup();
+			const { onMatch } = renderOverMap();
+			const field = await screen.findByPlaceholderText('Search for routes');
+			expect(onMatch).toHaveBeenLastCalledWith(null);
+
+			const first = mockRoutesListData[0];
+			await user.type(field, first.shortName ?? first.longName);
+			await waitFor(() => expect(onMatch.mock.lastCall[0]).toBeInstanceOf(Set));
+			expect(onMatch.mock.lastCall[0].has(first.id)).toBe(true);
+			expect(onMatch.mock.lastCall[0].size).toBe(routeRows().length);
+
+			await user.clear(field);
+			await waitFor(() => expect(onMatch).toHaveBeenLastCalledWith(null));
+		});
+
+		test('says which route the pointer or the focus is on', async () => {
+			const user = userEvent.setup();
+			const { onRoutePoint } = renderOverMap();
+			await screen.findByPlaceholderText('Search for routes');
+			const [first, second] = routeRows();
+
+			await user.hover(first);
+			expect(onRoutePoint).toHaveBeenLastCalledWith(first.dataset.opens.replace('route:', ''));
+			await user.unhover(first);
+			expect(onRoutePoint).toHaveBeenLastCalledWith(null);
+
+			// Put there by the app, as on coming back from a route: not the rider's doing.
+			first.focus();
+			expect(onRoutePoint).toHaveBeenLastCalledWith(null);
+
+			// jsdom never says that the keyboard moved the focus.
+			const matches = second.matches.bind(second);
+			second.matches = (selector) => selector === ':focus-visible' || matches(selector);
+			await user.tab();
+			expect(document.activeElement).toBe(second);
+			expect(onRoutePoint).toHaveBeenLastCalledWith(second.dataset.opens.replace('route:', ''));
+		});
+
+		test('forgets a route pointed at once a search takes it out of the list', async () => {
+			const user = userEvent.setup();
+			const { onRoutePoint } = renderOverMap();
+			const field = await screen.findByPlaceholderText('Search for routes');
+			await user.hover(routeRows()[0]);
+			expect(onRoutePoint).not.toHaveBeenLastCalledWith(null);
+			await fireEvent.input(field, { target: { value: 'no such route' } });
+			await waitFor(() => expect(onRoutePoint).toHaveBeenLastCalledWith(null));
+		});
+
+		test('forgets a route pointed at while another region loads', async () => {
+			const user = userEvent.setup();
+			const { onRoutePoint } = renderOverMap();
+			await screen.findByPlaceholderText('Search for routes');
+			await user.hover(routeRows()[0]);
+			expect(onRoutePoint).not.toHaveBeenLastCalledWith(null);
+			global.fetch.mockReturnValue(new Promise(() => {}));
+			setCurrentRegion({ id: 'other-region' }, { remember: false });
+			await waitFor(() => expect(onRoutePoint).toHaveBeenLastCalledWith(null));
+			resetCurrentRegionForTesting();
+		});
+
+		test('says nothing of a search while the routes are not there to search', async () => {
+			const list = new RoutesList();
+			list.query = '40';
+			global.fetch.mockRejectedValue(new Error('offline'));
+			const onMatch = vi.fn();
+			render(ViewAllRoutesModal, {
+				props: {
+					handleModalRouteClick: mockHandleModalRouteClick,
+					closePane: mockClosePane,
+					list,
+					onMatch
+				}
+			});
+			await screen.findByRole('alert');
+			expect(onMatch).toHaveBeenLastCalledWith(null);
+		});
+
+		test('forgets both when it closes', async () => {
+			const { onMatch, onRoutePoint, unmount } = renderOverMap();
+			await screen.findByPlaceholderText('Search for routes');
+			unmount();
+			expect(onMatch).toHaveBeenLastCalledWith(null);
+			expect(onRoutePoint).toHaveBeenLastCalledWith(null);
+		});
+
+		test('says how many vehicles the map shows, when it shows any', async () => {
+			const { rerender } = renderOverMap({ vehicleCount: 12 });
+			await screen.findByPlaceholderText('Search for routes');
+			expect(screen.getByText('search.vehicles_on_map')).toBeInTheDocument();
+			await rerender({ vehicleCount: 0 });
+			expect(screen.queryByText('search.vehicles_on_map')).not.toBeInTheDocument();
 		});
 	});
 });

@@ -38,6 +38,7 @@ import {
 } from '$lib/routeLanes';
 import { ROUTE_PANE, vehicleZIndex } from '$lib/mapPanes.js';
 import { polygonsOf, orientRing } from '$lib/MapHelpers/zoneGeometry.js';
+import { isFadedStyle, restyledDots } from '$lib/network/style';
 
 /** @typedef {google.maps.Polygon & { _halo?: google.maps.Polygon | null }} GooglePolygonHandle */
 
@@ -52,8 +53,20 @@ const ROUTE_LAYER_Z_INDEX = {
 
 // Zones draw under every route casing so routes stay legible over them.
 const ZONE_Z_INDEX = 5;
+// Every route of the region at once, under the zones and the routes of an open stop.
+const NETWORK_Z_INDEX = 1;
+// A click goes to the topmost line: a faded one mustn't take it from one searched for.
+const networkZIndex = (style) => (isFadedStyle(style) ? NETWORK_Z_INDEX - 1 : NETWORK_Z_INDEX);
 
 export default class GoogleMapProvider {
+	/** The lines of every route of the region, by route, while they are all drawn. */
+	// bookkeeping, not read reactively
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	_networkLines = new Map();
+	/** The vehicles as last drawn, each in the same place as its marker. */
+	_networkDots = [];
+	_networkDotMarkers = [];
+
 	constructor(apiKey, handleStopMarkerSelect) {
 		this.apiKey = apiKey;
 		this.map = null;
@@ -1047,6 +1060,108 @@ export default class GoogleMapProvider {
 	}
 
 	/**
+	 * Draws every route of the region, replacing any drawn before. Apart from
+	 * the routes of an open stop or route: clearAllPolylines leaves these be.
+	 *
+	 * @param {import('$lib/network/types').NetworkLine[]} routes
+	 * @param {{ onSelect?: (routeId: string) => void }} [handlers]
+	 */
+	drawNetwork(routes, { onSelect } = {}) {
+		this.clearNetwork();
+		if (!this.map || !window.google?.maps?.geometry) return;
+		for (const route of routes) {
+			const lines = route.lines.map((encoded) => {
+				const line = new google.maps.Polyline({
+					path: google.maps.geometry.encoding.decodePath(encoded),
+					strokeColor: route.color,
+					strokeWeight: route.weight,
+					strokeOpacity: route.opacity,
+					clickable: Boolean(onSelect),
+					zIndex: networkZIndex(route),
+					map: this.map
+				});
+				if (onSelect) {
+					line.addListener('click', () => {
+						// A click that closes the context menu does nothing else.
+						if (this.contextMenuComponent) this.closeContextMenu();
+						else onSelect(route.id);
+					});
+					// A clickable line keeps the click that opens the map's menu to itself.
+					line.addListener('rightclick', (event) =>
+						google.maps.event.trigger(this.map, 'rightclick', event)
+					);
+				}
+				return line;
+			});
+			this._networkLines.set(route.id, lines);
+		}
+	}
+
+	/**
+	 * @param {Map<string, import('$lib/network/types').NetworkLineStyle>} styles - Of the routes whose style has changed
+	 * @param {string | null} [frontRouteId] - The route to draw over the others
+	 */
+	styleNetwork(styles, frontRouteId = null) {
+		for (const [routeId, lines] of this._networkLines) {
+			const style = styles.get(routeId);
+			// The front route can have been drawn in its style already, but not in front.
+			if (!style && routeId !== frontRouteId) continue;
+			const options = {
+				...(style && {
+					strokeColor: style.color,
+					strokeWeight: style.weight,
+					strokeOpacity: style.opacity
+				}),
+				zIndex: routeId === frontRouteId ? NETWORK_Z_INDEX + 1 : networkZIndex(style)
+			};
+			for (const line of lines) line.setOptions(options);
+		}
+	}
+
+	/**
+	 * Where the region's vehicles are now, replacing the dots drawn before.
+	 *
+	 * @param {import('$lib/network/types').NetworkDot[]} dots
+	 */
+	drawNetworkVehicles(dots) {
+		if (!this.map || !window.google?.maps) return;
+		const iconOf = (dot) => ({
+			path: google.maps.SymbolPath.CIRCLE,
+			scale: dot.radius,
+			fillColor: dot.color,
+			fillOpacity: dot.opacity,
+			strokeColor: '#ffffff',
+			strokeOpacity: dot.opacity,
+			strokeWeight: 1.5
+		});
+		const restyled = restyledDots(this._networkDots, dots);
+		this._networkDots = dots;
+		if (restyled) {
+			for (const i of restyled) this._networkDotMarkers[i].setIcon(iconOf(dots[i]));
+			return;
+		}
+		for (const marker of this._networkDotMarkers) marker.setMap(null);
+		this._networkDotMarkers = dots.map(
+			(dot) =>
+				new google.maps.Marker({
+					position: { lat: dot.lat, lng: dot.lon },
+					icon: iconOf(dot),
+					clickable: false,
+					zIndex: NETWORK_Z_INDEX,
+					map: this.map
+				})
+		);
+	}
+
+	clearNetwork() {
+		this.drawNetworkVehicles([]);
+		for (const lines of this._networkLines.values()) {
+			for (const line of lines) line.setMap(null);
+		}
+		this._networkLines.clear();
+	}
+
+	/**
 	 * Draws an on-demand zone. Google fills by winding, so exteriors are made
 	 * counter-clockwise and holes clockwise.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
@@ -1299,6 +1414,7 @@ export default class GoogleMapProvider {
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.clearNetwork();
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();

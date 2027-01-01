@@ -45,3 +45,14 @@ export function throwHttpError(cause: unknown): never {
 	}
 	error(500, 'Something went wrong reading transit data.');
 }
+
+/** `run`, throwing what goes wrong as the HTTP error to answer with. */
+export function answering<Args extends unknown[], T>(run: (...args: Args) => Promise<T>) {
+	return async (...args: Args): Promise<T> => {
+		try {
+			return await run(...args);
+		} catch (cause) {
+			throwHttpError(cause);
+		}
+	};
+}

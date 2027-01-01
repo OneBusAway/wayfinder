@@ -534,7 +534,7 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 		provider.L = {
 			maplibreGL: vi.fn(() => ({
 				addTo: vi.fn().mockReturnThis(),
-				getMaplibreMap: () => ({ setStyle })
+				getMaplibreMap: () => ({ setStyle, on: vi.fn(), off: vi.fn() })
 			}))
 		};
 		// Simulate post-initMap state: the light style is applied.

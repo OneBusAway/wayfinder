@@ -14,6 +14,7 @@
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
+	import NetworkLayer from './NetworkLayer.svelte';
 	import OnDemandZonesLayer from './OnDemandZonesLayer.svelte';
 	import { Button } from '$components/ui/button';
 	import { ZoomIn } from '@lucide/svelte';
@@ -60,6 +61,8 @@
 	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
 	 *   the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
 	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
+	 * @property {import('$lib/network/types').NetworkView | null} [network] - Set while every route of the region
+	 *   is to be drawn, with its vehicles, in place of the stops.
 	 */
 	/**
 	 * @type {Props}
@@ -91,7 +94,8 @@
 		onMapFailed = () => {},
 		isShown = true,
 		onViewSettled = () => {},
-		isBelowSearchButton = false
+		isBelowSearchButton = false,
+		network = null
 	} = $props();
 
 	const region = useCurrentRegion();
@@ -180,6 +184,10 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	let pinsWithoutRoutes = new Set();
 
+	// Every route of the region is drawn, and stops would be lost among them.
+	let isNetworkShown = $state(false);
+	let showsStops = $derived(mapMode === Modes.NORMAL && !isNetworkShown);
+
 	// Whether the server left stops out of the latest answer because there were too many.
 	let stopsLimited = $state(false);
 	// Failed stop loads since the last one that worked, so each failure is reported.
@@ -192,7 +200,7 @@
 
 	$effect(() => {
 		// A map that isn't there has a note of its own.
-		if (failedStopLoads === 0 || !isBrowsingMap || !isShown) return;
+		if (failedStopLoads === 0 || !isBrowsingMap || !showsStops || !isShown) return;
 		const id = untrack(() => {
 			// Any toast still up here is someone else's: ours is dismissed before this
 			// runs again. Don't take away the only way to retry a failed route or search.
@@ -244,7 +252,7 @@
 		// What syncMarkers draws by, which it reads too late to be tracked: the list
 		// grows as the map is panned.
 		void allStops;
-		if (mode === Modes.NORMAL) {
+		if (showsStops) {
 			// Only here: search pins a stop just before it opens, and leaving a route takes
 			// a moment, in which that pin would be cleared.
 			void stop;
@@ -448,7 +456,7 @@
 	}
 
 	// Set while the map works but has no streets to show.
-	let isBasemapMissing = false;
+	let isBasemapMissing = $state(false);
 
 	/** @param {import('$lib/types').MapProvider} provider */
 	async function reportWhenDrawn(provider) {
@@ -556,7 +564,7 @@
 		pendingMarkerSync ??= requestAnimationFrame(() => {
 			pendingMarkerSync = null;
 			// The mode may have changed since, and other modes have no stops.
-			if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) return;
+			if (isDestroyed || !mapInstance || !showsStops) return;
 			const activeMap = mapInstance;
 
 			// A saved favorite opens before its routes are known. Redraw its pin once they
@@ -582,7 +590,7 @@
 
 	/** @param {import('$lib/types').Stop} s */
 	function addMarker(s) {
-		if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) {
+		if (isDestroyed || !mapInstance || !showsStops) {
 			return;
 		}
 
@@ -727,6 +735,14 @@
 			active={mapMode === Modes.NORMAL}
 			{viewportTick}
 		/>
+		<!-- OpenStreetMap's provider draws the routes as part of the streets. Without those,
+		     the stops stay. -->
+		<NetworkLayer
+			mapProvider={mapInstance}
+			regionId={region.id}
+			view={mapMode === Modes.NORMAL && !isBasemapMissing ? network : null}
+			onShown={(isShown) => (isNetworkShown = isShown)}
+		/>
 	{/if}
 
 	{#if mapInstance && stop && activeRoutes.length > 0}
@@ -759,7 +775,7 @@
 </div>
 
 <div class="controls">
-	{#if stopsLimited && isBrowsingMap}
+	{#if stopsLimited && isBrowsingMap && showsStops}
 		<!-- Centered on what the panel leaves of the map. Long translations wrap. -->
 		<div
 			class="absolute bottom-[calc(var(--sheet-inset,0px)+1.75rem)] left-1/2 z-5 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-lg glass md:bottom-6 md:left-[calc(50%+var(--panel-width)/2)] md:max-w-[calc(100%-var(--panel-width)-8rem)] md:rtl:left-[calc(50%-var(--panel-width)/2)]"

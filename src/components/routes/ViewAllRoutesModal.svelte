@@ -1,6 +1,7 @@
 <!--
     @component
-    Lists every route in the region, with a field to narrow it down.
+    Lists every route in the region, with a field to narrow it down. Where the
+    map draws them all behind it, it is told which the rider is looking for.
 -->
 <script lang="ts">
 	import { Button } from '$components/ui/button';
@@ -11,7 +12,7 @@
 	import { Skeleton } from '$components/ui/skeleton';
 	import * as InputGroup from '$components/ui/input-group';
 	import { Search, X } from '@lucide/svelte';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { filterAndSortRoutes } from '$lib/routeUtils';
 	import { useCurrentRegion, withRegion } from '$lib/pocket/currentRegion.svelte';
@@ -35,6 +36,12 @@
 		loadingRouteId?: string | null;
 		// Bindable current snap point of the sheet
 		snap?: 'peek' | 'half' | 'full';
+		/** Called with the routes a search leaves in the list, or null when there is none. */
+		onMatch?: (routeIds: Set<string> | null) => void;
+		/** Called with the route the pointer or the focus is on, or null. */
+		onRoutePoint?: (routeId: string | null) => void;
+		/** How many vehicles the map shows, where it shows them all. */
+		vehicleCount?: number | null;
 	}
 
 	let {
@@ -42,7 +49,10 @@
 		closePane,
 		list = new RoutesList(),
 		loadingRouteId = null,
-		snap = $bindable('half')
+		snap = $bindable('half'),
+		onMatch,
+		onRoutePoint,
+		vehicleCount = null
 	}: Props = $props();
 
 	let loading = $state(false);
@@ -52,6 +62,36 @@
 	let emptyStateEl = $state<HTMLDivElement | null>(null);
 
 	const filteredRoutes = $derived<Route[]>(filterAndSortRoutes(list.routes, list.query) as Route[]);
+
+	$effect(() => {
+		// Until the region's own routes are here, a search says nothing about them.
+		const isSearching = !loading && !loadError && list.query.trim() !== '';
+		const matched = isSearching ? new Set(filteredRoutes.map((route) => route.id)) : null;
+		untrack(() => onMatch?.(matched));
+	});
+
+	let pointedRouteId: string | null = null;
+
+	function pointRoute(routeId: string, isPointed: boolean) {
+		// Leaving one row comes after entering the next, when the focus moves.
+		if (!isPointed && pointedRouteId !== routeId) return;
+		pointedRouteId = isPointed ? routeId : null;
+		onRoutePoint?.(pointedRouteId);
+	}
+
+	// A row that leaves the list from under the pointer never says that it was left.
+	$effect(() => {
+		// Another region's routes take the place of them all while they load.
+		const listed = loading ? [] : filteredRoutes;
+		const pointed = pointedRouteId;
+		if (pointed === null || listed.some((route) => route.id === pointed)) return;
+		untrack(() => pointRoute(pointed, false));
+	});
+
+	onDestroy(() => {
+		onMatch?.(null);
+		onRoutePoint?.(null);
+	});
 
 	const region = useCurrentRegion();
 
@@ -167,6 +207,12 @@
 						</InputGroup.Addon>
 					{/if}
 				</InputGroup.Root>
+				{#if vehicleCount}
+					<p class="mt-2.5 flex items-center gap-2 text-sm text-muted-foreground">
+						<span aria-hidden="true" class="size-2 flex-none rounded-full bg-on-time"></span>
+						{$t('search.vehicles_on_map', { values: { count: vehicleCount } })}
+					</p>
+				{/if}
 			</div>
 		{/if}
 	{/snippet}
@@ -199,6 +245,7 @@
 					{route}
 					isLoading={route.id === loadingRouteId}
 					onclick={handleModalRouteClick}
+					onpoint={onRoutePoint && ((isPointed) => pointRoute(route.id, isPointed))}
 				/>
 			{:else}
 				<div

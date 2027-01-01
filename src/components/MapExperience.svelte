@@ -249,6 +249,32 @@
 	let isShowingSearchResults = $state(false);
 	let loadingRouteId = $state(null);
 	let routesList = $state.raw(new RoutesList());
+
+	// In Pocket mode the map draws every route behind the list of them all.
+	/** @type {Set<string> | null} */
+	let networkMatched = $state.raw(null);
+	/** @type {string | null} */
+	let networkPointed = $state(null);
+	/** @type {number | null} */
+	let networkVehicleCount = $state(null);
+	/** @type {import('$lib/network/types').NetworkView | null} */
+	let networkView = $derived(
+		region.pocketMode && currentModal === Modal.ALL_ROUTES
+			? {
+					matched: networkMatched,
+					pointed: networkPointed,
+					dark: isDarkMode,
+					onRouteSelect: handleNetworkRouteSelect,
+					onVehicleCount: (count) => (networkVehicleCount = count)
+				}
+			: null
+	);
+
+	/** A line tapped on the map opens its route, as its row in the list does. */
+	function handleNetworkRouteSelect(routeId) {
+		const route = routesList.routes.find((listed) => listed.id === routeId);
+		if (route) handleModalRouteClick(route);
+	}
 	// Null when zoomed out too far for it to be where the rider is looking.
 	let mapCenter = $state.raw(null);
 	let hasMapSettled = $state(false);
@@ -551,7 +577,12 @@
 	function handleViewAllRoutes() {
 		routesList = new RoutesList();
 		currentModal = Modal.ALL_ROUTES;
-		sheetSnap = 'full';
+		sheetSnap = allRoutesSnap();
+	}
+
+	/** Where the map draws every route behind the list, a phone's sheet leaves it in view. */
+	function allRoutesSnap() {
+		return region.pocketMode ? 'half' : 'full';
 	}
 
 	function handleViewFavorites() {
@@ -564,6 +595,15 @@
 		window.dispatchEvent(new CustomEvent('routeSelectedFromModal', { detail: { route } }));
 		isRouteSelected = true;
 	}
+
+	// A route that didn't load leaves the list open, and the map goes back to what it
+	// showed behind it, until the rider tries again. One that did has replaced the list by now.
+	$effect(() => {
+		const isLoading = loadingRouteId !== null;
+		untrack(() => {
+			if (currentModal === Modal.ALL_ROUTES) isRouteSelected = isLoading;
+		});
+	});
 
 	function closePane() {
 		// A route still loading would open once whatever this closes is gone.
@@ -596,7 +636,7 @@
 		closePane();
 		if (!list) return;
 		currentModal = list;
-		sheetSnap = 'full';
+		sheetSnap = list === Modal.ALL_ROUTES ? allRoutesSnap() : 'full';
 	}
 
 	function openSearch() {
@@ -1100,6 +1140,9 @@
 						{handleModalRouteClick}
 						list={routesList}
 						{loadingRouteId}
+						onMatch={(routeIds) => (networkMatched = routeIds)}
+						onRoutePoint={(routeId) => (networkPointed = routeId)}
+						vehicleCount={networkView ? networkVehicleCount : null}
 						bind:snap={sheetSnap}
 					/>
 				{:else if currentModal === Modal.FAVORITES}
@@ -1156,6 +1199,7 @@
 	{initialCoords}
 	{startInTripPlanMode}
 	{followRegion}
+	network={networkView}
 	{activeRoutes}
 	{routeColors}
 	{stopVehicles}

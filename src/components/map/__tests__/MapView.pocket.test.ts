@@ -84,7 +84,7 @@ afterEach(() => vi.unstubAllGlobals());
 test('opens in the region, with trip planning, and follows the map to another', async () => {
 	const { mapProvider, settle } = await openMap();
 	expect(mapProvider.initMap).toHaveBeenCalledWith(expect.anything(), SEATTLE.center);
-	expect(mapProvider.enableContextMenu).toHaveBeenCalled();
+	await waitFor(() => expect(mapProvider.enableContextMenu).toHaveBeenCalled());
 
 	center = TAMPA.center;
 	settle();
