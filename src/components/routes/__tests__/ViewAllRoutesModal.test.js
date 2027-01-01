@@ -1032,8 +1032,16 @@ describe('ViewAllRoutesModal', () => {
 		});
 
 		test('forgets both when it closes', async () => {
+			const user = userEvent.setup();
 			const { onMatch, onRoutePoint, unmount } = renderOverMap();
-			await screen.findByPlaceholderText('Search for routes');
+			const first = mockRoutesListData[0];
+			await user.type(
+				await screen.findByPlaceholderText('Search for routes'),
+				first.shortName ?? first.longName
+			);
+			await user.hover(routeRows()[0]);
+			await waitFor(() => expect(onMatch).toHaveBeenLastCalledWith(expect.any(Set)));
+			expect(onRoutePoint).toHaveBeenLastCalledWith(expect.any(String));
 			unmount();
 			expect(onMatch).toHaveBeenLastCalledWith(null);
 			expect(onRoutePoint).toHaveBeenLastCalledWith(null);

@@ -125,6 +125,8 @@ describe('/api/pocket/network', () => {
 		expect(etag).toContain(region?.sha256);
 		const again = await ask(getNetwork, '?region=test-region', { 'If-None-Match': etag });
 		expect(again.status).toBe(304);
+		const any = await ask(getNetwork, '?region=test-region', { 'If-None-Match': '*' });
+		expect(any.status).toBe(304);
 		const weak = await ask(getNetwork, '?region=test-region', { 'If-None-Match': `W/${etag}` });
 		expect(weak.status).toBe(304);
 	});

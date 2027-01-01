@@ -19,11 +19,13 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	// Before the lines are read: whoever has the tag was given them under it.
 	const etag = await networkTag(regionId);
 	const headers = { ETag: etag ?? '', 'Cache-Control': 'public, max-age=300' };
-	if (etag && isNamed(etag, request.headers.get('if-none-match'))) {
-		return new Response(null, { status: 304, headers });
-	}
+	const known = request.headers.get('if-none-match');
+	const unchanged = () => new Response(null, { status: 304, headers });
+	if (etag && isNamed(etag, known)) return unchanged();
 
 	const network = await regionNetwork(regionId);
 	if (!network) return json({ network: null }, { headers: { 'Cache-Control': 'no-store' } });
+	// Any version will do, but only where there is one.
+	if (known?.trim() === '*') return unchanged();
 	return json({ network }, { headers });
 };
