@@ -2,6 +2,7 @@
 import { env as dynamicEnv } from '$env/dynamic/public';
 import { upstreamError } from './upstreamError.js';
 import { getAnalyticsId } from './insightsUtils.js';
+import { regionProps } from '$lib/pocket/currentRegion.svelte';
 
 /**
  * Provider-agnostic facade. Builds an AnalyticsEnvelope and POSTs it to /api/events.
@@ -31,22 +32,27 @@ export class Analytics {
 		};
 	}
 
-	buildProps(otherProps = {}) {
-		return { ...this.defaultProperties, ...otherProps };
+	/**
+	 * @param {Object} [otherProps]
+	 * @param {string} [scopedId] The stop or route the event is about, whose region is the
+	 *   event's even when the tab has yet to switch to it.
+	 */
+	buildProps(otherProps = {}, scopedId) {
+		return { ...this.defaultProperties, ...regionProps(scopedId), ...otherProps };
 	}
 
-	buildEnvelope(pageURL, eventName, props) {
+	buildEnvelope(pageURL, eventName, props, scopedId) {
 		const id = getAnalyticsId();
 		return {
 			name: eventName,
 			url: pageURL,
 			...(id ? { id } : {}),
 			...this.collectBrowserContext(),
-			props: this.buildProps(props)
+			props: this.buildProps(props, scopedId)
 		};
 	}
 
-	async postEvent(pageURL, eventName, props = {}) {
+	async postEvent(pageURL, eventName, props = {}, scopedId) {
 		if (!this.isEnabled()) {
 			return;
 		}
@@ -55,7 +61,7 @@ export class Analytics {
 			throw new Error('postEvent requires name and url');
 		}
 
-		const envelope = this.buildEnvelope(pageURL, eventName, props);
+		const envelope = this.buildEnvelope(pageURL, eventName, props, scopedId);
 		const body = JSON.stringify(envelope);
 
 		if (
@@ -92,19 +98,32 @@ export class Analytics {
 		return this.postEvent(pageURL, 'pageview', props);
 	}
 
+	/**
+	 * A page view for the region the rider has moved to, so that they count as a
+	 * visitor there even if they only look at the map.
+	 * @param {string | null} from The region they came from, or null if it was only a default.
+	 */
+	async reportRegionView(from) {
+		return this.postEvent('/region', 'pageview', { from });
+	}
+
 	async reportSearchQuery(query) {
 		return this.postEvent('/search', 'search', { query });
 	}
 
 	async reportStopViewed(id, distance) {
-		return this.postEvent('/stop', 'pageview', { id, distance });
+		return this.postEvent('/stop', 'pageview', { id, distance }, id);
 	}
 
 	async reportRouteClicked(routeId) {
-		return this.postEvent('/route', 'click', { id: routeId });
+		return this.postEvent('/route', 'click', { id: routeId }, routeId);
 	}
 
-	async reportArrivalClicked(action) {
-		return this.postEvent('/arrivals', 'click', { item_id: action });
+	/**
+	 * @param {string} action
+	 * @param {string} [stopId] The stop whose arrivals they are.
+	 */
+	async reportArrivalClicked(action, stopId) {
+		return this.postEvent('/arrivals', 'click', { item_id: action }, stopId);
 	}
 }

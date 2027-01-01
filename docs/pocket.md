@@ -136,6 +136,24 @@ With neither, visitors start in the default region. Behind a proxy, the server a
 visitor's address: see `ADDRESS_HEADER` in the
 [Node adapter's documentation](https://svelte.dev/docs/kit/adapter-node#Environment-variables).
 
+## Counting riders by region
+
+Set `PUBLIC_ANALYTICS_PROVIDER` and its companions as in the README, and every event says which region
+it is about:
+
+- `region` is its ID, such as `wa-seattle`. For a stop or a route, it is the region of that stop or route.
+- `region_source` is how the rider came to be there: `url`, `cookie` (their last visit), `ip`, `default`,
+  `picked` (from the list), `opened` (a stop, route or trip) or `map` (by moving it).
+
+A rider who moves to another region and stays five seconds is counted there with a page view of
+`/region`, whose `from` is the region they left.
+
+With Umami, make one website for all regions. Each event is tagged with its region, so **filter a
+dashboard by tag** to see one region's visitors, page views and events. Events in the default region
+have no tag until the rider does something that shows they are there: otherwise every visitor whose
+place isn't known would count towards it. To find those, look for `region_source` `default` in the
+events' data.
+
 ## What is different
 
 - There are no surveys and no on-demand services. Both need a OneBusAway server.

@@ -25,7 +25,8 @@ import {
 	type PocketBounds,
 	type PocketCredit,
 	type PocketPageData,
-	type PocketRegion
+	type PocketRegion,
+	type RegionSource
 } from './types';
 
 interface Point {
@@ -46,12 +47,15 @@ export interface CurrentRegion {
 	readonly bounds: PocketBounds | null;
 	/** Whose data must be credited where it is shown. */
 	readonly credits: readonly PocketCredit[];
+	/** How it was chosen. Null with one OneBusAway server. */
+	readonly source: RegionSource | null;
 }
 
 const COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60;
 
 // Browser only; see above.
 let region = $state.raw<PocketRegion | null>(null);
+let source = $state<RegionSource | null>(null);
 /** The page data `region` was last taken from. */
 let adopted: PocketPageData | null = null;
 
@@ -65,7 +69,8 @@ let lastFollowed: string | null = null;
 
 function describe(
 	currentRegion: () => PocketRegion | null,
-	pageData: () => PocketPageData | null
+	pageData: () => PocketPageData | null,
+	currentSource: () => RegionSource | null
 ): CurrentRegion {
 	const center = () =>
 		currentRegion()?.center ?? {
@@ -98,13 +103,17 @@ function describe(
 		},
 		get credits() {
 			return currentRegion()?.credits ?? [];
+		},
+		get source() {
+			return currentSource();
 		}
 	};
 }
 
 const browserRegion = describe(
 	() => region,
-	() => adopted
+	() => adopted,
+	() => source
 );
 
 function pocketPageData(): PocketPageData | null {
@@ -122,7 +131,8 @@ export function useCurrentRegion(): CurrentRegion {
 		const data = pocketPageData();
 		return describe(
 			() => data?.region ?? null,
-			() => data
+			() => data,
+			() => data?.source ?? null
 		);
 	}
 	if (!region) adoptPageData(pocketPageData());
@@ -141,7 +151,7 @@ export function adoptPageData(data: PocketPageData | null | undefined): void {
 	// A guess about where the visitor is isn't the rider's choice: it is shown,
 	// and what the rider chose before stays remembered.
 	const guessed = data.source === 'ip' || data.source === 'default';
-	setCurrentRegion(data.region, { remember: !guessed });
+	setCurrentRegion(data.region, { remember: !guessed, source: data.source });
 }
 
 /**
@@ -159,13 +169,33 @@ function rememberRegion(id: string): void {
  * @param remember Whether the rider chose it (from the list, by an address,
  *   by moving the map into it or opening a stop there), so that it is where
  *   the next visit opens. Not for a guess at where the visitor is.
+ * @param chosenBy How it was chosen, for usage reports.
  */
-export function setCurrentRegion(next: PocketRegion, { remember = true } = {}): void {
+export function setCurrentRegion(
+	next: PocketRegion,
+	{
+		remember = true,
+		source: chosenBy = 'picked'
+	}: { remember?: boolean; source?: RegionSource } = {}
+): void {
 	if (!browser) return;
 	stopFollowing();
 	cancelSwitch();
 	if (remember) rememberRegion(next.id);
 	region = next;
+	source = chosenBy;
+}
+
+/**
+ * The region a usage event is about, and how the rider came to be in it: the one
+ * `scopedId` names, for something opened in a region this tab is still switching
+ * to, else the tab's own. Empty with one OneBusAway server.
+ */
+export function regionProps(scopedId?: string): { region?: string; region_source?: RegionSource } {
+	if (!browser || !pocketModeEnabled()) return {};
+	const named = splitId(scopedId)?.regionId;
+	if (named && named !== region?.id) return { region: named, region_source: 'opened' };
+	return region && source ? { region: region.id, region_source: source } : {};
 }
 
 /**
@@ -220,10 +250,10 @@ function belongsToCurrent(point: Point, other: PocketRegion): boolean {
 	return isInside && distanceTo(point, region.center) <= distanceTo(point, other.center);
 }
 
-function moveTo(point: Point, found: PocketRegion | null): void {
+function moveTo(point: Point, found: PocketRegion | null, chosenBy: RegionSource): void {
 	// No region there (open country, the sea): keep the one we have.
 	if (!found || found.id === region?.id || belongsToCurrent(point, found)) return;
-	setCurrentRegion(found);
+	setCurrentRegion(found, { source: chosenBy });
 }
 
 /** Forgets the map's last position, so its region is asked for again. */
@@ -256,7 +286,7 @@ export async function followMap(lat: number, lng: number): Promise<void> {
 	followRequest = controller;
 	try {
 		const found = await fetchRegion(params, controller.signal);
-		if (!controller.signal.aborted) moveTo({ lat, lng }, found);
+		if (!controller.signal.aborted) moveTo({ lat, lng }, found, 'map');
 	} catch (error) {
 		if (controller.signal.aborted) return;
 		lastFollowed = null;
@@ -329,10 +359,13 @@ export async function switchToRegionOf(scopedId: string, { keepPick = false } = 
 		cancelSwitch();
 		// Opening something here is choosing the region, if it was only a guess.
 		rememberRegion(id);
+		source = 'opened';
 		return;
 	}
 	try {
-		await switchRegion({ id }, (found) => setCurrentRegion(available(id, found)));
+		await switchRegion({ id }, (found) =>
+			setCurrentRegion(available(id, found), { source: 'opened' })
+		);
 	} catch (error) {
 		console.error('Error switching region:', error);
 	}
@@ -346,7 +379,7 @@ export async function switchToRegionAt(lat: number, lng: number): Promise<void> 
 	if (!browser || !pocketModeEnabled()) return;
 	const point = { lat, lng };
 	try {
-		await switchRegion(pointParams(point), (found) => moveTo(point, found));
+		await switchRegion(pointParams(point), (found) => moveTo(point, found, 'opened'));
 	} catch (error) {
 		console.error('Error switching region:', error);
 	}
@@ -357,5 +390,6 @@ export function resetCurrentRegionForTesting(): void {
 	cancelSwitch();
 	cancelPick();
 	region = null;
+	source = null;
 	adopted = null;
 }

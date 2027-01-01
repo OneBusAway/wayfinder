@@ -5,7 +5,8 @@ import {
 	sanitizeData,
 	FALLBACK_USER_AGENT,
 	isSuccessfulIngest,
-	isValidAnalyticsId
+	isValidAnalyticsId,
+	regionTag
 } from '$lib/Insights/adapters/UmamiAdapter.js';
 
 const fullEnv = {
@@ -117,8 +118,8 @@ describe('UmamiAdapter.forwardEvent (happy path)', () => {
 				url: '/test',
 				referrer: 'https://referrer.example.com',
 				title: 'Test Page',
-				name: 'pageview',
-				data: { id: '1_00' }
+				data: { id: '1_00' },
+				ip: '203.0.113.42'
 			}
 		});
 	});
@@ -129,19 +130,26 @@ describe('UmamiAdapter.forwardEvent (happy path)', () => {
 		expect(init.headers['User-Agent']).toBe('TestAgent/1.0');
 	});
 
-	it('forwards X-Forwarded-For when clientIp is present', async () => {
-		await new UmamiAdapter(fullEnv).forwardEvent(envelope, ctx);
+	it('names every event but a page view, which Umami would count as a custom event', async () => {
+		await new UmamiAdapter(fullEnv).forwardEvent({ ...envelope, name: 'search' }, ctx);
 		const [, init] = global.fetch.mock.calls[0];
-		expect(init.headers['X-Forwarded-For']).toBe('203.0.113.42');
+		expect(JSON.parse(init.body).payload.name).toBe('search');
 	});
 
-	it('omits X-Forwarded-For when clientIp is empty', async () => {
+	it('tags an event with its region, and keeps the region in its data', async () => {
+		const props = { region: 'fl-tampa', region_source: 'cookie' };
+		await new UmamiAdapter(fullEnv).forwardEvent({ ...envelope, props }, ctx);
+		const [, init] = global.fetch.mock.calls[0];
+		expect(JSON.parse(init.body).payload).toMatchObject({ tag: 'fl-tampa', data: props });
+	});
+
+	it('omits the address when clientIp is empty', async () => {
 		await new UmamiAdapter(fullEnv).forwardEvent(envelope, {
 			userAgent: 'UA',
 			clientIp: ''
 		});
 		const [, init] = global.fetch.mock.calls[0];
-		expect(init.headers['X-Forwarded-For']).toBeUndefined();
+		expect(JSON.parse(init.body).payload).not.toHaveProperty('ip');
 	});
 
 	it('sets Content-Type: application/json', async () => {
@@ -215,6 +223,30 @@ describe('UmamiAdapter.forwardEvent (analytics id)', () => {
 		const [, init] = global.fetch.mock.calls[0];
 		const body = JSON.parse(init.body);
 		expect(body.payload).not.toHaveProperty('id');
+	});
+});
+
+describe('regionTag', () => {
+	it.each(['url', 'cookie', 'ip', 'picked', 'opened', 'map'])(
+		'is the region chosen by %s',
+		(by) => {
+			expect(regionTag({ region: 'wa-seattle', region_source: by })).toBe('wa-seattle');
+		}
+	);
+
+	it('leaves out a region that is only the default', () => {
+		expect(regionTag({ region: 'wa-seattle', region_source: 'default' })).toBeUndefined();
+	});
+
+	it('is undefined without a well-formed region', () => {
+		expect(regionTag(undefined)).toBeUndefined();
+		expect(regionTag({})).toBeUndefined();
+		expect(regionTag({ region: '=HYPERLINK()' })).toBeUndefined();
+		expect(regionTag({ region: 7 })).toBeUndefined();
+	});
+
+	it('fits the 50 characters Umami keeps', () => {
+		expect(regionTag({ region: 'a'.repeat(64) })).toHaveLength(50);
 	});
 });
 

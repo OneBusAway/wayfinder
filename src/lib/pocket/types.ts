@@ -61,6 +61,12 @@ export interface PocketRegion extends PocketRegionSummary {
 /** How the region a page starts in was chosen. */
 export type PocketRegionSource = 'url' | 'cookie' | 'ip' | 'default';
 
+/**
+ * How the region a tab is in now was chosen: as its page started, or since then by
+ * the rider picking it from the list, opening something in it, or moving the map.
+ */
+export type RegionSource = PocketRegionSource | 'picked' | 'opened' | 'map';
+
 /** What the root layout hands every page in Pocket mode. */
 export interface PocketPageData {
 	region: PocketRegion;

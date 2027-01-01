@@ -38,6 +38,8 @@ See `.env.example` for an example of the required keys and values.
 - `PUBLIC_ANALYTICS_API_HOST` - string (optional): upstream base URL (Plausible appends `/api/event`; Umami appends `/api/send`).
 - `PUBLIC_ANALYTICS_WEBSITE_ID` - string (optional): required at runtime when `PUBLIC_ANALYTICS_PROVIDER="umami"`; ignored otherwise.
 
+With Umami, the address a visitor is first seen at each month is kept in a cookie (`wf_address`) in their browser until the month ends. Umami makes its visitor ID from the address, and would otherwise count one person again on each network they use. In Pocket mode, events also say which region they are about: see [Counting riders by region](docs/pocket.md#counting-riders-by-region).
+
 ### Internationalization
 
 - `PUBLIC_LANGUAGE_SWITCHER_ENABLED` - string: (optional) Set to `"false"` to hide the language switcher in the navigation bar. Defaults to `"true"`.

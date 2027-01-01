@@ -1,8 +1,9 @@
 /* eslint-disable no-restricted-syntax */
 import { env as dynamicEnv } from '$env/dynamic/public';
 import { createAdapter } from '$lib/Insights/createAdapter.js';
+import { steadyAddress, visitorAddress } from '$lib/server/visitorAddress';
 
-export async function POST({ request, getClientAddress }) {
+export async function POST({ request, cookies, getClientAddress }) {
 	let envelope;
 	try {
 		envelope = await request.json();
@@ -15,12 +16,11 @@ export async function POST({ request, getClientAddress }) {
 
 	try {
 		const adapter = createAdapter(dynamicEnv);
+		const address = visitorAddress(request.headers, getClientAddress);
+		const isUmami = dynamicEnv.PUBLIC_ANALYTICS_PROVIDER === 'umami' && adapter.isEnabled();
 		const ctx = {
 			userAgent: request.headers.get('user-agent') ?? '',
-			clientIp:
-				(typeof getClientAddress === 'function' && getClientAddress()) ||
-				request.headers.get('x-forwarded-for') ||
-				''
+			clientIp: isUmami ? steadyAddress(address, cookies) : address
 		};
 		const data = await adapter.forwardEvent(envelope, ctx);
 		return new Response(JSON.stringify(data), {
