@@ -26,17 +26,15 @@ export class RoutesList {
 		return this.#filteredIds;
 	}
 
-	filterBy({ agencyId, mode }: RouteFilter) {
-		// The agency may not run the kind of service that was picked with the last one.
-		const isOffered = mode !== null && routeModes(this.routes, agencyId).includes(mode);
-		this.#filter = { agencyId, mode: isOffered ? mode : null };
-		this.#filteredIds =
-			agencyId === null && !isOffered
-				? null
-				: // replaced whole, never changed
-					// eslint-disable-next-line svelte/prefer-svelte-reactivity
-					new Set(applyRouteFilter(this.routes, this.#filter).map((route) => route.id));
+	filterBy({ agencyId, mode: picked }: RouteFilter) {
 		this.scrollTop = 0;
+		// The agency may not run the kind of service that was picked with the last one.
+		const mode = routeModes(this.routes, agencyId).find((offered) => offered === picked) ?? null;
+		if (agencyId === null && mode === null) return this.clearFilter();
+		this.#filter = { agencyId, mode };
+		// replaced whole, never changed
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		this.#filteredIds = new Set(applyRouteFilter(this.routes, this.#filter).map(({ id }) => id));
 	}
 
 	clearFilter() {

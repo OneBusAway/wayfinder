@@ -13,14 +13,12 @@ export interface RouteFilter {
 
 export const NO_FILTER: RouteFilter = { agencyId: null, mode: null };
 
-const TROLLEYBUS = 11;
-
 const MODE_OF_TYPE: Record<number, RouteMode> = {
 	[RouteType.LIGHT_RAIL]: 'light_rail',
 	[RouteType.SUBWAY]: 'subway',
 	[RouteType.RAIL]: 'train',
 	[RouteType.BUS]: 'bus',
-	[TROLLEYBUS]: 'bus',
+	[RouteType.TROLLEYBUS]: 'bus',
 	[RouteType.FERRY]: 'ferry'
 };
 

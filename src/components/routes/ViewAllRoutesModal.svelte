@@ -75,7 +75,6 @@
 
 	const agencies = $derived(routeAgencies(list.routes));
 	const modes = $derived(routeModes(list.routes, list.filter.agencyId));
-	const isFiltered = $derived(list.filteredIds !== null);
 	const filteredRoutes = $derived<Route[]>(
 		filterAndSortRoutes(applyRouteFilter(list.routes, list.filter), list.query) as Route[]
 	);
@@ -89,7 +88,6 @@
 		other: 'search.other_services'
 	};
 
-	// A select's value is text: empty stands for no choice.
 	function pick(picked: Partial<RouteFilter>) {
 		list.filterBy({ ...list.filter, ...picked });
 	}
@@ -215,6 +213,26 @@
 	}
 </script>
 
+{#snippet filterSelect(
+	label: string,
+	allLabel: string,
+	value: string | null,
+	options: { value: string; label: string }[],
+	onPick: (value: string | null) => void
+)}
+	<!-- A select's value is text: empty stands for no choice. -->
+	<NativeSelect
+		class="min-w-0 flex-1 [&_select]:h-11 [&_select]:text-base [&_select]:text-ellipsis"
+		aria-label={label}
+		bind:value={() => value ?? '', (picked) => onPick(picked || null)}
+	>
+		<NativeSelectOption value="">{allLabel}</NativeSelectOption>
+		{#each options as option (option.value)}
+			<NativeSelectOption value={option.value}>{option.label}</NativeSelectOption>
+		{/each}
+	</NativeSelect>
+{/snippet}
+
 {#snippet clearFilterButton()}
 	<Button onclick={clearFilter} size="lg" variant="outline">{$t('search.clear_filters')}</Button>
 {/snippet}
@@ -253,30 +271,22 @@
 				{#if agencies.length > 1 || modes.length > 1}
 					<div class="mt-2.5 flex gap-2">
 						{#if agencies.length > 1}
-							<NativeSelect
-								class="min-w-0 flex-1 [&_select]:h-11 [&_select]:text-base [&_select]:text-ellipsis"
-								aria-label={$t('search.agency')}
-								bind:value={() => list.filter.agencyId ?? '',
-								(id) => pick({ agencyId: id || null })}
-							>
-								<NativeSelectOption value="">{$t('search.all_agencies')}</NativeSelectOption>
-								{#each agencies as agency (agency.id)}
-									<NativeSelectOption value={agency.id}>{agency.name}</NativeSelectOption>
-								{/each}
-							</NativeSelect>
+							{@render filterSelect(
+								$t('search.agency'),
+								$t('search.all_agencies'),
+								list.filter.agencyId,
+								agencies.map(({ id, name }) => ({ value: id, label: name })),
+								(agencyId) => pick({ agencyId })
+							)}
 						{/if}
 						{#if modes.length > 1}
-							<NativeSelect
-								class="min-w-0 flex-1 [&_select]:h-11 [&_select]:text-base [&_select]:text-ellipsis"
-								aria-label={$t('search.service_type')}
-								bind:value={() => list.filter.mode ?? '',
-								(mode) => pick({ mode: (mode || null) as RouteMode | null })}
-							>
-								<NativeSelectOption value="">{$t('search.all_service_types')}</NativeSelectOption>
-								{#each modes as mode (mode)}
-									<NativeSelectOption value={mode}>{$t(MODE_LABELS[mode])}</NativeSelectOption>
-								{/each}
-							</NativeSelect>
+							{@render filterSelect(
+								$t('search.service_type'),
+								$t('search.all_service_types'),
+								list.filter.mode,
+								modes.map((mode) => ({ value: mode, label: $t(MODE_LABELS[mode]) })),
+								(mode) => pick({ mode: mode as RouteMode | null })
+							)}
 						{/if}
 					</div>
 				{/if}
@@ -330,7 +340,7 @@
 					<PanelNote
 						title={$t('search.no_routes_found')}
 						hint={list.query ? $t('search.no_routes_hint') : undefined}
-						children={isFiltered ? clearFilterButton : undefined}
+						children={list.filteredIds ? clearFilterButton : undefined}
 					/>
 				</div>
 			{/each}

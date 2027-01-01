@@ -2,6 +2,7 @@
  * Every route of a region with its lines, and every vehicle now running in
  * it, for the map behind the list of all routes.
  */
+import { RouteType } from '$config/routeConfig';
 import { scopeId } from '$lib/pocket/ids';
 import type { NetworkRoute, NetworkVehicle, RegionNetwork } from '$lib/network/types';
 import { answering } from './errors';
@@ -22,7 +23,7 @@ export const MAX_NETWORK_ROUTES = 2000;
 const ROUTES_PER_TURN = 25;
 
 /** Buses and trolleybuses. */
-const BUS_TYPES = [3, 11];
+const BUS_TYPES = [RouteType.BUS, RouteType.TROLLEYBUS];
 
 /** By the open bundle, so a new bundle of the region starts afresh. */
 const networks = new WeakMap<LoadedRegion, Promise<RegionNetwork | null>>();

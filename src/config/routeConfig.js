@@ -16,6 +16,7 @@ const RouteType = {
 	CABLE_CAR: 5,
 	GONDOLA: 6,
 	FUNICULAR: 7,
+	TROLLEYBUS: 11,
 	UNKNOWN: 999
 };
 
