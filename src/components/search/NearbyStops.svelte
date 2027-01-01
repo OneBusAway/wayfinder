@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { locale, t } from 'svelte-i18n';
+	import MapCenterMark from '$components/map/MapCenterMark.svelte';
 	import PanelHeading from '$components/PanelHeading.svelte';
 	import SkeletonRows from '$components/SkeletonRows.svelte';
 	import StopRow from '$components/stops/StopRow.svelte';
@@ -30,9 +31,17 @@
 		/** Stops listed elsewhere in the panel. */
 		excludedIds: string[];
 		onStopClick: (stop: Stop) => void;
+		/** Called with whether the stops listed are those around the middle of the map. */
+		onFromMapChange?: (isFromMap: boolean) => void;
 	}
 
-	let { mapCenter, isFindingPlace = false, excludedIds, onStopClick }: Props = $props();
+	let {
+		mapCenter,
+		isFindingPlace = false,
+		excludedIds,
+		onStopClick,
+		onFromMapChange
+	}: Props = $props();
 
 	const MAX_STOPS = 3;
 	/** The second is for when there are none within the first. */
@@ -84,6 +93,13 @@
 			...(rider ? [{ place: rider, isFromRider: true }] : []),
 			...(mapCenter ? [{ place: mapCenter, isFromRider: false }] : [])
 		];
+		// Zoomed out, there's no middle of the map for a list to be of, even while the
+		// rider's own is still on its way.
+		if (!mapCenter && found && !found.isFromRider) {
+			found = null;
+			// Nor should it come back with the panel, when the map may be anywhere.
+			if (memory) memory.nearby = { found, asked: [], emptyPlace };
+		}
 		if (places.length === 0) {
 			// An answer still on its way would bring the list back.
 			abortController?.abort();
@@ -98,7 +114,8 @@
 			asked[0].isFromRider === places[0].isFromRider &&
 			metersBetween(asked[0].place, places[0].place) < MIN_MOVE_METERS &&
 			((found?.isFromRider && found.stops.length > 0) ||
-				metersBetween(asked.at(-1)!.place, places.at(-1)!.place) < MIN_MOVE_METERS);
+				(asked.length === places.length &&
+					metersBetween(asked.at(-1)!.place, places.at(-1)!.place) < MIN_MOVE_METERS));
 		if (isSame) return;
 		asked = places;
 		load(places);
@@ -122,10 +139,20 @@
 				if (isKnownEmpty) continue;
 				const stops = await stopsAround(place, signal);
 				if (signal.aborted) return;
-				found = { stops, origin: place, isFromRider };
-				if (isFromRider) emptyPlace = stops.length === 0 ? place : null;
-				// They may be somewhere this server doesn't cover.
+				if (isFromRider) {
+					emptyPlace = stops.length === 0 ? place : null;
+					// Stops around where they were before aren't near them. Without those, the
+					// effect above also notices if the map has moved since.
+					if (stops.length === 0 && found?.isFromRider) {
+						found = null;
+						// The panel can close before the map is answered for. The next one asks.
+						if (memory) memory.nearby = { found, asked: [], emptyPlace };
+					}
+				}
+				// They may be somewhere this server doesn't cover. A list of the map stays until
+				// the next place is answered for, or it and its mark would go and come back.
 				if (stops.length > 0) {
+					found = { stops, origin: place, isFromRider };
 					hasAnswer = true;
 					if (memory) memory.nearby = { found, asked: places, emptyPlace };
 					return;
@@ -151,7 +178,9 @@
 
 	const nearest = $derived.by(() => {
 		if (!found) return [];
-		const { stops, origin } = found;
+		const { stops, isFromRider } = found;
+		// The mark on the map moves with every pan, before or without another answer.
+		const origin = (!isFromRider && mapCenter) || found.origin;
 		return stops
 			.filter(({ id }) => !excludedIds.includes(id))
 			.map((stop) => ({ stop, meters: metersBetween(origin, { lat: stop.lat, lng: stop.lon }) }))
@@ -159,26 +188,54 @@
 			.slice(0, MAX_STOPS);
 	});
 
+	/** While loading, the place that is asked about first. */
+	const isFromRider = $derived(found ? found.isFromRider : $userLocation.lat !== null);
+
+	const isListFromMap = $derived(nearest.length > 0 && !isFromRider);
+	$effect(() => {
+		onFromMapChange?.(isListFromMap);
+		return () => onFromMapChange?.(false);
+	});
+
 	let list = $state<HTMLElement | null>(null);
-	// The row with the focus can be one that a new list doesn't have.
+	// The row with the focus can be one that a new list doesn't have. Putting the list in
+	// another order can take the focus away too, as rows leave the page to be moved.
 	$effect.pre(() => {
 		void nearest;
 		const focused = document.activeElement;
-		if (!focused || !untrack(() => list)?.contains(focused)) return;
+		if (!(focused instanceof HTMLElement) || !untrack(() => list)?.contains(focused)) return;
 		tick().then(() => {
-			if (!focused.isConnected) list?.querySelector('button')?.focus({ preventScroll: true });
+			// Only if it was lost, and not when something else has taken it since.
+			if (document.activeElement && document.activeElement !== document.body) return;
+			const row = focused.isConnected ? focused : list?.querySelector('button');
+			row?.focus({ preventScroll: true });
 		});
 	});
 </script>
 
+{#snippet heading()}
+	<PanelHeading text={isFromRider ? $t('search.near_you') : $t('search.near_map_center')}>
+		{#snippet icon()}
+			{#if isFromRider}
+				<!-- As the map draws it. -->
+				<span
+					class="mx-0.5 size-3 shrink-0 rounded-full border-2 border-rider-edge bg-rider shadow-sm"
+				></span>
+			{:else}
+				<MapCenterMark class="size-4 shrink-0" />
+			{/if}
+		{/snippet}
+	</PanelHeading>
+{/snippet}
+
 {#if isLoading}
 	<section>
-		<PanelHeading text={$t('search.nearby')} />
+		{@render heading()}
 		<SkeletonRows count={MAX_STOPS} />
 	</section>
 {:else if nearest.length > 0}
 	<section bind:this={list}>
-		<PanelHeading text={$t('search.nearby')} />
+		{@render heading()}
 		{#each nearest as { stop, meters } (stop.id)}
 			<StopRow
 				{stop}

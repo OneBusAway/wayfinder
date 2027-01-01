@@ -17,6 +17,8 @@
 	import { cn } from '$lib/utils/shadcn';
 	import { longitudeSpan, nearView, normalizeLongitude } from '$lib/MapHelpers/nearView';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
+	import { placeAtOffset } from '$lib/MapHelpers/pixelOffset';
+	import MapCenterMark from './MapCenterMark.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
 	import OnDemandZonesLayer from './OnDemandZonesLayer.svelte';
@@ -63,7 +65,9 @@
 	 *   but has no streets to show. Those can be asked for again, and what's drawn over them stays.
 	 * @property {boolean} [isShown] - False while something else stands in for the map.
 	 * @property {(center: { lat: number, lng: number } | null) => void} [onViewSettled] - Called with the middle of
-	 *   the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
+	 *   what panels leave of the map once its stops have loaded there, or null when zoomed out too far for that to be a place of interest.
+	 * @property {boolean} [isHome] - Whether the home panel is open, which lists what's around that point.
+	 * @property {boolean} [isCenterMarked] - Marks that point on the map.
 	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
 	 */
 	/**
@@ -96,6 +100,8 @@
 		onMapFailed = () => {},
 		isShown = true,
 		onViewSettled = () => {},
+		isHome = true,
+		isCenterMarked = false,
 		isBelowSearchButton = false
 	} = $props();
 
@@ -476,13 +482,83 @@
 	}
 
 	const MIN_NEARBY_ZOOM = 13;
+	/**
+	 * With less of the map than this in view, a sheet is all but covering it. A phone on
+	 * its side can have under 100 above a half-open sheet, where the map can still be panned.
+	 */
+	const MIN_OPEN_HEIGHT_PX = 60;
+
+	/** What panels and sheets leave of the map. @type {HTMLElement | undefined} */
+	let openArea = $state();
+	let isMapOpen = $state(true);
+	/** Whether the last place reported still stands: not once another region is picked. */
+	let hasReportedView = false;
+	/** Until then, the first stops are still loading, and a report follows them. */
+	let hasFirstReport = false;
+
+	/**
+	 * How far the middle of the open area is from the middle of the whole map, in pixels.
+	 * None under a sheet that covers the map: the sliver left is at its very edge.
+	 */
+	function openAreaOffset() {
+		if (!openArea || !mapElement || !isMapOpen) return { x: 0, y: 0 };
+		const open = openArea.getBoundingClientRect();
+		const whole = mapElement.getBoundingClientRect();
+		return {
+			x: open.left + open.width / 2 - (whole.left + whole.width / 2),
+			y: open.top + open.height / 2 - (whole.top + whole.height / 2)
+		};
+	}
+
+	/** Whether the open area was resized, or changed sides, while another panel was open. */
+	let hasMissedResize = false;
+	const reportSoon = debounce(() => {
+		// Not hasReportedView: a region picked again, with the map there already, may never
+		// be followed by the map settling. If it's on its way, settling corrects this.
+		if (isDestroyed || !hasFirstReport) return;
+		hasMissedResize = !isHome;
+		// A sheet that has just covered the map leaves the list as it is, even while
+		// hasReportedView is false. Uncovering it is another resize.
+		if (isHome && isMapOpen) reportView();
+	}, 300);
+
+	// Resizing a phone's sheet moves the middle of what's left of the map. Other panels'
+	// sheets differ in height, but the home panel should come back to what it had.
+	$effect(() => {
+		if (!openArea) return;
+		const observer = new ResizeObserver(([{ contentRect }]) => {
+			isMapOpen = contentRect.height >= MIN_OPEN_HEIGHT_PX;
+			reportSoon();
+		});
+		observer.observe(openArea);
+		// Another language can put the panel on the other side, with as much map left.
+		const directionObserver = new MutationObserver(reportSoon);
+		directionObserver.observe(document.documentElement, { attributeFilter: ['dir'] });
+		return () => {
+			observer.disconnect();
+			directionObserver.disconnect();
+			reportSoon.cancel();
+		};
+	});
+
+	// The home sheet can be just as high as the one it replaces, which resizes nothing,
+	// while the last place reported is from when that one had another height.
+	$effect(() => {
+		if (isHome && hasMissedResize) reportSoon();
+	});
 
 	function reportView() {
 		if (!mapInstance) return;
+		// Under a sheet at its full height, the list stays that of the last place in view.
+		if (hasReportedView && !isMapOpen) return;
 		// Not getZoom: a custom ArcGIS basemap can number its levels any way, or not at all.
 		// The bit extra is for whole levels that ArcGIS works out as a hair less.
-		const isClose = mapInstance.getScaleZoom() + 0.1 >= MIN_NEARBY_ZOOM;
-		const center = isClose ? mapInstance.getCenter() : null;
+		const scaleZoom = mapInstance.getScaleZoom();
+		const mapCenter = scaleZoom + 0.1 >= MIN_NEARBY_ZOOM ? mapInstance.getCenter() : null;
+		const center = mapCenter && placeAtOffset(mapCenter, openAreaOffset(), scaleZoom);
+		// A load that ends while the map is still on its way there is of some other place.
+		hasReportedView = !isHeadingToRegion;
+		hasFirstReport = true;
 		onViewSettled(center ? { lat: center.lat, lng: normalizeLongitude(center.lng) } : null);
 	}
 
@@ -668,6 +744,7 @@
 		// Before the map is ready: a region can be picked while it still loads.
 		regionChosenHandler = () => {
 			isHeadingToRegion = true;
+			hasReportedView = false;
 			// A shared trip that was still to open doesn't: see SearchPane.
 			isTripPlanModeActive = false;
 		};
@@ -762,6 +839,19 @@
 	{#if selectedTrip && showRouteMap && !stop}
 		<RouteMap mapProvider={mapInstance} tripId={selectedTrip?.tripId} currentSelectedStop={stop} />
 	{/if}
+</div>
+
+<div
+	bind:this={openArea}
+	class="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--sheet-inset,var(--first-sheet-height,0px))] z-4 flex items-center justify-center md:start-(--panel-width) md:bottom-0"
+>
+	<div
+		class="transition-opacity duration-200 data-[shown=false]:opacity-0 motion-reduce:transition-none"
+		data-testid="map-center-mark"
+		data-shown={isCenterMarked && isMapOpen}
+	>
+		<MapCenterMark class="size-9" isOnMap />
+	</div>
 </div>
 
 <div class="controls">

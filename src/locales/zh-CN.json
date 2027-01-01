@@ -94,7 +94,8 @@
 		"stops": "站点",
 		"places": "地点",
 		"no_routes_hint": "请尝试输入线路编号或沿线地点。",
-		"nearby": "附近"
+		"near_you": "您附近",
+		"near_map_center": "地图中心附近"
 	},
 	"sheet": {
 		"close": "关闭",

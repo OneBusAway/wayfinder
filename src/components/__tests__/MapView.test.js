@@ -284,7 +284,9 @@ test('says where the map is once a trip plan or route that moved it is closed', 
 	mapProvider.getCenter.mockReturnValue({ lat: 47.6, lng: 200 });
 	await rerender({ showRouteMap: false });
 
-	await vi.waitFor(() => expect(onViewSettled).toHaveBeenLastCalledWith({ lat: 47.6, lng: -160 }));
+	await vi.waitFor(() =>
+		expect(onViewSettled).toHaveBeenLastCalledWith({ lat: expect.closeTo(47.6), lng: -160 })
+	);
 });
 
 test.each([
@@ -309,6 +311,173 @@ test.each([
 	} else {
 		expect(onViewSettled).toHaveBeenLastCalledWith(null);
 	}
+});
+
+describe('with a sheet over the bottom of the map', () => {
+	const SEATTLE = { lat: 47.6, lng: -122.3 };
+
+	beforeEach(() => {
+		global.fetch = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => ({ data: { list: [], references: { routes: [] } } })
+		});
+		// The map is 400 by 800, and the sheet covers the lower half.
+		vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+			const isWhole = this.id === 'map';
+			return new DOMRect(0, 0, 400, isWhole ? 800 : 400);
+		});
+	});
+	afterEach(() => {
+		document.documentElement.removeAttribute('dir');
+		vi.restoreAllMocks();
+	});
+
+	async function renderMap() {
+		const mapProvider = makeProvider();
+		mapProvider.getCenter.mockReturnValue(SEATTLE);
+		const onViewSettled = vi.fn();
+		const props = { handleStopMarkerSelect: vi.fn(), mapProvider, onViewSettled };
+		const { rerender } = render(MapView, { props });
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalled());
+		return { mapProvider, onViewSettled, rerender };
+	}
+
+	test('says what is in the middle of the part in view', async () => {
+		const { onViewSettled } = await renderMap();
+		const { lat, lng } = onViewSettled.mock.lastCall[0];
+		expect(lng).toBeCloseTo(SEATTLE.lng);
+		// 200 pixels up, each of 360 / (256 * 2^15) degrees at the equator.
+		const degrees = ((200 * 360) / (256 * 2 ** 15)) * Math.cos((SEATTLE.lat * Math.PI) / 180);
+		expect(lat - SEATTLE.lat).toBeCloseTo(degrees, 4);
+	});
+
+	test('says so again once the home sheet is resized, but not for another panel', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled, rerender } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		await rerender({ isHome: false });
+		resize(300);
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+		await rerender({ isHome: true });
+		resize(400);
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+	});
+
+	test('says so back home after another panel was resized, though home is just as high', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled, rerender } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		await rerender({ isHome: false });
+		resize(300);
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+		await rerender({ isHome: true });
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+	});
+
+	test('under a sheet that covers the map, only says so for another region', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { mapProvider, onViewSettled } = await renderMap();
+		const settle = mapProvider.eventListeners.mock.calls[0][1];
+		const reports = onViewSettled.mock.calls.length;
+		resize(0);
+		settle();
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		mapProvider.getCenter.mockReturnValue({ lat: 27.9, lng: -82.5 });
+		settle();
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+		// The middle of the whole map, not of the sliver that's left.
+		expect(onViewSettled).toHaveBeenLastCalledWith({
+			lat: expect.closeTo(27.9),
+			lng: expect.closeTo(-82.5)
+		});
+	});
+
+	test('under such a sheet, a load that ends on the way to a region is not the last word', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { mapProvider, onViewSettled, rerender } = await renderMap();
+		const settle = mapProvider.eventListeners.mock.calls[0][1];
+		await rerender({ showRouteMap: true });
+		await vi.waitFor(() => expect(mapProvider.clearAllStopMarkers).toHaveBeenCalled());
+		resize(0);
+		const reports = onViewSettled.mock.calls.length;
+
+		// Picking a region closes the route, which loads the stops wherever the map is by then.
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		await rerender({ showRouteMap: false });
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+
+		mapProvider.getCenter.mockReturnValue({ lat: 27.9, lng: -82.5 });
+		settle();
+		await vi.waitFor(() =>
+			expect(onViewSettled).toHaveBeenLastCalledWith({
+				lat: expect.closeTo(27.9),
+				lng: expect.closeTo(-82.5)
+			})
+		);
+	});
+
+	test('still follows the sheet after the region the map is at is picked again', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		resize(300);
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+	});
+
+	test('keeps its word when a sheet covers the map after that region is picked again', async () => {
+		let resize;
+		vi.mocked(ResizeObserver).mockImplementation((callback) => {
+			resize = (height) => callback([{ contentRect: { height } }]);
+			return { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+		});
+		const { onViewSettled } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		resize(0);
+		await new Promise((resolve) => setTimeout(resolve, 350));
+		expect(onViewSettled).toHaveBeenCalledTimes(reports);
+	});
+
+	test('says so again when a change of language moves the panel to the other side', async () => {
+		const { onViewSettled } = await renderMap();
+		const reports = onViewSettled.mock.calls.length;
+		document.documentElement.dir = 'rtl';
+		await vi.waitFor(() => expect(onViewSettled).toHaveBeenCalledTimes(reports + 1));
+	});
+
+	test('marks that place only when asked to', async () => {
+		const { rerender } = await renderMap();
+		const mark = screen.getByTestId('map-center-mark');
+		expect(mark).toHaveAttribute('data-shown', 'false');
+		await rerender({ isCenterMarked: true });
+		expect(mark).toHaveAttribute('data-shown', 'true');
+	});
 });
 
 describe('incomplete and failed stop loads', () => {
