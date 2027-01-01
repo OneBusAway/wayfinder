@@ -17,10 +17,9 @@ export async function POST({ request, cookies, getClientAddress }) {
 	try {
 		const adapter = createAdapter(dynamicEnv);
 		const address = visitorAddress(request.headers, getClientAddress);
-		const isUmami = dynamicEnv.PUBLIC_ANALYTICS_PROVIDER === 'umami' && adapter.isEnabled();
 		const ctx = {
 			userAgent: request.headers.get('user-agent') ?? '',
-			clientIp: isUmami ? steadyAddress(address, cookies) : address
+			clientIp: adapter.needsSteadyAddress ? steadyAddress(address, cookies) : address
 		};
 		const data = await adapter.forwardEvent(envelope, ctx);
 		return new Response(JSON.stringify(data), {

@@ -10,6 +10,11 @@ export class BaseAdapter {
 		this.warnIfMisconfigured();
 	}
 
+	/** Whether the backend would count one visitor again at each address they use. */
+	get needsSteadyAddress() {
+		return false;
+	}
+
 	isEnabled() {
 		return this.requiredEnvKeys.every((key) => !!this.env[key]);
 	}

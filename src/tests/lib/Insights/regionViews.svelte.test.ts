@@ -19,7 +19,7 @@ import {
 let stop: () => void;
 
 function open(source: 'ip' | 'default') {
-	adoptPageData({ ...pageData(SEATTLE), source });
+	adoptPageData(pageData(SEATTLE, source));
 	stop = $effect.root(() => reportRegionViews());
 	flushSync();
 }

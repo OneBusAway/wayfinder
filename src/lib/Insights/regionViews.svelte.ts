@@ -1,4 +1,4 @@
-import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+import { regionProps } from '$lib/pocket/currentRegion.svelte';
 import analytics from '$lib/Insights';
 
 /** How long a rider stays in a region before it counts as visited, not passed over. */
@@ -6,13 +6,16 @@ export const SETTLE_MS = 5_000;
 
 /**
  * Reports a view of each region the rider moves to after the page loads, which the
- * page's own view is too early for. Call it while the root layout initializes.
+ * page's own view is too early for. Call it while the root layout initializes, once it
+ * has the region.
  */
 export function reportRegionViews(): void {
-	const region = useCurrentRegion();
 	// A default says nothing about where the rider is, so leaving it for the same
 	// region (by opening a stop there) is as good as arriving.
-	const known = $derived(region.source === 'default' ? null : region.id);
+	const known = $derived.by(() => {
+		const { region, region_source: source } = regionProps();
+		return region && source !== 'default' ? region : null;
+	});
 	let reported: string | null | undefined;
 
 	$effect(() => {

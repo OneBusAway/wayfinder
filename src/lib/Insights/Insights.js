@@ -32,27 +32,22 @@ export class Analytics {
 		};
 	}
 
-	/**
-	 * @param {Object} [otherProps]
-	 * @param {string} [scopedId] The stop or route the event is about, whose region is the
-	 *   event's even when the tab has yet to switch to it.
-	 */
-	buildProps(otherProps = {}, scopedId) {
-		return { ...this.defaultProperties, ...regionProps(scopedId), ...otherProps };
+	buildProps(otherProps = {}) {
+		return { ...this.defaultProperties, ...regionProps(), ...otherProps };
 	}
 
-	buildEnvelope(pageURL, eventName, props, scopedId) {
+	buildEnvelope(pageURL, eventName, props) {
 		const id = getAnalyticsId();
 		return {
 			name: eventName,
 			url: pageURL,
 			...(id ? { id } : {}),
 			...this.collectBrowserContext(),
-			props: this.buildProps(props, scopedId)
+			props: this.buildProps(props)
 		};
 	}
 
-	async postEvent(pageURL, eventName, props = {}, scopedId) {
+	async postEvent(pageURL, eventName, props = {}) {
 		if (!this.isEnabled()) {
 			return;
 		}
@@ -61,7 +56,7 @@ export class Analytics {
 			throw new Error('postEvent requires name and url');
 		}
 
-		const envelope = this.buildEnvelope(pageURL, eventName, props, scopedId);
+		const envelope = this.buildEnvelope(pageURL, eventName, props);
 		const body = JSON.stringify(envelope);
 
 		if (
@@ -112,11 +107,11 @@ export class Analytics {
 	}
 
 	async reportStopViewed(id, distance) {
-		return this.postEvent('/stop', 'pageview', { id, distance }, id);
+		return this.postEvent('/stop', 'pageview', { id, distance, ...regionProps(id) });
 	}
 
 	async reportRouteClicked(routeId) {
-		return this.postEvent('/route', 'click', { id: routeId }, routeId);
+		return this.postEvent('/route', 'click', { id: routeId, ...regionProps(routeId) });
 	}
 
 	/**
@@ -124,6 +119,6 @@ export class Analytics {
 	 * @param {string} [stopId] The stop whose arrivals they are.
 	 */
 	async reportArrivalClicked(action, stopId) {
-		return this.postEvent('/arrivals', 'click', { item_id: action }, stopId);
+		return this.postEvent('/arrivals', 'click', { item_id: action, ...regionProps(stopId) });
 	}
 }

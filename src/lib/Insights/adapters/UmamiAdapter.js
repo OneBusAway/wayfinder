@@ -99,6 +99,10 @@ export class UmamiAdapter extends BaseAdapter {
 		});
 	}
 
+	get needsSteadyAddress() {
+		return this.isEnabled();
+	}
+
 	buildRequest(envelope, requestContext) {
 		const {
 			name,
