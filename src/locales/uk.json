@@ -94,7 +94,15 @@
 		"stops": "Зупинки",
 		"places": "Місця",
 		"no_routes_hint": "Введіть номер маршруту або місце, через яке він проходить.",
-		"nearby": "Поруч"
+		"nearby": "Поруч",
+		"agency": "Перевізник",
+		"all_agencies": "Усі перевізники",
+		"service_type": "Вид транспорту",
+		"all_service_types": "Усі види",
+		"light_rail": "Легкорейковий транспорт",
+		"subway": "Метро",
+		"other_services": "Інше",
+		"clear_filters": "Скинути фільтри"
 	},
 	"sheet": {
 		"close": "Закрити",

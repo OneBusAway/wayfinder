@@ -132,7 +132,15 @@
 		"stops": "Stops",
 		"places": "Places",
 		"no_routes_hint": "Try a route number or a place it serves.",
-		"nearby": "Nearby"
+		"nearby": "Nearby",
+		"agency": "Agency",
+		"all_agencies": "All agencies",
+		"service_type": "Type of service",
+		"all_service_types": "All types",
+		"light_rail": "Light rail",
+		"subway": "Subway",
+		"other_services": "Other",
+		"clear_filters": "Clear Filters"
 	},
 	"sheet": {
 		"close": "Close",

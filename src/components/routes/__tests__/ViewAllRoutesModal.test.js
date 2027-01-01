@@ -24,6 +24,10 @@ vi.mock('svelte-i18n', () => ({
 					'search.no_routes_found': 'No routes found',
 					'search.routes_load_failed': "Couldn't load routes. Please try again.",
 					'search.retry': 'Try again',
+					'search.agency': 'Agency',
+					'search.service_type': 'Type of service',
+					'search.light_rail': 'Light rail',
+					'search.clear_filters': 'Clear Filters',
 					loading: 'loading'
 				};
 				return translations[key] || key;
@@ -643,7 +647,11 @@ describe('ViewAllRoutesModal', () => {
 		searchInput.focus();
 		expect(searchInput).toHaveFocus();
 
-		// Should be able to tab to route items
+		// Should be able to tab past the filters to route items
+		for (const filter of screen.getAllByRole('combobox')) {
+			await user.tab();
+			expect(filter).toHaveFocus();
+		}
 		await user.tab();
 		const routeButtons = routeRows();
 		if (routeButtons.length > 0) {
@@ -828,6 +836,88 @@ describe('ViewAllRoutesModal', () => {
 		await waitFor(() => {
 			const routeItems = routeRows();
 			expect(routeItems.length).toBeGreaterThan(0);
+		});
+	});
+
+	describe('narrowed down by agency and kind of service', () => {
+		const route = (id, type, agency) => ({
+			id,
+			type,
+			shortName: id,
+			agencyInfo: { id: agency, name: agency }
+		});
+		const ROUTES = [
+			route('Bainbridge', 4, 'Ferries'),
+			route('1 Line', 0, 'Sound Transit'),
+			route('545', 3, 'Sound Transit'),
+			route('40', 3, 'Metro')
+		];
+		const shownRoutes = () => routeRows().map((row) => row.dataset.opens.replace('route:', ''));
+
+		function renderRoutes(routes = ROUTES, list = new RoutesList()) {
+			global.fetch.mockResolvedValue({ ok: true, json: async () => ({ routes }) });
+			const props = {
+				handleModalRouteClick: mockHandleModalRouteClick,
+				closePane: mockClosePane,
+				list
+			};
+			return { list, props, ...render(ViewAllRoutesModal, { props }) };
+		}
+
+		test('lists only the routes of the agency picked, then of one kind', async () => {
+			const user = userEvent.setup();
+			renderRoutes();
+			await user.selectOptions(await screen.findByLabelText('Agency'), 'Sound Transit');
+			expect(shownRoutes()).toEqual(['1 Line', '545']);
+			await user.selectOptions(screen.getByLabelText('Type of service'), 'light_rail');
+			expect(shownRoutes()).toEqual(['1 Line']);
+			await user.selectOptions(screen.getByLabelText('Agency'), 'Ferries');
+			expect(shownRoutes()).toEqual(['Bainbridge']);
+			// It runs only the one kind, so there is nothing to choose.
+			expect(screen.queryByLabelText('Type of service')).not.toBeInTheDocument();
+		});
+
+		test('offers no choice where there is only one', async () => {
+			renderRoutes([route('40', 3, 'Metro')]);
+			await screen.findByPlaceholderText('Search for routes');
+			expect(screen.queryByLabelText('Agency')).not.toBeInTheDocument();
+			expect(screen.queryByLabelText('Type of service')).not.toBeInTheDocument();
+		});
+
+		test('offers a way out when the search finds nothing in the agency', async () => {
+			const user = userEvent.setup();
+			renderRoutes();
+			await user.selectOptions(await screen.findByLabelText('Agency'), 'Ferries');
+			const field = screen.getByPlaceholderText('Search for routes');
+			await user.type(field, '545');
+			expect(shownRoutes()).toEqual([]);
+			await user.click(screen.getByRole('button', { name: 'Clear Filters' }));
+			expect(shownRoutes()).toEqual(['545']);
+			expect(field).toHaveFocus();
+			expect(screen.getByLabelText('Agency')).toHaveValue('');
+		});
+
+		test('is as it was left on coming back to the list', async () => {
+			const user = userEvent.setup();
+			const { list, props, unmount } = renderRoutes();
+			await user.selectOptions(await screen.findByLabelText('Agency'), 'Ferries');
+			const picked = list.filteredIds;
+			unmount();
+			render(ViewAllRoutesModal, { props });
+			expect(screen.getByLabelText('Agency')).toHaveValue('Ferries');
+			expect(shownRoutes()).toEqual(['Bainbridge']);
+			// The same set, by which the map knows not to move again.
+			expect(list.filteredIds).toBe(picked);
+		});
+
+		test('starts over for another region', async () => {
+			const user = userEvent.setup();
+			const { list } = renderRoutes();
+			await user.selectOptions(await screen.findByLabelText('Agency'), 'Ferries');
+			setCurrentRegion({ id: 'other-region' }, { remember: false });
+			await waitFor(() => expect(list.filteredIds).toBeNull());
+			expect(await screen.findByLabelText('Agency')).toHaveValue('');
+			resetCurrentRegionForTesting();
 		});
 	});
 

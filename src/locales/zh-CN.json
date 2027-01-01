@@ -94,7 +94,15 @@
 		"stops": "站点",
 		"places": "地点",
 		"no_routes_hint": "请尝试输入线路编号或沿线地点。",
-		"nearby": "附近"
+		"nearby": "附近",
+		"agency": "运营机构",
+		"all_agencies": "所有机构",
+		"service_type": "服务类型",
+		"all_service_types": "所有类型",
+		"light_rail": "轻轨",
+		"subway": "地铁",
+		"other_services": "其他",
+		"clear_filters": "清除筛选条件"
 	},
 	"sheet": {
 		"close": "关闭",

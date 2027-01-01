@@ -94,7 +94,15 @@
 		"stops": "ចំណត",
 		"places": "ទីកន្លែង",
 		"no_routes_hint": "សាកល្បងលេខផ្លូវ ឬទីកន្លែងដែលផ្លូវនោះឆ្លងកាត់។",
-		"nearby": "នៅជិត"
+		"nearby": "នៅជិត",
+		"agency": "ភ្នាក់ងារ",
+		"all_agencies": "ភ្នាក់ងារទាំងអស់",
+		"service_type": "ប្រភេទសេវាកម្ម",
+		"all_service_types": "ប្រភេទទាំងអស់",
+		"light_rail": "រថភ្លើងស្រាល",
+		"subway": "រថភ្លើងក្រោមដី",
+		"other_services": "ផ្សេងទៀត",
+		"clear_filters": "សម្អាតតម្រង"
 	},
 	"sheet": {
 		"close": "បិទ",

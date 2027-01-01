@@ -94,7 +94,15 @@
 		"stops": "停留所",
 		"places": "場所",
 		"no_routes_hint": "路線番号か、路線が通る場所の名前でお試しください。",
-		"nearby": "付近"
+		"nearby": "付近",
+		"agency": "事業者",
+		"all_agencies": "すべての事業者",
+		"service_type": "交通機関の種類",
+		"all_service_types": "すべての種類",
+		"light_rail": "ライトレール",
+		"subway": "地下鉄",
+		"other_services": "その他",
+		"clear_filters": "絞り込みを解除"
 	},
 	"sheet": {
 		"close": "閉じる",

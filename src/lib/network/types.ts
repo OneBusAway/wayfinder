@@ -56,6 +56,13 @@ export interface NetworkEmphasis {
 /** What the map is to draw of the network, and what to tell of it. */
 export interface NetworkView extends NetworkEmphasis {
 	dark: boolean;
+	/**
+	 * The only routes to draw, or null for them all. The map moves to take them in
+	 * whenever this is a set it hasn't been given before.
+	 */
+	shown: ReadonlySet<string> | null;
+	/** The space to leave around the routes the map moves to, clear of the panel. */
+	getFitPadding: () => { top: number; right: number; bottom: number; left: number };
 	onRouteSelect: (routeId: string) => void;
 	/** Called with how many vehicles are drawn, or null when none are known. */
 	onVehicleCount: (count: number | null) => void;

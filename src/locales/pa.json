@@ -94,7 +94,15 @@
 		"stops": "ਸਟਾਪ",
 		"places": "ਥਾਵਾਂ",
 		"no_routes_hint": "ਕੋਈ ਰੂਟ ਨੰਬਰ ਜਾਂ ਉਹ ਥਾਂ ਅਜ਼ਮਾਓ ਜਿੱਥੇ ਰੂਟ ਜਾਂਦਾ ਹੈ।",
-		"nearby": "ਨੇੜੇ"
+		"nearby": "ਨੇੜੇ",
+		"agency": "ਏਜੰਸੀ",
+		"all_agencies": "ਸਾਰੀਆਂ ਏਜੰਸੀਆਂ",
+		"service_type": "ਸੇਵਾ ਦੀ ਕਿਸਮ",
+		"all_service_types": "ਸਾਰੀਆਂ ਕਿਸਮਾਂ",
+		"light_rail": "ਲਾਈਟ ਰੇਲ",
+		"subway": "ਸਬਵੇਅ",
+		"other_services": "ਹੋਰ",
+		"clear_filters": "ਫਿਲਟਰ ਹਟਾਓ"
 	},
 	"sheet": {
 		"close": "ਬੰਦ ਕਰੋ",

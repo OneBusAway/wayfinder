@@ -94,7 +94,15 @@
 		"stops": "정류장",
 		"places": "장소",
 		"no_routes_hint": "노선 번호나 노선이 지나는 장소로 검색해 보세요.",
-		"nearby": "주변"
+		"nearby": "주변",
+		"agency": "운영 기관",
+		"all_agencies": "전체 기관",
+		"service_type": "서비스 유형",
+		"all_service_types": "전체 유형",
+		"light_rail": "경전철",
+		"subway": "지하철",
+		"other_services": "기타",
+		"clear_filters": "필터 지우기"
 	},
 	"sheet": {
 		"close": "닫기",

@@ -255,6 +255,8 @@
 	let networkMatched = $state.raw(null);
 	/** @type {string | null} */
 	let networkPointed = $state(null);
+	/** @type {HTMLElement | null} */
+	let allRoutesSheetElement = $state(null);
 	/** @type {number | null} */
 	let networkVehicleCount = $state(null);
 	/** @type {import('$lib/network/types').NetworkView | null} */
@@ -263,6 +265,8 @@
 			? {
 					matched: networkMatched,
 					pointed: networkPointed,
+					shown: routesList.filteredIds,
+					getFitPadding: () => sheetFitPadding(allRoutesSheetElement),
 					dark: isDarkMode,
 					onRouteSelect: handleNetworkRouteSelect,
 					onVehicleCount: (count) => (networkVehicleCount = count)
@@ -1143,6 +1147,7 @@
 						onMatch={(routeIds) => (networkMatched = routeIds)}
 						onRoutePoint={(routeId) => (networkPointed = routeId)}
 						vehicleCount={networkView ? networkVehicleCount : null}
+						bind:element={allRoutesSheetElement}
 						bind:snap={sheetSnap}
 					/>
 				{:else if currentModal === Modal.FAVORITES}

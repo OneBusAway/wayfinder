@@ -94,7 +94,15 @@
 		"stops": "Arè",
 		"places": "Kote",
 		"no_routes_hint": "Eseye yon nimewo wout oswa yon kote li pase.",
-		"nearby": "Toupre"
+		"nearby": "Toupre",
+		"agency": "Ajans",
+		"all_agencies": "Tout ajans",
+		"service_type": "Kalite sèvis",
+		"all_service_types": "Tout kalite",
+		"light_rail": "Tren lejè",
+		"subway": "Metwo",
+		"other_services": "Lòt",
+		"clear_filters": "Efase filtè yo"
 	},
 	"sheet": {
 		"close": "Fèmen",

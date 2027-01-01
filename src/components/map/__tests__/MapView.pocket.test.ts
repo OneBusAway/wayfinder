@@ -43,7 +43,12 @@ function makeProvider() {
 		setCenter: vi.fn((to: { lat: number; lng: number }) => {
 			center = to;
 		}),
-		setTheme: vi.fn()
+		setTheme: vi.fn(),
+		clearNetwork: vi.fn(),
+		drawNetwork: vi.fn(),
+		drawNetworkVehicles: vi.fn(),
+		fitToBounds: vi.fn(),
+		styleNetwork: vi.fn()
 	};
 }
 
@@ -99,6 +104,50 @@ test('waits while a stop is open, and catches up when it closes', async () => {
 	expect(regionRequests()).toBe(0);
 
 	await rerender({ followRegion: true });
+	await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+});
+
+test('keeps the region of the routes it is narrowed down to until the rider moves the map', async () => {
+	const answer = fetchMock.getMockImplementation()!;
+	fetchMock.mockImplementation(async (url: string) => {
+		if (url.startsWith('/api/pocket/network')) {
+			const routes = [{ id: 'r_1', color: null, isBus: true, lines: ['_p~iF~ps|U_ulLnnqC'] }];
+			return { ok: true, json: async () => ({ network: { routes } }) };
+		}
+		if (url.startsWith('/api/pocket/vehicles')) {
+			return { ok: true, json: async () => ({ vehicles: [] }) };
+		}
+		return answer(url);
+	});
+	const networkOf = (shown: Set<string> | null) => ({
+		matched: null,
+		pointed: null,
+		shown,
+		dark: false,
+		getFitPadding: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+		onRouteSelect: vi.fn(),
+		onVehicleCount: vi.fn()
+	});
+	const settled = () => new Promise((resolve) => setTimeout(resolve, 400));
+	const { mapProvider, rerender, settle } = await openMap();
+	await rerender({ network: networkOf(new Set(['r_1'])) });
+	await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+
+	// Moving to them leaves the middle of the map in another region.
+	center = TAMPA.center;
+	settle();
+	await settled();
+	expect(useCurrentRegion().id).toBe('wa-seattle');
+
+	// Neither showing every route again nor closing the list is the rider going there.
+	await rerender({ network: networkOf(null) });
+	await settled();
+	await rerender({ network: null });
+	await settled();
+	expect(useCurrentRegion().id).toBe('wa-seattle');
+
+	center = { lat: TAMPA.center.lat + 0.01, lng: TAMPA.center.lng };
+	settle();
 	await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
 });
 

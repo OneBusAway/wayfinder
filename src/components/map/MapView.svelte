@@ -286,10 +286,32 @@
 	// on the way.
 	const MIN_FOLLOW_ZOOM = 9;
 
+	// The routes the rider narrowed the network down to are this region's, wherever
+	// else they reach.
+	let isRegionHeld = $derived(!followRegion || Boolean(network?.shown));
+
+	// Fitting those routes can leave the middle of the map, which is partly under the
+	// panel, over a neighboring region. That isn't the rider going there: the region
+	// follows the map again once they move it themselves.
+	let isFittingNetwork = false;
+	/** @type {string | null} */
+	let fittedCenter = null;
+
+	/** @param {{ lat: number, lng: number }} center */
+	const centerKey = ({ lat, lng }) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
+
+	function noteFittedCenter() {
+		if (!isFittingNetwork) return;
+		isFittingNetwork = false;
+		const center = mapInstance?.getCenter();
+		fittedCenter = center ? centerKey(center) : null;
+	}
+
 	function followRegionUnderMap() {
-		if (!region.pocketMode || !followRegion || !mapInstance) return;
+		if (!region.pocketMode || isRegionHeld || !mapInstance) return;
 		const center = mapInstance.getCenter();
 		if (!center || mapInstance.getZoom() < MIN_FOLLOW_ZOOM) return;
+		if (isFittingNetwork || centerKey(center) === fittedCenter) return;
 		followMap(center.lat, center.lng);
 	}
 
@@ -301,7 +323,7 @@
 	// the region follow the map once more.
 	$effect(() => {
 		if (!mapInstance) return;
-		if (!followRegion) stopFollowing();
+		if (isRegionHeld) stopFollowing();
 		else if (!isHeadingToRegion) untrack(followRegionUnderMap);
 	});
 
@@ -413,6 +435,7 @@
 
 			debouncedLoadMarkers = debounce(async () => {
 				isHeadingToRegion = false;
+				noteFittedCenter();
 				if (!isDestroyed) followRegionUnderMap();
 				if (isDestroyed || mapMode !== Modes.NORMAL || !mapInstance) {
 					return;
@@ -742,6 +765,7 @@
 			regionId={region.id}
 			view={mapMode === Modes.NORMAL && !isBasemapMissing ? network : null}
 			onShown={(isShown) => (isNetworkShown = isShown)}
+			onFit={() => (isFittingNetwork = true)}
 		/>
 	{/if}
 

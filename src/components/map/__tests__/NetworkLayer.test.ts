@@ -22,11 +22,15 @@ const VEHICLES = [
 	{ routeId: 'r_gone', lat: 47.7, lon: -122.3 }
 ];
 
+const PADDING = { top: 1, right: 2, bottom: 3, left: 4 };
+
 function viewOf(overrides: Partial<NetworkView> = {}): NetworkView {
 	return {
 		matched: null,
 		pointed: null,
 		dark: false,
+		shown: null,
+		getFitPadding: () => PADDING,
 		onRouteSelect: vi.fn(),
 		onVehicleCount: vi.fn(),
 		...overrides
@@ -98,6 +102,54 @@ describe('NetworkLayer', () => {
 		await vi.waitFor(() => expect(provider.styleNetwork.mock.lastCall?.[0].has('r_40')).toBe(true));
 		expect(provider.drawNetwork).toHaveBeenCalledTimes(1);
 		expect(provider.clearNetwork).not.toHaveBeenCalled();
+	});
+
+	describe('narrowed down to some of the routes', () => {
+		const drawnIds = (provider: ReturnType<typeof createMockMapProvider>) =>
+			provider.drawNetwork.mock.lastCall?.[0].map((route: { id: string }) => route.id);
+
+		it('draws and counts only those, and moves the map to them', async () => {
+			const { provider, view, rerender } = setup();
+			await vi.waitFor(() => expect(view?.onVehicleCount).toHaveBeenLastCalledWith(1));
+			expect(provider.fitToBounds).not.toHaveBeenCalled();
+
+			const narrowed = viewOf({ shown: new Set(['r_40']) });
+			await rerender({ view: narrowed });
+			await vi.waitFor(() => expect(drawnIds(provider)).toEqual(['r_40']));
+			expect(narrowed.onVehicleCount).toHaveBeenLastCalledWith(0);
+			expect(provider.fitToBounds).toHaveBeenCalledTimes(1);
+			const [bounds, options] = provider.fitToBounds.mock.calls[0];
+			expect(bounds.north).toBeCloseTo(40.7);
+			expect(bounds.south).toBeCloseTo(38.5);
+			expect(bounds.east).toBeCloseTo(-120.2 + 0, 0);
+			expect(options).toEqual({ padding: PADDING });
+			// The vehicles of the region are the same ones, already here.
+			expect(loadNetworkVehicles).toHaveBeenCalledTimes(1);
+		});
+
+		it('leaves the map where it is on coming back, and on showing them all again', async () => {
+			const shown = new Set(['r_1']);
+			const { provider, rerender } = setup(viewOf({ shown }));
+			await vi.waitFor(() => expect(provider.fitToBounds).toHaveBeenCalledTimes(1));
+			await rerender({ view: null });
+			await vi.waitFor(() => expect(provider.clearNetwork).toHaveBeenCalled());
+			expect(provider.drawNetwork).toHaveBeenCalledTimes(1);
+
+			await rerender({ view: viewOf({ shown }) });
+			await vi.waitFor(() => expect(provider.drawNetwork).toHaveBeenCalledTimes(2));
+			expect(drawnIds(provider)).toEqual(['r_1']);
+			await rerender({ view: viewOf() });
+			await vi.waitFor(() => expect(drawnIds(provider)).toEqual(['r_1', 'r_40']));
+			expect(provider.fitToBounds).toHaveBeenCalledTimes(1);
+		});
+
+		it('gives the map back to the stops when none of them has a line', async () => {
+			const { provider, onShown, rerender } = setup();
+			await vi.waitFor(() => expect(onShown).toHaveBeenLastCalledWith(true));
+			await rerender({ view: viewOf({ shown: new Set(['r_unmapped']) }) });
+			await vi.waitFor(() => expect(onShown).toHaveBeenLastCalledWith(false));
+			expect(provider.fitToBounds).not.toHaveBeenCalled();
+		});
 	});
 
 	it('takes it all away with the view', async () => {

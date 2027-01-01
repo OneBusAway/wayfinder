@@ -94,7 +94,15 @@
 		"stops": "Trạm dừng",
 		"places": "Địa điểm",
 		"no_routes_hint": "Hãy thử số tuyến đường hoặc một địa điểm mà tuyến đi qua.",
-		"nearby": "Gần đây"
+		"nearby": "Gần đây",
+		"agency": "Cơ quan vận hành",
+		"all_agencies": "Tất cả cơ quan",
+		"service_type": "Loại dịch vụ",
+		"all_service_types": "Tất cả các loại",
+		"light_rail": "Đường sắt nhẹ",
+		"subway": "Tàu điện ngầm",
+		"other_services": "Khác",
+		"clear_filters": "Xóa bộ lọc"
 	},
 	"sheet": {
 		"close": "Đóng",

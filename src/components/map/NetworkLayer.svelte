@@ -1,12 +1,14 @@
 <!--
     @component
-    Renderless: draws every route of the region at once, and a dot for each of
-    its vehicles, while `view` is set. What the rider searches for or points at
-    in the list stands out, and a line that is tapped opens its route.
+    Renderless: draws every route of the region at once, or only the ones it is
+    narrowed down to, and a dot for each of their vehicles, while `view` is set.
+    What the rider searches for or points at in the list stands out, and a line
+    that is tapped opens its route.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { loadNetwork, loadNetworkVehicles } from '$lib/network/networkData';
+	import { networkBounds } from '$lib/network/bounds';
 	import { networkDot, networkLineStyle } from '$lib/network/style';
 	import type {
 		NetworkLineStyle,
@@ -24,9 +26,11 @@
 		view: NetworkView | null;
 		/** Called as the routes are drawn, and as they are taken away. */
 		onShown?: (isShown: boolean) => void;
+		/** Called as the map starts to move to the routes it is narrowed down to. */
+		onFit?: () => void;
 	}
 
-	let { mapProvider, regionId, view, onShown }: Props = $props();
+	let { mapProvider, regionId, view, onShown, onFit }: Props = $props();
 
 	let network = $state.raw<RegionNetwork | null>(null);
 	let vehicles = $state.raw<NetworkVehicle[] | null>(null);
@@ -42,6 +46,15 @@
 
 	let isActive = $derived(view !== null);
 	let isDark = $derived(view?.dark ?? false);
+	let shown = $derived(view?.shown ?? null);
+	/** The routes to draw. Null when none has a line, so that the stops stay instead. */
+	let drawnRoutes = $derived.by(() => {
+		if (!network || !isActive) return null;
+		if (!shown) return network.routes;
+		const only = shown;
+		const routes = network.routes.filter((route) => only.has(route.id));
+		return routes.some((route) => route.lines.length) ? routes : null;
+	});
 	let emphasis = $derived({ matched: view?.matched ?? null, pointed: view?.pointed ?? null });
 
 	$effect(() => {
@@ -62,16 +75,16 @@
 
 	$effect(() => {
 		const provider = mapProvider;
-		const drawn = network;
+		const drawn = drawnRoutes;
 		if (!provider || !drawn) return;
 		// What changes how the lines look only restyles them, below.
 		untrack(() => {
 			drawnStyles = new Map(
-				drawn.routes.map((route) => [route.id, networkLineStyle(route, emphasis, isDark)])
+				drawn.map((route) => [route.id, networkLineStyle(route, emphasis, isDark)])
 			);
 			drawnFront = null;
 			provider.drawNetwork(
-				drawn.routes.map((route) => ({
+				drawn.map((route) => ({
 					id: route.id,
 					lines: route.lines,
 					...(drawnStyles.get(route.id) as NetworkLineStyle)
@@ -91,18 +104,33 @@
 		};
 	});
 
+	// Coming back to the list from a route leaves the map where the rider has it.
+	let fitted: ReadonlySet<string> | null = null;
+	$effect(() => {
+		const provider = mapProvider;
+		const routes = drawnRoutes;
+		if (!provider || !routes || !shown || shown === fitted) return;
+		fitted = shown;
+		const bounds = networkBounds(routes);
+		if (!bounds) return;
+		untrack(() => {
+			onFit?.();
+			provider.fitToBounds(bounds, { padding: view?.getFitPadding() });
+		});
+	});
+
 	// Once a frame at most. The pointer leaves one row of the list and enters the next in
 	// the same frame: between the two no route is pointed at, and every one would be
 	// restyled twice over.
 	$effect(() => {
 		const provider = mapProvider;
-		const drawn = network;
+		const drawn = drawnRoutes;
 		const looking = emphasis;
 		const dark = isDark;
 		if (!provider || !drawn) return;
 		const frame = requestAnimationFrame(() => {
 			const changed = new Map(
-				drawn.routes
+				drawn
 					.map((route) => [route.id, networkLineStyle(route, looking, dark)] as const)
 					.filter(([id, style]) => !isSameStyle(drawnStyles.get(id), style))
 			);
@@ -138,10 +166,10 @@
 
 	$effect(() => {
 		const provider = mapProvider;
-		const drawn = network;
+		const drawn = drawnRoutes;
 		const placed = vehicles;
 		if (!provider || !drawn) return;
-		const routes = new Map(drawn.routes.map((route) => [route.id, route]));
+		const routes = new Map(drawn.map((route) => [route.id, route]));
 		const dots = (placed ?? []).flatMap((vehicle) => {
 			const route = routes.get(vehicle.routeId);
 			return route ? [networkDot(vehicle, route, emphasis, isDark)] : [];

@@ -94,7 +94,15 @@
 		"stops": "站牌",
 		"places": "地點",
 		"no_routes_hint": "請嘗試輸入路線編號或沿線地點。",
-		"nearby": "附近"
+		"nearby": "附近",
+		"agency": "營運機構",
+		"all_agencies": "所有機構",
+		"service_type": "服務類型",
+		"all_service_types": "所有類型",
+		"light_rail": "輕軌",
+		"subway": "地鐵",
+		"other_services": "其他",
+		"clear_filters": "清除篩選條件"
 	},
 	"sheet": {
 		"close": "關閉",
