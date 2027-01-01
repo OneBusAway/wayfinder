@@ -34,7 +34,10 @@ beforeEach(() => {
 	resetCurrentRegionForTesting();
 	setCurrentRegion(SEATTLE);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
 
 test('is a row, and opens nothing by itself', async () => {
 	answerWith(alertOf(KITSAP, 'No ferries'));
@@ -77,6 +80,40 @@ test("asks for each region's own", async () => {
 		'/api/pocket/alerts?region=wa-seattle',
 		'/api/pocket/alerts?region=wa-everett'
 	]);
+});
+
+test('drops an alert once it ends, and loads new ones, while it stays open', async () => {
+	vi.useFakeTimers();
+	answerWith(alertOf(METRO, 'Snow routes', Date.now() + 1000));
+	const { unmount } = render(NearbyAlerts, { stops: [stopOf(METRO)] });
+	await vi.advanceTimersByTimeAsync(0);
+	expect(screen.getByRole('button')).toHaveAccessibleName(/Snow routes/);
+
+	answerWith(alertOf(METRO, 'Ice'));
+	await vi.advanceTimersByTimeAsync(30_000);
+	expect(screen.queryByRole('button')).not.toBeInTheDocument();
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+
+	await vi.advanceTimersByTimeAsync(90_000);
+	expect(screen.getByRole('button')).toHaveAccessibleName(/Ice/);
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+
+	unmount();
+	await vi.advanceTimersByTimeAsync(300_000);
+	expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test('loads nothing while the page is hidden, and catches up when it is back', async () => {
+	vi.useFakeTimers();
+	answerWith();
+	render(NearbyAlerts, { stops: [stopOf(METRO)] });
+	const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+	await vi.advanceTimersByTimeAsync(300_000);
+	expect(fetchMock).toHaveBeenCalledTimes(1);
+
+	hidden.mockRestore();
+	document.dispatchEvent(new Event('visibilitychange'));
+	expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 test('asks for nothing with one OneBusAway server', async () => {
