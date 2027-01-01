@@ -445,7 +445,7 @@
 			noMoreArrivals = newFurthest <= previousFurthest;
 			if (noMoreArrivals) noMoreArrivalsBoundary = newFurthest;
 		}
-		analytics.reportArrivalClicked('Loaded more arrivals');
+		analytics.reportArrivalClicked('Loaded more arrivals', stop?.id);
 	}
 
 	// Derived so the effects below re-run when the id changes, not when the same
@@ -553,7 +553,7 @@
 	/** @param {string} key */
 	function handleRowToggled(key) {
 		setOpenArrival(key);
-		analytics.reportArrivalClicked('Clicked on arrival/departure');
+		analytics.reportArrivalClicked('Clicked on arrival/departure', stop.id);
 	}
 
 	/**

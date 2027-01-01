@@ -2,6 +2,7 @@
 import { env as dynamicEnv } from '$env/dynamic/public';
 import { upstreamError } from './upstreamError.js';
 import { getAnalyticsId } from './insightsUtils.js';
+import { regionProps } from '$lib/pocket/currentRegion.svelte';
 
 /**
  * Provider-agnostic facade. Builds an AnalyticsEnvelope and POSTs it to /api/events.
@@ -32,7 +33,7 @@ export class Analytics {
 	}
 
 	buildProps(otherProps = {}) {
-		return { ...this.defaultProperties, ...otherProps };
+		return { ...this.defaultProperties, ...regionProps(), ...otherProps };
 	}
 
 	buildEnvelope(pageURL, eventName, props) {
@@ -92,19 +93,32 @@ export class Analytics {
 		return this.postEvent(pageURL, 'pageview', props);
 	}
 
+	/**
+	 * A page view for the region the rider has moved to, so that they count as a
+	 * visitor there even if they only look at the map.
+	 * @param {string | null} from The region they came from, or null if it was only a default.
+	 */
+	async reportRegionView(from) {
+		return this.postEvent('/region', 'pageview', { from });
+	}
+
 	async reportSearchQuery(query) {
 		return this.postEvent('/search', 'search', { query });
 	}
 
 	async reportStopViewed(id, distance) {
-		return this.postEvent('/stop', 'pageview', { id, distance });
+		return this.postEvent('/stop', 'pageview', { id, distance, ...regionProps(id) });
 	}
 
 	async reportRouteClicked(routeId) {
-		return this.postEvent('/route', 'click', { id: routeId });
+		return this.postEvent('/route', 'click', { id: routeId, ...regionProps(routeId) });
 	}
 
-	async reportArrivalClicked(action) {
-		return this.postEvent('/arrivals', 'click', { item_id: action });
+	/**
+	 * @param {string} action
+	 * @param {string} [stopId] The stop whose arrivals they are.
+	 */
+	async reportArrivalClicked(action, stopId) {
+		return this.postEvent('/arrivals', 'click', { item_id: action, ...regionProps(stopId) });
 	}
 }

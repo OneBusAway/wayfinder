@@ -7,6 +7,7 @@ const mockEnv = vi.hoisted(() => ({
 
 const mockAnalyticsId = vi.hoisted(() => ({ value: undefined }));
 
+vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$env/dynamic/public', () => ({
 	get env() {
 		return mockEnv;
@@ -22,6 +23,8 @@ vi.mock('$lib/Insights/insightsUtils.js', async (importOriginal) => {
 });
 
 import { Analytics } from '$lib/Insights/Insights.js';
+import { resetCurrentRegionForTesting, setCurrentRegion } from '$lib/pocket/currentRegion.svelte';
+import { clearRegionCookie, POCKET_ENV, SEATTLE } from '../pocket/fixtures';
 
 describe('Analytics (constructor + isEnabled)', () => {
 	beforeEach(() => {
@@ -278,5 +281,54 @@ describe('Analytics sendBeacon fallback on page unload', () => {
 		global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
 		await new Analytics().reportArrivalClicked('arrival-tap');
 		expect(global.fetch).toHaveBeenCalled();
+	});
+});
+
+describe('Analytics in a region', () => {
+	const sentProps = () => JSON.parse(global.fetch.mock.calls.at(-1)[1].body).props;
+
+	beforeEach(() => {
+		Object.assign(mockEnv, POCKET_ENV, { PUBLIC_ANALYTICS_PROVIDER: 'umami' });
+		global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
+		setCurrentRegion(SEATTLE);
+	});
+
+	afterEach(() => {
+		resetCurrentRegionForTesting();
+		clearRegionCookie();
+		for (const name of Object.keys(POCKET_ENV)) delete mockEnv[name];
+	});
+
+	it.each([
+		['a page view', (analytics) => analytics.reportPageView('/')],
+		['a search', (analytics) => analytics.reportSearchQuery('bus 44')],
+		['an arrival', (analytics) => analytics.reportArrivalClicked('tap', 'wa-seattle_p1')]
+	])('says which region %s is in', async (_, report) => {
+		await report(new Analytics());
+		expect(sentProps()).toMatchObject({ region: 'wa-seattle', region_source: 'picked' });
+	});
+
+	it.each([
+		['stop', (analytics) => analytics.reportStopViewed('fl-tampa_p1')],
+		['route', (analytics) => analytics.reportRouteClicked('fl-tampa_hart_1')]
+	])('goes by a %s in a region the tab has yet to switch to', async (_, report) => {
+		await report(new Analytics());
+		expect(sentProps()).toMatchObject({ region: 'fl-tampa', region_source: 'opened' });
+	});
+
+	it('says which region the rider came from', async () => {
+		await new Analytics().reportRegionView('fl-tampa');
+		const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+		expect(body).toMatchObject({
+			name: 'pageview',
+			url: '/region',
+			props: { region: 'wa-seattle', from: 'fl-tampa' }
+		});
+	});
+
+	it('says nothing of regions with one OneBusAway server, whose IDs also have a prefix', async () => {
+		for (const name of Object.keys(POCKET_ENV)) delete mockEnv[name];
+		await new Analytics().reportStopViewed('1_100');
+		expect(sentProps()).toEqual({ id: '1_100' });
 	});
 });

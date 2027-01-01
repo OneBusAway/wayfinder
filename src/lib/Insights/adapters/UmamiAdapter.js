@@ -1,8 +1,10 @@
 /* eslint-disable no-restricted-syntax */
 import { insightsError } from '../upstreamError.js';
+import { isRegionId } from '$lib/pocket/ids';
 import { BaseAdapter } from './BaseAdapter.js';
 
 const MAX_DATA_VALUE_LENGTH = 256;
+const MAX_TAG_LENGTH = 50;
 
 // Umami's distinct_id (payload.id) limit; UUID-shaped since the browser mints it via
 // crypto.randomUUID(), but this validates the shape rather than trusting the client.
@@ -51,6 +53,19 @@ export function isValidAnalyticsId(id) {
 }
 
 /**
+ * The region to tag an event with. Umami can filter a whole dashboard by tag, visitors
+ * included, which it can't by an event's data. A region shown only because nothing said
+ * where the visitor is isn't one they are using, so it goes untagged.
+ * @param {Object} [props]
+ * @returns {string | undefined}
+ */
+export function regionTag(props) {
+	const { region, region_source: source } = props ?? {};
+	if (typeof region !== 'string' || !isRegionId(region) || source === 'default') return undefined;
+	return region.slice(0, MAX_TAG_LENGTH);
+}
+
+/**
  * Classify a Umami /api/send response body. Umami silently drops bot-like requests with
  * HTTP 200 + {"beep":"boop"}; a real ingest returns cache/sessionId/visitId. Detection is
  * key-based (not substring) so a marker word appearing as incidental text in an error body
@@ -84,6 +99,10 @@ export class UmamiAdapter extends BaseAdapter {
 		});
 	}
 
+	get needsSteadyAddress() {
+		return this.isEnabled();
+	}
+
 	buildRequest(envelope, requestContext) {
 		const {
 			name,
@@ -96,6 +115,8 @@ export class UmamiAdapter extends BaseAdapter {
 			props = {}
 		} = envelope;
 
+		const tag = regionTag(props);
+
 		const body = {
 			type: 'event',
 			payload: {
@@ -106,8 +127,14 @@ export class UmamiAdapter extends BaseAdapter {
 				url,
 				referrer,
 				title,
-				name,
+				// Umami takes anything with a name for a custom event, which it counts neither as
+				// a page view nor towards the number of visitors.
+				...(name === 'pageview' ? {} : { name }),
 				data: sanitizeData(props),
+				...(tag ? { tag } : {}),
+				// Not as X-Forwarded-For: a CDN in front of Umami adds a header of its own that
+				// Umami prefers, and that has this server's address.
+				...(requestContext.clientIp ? { ip: requestContext.clientIp } : {}),
 				...(isValidAnalyticsId(id) ? { id } : {})
 			}
 		};
@@ -116,9 +143,6 @@ export class UmamiAdapter extends BaseAdapter {
 			'Content-Type': 'application/json',
 			'User-Agent': requestContext.userAgent || FALLBACK_USER_AGENT
 		};
-		if (requestContext.clientIp) {
-			headers['X-Forwarded-For'] = requestContext.clientIp;
-		}
 
 		return {
 			url: `${this.env.PUBLIC_ANALYTICS_API_HOST}/api/send`,

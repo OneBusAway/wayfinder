@@ -74,6 +74,9 @@ export function isPrivateAddress(ip: string): boolean {
 	if (/^(10\.|127\.|169\.254\.|192\.168\.)/.test(address)) return true;
 	const second = /^172\.(\d+)\./.exec(address);
 	if (second && Number(second[1]) >= 16 && Number(second[1]) <= 31) return true;
+	// Carrier-grade NAT, which some hosts' proxies use.
+	const shared = /^100\.(\d+)\./.exec(address);
+	if (shared && Number(shared[1]) >= 64 && Number(shared[1]) <= 127) return true;
 	// Unique local and link-local IPv6.
 	return /^(fc|fd|fe8|fe9|fea|feb)/.test(address) && address.includes(':');
 }
