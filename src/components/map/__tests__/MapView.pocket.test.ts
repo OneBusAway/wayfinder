@@ -235,13 +235,19 @@ describe('with the network narrowed down to some routes', () => {
 	});
 
 	test.each([
-		['drags', () => new MouseEvent('pointermove', { buttons: 1, bubbles: true })],
-		['zooms', () => new WheelEvent('wheel', { bubbles: true })]
-	])('follows the rider who %s the map just after a pick moved it', async (_name, gesture) => {
+		[
+			'drags',
+			() => [
+				new MouseEvent('pointerdown', { buttons: 1, bubbles: true }),
+				new MouseEvent('pointermove', { buttons: 1, clientX: 20, bubbles: true })
+			]
+		],
+		['zooms', () => [new WheelEvent('wheel', { bubbles: true })]]
+	])('follows the rider who %s the map just after a pick moved it', async (_name, gestures) => {
 		const { mapProvider, rerender, settle } = await openMap();
 		await rerender({ network: networkOf(new Set(['r_1'])) });
 		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
-		document.getElementById('map')!.dispatchEvent(gesture());
+		for (const event of gestures()) document.getElementById('map')!.dispatchEvent(event);
 		center = TAMPA.center;
 		settle();
 		await settled();

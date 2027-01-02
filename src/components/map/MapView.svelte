@@ -15,6 +15,7 @@
 	} from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import { cn } from '$lib/utils/shadcn';
+	import { watchMapGestures } from '$lib/MapHelpers/mapGesture';
 	import { longitudeSpan, nearView, normalizeLongitude } from '$lib/MapHelpers/nearView';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import { placeAtOffset } from '$lib/MapHelpers/pixelOffset';
@@ -336,14 +337,17 @@
 		debouncedLoadMarkers?.();
 	}
 
-	/**
-	 * Once the rider drags or zooms the map, where it settles is their choice, not the fit's.
-	 *
-	 * @param {PointerEvent | WheelEvent} event
-	 */
-	function handleMapGesture(event) {
-		if (event.type === 'wheel' || event.buttons) isFittingNetwork = false;
-	}
+	// Once the rider drags or zooms the map, where it settles is their choice, not the fit's.
+	$effect(() => {
+		const provider = mapInstance;
+		if (!provider || !mapElement) return;
+		return watchMapGestures(
+			mapElement,
+			() => (isFittingNetwork = false),
+			// Only Leaflet takes no notice of the rider while it animates a zoom, as a fit is.
+			() => 'isAnimatingZoom' in provider && provider.isAnimatingZoom()
+		);
+	});
 
 	function noteFittedView() {
 		const view = viewKey();
@@ -870,12 +874,7 @@
 </script>
 
 <div class="map-container">
-	<div
-		id="map"
-		bind:this={mapElement}
-		onpointermovecapture={handleMapGesture}
-		onwheelcapture={handleMapGesture}
-	></div>
+	<div id="map" bind:this={mapElement}></div>
 
 	{#if mapInstance}
 		<OnDemandZonesLayer

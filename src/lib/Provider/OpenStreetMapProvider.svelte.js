@@ -819,13 +819,18 @@ export default class OpenStreetMapProvider {
 	 */
 	_moveMap(move) {
 		this._dropWaitingMove();
-		if (!this.map._animatingZoom) {
+		if (!this.isAnimatingZoom()) {
 			move();
 			return;
 		}
 		// Asked again then: a resize, say, also ends a move, with the zoom still under way.
 		this._waitingMove = () => this._moveMap(move);
 		this.map.once('moveend', this._waitingMove);
+	}
+
+	/** Leaflet ignores the rider's gestures, too, until the animation is over. */
+	isAnimatingZoom() {
+		return Boolean(this.map?._animatingZoom);
 	}
 
 	_dropWaitingMove() {
