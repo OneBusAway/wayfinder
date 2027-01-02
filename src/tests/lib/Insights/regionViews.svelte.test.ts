@@ -1,6 +1,13 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearRegionCookie, pageData, POCKET_ENV, SEATTLE, TAMPA } from '../pocket/fixtures';
+import {
+	clearRegionCookie,
+	pageData,
+	POCKET_ENV,
+	regionResponse,
+	SEATTLE,
+	TAMPA
+} from '../pocket/fixtures';
 
 const env = vi.hoisted(() => ({}) as Record<string, string>);
 vi.mock('$app/environment', () => ({ browser: true }));
@@ -14,6 +21,7 @@ import {
 	confirmRegionAt,
 	resetCurrentRegionForTesting,
 	setCurrentRegion,
+	switchToRegionAt,
 	switchToRegionOf
 } from '$lib/pocket/currentRegion.svelte';
 
@@ -76,6 +84,19 @@ describe('reportRegionViews', () => {
 		confirmRegionAt(SEATTLE.center.lat, SEATTLE.center.lng);
 		settle();
 		expect(vi.mocked(analytics.reportRegionView).mock.calls).toEqual([[null]]);
+	});
+
+	it.each([
+		['in it', SEATTLE, [[null]]],
+		['where there is no region', null, []]
+	])('on a walking trip that starts %s', async (_, found, views) => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(regionResponse(found)));
+		open('default');
+		await switchToRegionAt(SEATTLE.center.lat, SEATTLE.center.lng);
+		settle();
+		expect(vi.mocked(analytics.reportRegionView).mock.calls).toEqual(views);
+		expect(document.cookie.includes('wf_region=wa-seattle')).toBe(views.length > 0);
+		vi.unstubAllGlobals();
 	});
 
 	it('reports the default region once the rider opens something in it', async () => {

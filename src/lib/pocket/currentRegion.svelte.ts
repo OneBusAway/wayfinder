@@ -251,6 +251,13 @@ export function confirmRegionAt(lat: number, lng: number): void {
 	if (region && source === 'default' && isInside({ lat, lng }, region)) source = 'located';
 }
 
+/** Opening something in the current region is choosing it, if it was only a guess. */
+function chooseCurrentRegion(): void {
+	if (!region) return;
+	rememberRegion(region.id);
+	source = 'opened';
+}
+
 /** Forgets the map's last position, so its region is asked for again. */
 export function stopFollowing(): void {
 	followRequest?.abort();
@@ -352,9 +359,7 @@ export async function switchToRegionOf(scopedId: string, { keepPick = false } = 
 	if (id === region?.id) {
 		stopFollowing();
 		cancelSwitch();
-		// Opening something here is choosing the region, if it was only a guess.
-		rememberRegion(id);
-		source = 'opened';
+		chooseCurrentRegion();
 		return;
 	}
 	try {
@@ -372,7 +377,10 @@ export async function switchToRegionAt(lat: number, lng: number): Promise<void> 
 	if (!browser || !pocketModeEnabled()) return;
 	const point = { lat, lng };
 	try {
-		await switchRegion(pointParams(point), (found) => moveTo(point, found, 'opened'));
+		await switchRegion(pointParams(point), (found) => {
+			moveTo(point, found, 'opened');
+			if (found && region && isInside(point, region)) chooseCurrentRegion();
+		});
 	} catch (error) {
 		console.error('Error switching region:', error);
 	}
