@@ -64,6 +64,7 @@ test('picking a region drops a route that is still loading', async () => {
 	isMapLoaded.set(true);
 	let answerVehicles!: (response: unknown) => void;
 	const fetchMock = vi.fn(async (url: string) => {
+		if (url.startsWith('/api/pocket/alerts')) return json({ alerts: [] });
 		if (url.startsWith('/api/oba/search')) return json({ routes: [ROUTE], stops: [], query: '7' });
 		if (url.startsWith('/api/oba/stops-for-route')) {
 			const stops = [{ id: 'wa-seattle_1', name: 'Pine St', lat: 47.6, lon: -122.3, routeIds: [] }];
@@ -119,7 +120,7 @@ test.each([
 	address.current = 'https://example.com/?from=nonsense&to=nonsense';
 	vi.stubGlobal(
 		'fetch',
-		vi.fn(async () => json({}))
+		vi.fn(async (url: string) => json(url.startsWith('/api/pocket/alerts') ? { alerts: [] } : {}))
 	);
 	const planTabOpened = vi.fn();
 	window.addEventListener('planTripTabClicked', planTabOpened);

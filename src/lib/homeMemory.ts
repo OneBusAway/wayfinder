@@ -1,6 +1,6 @@
 import type { ArrivalAndDepartureListResponse } from 'onebusaway-sdk/resources/arrival-and-departure';
 import { getContext, setContext } from 'svelte';
-import type { Stop } from '$lib/types';
+import type { ServiceAlert, Stop } from '$lib/types';
 
 interface Place {
 	lat: number;
@@ -17,6 +17,8 @@ export interface HomeMemory {
 		asked: { place: Place; isFromRider: boolean }[];
 		emptyPlace: Place | null;
 	} | null;
+	/** By region. */
+	alerts: Map<string, { alerts: ServiceAlert[]; loadedAt: number }>;
 	/** By stop. */
 	arrivals: Map<
 		string,
@@ -27,7 +29,7 @@ export interface HomeMemory {
 const KEY = Symbol('home-memory');
 
 export const keepHomeMemory = () =>
-	setContext<HomeMemory>(KEY, { nearby: null, arrivals: new Map() });
+	setContext<HomeMemory>(KEY, { nearby: null, alerts: new Map(), arrivals: new Map() });
 
 /** Undefined outside the home panel. */
 export const useHomeMemory = () => getContext<HomeMemory | undefined>(KEY);

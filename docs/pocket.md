@@ -113,7 +113,7 @@ not kept, so a guess never replaces what the rider chose.
 
 Each browser tab keeps its own current region, which can differ from the cookie: a rider can have
 Seattle open in one tab and Tampa in another. Requests whose address has no ID to name a region (search,
-the list of routes, the region's alert, places for the trip planner) say which one they mean with
+the list of routes, the agencies' alerts, places for the trip planner) say which one they mean with
 `?region=wa-seattle`. `withRegion` in `src/lib/pocket/currentRegion.svelte.ts` adds it, and any new
 request of that kind must use it. The server reads the cookie only for a request without `?region=`,
 which in practice is the first load of a page.
@@ -165,6 +165,9 @@ events' data.
 - Walking parts of a trip have a line on the map, a distance and a time, but no turn-by-turn steps.
 - The trip planner always uses transit and walking.
 - Alerts come from the agencies' real-time feeds.
+- No alert opens by itself. One about a whole agency that matters and began within the last day is a
+  row in the home panel, and only when the agency serves the stops around the rider (or the middle of
+  the map, when it isn't known where they are).
 - When the map is zoomed out past about 1.5 degrees (100 miles), no stops are loaded.
 
 ## Updating the module

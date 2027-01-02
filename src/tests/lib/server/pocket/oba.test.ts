@@ -17,7 +17,7 @@ const holder = vi.hoisted(() => ({ pocket: null as unknown }));
 vi.mock('$lib/server/pocket', () => ({ requirePocket: async () => holder.pocket as Pocket }));
 
 import { requestedLanguages, runWithRegion } from '$lib/server/pocket/context';
-import { contextRegionAlert, contextRoutes, pocketOba as oba } from '$lib/server/pocket/oba';
+import { contextAgencyAlerts, contextRoutes, pocketOba as oba } from '$lib/server/pocket/oba';
 
 /** Midnight of the service day, Pacific time. */
 const SERVICE_DATE = Date.UTC(2026, 10, 30, 8);
@@ -144,7 +144,7 @@ describe('searches in the region being looked at', () => {
 			expect((await oba.routesForLocation.list({ query: '7' })).data.list).toEqual([]);
 			expect((await oba.agenciesWithCoverage.list()).data.list).toEqual([]);
 			expect(await contextRoutes()).toEqual([]);
-			expect(await contextRegionAlert()).toBeNull();
+			expect(await contextAgencyAlerts()).toEqual([]);
 		});
 	});
 
@@ -645,7 +645,7 @@ describe('routes and schedules', () => {
 	});
 });
 
-describe("the region's own alert", () => {
+describe("the region's alerts about whole agencies", () => {
 	const alert = (overrides: Record<string, unknown>) => ({
 		alert: {
 			informedEntity: [{ agencyId: '1' }],
@@ -655,18 +655,35 @@ describe("the region's own alert", () => {
 			...overrides
 		}
 	});
-	const shown = () => runWithRegion('test-region', () => contextRegionAlert());
+	const shown = () => runWithRegion('test-region', () => contextAgencyAlerts());
 
-	it('is one about the whole agency that matters, as GTFS-Realtime JSON', async () => {
-		use(testBucket(undefined, { alerts: feed(alert({})) }));
-		expect(await shown()).toMatchObject({
-			severityLevel: 'SEVERE',
-			informedEntity: [{ agencyId: 'test-region_kcm_1' }],
-			headerText: { translation: [{ text: 'No service today' }] }
-		});
+	it('are all of those that matter, as situations that say which agency', async () => {
+		const headerText = { translation: [{ text: 'Reduced service' }] };
+		use(
+			testBucket(undefined, {
+				alerts: feed(alert({}), alert({ headerText, severityLevel: 'WARNING' }))
+			})
+		);
+		const alerts = await shown();
+		expect(alerts).toHaveLength(2);
+		expect(alerts).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					severity: 'severe',
+					summary: { lang: '', value: 'No service today' },
+					activeWindows: [{ from: (NOW - 3600) * 1000, to: 0 }],
+					allAffects: [expect.objectContaining({ agencyId: 'test-region_kcm_1' })]
+				}),
+				expect.objectContaining({
+					severity: 'warning',
+					summary: { lang: '', value: 'Reduced service' }
+				})
+			])
+		);
+		expect(new Set(alerts.map(({ id }) => id)).size).toBe(2);
 	});
 
-	it('is none for minor alerts, or ones about a route or stop', async () => {
+	it('leave out minor ones, and ones about a route or stop', async () => {
 		use(
 			testBucket(undefined, {
 				alerts: feed(
@@ -677,10 +694,10 @@ describe("the region's own alert", () => {
 				)
 			})
 		);
-		expect(await shown()).toBeNull();
+		expect(await shown()).toEqual([]);
 	});
 
-	it("is in the rider's language, else in English", async () => {
+	it("are in the rider's language, else in English", async () => {
 		const headerText = {
 			translation: [
 				{ text: 'Sin servicio hoy', language: 'es' },
@@ -692,17 +709,17 @@ describe("the region's own alert", () => {
 			(
 				await runWithRegion(
 					'test-region',
-					() => contextRegionAlert(),
+					() => contextAgencyAlerts(),
 					requestedLanguages(acceptLanguage)
 				)
-			)?.headerText?.translation[0].text;
+			)[0]?.summary.value;
 		// Together, since every rider's calls share the one open bundle.
 		expect(
 			await Promise.all(['en-US,en;q=0.9', 'es-MX,es;q=0.9,en;q=0.5', 'fr', null].map(title))
 		).toEqual(['No service today', 'Sin servicio hoy', 'No service today', 'No service today']);
 	});
 
-	it('is none for one that began more than a day ago, or says no start', async () => {
+	it('leave out one that began more than a day ago, or says no start', async () => {
 		use(
 			testBucket(undefined, {
 				alerts: feed(
@@ -711,7 +728,7 @@ describe("the region's own alert", () => {
 				)
 			})
 		);
-		expect(await shown()).toBeNull();
+		expect(await shown()).toEqual([]);
 	});
 });
 

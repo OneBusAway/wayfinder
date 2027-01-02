@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { locale, t } from 'svelte-i18n';
+	import { Button } from '$components/ui/button';
 	import { useCurrentRegion } from '$lib/pocket/currentRegion.svelte';
 	import type { ServiceAlert } from '$lib/types';
+	import { httpUrlOrNull } from '$lib/urls';
 	import {
 		activeWindowRange,
 		formatActiveWindowLabel,
@@ -16,6 +18,7 @@
 	const region = useCurrentRegion();
 	const severity = $derived(normalizeSeverity(alert));
 	const Icon = $derived(SEVERITY_ICON[severity].icon);
+	const url = $derived(httpUrlOrNull(alert.url?.value?.trim()));
 	const facts = $derived(
 		[
 			{
@@ -54,5 +57,10 @@
 			<p class="font-semibold">{$t('service_alerts.advice')}</p>
 			<p>{alert.advice.value}</p>
 		</div>
+	{/if}
+	{#if url}
+		<Button href={url} target="_blank" rel="noopener noreferrer" variant="outline">
+			{$t('service_alerts.more_info')}
+		</Button>
 	{/if}
 </div>

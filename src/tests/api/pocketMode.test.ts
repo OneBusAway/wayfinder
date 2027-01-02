@@ -36,6 +36,7 @@ import { GET as surveys } from '../../routes/api/oba/surveys/+server';
 import { POST as submitSurvey } from '../../routes/api/oba/surveys/submit-survey/+server';
 import { POST as updateSurvey } from '../../routes/api/oba/surveys/update-survey/[id]/+server';
 import { GET as plan } from '../../routes/api/otp/plan/+server';
+import { GET as agencyAlerts } from '../../routes/api/pocket/alerts/+server';
 import { load as loadMapStop } from '../../routes/(map)/map/stops/[stopID]/+page.server';
 import { load as loadStop } from '../../routes/stops/[stopID]/+page.server';
 import { load as loadSchedule } from '../../routes/stops/[stopID]/schedule/+page.server';
@@ -108,8 +109,8 @@ it("lists the region's routes with their agencies", async () => {
 	expect(list[0].agencyInfo).toMatchObject({ name: 'Metro Transit' });
 });
 
-it("gives a region's alert, or nothing", async () => {
-	expect((await ask(alerts)).status).toBe(204);
+it("gives a region's alerts about whole agencies, and none to open every page with", async () => {
+	expect(await json(agencyAlerts)).toEqual({ alerts: [] });
 	const important = {
 		informedEntity: [{ agencyId: '1' }],
 		severityLevel: 'SEVERE',
@@ -117,7 +118,8 @@ it("gives a region's alert, or nothing", async () => {
 		activePeriod: [{ start: NOW - 3600 }]
 	};
 	holder.pocket = testPocket(testBucket(undefined, { alerts: feed({ alert: important }) }));
-	expect(await json(alerts)).toMatchObject({ headerText: { translation: [{ text: 'Snow' }] } });
+	expect(await json(agencyAlerts)).toMatchObject({ alerts: [{ summary: { value: 'Snow' } }] });
+	expect((await ask(alerts)).status).toBe(204);
 });
 
 it('has no surveys or on-demand services, and asks nobody for them', async () => {

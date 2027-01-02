@@ -40,8 +40,7 @@
 	import {
 		switchToRegionAt,
 		switchToRegionOf,
-		useCurrentRegion,
-		withRegion
+		useCurrentRegion
 	} from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import { calcDistanceBetweenTwoPoints } from '$lib/mathUtils';
@@ -791,44 +790,11 @@
 		if (stop) handleStopMarkerSelect(stop);
 	}
 
-	// Regions whose alert has been loaded, so that panning back to one doesn't
-	// show its alert again.
-	// bookkeeping, not read reactively
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	const alertedRegionIds = new Set();
-
-	$effect(() => {
-		const regionId = region.id;
-		untrack(() => {
-			alert = null;
-			showAlertModal = false;
-			if (alertedRegionIds.has(regionId)) return;
-			alertedRegionIds.add(regionId);
-			loadAlerts(regionId);
-		});
-	});
-
-	async function loadAlerts(regionId) {
-		// The rider left the region before its alert arrived: it wasn't shown, so
-		// it is loaded again when they come back.
-		const leftRegion = () => {
-			if (region.id === regionId) return false;
-			alertedRegionIds.delete(regionId);
-			return true;
-		};
+	async function loadAlerts() {
 		try {
-			const response = await fetch(withRegion('/api/oba/alerts'));
-			if (leftRegion()) return;
-
-			if (!response.ok || response.status === 204) {
-				showAlertModal = false;
-				return;
-			}
-
-			const data = await response.json();
-			if (leftRegion()) return;
-
-			alert = data;
+			const response = await fetch('/api/oba/alerts');
+			if (!response.ok || response.status === 204) return;
+			alert = await response.json();
 			showAlertModal = true;
 		} catch (error) {
 			console.error('Error loading alerts:', error);
@@ -913,6 +879,9 @@
 	}
 
 	onMount(() => {
+		// With many agencies there, NearbyAlerts shows those of the ones around the rider.
+		if (!region.pocketMode) loadAlerts();
+
 		const userId = getUserId();
 
 		// A stop's page asks for the stop's survey instead.

@@ -199,7 +199,7 @@ test('drops the last list of the rider once there are no stops around them, and 
 });
 
 test('does not bring back that list when the panel closed before the map was answered for', async () => {
-	memory = { nearby: null, arrivals: new Map() };
+	memory = { nearby: null, alerts: new Map(), arrivals: new Map() };
 	userLocation.set({ lat: 47, lng: -122 });
 	const { unmount } = render(NearbyStops, { props });
 	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
@@ -253,7 +253,7 @@ test.each([
 	['with the rider asked about', { lat: 10, lng: 10 }],
 	['without knowing where the rider is', { lat: null, lng: null }]
 ])('does not bring back a list dropped by zooming out, %s', async (_, rider) => {
-	memory = { nearby: null, arrivals: new Map() };
+	memory = { nearby: null, alerts: new Map(), arrivals: new Map() };
 	const { rerender, unmount } = render(NearbyStops, { props });
 	await waitFor(() => expect(names()).toHaveLength(3), { timeout: 3000 });
 	userLocation.set(rider);

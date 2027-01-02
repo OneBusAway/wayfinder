@@ -12,7 +12,7 @@
  */
 import type { PocketBounds } from '$lib/pocket/types';
 import { scopeId, splitId } from '$lib/pocket/ids';
-import { SituationList, gtfsRealtimeAlert, regionWideAlert } from './alerts';
+import { SituationList, agencyWideAlerts, obaSituation } from './alerts';
 import { contextRegionId } from './context';
 import { notFound, throwHttpError } from './errors';
 import { requirePocket } from './index';
@@ -720,17 +720,21 @@ export const contextRoutes = answering(async () => {
 	}));
 });
 
-/** The alert to open that region's pages with, or null. */
-export const contextRegionAlert = answering(async () => {
+/** That region's alerts about whole agencies, as situations. */
+export const contextAgencyAlerts = answering(async () => {
 	const index = await contextRegionIndex();
-	if (!index) return null;
+	if (!index) return [];
 	const pocket = await requirePocket();
 	const now = nowSeconds();
-	const alert = regionWideAlert(
+	const alerts = agencyWideAlerts(
 		await pocket.callLive<RegionAlert[]>(index.regionId, 'alerts', { now }),
 		now
 	);
-	return alert && gtfsRealtimeAlert(index, alert);
+	return alerts.map((alert) => {
+		// Two feeds can use one ID, and pages need each situation's to be its own.
+		const id = scopeId(index.regionId, `${alert.feed_key}.${alert.alert.id}`);
+		return obaSituation(index, id, alert.alert, alert);
+	});
 });
 
 export const pocketOba = {
