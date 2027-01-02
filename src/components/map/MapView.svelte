@@ -318,15 +318,18 @@
 
 	let latestNetworkFit = 0;
 
-	/** @param {unknown} moved - A promise from the providers that say when they are done. */
+	/** @param {unknown} moved - A promise from the providers that say when they are done, of false if cut short. */
 	async function handleNetworkFit(moved) {
 		const fit = ++latestNetworkFit;
 		isFittingNetwork = true;
 		// Queued by an earlier move, it would take the map for settled partway there.
 		debouncedLoadMarkers?.cancel();
-		await moved;
+		const hasArrived = await moved;
+		if (fit !== latestNetworkFit) return;
+		// The rider has moved the map themselves before it got there.
+		if (hasArrived === false) isFittingNetwork = false;
 		// Queued here too, as a map that was already there reports no move.
-		if (fit === latestNetworkFit) debouncedLoadMarkers?.();
+		debouncedLoadMarkers?.();
 	}
 
 	function noteFittedView() {
@@ -775,6 +778,8 @@
 	 */
 	function handleLocationObtained(latitude, longitude) {
 		if (!mapInstance) return;
+		// Where the map settles now is the rider's place, and not the routes'.
+		isFittingNetwork = false;
 		mapInstance.setCenter({ lat: latitude, lng: longitude });
 		mapInstance.addUserLocationMarker({ lat: latitude, lng: longitude });
 		userLocation.set({ lat: latitude, lng: longitude });

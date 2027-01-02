@@ -131,6 +131,8 @@ export default class OpenStreetMapProvider {
 	_isClosingMenu = false;
 	_onNetworkClick = null;
 	_onNetworkHover = null;
+	/** Set while a move waits for a zoom to end. */
+	_waitingMove = null;
 
 	constructor(handleStopMarkerSelect) {
 		this.handleStopMarkerSelect = handleStopMarkerSelect;
@@ -805,8 +807,26 @@ export default class OpenStreetMapProvider {
 
 	setCenter(latLng) {
 		if (!browser || !this.map) return;
-		this._dropWaitingFit();
-		this.map.setView([latLng.lat, latLng.lng]);
+		this._moveMap(() => this.map.setView([latLng.lat, latLng.lng]));
+	}
+
+	/**
+	 * Moves the map now, or after a zoom that is under way: Leaflet ignores anywhere it is
+	 * sent while it animates one, or takes it back as the zoom ends. Only the latest move
+	 * that waits is still wanted.
+	 *
+	 * @param {() => void} move
+	 */
+	_moveMap(move) {
+		if (this._waitingMove) this.map.off('moveend', this._waitingMove);
+		this._waitingMove = null;
+		if (!this.map._animatingZoom) {
+			move();
+			return;
+		}
+		// Asked again then: a resize, say, also ends a move, with the zoom still under way.
+		this._waitingMove = () => this._moveMap(move);
+		this.map.once('moveend', this._waitingMove);
 	}
 
 	getCenter() {
@@ -1359,22 +1379,9 @@ export default class OpenStreetMapProvider {
 			[bounds.south, bounds.west],
 			[bounds.north, bounds.east]
 		);
-		const fit = () =>
-			this.map?.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true });
-		this._dropWaitingFit();
-		// Leaflet ignores anywhere it is sent while it animates a zoom.
-		if (this.map._animatingZoom) {
-			this._waitingFit = fit;
-			this.map.once('moveend', fit);
-		} else {
-			fit();
-		}
-	}
-
-	/** Only the latest place the map was sent to is still wanted. */
-	_dropWaitingFit() {
-		if (this._waitingFit) this.map.off('moveend', this._waitingFit);
-		this._waitingFit = null;
+		this._moveMap(() =>
+			this.map.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true })
+		);
 	}
 
 	getPolylinesCount() {
@@ -1383,8 +1390,7 @@ export default class OpenStreetMapProvider {
 
 	panTo(lat, lng) {
 		if (!browser || !this.map) return;
-		this._dropWaitingFit();
-		this.map.panTo([lat, lng]);
+		this._moveMap(() => this.map.panTo([lat, lng]));
 	}
 
 	flyTo(lat, lng, zoom = 15, options = {}) {
@@ -1402,8 +1408,7 @@ export default class OpenStreetMapProvider {
 			center = this.map.unproject(point, zoom);
 		}
 
-		this._dropWaitingFit();
-		this.map.flyTo(center, zoom, { animate: options.animate ?? true });
+		this._moveMap(() => this.map.flyTo(center, zoom, { animate: options.animate ?? true }));
 	}
 
 	setZoom(zoom) {
@@ -1555,12 +1560,13 @@ export default class OpenStreetMapProvider {
 			// Fallback in case the view doesn't change enough to fire `moveend`.
 			setTimeout(reveal, duration * 1000 + 250);
 
-			this._dropWaitingFit();
-			this.map.flyToBounds(bounds, {
-				...toLeafletPadding(options.padding),
-				maxZoom: options.maxZoom ?? 16,
-				duration
-			});
+			this._moveMap(() =>
+				this.map.flyToBounds(bounds, {
+					...toLeafletPadding(options.padding),
+					maxZoom: options.maxZoom ?? 16,
+					duration
+				})
+			);
 		});
 	}
 

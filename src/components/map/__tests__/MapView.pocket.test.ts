@@ -18,7 +18,13 @@ vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$env/dynamic/public', async () => ({
 	env: (await import('../../../tests/lib/pocket/fixtures')).POCKET_ENV
 }));
-vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({ default: () => ({}) }));
+let obtainLocation: (latitude: number, longitude: number) => void;
+vi.mock('$lib/LocationButton/LocationButton.svelte', () => ({
+	default: (_anchor: unknown, props: { handleLocationObtained: typeof obtainLocation }) => {
+		obtainLocation = props.handleLocationObtained;
+		return {};
+	}
+}));
 vi.mock('$components/map/OnDemandZonesLayer.svelte', () => ({ default: () => ({}) }));
 
 const fetchMock = vi.fn();
@@ -28,6 +34,7 @@ let zoom: number;
 function makeProvider() {
 	return {
 		addMarker: vi.fn(),
+		addUserLocationMarker: vi.fn(),
 		clearAllStopMarkers: vi.fn(),
 		destroy: vi.fn(),
 		enableContextMenu: vi.fn(),
@@ -207,6 +214,36 @@ describe('with the network narrowed down to some routes', () => {
 		await settled();
 		center = TAMPA.center;
 		settle();
+		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+	});
+
+	test('follows the rider who moves the map before a pick has', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		// What ArcGIS's map answers when it is cut short.
+		const { promise: moved, resolve: cutShort } = Promise.withResolvers<boolean>();
+		mapProvider.fitToBounds.mockReturnValue(moved);
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		center = TAMPA.center;
+		cutShort(false);
+		settle();
+		await settled();
+		expect(useCurrentRegion().id).toBe('wa-seattle');
+
+		await rerender({ network: null });
+		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+	});
+
+	test('follows the map to where the rider is found to be during a pick', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		obtainLocation(TAMPA.center.lat, TAMPA.center.lng);
+		settle();
+		await settled();
+		expect(useCurrentRegion().id).toBe('wa-seattle');
+
+		await rerender({ network: null });
 		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
 	});
 
