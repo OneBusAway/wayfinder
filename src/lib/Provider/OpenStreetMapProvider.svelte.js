@@ -816,26 +816,29 @@ export default class OpenStreetMapProvider {
 	 * that waits is still wanted.
 	 *
 	 * @param {() => void} move
+	 * @param {() => void} [onDropped] - Called if another move takes its place meanwhile.
 	 */
-	_moveMap(move) {
+	_moveMap(move, onDropped) {
 		this._dropWaitingMove();
-		if (!this.isAnimatingZoom()) {
+		if (!this.map._animatingZoom) {
 			move();
 			return;
 		}
 		// Asked again then: a resize, say, also ends a move, with the zoom still under way.
-		this._waitingMove = () => this._moveMap(move);
-		this.map.once('moveend', this._waitingMove);
-	}
-
-	/** Leaflet ignores the rider's gestures, too, until the animation is over. */
-	isAnimatingZoom() {
-		return Boolean(this.map?._animatingZoom);
+		const retry = () => {
+			this._waitingMove = null;
+			this._moveMap(move, onDropped);
+		};
+		this._waitingMove = { retry, onDropped };
+		this.map.once('moveend', retry);
 	}
 
 	_dropWaitingMove() {
-		if (this._waitingMove) this.map.off('moveend', this._waitingMove);
+		if (!this._waitingMove) return;
+		const { retry, onDropped } = this._waitingMove;
 		this._waitingMove = null;
+		this.map.off('moveend', retry);
+		onDropped?.();
 	}
 
 	getCenter() {
@@ -1381,16 +1384,34 @@ export default class OpenStreetMapProvider {
 	/**
 	 * @param {{ north: number, south: number, east: number, west: number }} bounds
 	 * @param {{ padding?: number | { top?: number, right?: number, bottom?: number, left?: number } }} [options]
+	 * @returns {Promise<boolean>} Resolves as the map stops, there or where the rider took hold
+	 *   of it; to false if it was sent elsewhere before it set off.
 	 */
 	fitToBounds(bounds, options = {}) {
-		if (!browser || !this.map) return;
+		if (!browser || !this.map) return Promise.resolve(false);
 		const latLngBounds = this.L.latLngBounds(
 			[bounds.south, bounds.west],
 			[bounds.north, bounds.east]
 		);
-		this._moveMap(() =>
-			this.map.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true })
-		);
+		return new Promise((resolve) => {
+			const handleMoveEnd = () => {
+				// A resize, say, ends a move with the zoom still under way.
+				if (this.map?._animatingZoom) this.map.once('moveend', handleMoveEnd);
+				else resolve(true);
+			};
+			this._moveMap(
+				() => {
+					// Ends any earlier move, which would be taken for the end of this one.
+					this.map.stop();
+					this.map.once('moveend', handleMoveEnd);
+					this.map.fitBounds(latLngBounds, {
+						...toLeafletPadding(options.padding),
+						animate: true
+					});
+				},
+				() => resolve(false)
+			);
+		});
 	}
 
 	getPolylinesCount() {

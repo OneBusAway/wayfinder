@@ -1424,7 +1424,13 @@ describe('polygons', () => {
 	function makeProvider() {
 		const provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
-		provider.map = { hasLayer: () => true, removeLayer: vi.fn(), fitBounds: vi.fn() };
+		provider.map = {
+			hasLayer: () => true,
+			removeLayer: vi.fn(),
+			stop: vi.fn(),
+			once: vi.fn(),
+			fitBounds: vi.fn()
+		};
 		return provider;
 	}
 	const outer = square(-77.1, 38.8, -77.0, 38.9);

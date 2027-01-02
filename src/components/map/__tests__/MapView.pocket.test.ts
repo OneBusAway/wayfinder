@@ -234,20 +234,16 @@ describe('with the network narrowed down to some routes', () => {
 		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
 	});
 
-	test.each([
-		[
-			'drags',
-			() => [
-				new MouseEvent('pointerdown', { buttons: 1, bubbles: true }),
-				new MouseEvent('pointermove', { buttons: 1, clientX: 20, bubbles: true })
-			]
-		],
-		['zooms', () => [new WheelEvent('wheel', { bubbles: true })]]
-	])('follows the rider who %s the map just after a pick moved it', async (_name, gestures) => {
+	test('tells where a pick moved the map from where the rider takes it right after', async () => {
 		const { mapProvider, rerender, settle } = await openMap();
+		const { promise: moved, resolve: arrive } = Promise.withResolvers<boolean>();
+		mapProvider.fitToBounds.mockReturnValue(moved);
 		await rerender({ network: networkOf(new Set(['r_1'])) });
 		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
-		for (const event of gestures()) document.getElementById('map')!.dispatchEvent(event);
+		center = { lat: 40, lng: -100 };
+		arrive(true);
+		await tick();
+		// Before the map has settled there.
 		center = TAMPA.center;
 		settle();
 		await settled();
@@ -256,15 +252,15 @@ describe('with the network narrowed down to some routes', () => {
 		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
 	});
 
-	test('takes a pointer that only crosses the map for no move of the rider', async () => {
+	test('keeps the region where a map that says when it is there was moved by a pick', async () => {
 		const { mapProvider, rerender, settle } = await openMap();
+		const { promise: moved, resolve: arrive } = Promise.withResolvers<boolean>();
+		mapProvider.fitToBounds.mockReturnValue(moved);
 		await rerender({ network: networkOf(new Set(['r_1'])) });
 		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
 		const requests = regionRequests();
-		document
-			.getElementById('map')!
-			.dispatchEvent(new MouseEvent('pointermove', { buttons: 0, bubbles: true }));
 		center = TAMPA.center;
+		arrive(true);
 		settle();
 		await settled();
 

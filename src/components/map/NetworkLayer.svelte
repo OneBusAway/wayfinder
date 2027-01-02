@@ -30,7 +30,7 @@
 		 * Called as the map starts to move to the routes it is narrowed down to, with a
 		 * promise of it being there from the providers that give one.
 		 */
-		onFit?: (moved: unknown) => void;
+		onFit?: (moved: Promise<boolean> | void) => void;
 	}
 
 	let { mapProvider, regionId, view, onShown, onFit }: Props = $props();

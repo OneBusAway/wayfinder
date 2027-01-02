@@ -153,3 +153,29 @@ it('forgets a move that waits for a zoom once the map is gone', () => {
 	expect(() => map.fire('moveend')).not.toThrow();
 	vi.mocked(map.remove).mockRestore();
 });
+
+it('says when a fit has ended, and not before its zoom has', async () => {
+	vi.spyOn(map, 'fitBounds').mockReturnValue(map);
+	const zooming = map as L.Map & { _animatingZoom: boolean };
+	const handleEnd = vi.fn();
+	provider.fitToBounds({ north: 48, south: 47, east: -122, west: -123 }).then(handleEnd);
+
+	zooming._animatingZoom = true;
+	map.fire('moveend');
+	await Promise.resolve();
+	expect(handleEnd).not.toHaveBeenCalled();
+
+	zooming._animatingZoom = false;
+	map.fire('moveend');
+	await Promise.resolve();
+	expect(handleEnd).toHaveBeenCalledWith(true);
+});
+
+it('says when a fit that waited for a zoom was given up for another move', async () => {
+	const zooming = map as L.Map & { _animatingZoom: boolean };
+	zooming._animatingZoom = true;
+	const fitted = provider.fitToBounds({ north: 48, south: 47, east: -122, west: -123 });
+	provider.setCenter({ lat: 40, lng: -100 });
+	expect(await fitted).toBe(false);
+	zooming._animatingZoom = false;
+});

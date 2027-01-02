@@ -15,7 +15,6 @@
 	} from '$lib/pocket/currentRegion.svelte';
 	import { tripPlannerEnabled } from '$lib/pocket/mode';
 	import { cn } from '$lib/utils/shadcn';
-	import { watchMapGestures } from '$lib/MapHelpers/mapGesture';
 	import { longitudeSpan, nearView, normalizeLongitude } from '$lib/MapHelpers/nearView';
 	import LocationButton from '$lib/LocationButton/LocationButton.svelte';
 	import { placeAtOffset } from '$lib/MapHelpers/pixelOffset';
@@ -319,35 +318,27 @@
 
 	let latestNetworkFit = 0;
 
-	/** @param {unknown} moved - A promise from the providers that say when they are done, of false if cut short. */
+	/**
+	 * @param {Promise<boolean> | void} moved - From the providers that say when they are done:
+	 *   false if something else moved the map before it got there.
+	 */
 	async function handleNetworkFit(moved) {
 		const fit = ++latestNetworkFit;
 		isFittingNetwork = true;
 		// Queued by an earlier move, it would take the map for settled partway there.
 		debouncedLoadMarkers?.cancel();
 		const hasArrived = await moved;
-		if (fit !== latestNetworkFit) return;
-		if (hasArrived === false) {
-			// The rider has moved the map themselves before it got there.
+		if (isDestroyed || fit !== latestNetworkFit) return;
+		if (hasArrived !== undefined) {
+			// Noted at once: by the time the map settles, the rider may have moved it on.
+			fittedView = hasArrived ? viewKey() : null;
 			isFittingNetwork = false;
-			// To a region they picked: on its way there, the map hasn't settled anywhere yet.
-			if (isHeadingToRegion) return;
+			// On its way to a region they picked, the map hasn't settled anywhere yet.
+			if (!hasArrived && isHeadingToRegion) return;
 		}
 		// Queued here too, as a map that was already there reports no move.
 		debouncedLoadMarkers?.();
 	}
-
-	// Once the rider drags or zooms the map, where it settles is their choice, not the fit's.
-	$effect(() => {
-		const provider = mapInstance;
-		if (!provider || !mapElement) return;
-		return watchMapGestures(
-			mapElement,
-			() => (isFittingNetwork = false),
-			// Only Leaflet takes no notice of the rider while it animates a zoom, as a fit is.
-			() => 'isAnimatingZoom' in provider && provider.isAnimatingZoom()
-		);
-	});
 
 	function noteFittedView() {
 		const view = viewKey();
