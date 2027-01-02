@@ -22,6 +22,8 @@
 		isLoading?: boolean;
 		/** The panel it opens, for the focus to come back to it from there. */
 		opens?: string;
+		/** Called as the pointer or the focus comes to the row, and as it leaves. */
+		onpoint?: (isPointed: boolean) => void;
 	}
 
 	let {
@@ -34,8 +36,23 @@
 		action,
 		disabled = false,
 		isLoading = false,
-		opens
+		opens,
+		onpoint
 	}: Props = $props();
+
+	/**
+	 * A tap would leave the row pointed at after the finger lifts, and coming back
+	 * from what the row opened puts the focus on it again: neither is pointing.
+	 */
+	const pointing = $derived(
+		onpoint && {
+			onpointerenter: (event: PointerEvent) => event.pointerType !== 'touch' && onpoint(true),
+			onpointerleave: () => onpoint(false),
+			onfocus: (event: FocusEvent) =>
+				(event.currentTarget as Element).matches(':focus-visible') && onpoint(true),
+			onblur: () => onpoint(false)
+		}
+	);
 </script>
 
 <div class="flex items-center border-t border-border {action ? 'pe-1.5 md:pe-2.5' : ''}">
@@ -43,6 +60,7 @@
 		type="button"
 		{disabled}
 		{onclick}
+		{...pointing}
 		aria-busy={isLoading || undefined}
 		data-opens={opens}
 		class="flex min-w-0 flex-1 items-center gap-3.5 px-(--panel-padding) py-2 text-start transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 aria-busy:bg-accent {compact

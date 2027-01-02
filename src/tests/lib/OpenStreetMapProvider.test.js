@@ -534,7 +534,7 @@ describe('setTheme — avoids redundant layer rebuilds', () => {
 		provider.L = {
 			maplibreGL: vi.fn(() => ({
 				addTo: vi.fn().mockReturnThis(),
-				getMaplibreMap: () => ({ setStyle })
+				getMaplibreMap: () => ({ setStyle, on: vi.fn(), off: vi.fn() })
 			}))
 		};
 		// Simulate post-initMap state: the light style is applied.
@@ -1280,6 +1280,7 @@ describe('toLeafletPadding / fitToPolylines padding', () => {
 		};
 		provider.map = {
 			flyToBounds,
+			_stop: vi.fn(),
 			once: vi.fn(),
 			hasLayer: () => false,
 			removeLayer: vi.fn()
@@ -1424,7 +1425,13 @@ describe('polygons', () => {
 	function makeProvider() {
 		const provider = new OpenStreetMapProvider(vi.fn());
 		provider.L = makeFakeL(makeFakeMarker());
-		provider.map = { hasLayer: () => true, removeLayer: vi.fn(), fitBounds: vi.fn() };
+		provider.map = {
+			hasLayer: () => true,
+			removeLayer: vi.fn(),
+			_stop: vi.fn(),
+			once: vi.fn(),
+			fitBounds: vi.fn()
+		};
 		return provider;
 	}
 	const outer = square(-77.1, 38.8, -77.0, 38.9);

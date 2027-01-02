@@ -1,6 +1,8 @@
 <!--
     @component
-    Lists every route in the region, with a field to narrow it down.
+    Lists every route in the region, with a field to search it and choices of
+    agency and kind of service to narrow it down. Where the map draws them all
+    behind it, it is told which the rider is looking for.
 -->
 <script lang="ts">
 	import { Button } from '$components/ui/button';
@@ -10,9 +12,17 @@
 	import RouteItem from '$components/RouteItem.svelte';
 	import { Skeleton } from '$components/ui/skeleton';
 	import * as InputGroup from '$components/ui/input-group';
+	import { NativeSelect, NativeSelectOption } from '$components/ui/native-select';
 	import { Search, X } from '@lucide/svelte';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { t } from 'svelte-i18n';
+	import {
+		applyRouteFilter,
+		routeAgencies,
+		routeModes,
+		type RouteFilter,
+		type RouteMode
+	} from '$lib/routeFilter';
 	import { filterAndSortRoutes } from '$lib/routeUtils';
 	import { useCurrentRegion, withRegion } from '$lib/pocket/currentRegion.svelte';
 	import type { FormEventHandler } from 'svelte/elements';
@@ -35,6 +45,14 @@
 		loadingRouteId?: string | null;
 		// Bindable current snap point of the sheet
 		snap?: 'peek' | 'half' | 'full';
+		/** Called with the routes a search leaves in the list, or null when there is none. */
+		onMatch?: (routeIds: Set<string> | null) => void;
+		/** Called with the route the pointer or the focus is on, or null. */
+		onRoutePoint?: (routeId: string | null) => void;
+		/** How many vehicles the map shows, where it shows them all. */
+		vehicleCount?: number | null;
+		// Bindable: the sheet's own element, to measure
+		element?: HTMLElement | null;
 	}
 
 	let {
@@ -42,16 +60,75 @@
 		closePane,
 		list = new RoutesList(),
 		loadingRouteId = null,
-		snap = $bindable('half')
+		snap = $bindable('half'),
+		onMatch,
+		onRoutePoint,
+		vehicleCount = null,
+		element = $bindable(null)
 	}: Props = $props();
 
+	let sheet = $state<ReturnType<typeof BottomSheet> | null>(null);
 	let loading = $state(false);
 	let loadError = $state(false);
 	let queryInput = $state<HTMLInputElement | null>(null);
 	let retryButton = $state<HTMLButtonElement | null>(null);
 	let emptyStateEl = $state<HTMLDivElement | null>(null);
 
-	const filteredRoutes = $derived<Route[]>(filterAndSortRoutes(list.routes, list.query) as Route[]);
+	const agencies = $derived(routeAgencies(list.routes));
+	const modes = $derived(routeModes(list.routes, list.filter.agencyId));
+	const filteredRoutes = $derived<Route[]>(
+		filterAndSortRoutes(applyRouteFilter(list.routes, list.filter), list.query) as Route[]
+	);
+
+	const MODE_LABELS: Record<RouteMode, string> = {
+		light_rail: 'search.light_rail',
+		subway: 'search.subway',
+		train: 'vehicle.train',
+		ferry: 'vehicle.ferry',
+		bus: 'vehicle.bus',
+		other: 'search.other_services'
+	};
+
+	function pick(picked: Partial<RouteFilter>) {
+		list.filterBy({ ...list.filter, ...picked });
+		sheet?.scrollToTop();
+	}
+
+	// The button goes away with the empty list it is in.
+	function clearFilter() {
+		list.clearFilter();
+		queryInput?.focus();
+	}
+
+	$effect(() => {
+		// Until the region's own routes are here, a search says nothing about them.
+		const isSearching = !loading && !loadError && list.query.trim() !== '';
+		const matched = isSearching ? new Set(filteredRoutes.map((route) => route.id)) : null;
+		untrack(() => onMatch?.(matched));
+	});
+
+	let pointedRouteId: string | null = null;
+
+	function pointRoute(routeId: string, isPointed: boolean) {
+		// Leaving one row comes after entering the next, when the focus moves.
+		if (!isPointed && pointedRouteId !== routeId) return;
+		pointedRouteId = isPointed ? routeId : null;
+		onRoutePoint?.(pointedRouteId);
+	}
+
+	// A row that leaves the list from under the pointer never says that it was left.
+	$effect(() => {
+		// Another region's routes take the place of them all while they load.
+		const listed = loading ? [] : filteredRoutes;
+		const pointed = pointedRouteId;
+		if (pointed === null || listed.some((route) => route.id === pointed)) return;
+		untrack(() => pointRoute(pointed, false));
+	});
+
+	onDestroy(() => {
+		onMatch?.(null);
+		onRoutePoint?.(null);
+	});
 
 	const region = useCurrentRegion();
 
@@ -70,6 +147,8 @@
 		const request = new AbortController();
 		const regionId = region.id;
 		list.loadedFor = null;
+		// Another region has agencies of its own.
+		list.clearFilter();
 		routesRequest = request;
 		try {
 			loading = true;
@@ -136,7 +215,31 @@
 	}
 </script>
 
-<BottomSheet bind:snap bind:scrollTop={list.scrollTop}>
+{#snippet filterSelect(
+	label: string,
+	allLabel: string,
+	value: string | null,
+	options: { value: string; label: string }[],
+	onPick: (value: string | null) => void
+)}
+	<!-- A select's value is text: empty stands for no choice. -->
+	<NativeSelect
+		class="min-w-0 flex-1 [&_select]:h-11 [&_select]:text-base [&_select]:text-ellipsis"
+		aria-label={label}
+		bind:value={() => value ?? '', (picked) => onPick(picked || null)}
+	>
+		<NativeSelectOption value="">{allLabel}</NativeSelectOption>
+		{#each options as option (option.value)}
+			<NativeSelectOption value={option.value}>{option.label}</NativeSelectOption>
+		{/each}
+	</NativeSelect>
+{/snippet}
+
+{#snippet clearFilterButton()}
+	<Button onclick={clearFilter} size="lg" variant="outline">{$t('search.clear_filters')}</Button>
+{/snippet}
+
+<BottomSheet bind:this={sheet} bind:snap bind:element bind:scrollTop={list.scrollTop}>
 	{#snippet header()}
 		<PanelHeader title={$t('search.all_routes')} onBack={closePane} />
 		{#if list.routes.length > 0 && !loading}
@@ -167,6 +270,34 @@
 						</InputGroup.Addon>
 					{/if}
 				</InputGroup.Root>
+				{#if agencies.length > 1 || modes.length > 1}
+					<div class="mt-2.5 flex gap-2">
+						{#if agencies.length > 1}
+							{@render filterSelect(
+								$t('search.agency'),
+								$t('search.all_agencies'),
+								list.filter.agencyId,
+								agencies.map(({ id, name }) => ({ value: id, label: name })),
+								(agencyId) => pick({ agencyId })
+							)}
+						{/if}
+						{#if modes.length > 1}
+							{@render filterSelect(
+								$t('search.service_type'),
+								$t('search.all_service_types'),
+								list.filter.mode,
+								modes.map((mode) => ({ value: mode, label: $t(MODE_LABELS[mode]) })),
+								(mode) => pick({ mode: mode as RouteMode | null })
+							)}
+						{/if}
+					</div>
+				{/if}
+				{#if vehicleCount}
+					<p class="mt-2.5 flex items-center gap-2 text-sm text-muted-foreground">
+						<span aria-hidden="true" class="size-2 flex-none rounded-full bg-on-time"></span>
+						{$t('search.vehicles_on_map', { values: { count: vehicleCount } })}
+					</p>
+				{/if}
 			</div>
 		{/if}
 	{/snippet}
@@ -199,6 +330,7 @@
 					{route}
 					isLoading={route.id === loadingRouteId}
 					onclick={handleModalRouteClick}
+					onpoint={onRoutePoint && ((isPointed) => pointRoute(route.id, isPointed))}
 				/>
 			{:else}
 				<div
@@ -210,6 +342,7 @@
 					<PanelNote
 						title={$t('search.no_routes_found')}
 						hint={list.query ? $t('search.no_routes_hint') : undefined}
+						children={list.filteredIds ? clearFilterButton : undefined}
 					/>
 				</div>
 			{/each}

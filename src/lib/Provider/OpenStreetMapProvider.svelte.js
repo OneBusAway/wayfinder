@@ -50,6 +50,7 @@ import {
 } from '$lib/mapPanes.js';
 import { quietBasemap } from '$lib/MapHelpers/quietBasemap';
 import { createBasemapLayer } from '$lib/MapHelpers/syncedBasemap';
+import { BasemapNetwork } from '$lib/MapHelpers/basemapNetwork';
 import { polygonsOf } from '$lib/MapHelpers/zoneGeometry.js';
 
 /** @typedef {import('leaflet').Polygon & { _halo?: import('leaflet').Polygon | null }} LeafletPolygonHandle */
@@ -124,6 +125,15 @@ function exactPolyline(L, points, options) {
 }
 
 export default class OpenStreetMapProvider {
+	/** Every route of the region and its vehicles, while they are all drawn. */
+	_network = new BasemapNetwork();
+	/** Whether the click being handled closes the context menu, and is to do nothing else. */
+	_isClosingMenu = false;
+	_onNetworkClick = null;
+	_onNetworkHover = null;
+	/** The latest move: what to do if another takes its place, and `retry` while it waits for a zoom. */
+	_lastMove = null;
+
 	constructor(handleStopMarkerSelect) {
 		this.handleStopMarkerSelect = handleStopMarkerSelect;
 		this.map = null;
@@ -797,7 +807,40 @@ export default class OpenStreetMapProvider {
 
 	setCenter(latLng) {
 		if (!browser || !this.map) return;
-		this.map.setView([latLng.lat, latLng.lng]);
+		this._moveMap(() => this.map.setView([latLng.lat, latLng.lng]));
+	}
+
+	/**
+	 * Moves the map now, or after a zoom that is under way: Leaflet ignores anywhere it is
+	 * sent while it animates one, or takes it back as the zoom ends. Only the latest move
+	 * that waits is still wanted.
+	 *
+	 * @param {() => void} move
+	 * @param {() => void} [onDropped] - Called as another move takes its place, which can be
+	 *   long after it has ended.
+	 */
+	_moveMap(move, onDropped) {
+		this._dropLastMove();
+		if (!this.map._animatingZoom) {
+			this._lastMove = { onDropped };
+			move();
+			return;
+		}
+		// Asked again then: a resize, say, also ends a move, with the zoom still under way.
+		const retry = () => {
+			this._lastMove = null;
+			this._moveMap(move, onDropped);
+		};
+		this._lastMove = { retry, onDropped };
+		this.map.once('moveend', retry);
+	}
+
+	_dropLastMove() {
+		if (!this._lastMove) return;
+		const { retry, onDropped } = this._lastMove;
+		this._lastMove = null;
+		if (retry) this.map.off('moveend', retry);
+		onDropped?.();
 	}
 
 	getCenter() {
@@ -904,6 +947,7 @@ export default class OpenStreetMapProvider {
 			// move the streets away from the stops.
 			interactive: false
 		}).addTo(this.map);
+		this._network.attach(this.maplibreLayer.getMaplibreMap());
 
 		const isThemed = basemap === 'light' || basemap === 'dark';
 		this.maplibreLayer.getMaplibreMap().setStyle(
@@ -1195,6 +1239,74 @@ export default class OpenStreetMapProvider {
 	}
 
 	/**
+	 * Draws every route of the region, replacing any drawn before. Apart from
+	 * the routes of an open stop or route: clearAllPolylines leaves these be.
+	 *
+	 * @param {import('$lib/network/types').NetworkLine[]} routes
+	 * @param {{ onSelect?: (routeId: string) => void }} [handlers]
+	 */
+	drawNetwork(routes, { onSelect } = {}) {
+		this.clearNetwork();
+		if (!browser || !this.map) return;
+		this._network.setRoutes(
+			routes.map(({ id, lines, color, weight, opacity }) => ({
+				id,
+				color,
+				weight,
+				opacity,
+				lines: lines.map((encoded) => PolylineUtil.decode(encoded).map(([lat, lng]) => [lng, lat]))
+			}))
+		);
+		if (!onSelect) return;
+
+		// The lines are part of the basemap, which doesn't hear of clicks: Leaflet does.
+		this._onNetworkClick = (event) => {
+			if (this._isClosingMenu) return;
+			const routeId = this._network.routeAt(event.latlng);
+			if (routeId) onSelect(routeId);
+		};
+		// Once a frame, and not while the map is being dragged.
+		let hoverFrame = 0;
+		this._onNetworkHover = (event) => {
+			if (hoverFrame || event.originalEvent?.buttons) return;
+			hoverFrame = requestAnimationFrame(() => {
+				hoverFrame = 0;
+				if (!this.map || !this._onNetworkHover) return;
+				this.map.getContainer().style.cursor = this._network.routeAt(event.latlng) ? 'pointer' : '';
+			});
+		};
+		this.map.on('click', this._onNetworkClick);
+		this.map.on('mousemove', this._onNetworkHover);
+	}
+
+	/**
+	 * @param {Map<string, import('$lib/network/types').NetworkLineStyle>} styles - Of the routes whose style has changed
+	 * @param {string | null} [frontRouteId] - The route to draw over the others
+	 */
+	styleNetwork(styles, frontRouteId = null) {
+		this._network.setStyles(styles, frontRouteId);
+	}
+
+	/**
+	 * Where the region's vehicles are now, replacing the dots drawn before.
+	 *
+	 * @param {import('$lib/network/types').NetworkDot[]} dots
+	 */
+	drawNetworkVehicles(dots) {
+		this._network.setDots(dots);
+	}
+
+	clearNetwork() {
+		this._network.clear();
+		if (!this.map || !this._onNetworkClick) return;
+		this.map.off('click', this._onNetworkClick);
+		this.map.off('mousemove', this._onNetworkHover);
+		this.map.getContainer().style.cursor = '';
+		this._onNetworkClick = null;
+		this._onNetworkHover = null;
+	}
+
+	/**
 	 * Draws an on-demand zone. Kept off this.polylines so route fitting and
 	 * clearAllPolylines never touch zones.
 	 * @param {any} geometry - GeoJSON Polygon or MultiPolygon
@@ -1274,14 +1386,36 @@ export default class OpenStreetMapProvider {
 	/**
 	 * @param {{ north: number, south: number, east: number, west: number }} bounds
 	 * @param {{ padding?: number | { top?: number, right?: number, bottom?: number, left?: number } }} [options]
+	 * @returns {Promise<boolean>} Resolves as the map stops, there or where the rider took hold
+	 *   of it; to false if it was sent elsewhere before that.
 	 */
 	fitToBounds(bounds, options = {}) {
-		if (!browser || !this.map) return;
+		if (!browser || !this.map) return Promise.resolve(false);
 		const latLngBounds = this.L.latLngBounds(
 			[bounds.south, bounds.west],
 			[bounds.north, bounds.east]
 		);
-		this.map.fitBounds(latLngBounds, { ...toLeafletPadding(options.padding), animate: true });
+		return new Promise((resolve) => {
+			const handleMoveEnd = () => {
+				// A resize, say, ends a move with the zoom still under way.
+				if (this.map?._animatingZoom) this.map.once('moveend', handleMoveEnd);
+				else resolve(true);
+			};
+			this._moveMap(
+				() => {
+					// Ends any earlier move, which would be taken for the end of this one. Not
+					// with stop(), which in the middle of a flight zooms to the nearest whole
+					// level a frame later, and can take the map back from where this one put it.
+					this.map._stop();
+					this.map.once('moveend', handleMoveEnd);
+					this.map.fitBounds(latLngBounds, {
+						...toLeafletPadding(options.padding),
+						animate: true
+					});
+				},
+				() => resolve(false)
+			);
+		});
 	}
 
 	getPolylinesCount() {
@@ -1290,7 +1424,7 @@ export default class OpenStreetMapProvider {
 
 	panTo(lat, lng) {
 		if (!browser || !this.map) return;
-		this.map.panTo([lat, lng]);
+		this._moveMap(() => this.map.panTo([lat, lng]));
 	}
 
 	flyTo(lat, lng, zoom = 15, options = {}) {
@@ -1308,7 +1442,7 @@ export default class OpenStreetMapProvider {
 			center = this.map.unproject(point, zoom);
 		}
 
-		this.map.flyTo(center, zoom, { animate: options.animate ?? true });
+		this._moveMap(() => this.map.flyTo(center, zoom, { animate: options.animate ?? true }));
 	}
 
 	setZoom(zoom) {
@@ -1456,20 +1590,33 @@ export default class OpenStreetMapProvider {
 				// markers in sync, rather than before the camera has settled.
 				resolve(true);
 			};
-			this.map.once('moveend', reveal);
-			// Fallback in case the view doesn't change enough to fire `moveend`.
-			setTimeout(reveal, duration * 1000 + 250);
+			// Fallback in case the view doesn't change enough to fire `moveend`, or another
+			// move takes the place of this one while it waits for a zoom.
+			const revealLater = () => setTimeout(reveal, duration * 1000 + 250);
+			let fallback = revealLater();
 
-			this.map.flyToBounds(bounds, {
-				...toLeafletPadding(options.padding),
-				maxZoom: options.maxZoom ?? 16,
-				duration
+			this._moveMap(() => {
+				// Not before: the zoom it waited for, or a pan it cuts short, ends with a
+				// `moveend` too.
+				this.map._stop();
+				this.map.once('moveend', reveal);
+				clearTimeout(fallback);
+				fallback = revealLater();
+				this.map.flyToBounds(bounds, {
+					...toLeafletPadding(options.padding),
+					maxZoom: options.maxZoom ?? 16,
+					duration
+				});
 			});
 		});
 	}
 
 	enableContextMenu() {
 		if (!this.map) return;
+		// The menu closes itself on preclick: listening before there is one hears of it first.
+		this.map.on('preclick', () => {
+			this._isClosingMenu = Boolean(this.contextMenuPopup?.isOpen());
+		});
 		this.map.on('contextmenu', (e) => {
 			this.showContextMenu(e.latlng);
 		});
@@ -1534,14 +1681,17 @@ export default class OpenStreetMapProvider {
 		this.clearAllStopMarkers();
 		for (const marker of this.pinMarkers) this.removePinMarker(marker);
 		if (!this.map) return;
+		this._dropLastMove();
 		this.removeStopMarkers();
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();
 		this.clearAllPolygons();
+		this.clearNetwork();
 		this.removeUserLocationMarker();
 		this.cleanupInfoWindow();
 		this.closeContextMenu();
 		this.removeZoomControl();
+		this._network.attach(null);
 		this.map.remove?.();
 		this.map = null;
 		this.maplibreLayer = null;

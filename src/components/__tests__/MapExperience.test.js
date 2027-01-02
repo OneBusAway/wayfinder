@@ -885,6 +885,25 @@ describe('the panels', () => {
 		expect(capturedSearchPaneProps.mode).toBe('home');
 	});
 
+	test('a picked route that fails to load gives the map back to the list', async () => {
+		render(MapExperience);
+		capturedSearchPaneProps.handleViewAllRoutes();
+		await tick();
+		capturedSearchPaneProps.loadingRouteId = '1_100';
+		capturedAllRoutesProps.handleModalRouteClick({ id: '1_100' });
+		await tick();
+		expect(capturedMapContainerProps.isRouteSelected).toBe(true);
+
+		capturedSearchPaneProps.loadingRouteId = null;
+		await tick();
+		expect(capturedMapContainerProps.isRouteSelected).toBe(false);
+
+		// The Retry button of the notification, which doesn't go by way of the list.
+		capturedSearchPaneProps.loadingRouteId = '1_100';
+		await tick();
+		expect(capturedMapContainerProps.isRouteSelected).toBe(true);
+	});
+
 	test('back from a favorite route returns to the favorites', async () => {
 		render(MapExperience);
 		capturedSearchPaneProps.handleViewFavorites();

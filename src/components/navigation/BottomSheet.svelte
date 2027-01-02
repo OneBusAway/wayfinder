@@ -36,6 +36,10 @@
 		if (scrollTop) scroller.scrollTop = scrollTop;
 	});
 
+	export function scrollToTop() {
+		if (scroller) scroller.scrollTop = 0;
+	}
+
 	const PEEK_HEIGHT = 150;
 	const MIN_DRAG_HEIGHT = 120;
 

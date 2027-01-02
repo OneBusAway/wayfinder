@@ -123,6 +123,10 @@ export function createMockMapProvider() {
 
 		// On-demand zones
 		polygons: [],
+		drawNetwork: vi.fn(),
+		styleNetwork: vi.fn(),
+		drawNetworkVehicles: vi.fn(),
+		clearNetwork: vi.fn(),
 		createPolygon: vi.fn((geometry, style = {}) => {
 			const polygon = { id: `polygon_${provider.polygons.length}`, geometry, style };
 			provider.polygons.push(polygon);

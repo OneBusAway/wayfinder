@@ -14,7 +14,7 @@ import type { PocketBounds } from '$lib/pocket/types';
 import { scopeId, splitId } from '$lib/pocket/ids';
 import { SituationList, gtfsRealtimeAlert, regionWideAlert } from './alerts';
 import { contextRegionId } from './context';
-import { notFound, throwHttpError } from './errors';
+import { answering, notFound } from './errors';
 import { requirePocket } from './index';
 import {
 	ReferenceList,
@@ -698,17 +698,6 @@ async function tripsForRoute(routeId: string, query: TripQuery = {}) {
 		list.push(tripEntry(index, page, trips.now, { ...query, includeTrip: true }, [], references));
 	}
 	return envelope({ limitExceeded: false, list, outOfRange: false }, references);
-}
-
-/** `run`, throwing what goes wrong as the HTTP error to answer with. */
-function answering<Args extends unknown[], T>(run: (...args: Args) => Promise<T>) {
-	return async (...args: Args): Promise<T> => {
-		try {
-			return await run(...args);
-		} catch (error) {
-			throwHttpError(error);
-		}
-	};
 }
 
 /** Every route of the region the rider is looking at, each with its agency. */

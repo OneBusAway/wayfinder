@@ -21,6 +21,7 @@
 	import MapCenterMark from './MapCenterMark.svelte';
 	import RouteMap from './RouteMap.svelte';
 	import StopRoutesLayer from './StopRoutesLayer.svelte';
+	import NetworkLayer from './NetworkLayer.svelte';
 	import OnDemandZonesLayer from './OnDemandZonesLayer.svelte';
 	import { Button } from '$components/ui/button';
 	import { ZoomIn } from '@lucide/svelte';
@@ -69,6 +70,8 @@
 	 * @property {boolean} [isHome] - Whether the home panel is open, which lists what's around that point.
 	 * @property {boolean} [isCenterMarked] - Marks that point on the map.
 	 * @property {boolean} [isBelowSearchButton] - Shifts the location button down to make room, on a phone.
+	 * @property {import('$lib/network/types').NetworkView | null} [network] - Set while every route of the region
+	 *   is to be drawn, with its vehicles, in place of the stops.
 	 */
 	/**
 	 * @type {Props}
@@ -102,7 +105,8 @@
 		onViewSettled = () => {},
 		isHome = true,
 		isCenterMarked = false,
-		isBelowSearchButton = false
+		isBelowSearchButton = false,
+		network = null
 	} = $props();
 
 	const region = useCurrentRegion();
@@ -191,6 +195,10 @@
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	let pinsWithoutRoutes = new Set();
 
+	// Every route of the region is drawn, and stops would be lost among them.
+	let isNetworkShown = $state(false);
+	let showsStops = $derived(mapMode === Modes.NORMAL && !isNetworkShown);
+
 	// Whether the server left stops out of the latest answer because there were too many.
 	let stopsLimited = $state(false);
 	// Failed stop loads since the last one that worked, so each failure is reported.
@@ -198,8 +206,8 @@
 	// Only the newest load may change the two above.
 	let latestStopLoad = 0;
 
-	// False while an open stop, route or trip has the rider's attention.
-	let isBrowsingMap = $derived(followRegion && mapMode === Modes.NORMAL);
+	// False while an open stop, route or trip, or the whole network, has the rider's attention.
+	let isBrowsingMap = $derived(followRegion && showsStops);
 
 	$effect(() => {
 		// A map that isn't there has a note of its own.
@@ -255,7 +263,7 @@
 		// What syncMarkers draws by, which it reads too late to be tracked: the list
 		// grows as the map is panned.
 		void allStops;
-		if (mode === Modes.NORMAL) {
+		if (showsStops) {
 			// Only here: search pins a stop just before it opens, and leaving a route takes
 			// a moment, in which that pin would be cleared.
 			void stop;
@@ -289,10 +297,74 @@
 	// on the way.
 	const MIN_FOLLOW_ZOOM = 9;
 
+	// The routes the rider narrowed the network down to are this region's, wherever
+	// else they reach.
+	let isRegionHeld = $derived(!followRegion || Boolean(network?.shown));
+
+	// Fitting those routes can leave the middle of the map, which is partly under the
+	// panel, over a neighboring region. That isn't the rider going there: the region
+	// follows the map again once they move it themselves.
+	let isFittingNetwork = false;
+	/** @typedef {{ lat: number, lng: number, zoom: number }} View */
+	/** @type {View | null} */
+	let fittedView = null;
+
+	/** Where the map is, to tell whether it has moved since. */
+	function currentView() {
+		const center = mapInstance?.getCenter();
+		if (!mapInstance || !center) return null;
+		return { lat: center.lat, lng: center.lng, zoom: mapInstance.getScaleZoom() };
+	}
+
+	/** A resize can shift the middle of OpenStreetMap's map by half a pixel. */
+	const MOVED_PX = 2;
+
+	function isAtFittedView() {
+		const view = currentView();
+		if (!view || !fittedView || Math.abs(view.zoom - fittedView.zoom) > 0.01) return false;
+		const tolerance = (MOVED_PX * 360) / (256 * 2 ** view.zoom);
+		return (
+			Math.abs(view.lat - fittedView.lat) < tolerance &&
+			Math.abs(view.lng - fittedView.lng) < tolerance
+		);
+	}
+
+	let latestNetworkFit = 0;
+
+	/**
+	 * @param {Promise<boolean> | void} moved - From the providers that say when they are done:
+	 *   false if something else moved the map before it got there.
+	 */
+	async function handleNetworkFit(moved) {
+		const fit = ++latestNetworkFit;
+		isFittingNetwork = true;
+		// Queued by an earlier move, it would take the map for settled partway there.
+		debouncedLoadMarkers?.cancel();
+		const hasArrived = await moved;
+		if (isDestroyed || fit !== latestNetworkFit) return;
+		if (hasArrived !== undefined) {
+			// Noted at once: by the time the map settles, the rider may have moved it on.
+			fittedView = hasArrived ? currentView() : null;
+			isFittingNetwork = false;
+			// On its way to a region they picked, the map hasn't settled anywhere yet.
+			if (!hasArrived && isHeadingToRegion) return;
+		}
+		// Queued here too, as a map that was already there reports no move.
+		debouncedLoadMarkers?.();
+	}
+
+	function noteFittedView() {
+		if (isFittingNetwork) fittedView = currentView();
+		// Moved by the rider, who may come back to the very same place.
+		else if (!isAtFittedView()) fittedView = null;
+		isFittingNetwork = false;
+	}
+
 	function followRegionUnderMap() {
-		if (!region.pocketMode || !followRegion || !mapInstance) return;
+		if (!region.pocketMode || isRegionHeld || !mapInstance) return;
 		const center = mapInstance.getCenter();
 		if (!center || mapInstance.getZoom() < MIN_FOLLOW_ZOOM) return;
+		if (isFittingNetwork || isAtFittedView()) return;
 		followMap(center.lat, center.lng);
 	}
 
@@ -304,7 +376,7 @@
 	// the region follow the map once more.
 	$effect(() => {
 		if (!mapInstance) return;
-		if (!followRegion) stopFollowing();
+		if (isRegionHeld) stopFollowing();
 		else if (!isHeadingToRegion) untrack(followRegionUnderMap);
 	});
 
@@ -416,6 +488,7 @@
 
 			debouncedLoadMarkers = debounce(async () => {
 				isHeadingToRegion = false;
+				noteFittedView();
 				if (!isDestroyed) followRegionUnderMap();
 				if (isDestroyed || mapMode !== Modes.NORMAL || !mapInstance) {
 					return;
@@ -459,7 +532,7 @@
 	}
 
 	// Set while the map works but has no streets to show.
-	let isBasemapMissing = false;
+	let isBasemapMissing = $state(false);
 
 	/** @param {import('$lib/types').MapProvider} provider */
 	async function reportWhenDrawn(provider) {
@@ -636,8 +709,8 @@
 	function syncMarkers() {
 		pendingMarkerSync ??= requestAnimationFrame(() => {
 			pendingMarkerSync = null;
-			// The mode may have changed since, and other modes have no stops.
-			if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) return;
+			// Something else may have taken the stops' place since.
+			if (isDestroyed || !mapInstance || !showsStops) return;
 			const activeMap = mapInstance;
 
 			// A saved favorite opens before its routes are known. Redraw its pin once they
@@ -663,7 +736,7 @@
 
 	/** @param {import('$lib/types').Stop} s */
 	function addMarker(s) {
-		if (isDestroyed || !mapInstance || mapMode !== Modes.NORMAL) {
+		if (isDestroyed || !mapInstance || !showsStops) {
 			return;
 		}
 
@@ -715,8 +788,8 @@
 		if (!(event instanceof CustomEvent) || !mapInstance) return;
 		const { darkMode } = /** @type {CustomEvent<{ darkMode: boolean }>} */ (event).detail;
 		const isReloading = mapInstance.setTheme(darkMode ? 'dark' : 'light');
-		// The other theme's streets may well arrive where these didn't.
-		if (isBasemapMissing && isReloading) reportWhenDrawn(mapInstance);
+		// The other theme's streets may arrive where these didn't, or the other way around.
+		if (isReloading) reportWhenDrawn(mapInstance);
 	}
 
 	/**
@@ -725,6 +798,8 @@
 	 */
 	function handleLocationObtained(latitude, longitude) {
 		if (!mapInstance) return;
+		// Where the map settles now is the rider's place, and not the routes'.
+		isFittingNetwork = false;
 		mapInstance.setCenter({ lat: latitude, lng: longitude });
 		mapInstance.addUserLocationMarker({ lat: latitude, lng: longitude });
 		userLocation.set({ lat: latitude, lng: longitude });
@@ -809,6 +884,15 @@
 			mapProvider={mapInstance}
 			active={mapMode === Modes.NORMAL}
 			{viewportTick}
+		/>
+		<!-- OpenStreetMap's provider draws the routes as part of the streets. Without those,
+		     the stops stay. -->
+		<NetworkLayer
+			mapProvider={mapInstance}
+			regionId={region.id}
+			view={mapMode === Modes.NORMAL && !isBasemapMissing ? network : null}
+			onShown={(isShown) => (isNetworkShown = isShown)}
+			onFit={handleNetworkFit}
 		/>
 	{/if}
 

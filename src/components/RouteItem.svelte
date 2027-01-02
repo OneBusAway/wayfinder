@@ -15,9 +15,11 @@
 		action?: Snippet;
 		disabled?: boolean;
 		isLoading?: boolean;
+		/** Called as the pointer or the focus comes to the route, and as it leaves. */
+		onpoint?: (isPointed: boolean) => void;
 	}
 
-	let { route, onclick, action, disabled = false, isLoading = false }: Props = $props();
+	let { route, onclick, action, disabled = false, isLoading = false, onpoint }: Props = $props();
 
 	const heading = $derived(routeHeading(route, $t));
 </script>
@@ -28,6 +30,7 @@
 	{action}
 	{disabled}
 	{isLoading}
+	{onpoint}
 	opens={`route:${route.id}`}
 	onclick={() => onclick(route)}
 >

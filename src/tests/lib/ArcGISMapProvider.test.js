@@ -467,7 +467,7 @@ describe('ArcGISMapProvider', () => {
 		});
 		expect(provider.map.basemap).toBe('streets-navigation-vector');
 		expect(provider.map.layers[0].url).toBe('https://tiles.example.test/light.json');
-		expect(provider.map.layers[1]).toBe(provider.zoneLayer);
+		expect(provider.map.layers[1]).toBe(provider.networkLayer);
 
 		const overlay = provider.map.layers[0];
 		provider.setTheme('dark');
@@ -1158,7 +1158,12 @@ describe('ArcGISMapProvider polygons', () => {
 			opacity: 1
 		});
 		const layers = provider.map.layers;
-		expect(layers.indexOf(provider.zoneLayer)).toBe(0);
+		// Only every route of the region at once, and its vehicles, go under the zones.
+		expect(layers.slice(0, 3)).toEqual([
+			provider.networkLayer,
+			provider.networkVehicleLayer,
+			provider.zoneLayer
+		]);
 		expect(layers.indexOf(provider.zoneLayer)).toBeLessThan(
 			layers.indexOf(provider.routeCasingLayer)
 		);
@@ -1233,6 +1238,46 @@ describe('ArcGISMapProvider polygons', () => {
 		const graphic = provider.createPolygon(geometry, { color: '#000000', onClick });
 		provider._handleHitTestResults([{ graphic }]);
 		expect(onClick).not.toHaveBeenCalled();
+	});
+
+	test('a click is for a route searched for over a faded one on top of it', async () => {
+		const provider = await initializedProvider();
+		const faded = { _onClick: vi.fn(), _isFaded: true };
+		const route = { _onClick: vi.fn(), _isFaded: false };
+		provider._handleHitTestResults([{ graphic: faded }, { graphic: route }]);
+		expect(route._onClick).toHaveBeenCalledTimes(1);
+		expect(faded._onClick).not.toHaveBeenCalled();
+
+		provider._handleHitTestResults([{ graphic: faded }]);
+		expect(faded._onClick).toHaveBeenCalledTimes(1);
+	});
+
+	test('a click that closes the context menu opens no route', async () => {
+		const provider = await initializedProvider();
+		const route = { _onClick: vi.fn(), _isFaded: false };
+		const close = vi.spyOn(provider, 'closeContextMenu');
+		provider._handleHitTestResults([{ graphic: route }], { isClosingMenu: true });
+		expect(close).toHaveBeenCalled();
+		expect(route._onClick).not.toHaveBeenCalled();
+	});
+
+	test('the pointer shows that a route of the network can be picked', async () => {
+		const provider = await initializedProvider();
+		provider.networkLayer.removeAll = vi.fn();
+		const graphic = { _onClick: vi.fn() };
+		provider._networkLines.set('r1', graphic);
+		provider.view.hitTest.mockResolvedValue({ results: [{ graphic }] });
+		await provider._handlePointerMove({ x: 0, y: 0 });
+		expect(provider.view.container.style.cursor).toBe('pointer');
+		provider.clearNetwork();
+		expect(provider.view.container.style.cursor).toBe('');
+	});
+
+	test('a right click, which opens the context menu, opens nothing else', async () => {
+		const provider = await initializedProvider();
+		const click = provider.view.on.mock.calls.find(([name]) => name === 'click')[1];
+		await click({ x: 0, y: 0, button: 2 });
+		expect(provider.view.hitTest).not.toHaveBeenCalled();
 	});
 
 	test('a stop hit wins over a zone hit', async () => {
