@@ -169,7 +169,7 @@ describe('OBA API Routes error mapping (Puget Sound & upstream behaviors)', () =
 					}
 				}
 			};
-			mockStopRetrieve.mockResolvedValue(mockStop);
+			mockStopRetrieve.mockResolvedValue(structuredClone(mockStop));
 
 			const response = await getStop(createStopEvent('1_450'));
 			const body = await response.json();
@@ -265,7 +265,7 @@ describe('OBA API Routes error mapping (Puget Sound & upstream behaviors)', () =
 					}
 				}
 			};
-			mockArrivalAndDepartureList.mockResolvedValue(mockData);
+			mockArrivalAndDepartureList.mockResolvedValue(structuredClone(mockData));
 
 			const response = await getArrivals(
 				createArrivalsEvent(

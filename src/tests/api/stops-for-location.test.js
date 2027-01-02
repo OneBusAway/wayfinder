@@ -251,7 +251,7 @@ describe('GET /api/oba/stops-for-location', () => {
 				}
 			}
 		};
-		listMock.mockResolvedValue(upstream);
+		listMock.mockResolvedValue(structuredClone(upstream));
 
 		const response = await GET({
 			url: new URL('http://localhost/api/oba/stops-for-location?lat=47.6&lng=-122.3')

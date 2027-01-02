@@ -43,7 +43,7 @@ describe('GET /api/oba/stops-for-route/[routeId]', () => {
 				}
 			}
 		};
-		listMock.mockResolvedValue(upstream);
+		listMock.mockResolvedValue(structuredClone(upstream));
 
 		const response = await GET(routeStopsEvent('40_102767'));
 		const body = await response.json();
