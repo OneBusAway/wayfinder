@@ -234,6 +234,62 @@ describe('with the network narrowed down to some routes', () => {
 		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
 	});
 
+	test.each([
+		['drags', () => new MouseEvent('pointermove', { buttons: 1, bubbles: true })],
+		['zooms', () => new WheelEvent('wheel', { bubbles: true })]
+	])('follows the rider who %s the map just after a pick moved it', async (_name, gesture) => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		document.getElementById('map')!.dispatchEvent(gesture());
+		center = TAMPA.center;
+		settle();
+		await settled();
+
+		await rerender({ network: null });
+		await waitFor(() => expect(useCurrentRegion().id).toBe('fl-tampa'));
+	});
+
+	test('takes a pointer that only crosses the map for no move of the rider', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		const requests = regionRequests();
+		document
+			.getElementById('map')!
+			.dispatchEvent(new MouseEvent('pointermove', { buttons: 0, bubbles: true }));
+		center = TAMPA.center;
+		settle();
+		await settled();
+
+		await rerender({ network: null });
+		await settled();
+		expect(regionRequests()).toBe(requests);
+	});
+
+	test('leaves a region picked before the map got to the routes alone until it gets there', async () => {
+		const { mapProvider, rerender, settle } = await openMap();
+		const { promise: moved, resolve: cutShort } = Promise.withResolvers<boolean>();
+		mapProvider.fitToBounds.mockReturnValue(moved);
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		const requests = regionRequests();
+
+		// Still over Seattle as it sets off for Tampa.
+		setCurrentRegion(TAMPA);
+		window.dispatchEvent(new CustomEvent('regionChosen'));
+		await rerender({ network: null });
+		cutShort(false);
+		await settled();
+		expect(regionRequests()).toBe(requests);
+		expect(useCurrentRegion().id).toBe('fl-tampa');
+
+		center = TAMPA.center;
+		settle();
+		await waitFor(() => expect(regionRequests()).toBe(requests + 1));
+		expect(useCurrentRegion().id).toBe('fl-tampa');
+	});
+
 	test('follows the map to where the rider is found to be during a pick', async () => {
 		const { mapProvider, rerender, settle } = await openMap();
 		await rerender({ network: networkOf(new Set(['r_1'])) });

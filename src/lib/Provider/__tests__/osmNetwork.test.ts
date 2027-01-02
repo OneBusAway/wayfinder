@@ -120,3 +120,36 @@ it.each([
 	map.fire('moveend');
 	expect(moved).toHaveBeenCalledTimes(1);
 });
+
+it('keeps a route hidden through the end of a zoom that its fit waits for', async () => {
+	const flyToBounds = vi.spyOn(map, 'flyToBounds').mockReturnValue(map);
+	const reveal = vi.spyOn(provider, 'revealPolylines').mockReturnValue(undefined);
+	const line = L.polyline([
+		[47, -123],
+		[48, -122]
+	]);
+	provider.polylines = [line] as never;
+	const zooming = map as L.Map & { _animatingZoom: boolean };
+
+	zooming._animatingZoom = true;
+	const fitted = provider.fitToPolylines();
+	zooming._animatingZoom = false;
+	map.fire('moveend');
+	expect(flyToBounds).toHaveBeenCalledTimes(1);
+	expect(reveal).not.toHaveBeenCalled();
+
+	map.fire('moveend');
+	expect(reveal).toHaveBeenCalledTimes(1);
+	expect(await fitted).toBe(true);
+});
+
+it('forgets a move that waits for a zoom once the map is gone', () => {
+	vi.spyOn(map, 'remove').mockReturnValue(map);
+	const zooming = map as L.Map & { _animatingZoom: boolean };
+	zooming._animatingZoom = true;
+	provider.setCenter({ lat: 47, lng: -122 });
+	provider.destroy();
+	// As the timer of a resize does, which Leaflet leaves running.
+	expect(() => map.fire('moveend')).not.toThrow();
+	vi.mocked(map.remove).mockRestore();
+});

@@ -818,8 +818,7 @@ export default class OpenStreetMapProvider {
 	 * @param {() => void} move
 	 */
 	_moveMap(move) {
-		if (this._waitingMove) this.map.off('moveend', this._waitingMove);
-		this._waitingMove = null;
+		this._dropWaitingMove();
 		if (!this.map._animatingZoom) {
 			move();
 			return;
@@ -827,6 +826,11 @@ export default class OpenStreetMapProvider {
 		// Asked again then: a resize, say, also ends a move, with the zoom still under way.
 		this._waitingMove = () => this._moveMap(move);
 		this.map.once('moveend', this._waitingMove);
+	}
+
+	_dropWaitingMove() {
+		if (this._waitingMove) this.map.off('moveend', this._waitingMove);
+		this._waitingMove = null;
 	}
 
 	getCenter() {
@@ -1556,17 +1560,22 @@ export default class OpenStreetMapProvider {
 				// markers in sync, rather than before the camera has settled.
 				resolve(true);
 			};
-			this.map.once('moveend', reveal);
-			// Fallback in case the view doesn't change enough to fire `moveend`.
-			setTimeout(reveal, duration * 1000 + 250);
+			// Fallback in case the view doesn't change enough to fire `moveend`, or another
+			// move takes the place of this one while it waits for a zoom.
+			const revealLater = () => setTimeout(reveal, duration * 1000 + 250);
+			let fallback = revealLater();
 
-			this._moveMap(() =>
+			this._moveMap(() => {
+				// Not before: the zoom it waited for ends with a `moveend` too.
+				this.map.once('moveend', reveal);
+				clearTimeout(fallback);
+				fallback = revealLater();
 				this.map.flyToBounds(bounds, {
 					...toLeafletPadding(options.padding),
 					maxZoom: options.maxZoom ?? 16,
 					duration
-				})
-			);
+				});
+			});
 		});
 	}
 
@@ -1640,6 +1649,7 @@ export default class OpenStreetMapProvider {
 		this.clearAllStopMarkers();
 		for (const marker of this.pinMarkers) this.removePinMarker(marker);
 		if (!this.map) return;
+		this._dropWaitingMove();
 		this.removeStopMarkers();
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();

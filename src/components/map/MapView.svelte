@@ -326,10 +326,23 @@
 		debouncedLoadMarkers?.cancel();
 		const hasArrived = await moved;
 		if (fit !== latestNetworkFit) return;
-		// The rider has moved the map themselves before it got there.
-		if (hasArrived === false) isFittingNetwork = false;
+		if (hasArrived === false) {
+			// The rider has moved the map themselves before it got there.
+			isFittingNetwork = false;
+			// To a region they picked: on its way there, the map hasn't settled anywhere yet.
+			if (isHeadingToRegion) return;
+		}
 		// Queued here too, as a map that was already there reports no move.
 		debouncedLoadMarkers?.();
+	}
+
+	/**
+	 * Once the rider drags or zooms the map, where it settles is their choice, not the fit's.
+	 *
+	 * @param {PointerEvent | WheelEvent} event
+	 */
+	function handleMapGesture(event) {
+		if (event.type === 'wheel' || event.buttons) isFittingNetwork = false;
 	}
 
 	function noteFittedView() {
@@ -857,7 +870,12 @@
 </script>
 
 <div class="map-container">
-	<div id="map" bind:this={mapElement}></div>
+	<div
+		id="map"
+		bind:this={mapElement}
+		onpointermovecapture={handleMapGesture}
+		onwheelcapture={handleMapGesture}
+	></div>
 
 	{#if mapInstance}
 		<OnDemandZonesLayer
