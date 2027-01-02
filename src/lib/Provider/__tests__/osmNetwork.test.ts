@@ -179,3 +179,47 @@ it('says when a fit that waited for a zoom was given up for another move', async
 	expect(await fitted).toBe(false);
 	zooming._animatingZoom = false;
 });
+
+it('says when a fit under way was given up for another move', async () => {
+	vi.spyOn(map, 'fitBounds').mockReturnValue(map);
+	const fitted = provider.fitToBounds({ north: 48, south: 47, east: -122, west: -123 });
+	provider.setCenter({ lat: 40, lng: -100 });
+	expect(await fitted).toBe(false);
+});
+
+it('leaves the map where a fit put it, and not on the flight it cut short', async () => {
+	const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+	// Halfway through a flight, which goes by way of fractional zooms.
+	const flying = map as L.Map & { _move(center: L.LatLng, zoom: number): void };
+	flying._move(L.latLng(46.5, -122.9), 8.4);
+	// As in a browser: jsdom has no transitions, for which Leaflet animates no zoom.
+	Object.assign(map, { _zoomAnimated: true, _nothingToAnimate: () => false });
+	provider.fitToBounds({ north: 47.605, south: 47.604, east: -122.3, west: -122.301 });
+	await nextFrame();
+	await nextFrame();
+	expect(map.getCenter().lat).toBeCloseTo(47.6045, 2);
+	expect((map as L.Map & { _animatingZoom?: boolean })._animatingZoom).toBeFalsy();
+});
+
+it('does not take the end of a pan cut short for the end of the flight to a route', () => {
+	const reveal = vi.spyOn(provider, 'revealPolylines').mockReturnValue(undefined);
+	const panning = map as L.Map & { _stop(): L.Map };
+	let isPanning = true;
+	vi.spyOn(panning, '_stop').mockImplementation(() => {
+		if (!isPanning) return map;
+		isPanning = false;
+		return map.fire('moveend');
+	});
+	// As every move of Leaflet's does first.
+	vi.spyOn(map, 'flyToBounds').mockImplementation(() => panning._stop());
+	provider.polylines = [
+		L.polyline([
+			[47, -123],
+			[48, -122]
+		])
+	] as never;
+	provider.fitToPolylines();
+	expect(reveal).not.toHaveBeenCalled();
+	map.fire('moveend');
+	expect(reveal).toHaveBeenCalledTimes(1);
+});

@@ -131,8 +131,8 @@ export default class OpenStreetMapProvider {
 	_isClosingMenu = false;
 	_onNetworkClick = null;
 	_onNetworkHover = null;
-	/** Set while a move waits for a zoom to end. */
-	_waitingMove = null;
+	/** The latest move: what to do if another takes its place, and `retry` while it waits for a zoom. */
+	_lastMove = null;
 
 	constructor(handleStopMarkerSelect) {
 		this.handleStopMarkerSelect = handleStopMarkerSelect;
@@ -816,28 +816,30 @@ export default class OpenStreetMapProvider {
 	 * that waits is still wanted.
 	 *
 	 * @param {() => void} move
-	 * @param {() => void} [onDropped] - Called if another move takes its place meanwhile.
+	 * @param {() => void} [onDropped] - Called as another move takes its place, which can be
+	 *   long after it has ended.
 	 */
 	_moveMap(move, onDropped) {
-		this._dropWaitingMove();
+		this._dropLastMove();
 		if (!this.map._animatingZoom) {
+			this._lastMove = { onDropped };
 			move();
 			return;
 		}
 		// Asked again then: a resize, say, also ends a move, with the zoom still under way.
 		const retry = () => {
-			this._waitingMove = null;
+			this._lastMove = null;
 			this._moveMap(move, onDropped);
 		};
-		this._waitingMove = { retry, onDropped };
+		this._lastMove = { retry, onDropped };
 		this.map.once('moveend', retry);
 	}
 
-	_dropWaitingMove() {
-		if (!this._waitingMove) return;
-		const { retry, onDropped } = this._waitingMove;
-		this._waitingMove = null;
-		this.map.off('moveend', retry);
+	_dropLastMove() {
+		if (!this._lastMove) return;
+		const { retry, onDropped } = this._lastMove;
+		this._lastMove = null;
+		if (retry) this.map.off('moveend', retry);
 		onDropped?.();
 	}
 
@@ -1385,7 +1387,7 @@ export default class OpenStreetMapProvider {
 	 * @param {{ north: number, south: number, east: number, west: number }} bounds
 	 * @param {{ padding?: number | { top?: number, right?: number, bottom?: number, left?: number } }} [options]
 	 * @returns {Promise<boolean>} Resolves as the map stops, there or where the rider took hold
-	 *   of it; to false if it was sent elsewhere before it set off.
+	 *   of it; to false if it was sent elsewhere before that.
 	 */
 	fitToBounds(bounds, options = {}) {
 		if (!browser || !this.map) return Promise.resolve(false);
@@ -1401,8 +1403,10 @@ export default class OpenStreetMapProvider {
 			};
 			this._moveMap(
 				() => {
-					// Ends any earlier move, which would be taken for the end of this one.
-					this.map.stop();
+					// Ends any earlier move, which would be taken for the end of this one. Not
+					// with stop(), which in the middle of a flight zooms to the nearest whole
+					// level a frame later, and can take the map back from where this one put it.
+					this.map._stop();
 					this.map.once('moveend', handleMoveEnd);
 					this.map.fitBounds(latLngBounds, {
 						...toLeafletPadding(options.padding),
@@ -1592,7 +1596,9 @@ export default class OpenStreetMapProvider {
 			let fallback = revealLater();
 
 			this._moveMap(() => {
-				// Not before: the zoom it waited for ends with a `moveend` too.
+				// Not before: the zoom it waited for, or a pan it cuts short, ends with a
+				// `moveend` too.
+				this.map._stop();
 				this.map.once('moveend', reveal);
 				clearTimeout(fallback);
 				fallback = revealLater();
@@ -1675,7 +1681,7 @@ export default class OpenStreetMapProvider {
 		this.clearAllStopMarkers();
 		for (const marker of this.pinMarkers) this.removePinMarker(marker);
 		if (!this.map) return;
-		this._dropWaitingMove();
+		this._dropLastMove();
 		this.removeStopMarkers();
 		this.clearVehicleMarkers();
 		this.clearAllPolylines();

@@ -186,6 +186,23 @@ describe('with the network narrowed down to some routes', () => {
 		expect(useCurrentRegion().id).toBe('wa-seattle');
 	});
 
+	test('does not take the shift of a resize for the rider moving the map', async () => {
+		zoom = 10;
+		const { mapProvider, rerender, settle } = await openMap();
+		await rerender({ network: networkOf(new Set(['r_1'])) });
+		await waitFor(() => expect(mapProvider.fitToBounds).toHaveBeenCalled());
+		center = TAMPA.center;
+		await settled();
+
+		// Half a pixel.
+		center = { lat: TAMPA.center.lat - 0.0003, lng: TAMPA.center.lng + 0.0003 };
+		settle();
+		await settled();
+		await rerender({ network: null });
+		await settled();
+		expect(useCurrentRegion().id).toBe('wa-seattle');
+	});
+
 	test('follows a zoom in on the middle of where a pick left the map', async () => {
 		const { mapProvider, rerender, settle } = await openMap();
 		await rerender({ network: networkOf(new Set(['r_1'])) });

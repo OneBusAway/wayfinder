@@ -1280,6 +1280,7 @@ describe('toLeafletPadding / fitToPolylines padding', () => {
 		};
 		provider.map = {
 			flyToBounds,
+			_stop: vi.fn(),
 			once: vi.fn(),
 			hasLayer: () => false,
 			removeLayer: vi.fn()
@@ -1427,7 +1428,7 @@ describe('polygons', () => {
 		provider.map = {
 			hasLayer: () => true,
 			removeLayer: vi.fn(),
-			stop: vi.fn(),
+			_stop: vi.fn(),
 			once: vi.fn(),
 			fitBounds: vi.fn()
 		};

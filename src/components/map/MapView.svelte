@@ -305,15 +305,28 @@
 	// panel, over a neighboring region. That isn't the rider going there: the region
 	// follows the map again once they move it themselves.
 	let isFittingNetwork = false;
-	/** @type {string | null} */
+	/** @typedef {{ lat: number, lng: number, zoom: number }} View */
+	/** @type {View | null} */
 	let fittedView = null;
 
 	/** Where the map is, to tell whether it has moved since. */
-	function viewKey() {
+	function currentView() {
 		const center = mapInstance?.getCenter();
 		if (!mapInstance || !center) return null;
-		const zoom = mapInstance.getScaleZoom();
-		return [center.lat.toFixed(4), center.lng.toFixed(4), zoom.toFixed(2)].join();
+		return { lat: center.lat, lng: center.lng, zoom: mapInstance.getScaleZoom() };
+	}
+
+	/** A resize can shift the middle of OpenStreetMap's map by half a pixel. */
+	const MOVED_PX = 2;
+
+	function isAtFittedView() {
+		const view = currentView();
+		if (!view || !fittedView || Math.abs(view.zoom - fittedView.zoom) > 0.01) return false;
+		const tolerance = (MOVED_PX * 360) / (256 * 2 ** view.zoom);
+		return (
+			Math.abs(view.lat - fittedView.lat) < tolerance &&
+			Math.abs(view.lng - fittedView.lng) < tolerance
+		);
 	}
 
 	let latestNetworkFit = 0;
@@ -331,7 +344,7 @@
 		if (isDestroyed || fit !== latestNetworkFit) return;
 		if (hasArrived !== undefined) {
 			// Noted at once: by the time the map settles, the rider may have moved it on.
-			fittedView = hasArrived ? viewKey() : null;
+			fittedView = hasArrived ? currentView() : null;
 			isFittingNetwork = false;
 			// On its way to a region they picked, the map hasn't settled anywhere yet.
 			if (!hasArrived && isHeadingToRegion) return;
@@ -341,10 +354,9 @@
 	}
 
 	function noteFittedView() {
-		const view = viewKey();
-		if (isFittingNetwork) fittedView = view;
+		if (isFittingNetwork) fittedView = currentView();
 		// Moved by the rider, who may come back to the very same place.
-		else if (view !== fittedView) fittedView = null;
+		else if (!isAtFittedView()) fittedView = null;
 		isFittingNetwork = false;
 	}
 
@@ -352,7 +364,7 @@
 		if (!region.pocketMode || isRegionHeld || !mapInstance) return;
 		const center = mapInstance.getCenter();
 		if (!center || mapInstance.getZoom() < MIN_FOLLOW_ZOOM) return;
-		if (isFittingNetwork || viewKey() === fittedView) return;
+		if (isFittingNetwork || isAtFittedView()) return;
 		followMap(center.lat, center.lng);
 	}
 
