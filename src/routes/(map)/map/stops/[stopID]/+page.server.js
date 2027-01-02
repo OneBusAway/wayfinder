@@ -1,6 +1,7 @@
 /* eslint-disable no-restricted-syntax */
 import { isHttpError } from '@sveltejs/kit';
 import oba, { callOBA } from '$lib/obaSdk.js';
+import { getAgencyFilter, filterStopRouteIds, filterStopReferences } from '$lib/agencyFilter.js';
 import { attachRoutesToStops } from '$lib/utils';
 
 /**
@@ -15,8 +16,11 @@ import { attachRoutesToStops } from '$lib/utils';
 export async function load({ params }) {
 	try {
 		const response = await callOBA(() => oba.stop.retrieve(params.stopID), 'stop');
+		const agencyFilter = getAgencyFilter();
+		const entry = filterStopRouteIds(response.data.entry, agencyFilter);
+		const references = filterStopReferences(response.data.references, agencyFilter);
 		// A marker's stop carries its routes, which pick its icon (bus, train, ferry).
-		const [stopData] = attachRoutesToStops([response.data.entry], response.data.references?.routes);
+		const [stopData] = attachRoutesToStops([entry], references?.routes);
 		return { stopData };
 	} catch (err) {
 		if (isHttpError(err) && (err.status === 400 || err.status === 404)) {

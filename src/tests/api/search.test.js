@@ -148,7 +148,7 @@ describe('search endpoint', () => {
 		expect((await makeRequest('Westlake')).status).toBe(500);
 	});
 
-	it('returns filtered routes when agency filter is set', async () => {
+	it('returns filtered routes and trims excluded routeIds on shared stops when agency filter is set', async () => {
 		mockEnv.PRIVATE_OBA_AGENCY_FILTER = '19';
 
 		mockRoutesForLocation.mockResolvedValue({
@@ -162,7 +162,7 @@ describe('search endpoint', () => {
 		mockStopsForLocation.mockResolvedValue({
 			data: {
 				list: [
-					{ id: 's1', routeIds: ['19_100'] },
+					{ id: 's1', routeIds: ['19_100', '29_200'] },
 					{ id: 's2', routeIds: ['29_200'] }
 				]
 			}
@@ -175,6 +175,7 @@ describe('search endpoint', () => {
 		expect(json.routes[0].agencyId).toBe('19');
 		expect(json.stops).toHaveLength(1);
 		expect(json.stops[0].id).toBe('s1');
+		expect(json.stops[0].routeIds).toEqual(['19_100']);
 	});
 
 	it('returns all routes when agency filter is not set', async () => {

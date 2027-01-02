@@ -60,7 +60,21 @@ export function filterRouteIds(routeIds, agencyIds) {
 }
 
 /**
- * Filters stops to only those serving routes from target agencies.
+ * Trims a stop's routeIds to target agencies without mutating the input,
+ * returning the stop untouched when agencyIds is null or routeIds is absent.
+ * @template {Record<string, any> | null | undefined} T
+ * @param {T} stop
+ * @param {Set<string> | null} agencyIds
+ * @returns {T}
+ */
+export function filterStopRouteIds(stop, agencyIds) {
+	if (!stop || !agencyIds || !stop.routeIds) return stop;
+	return { ...stop, routeIds: filterRouteIds(stop.routeIds, agencyIds) };
+}
+
+/**
+ * Filters stops to only those serving routes from target agencies and trims
+ * excluded routeIds from kept stops.
  * @param {Array<{routeIds?: string[], onDemandServiceIds?: string[]}> | null} stops
  * @param {Set<string> | null} agencyIds
  * @returns {Array}
@@ -68,12 +82,33 @@ export function filterRouteIds(routeIds, agencyIds) {
 export function filterStops(stops, agencyIds) {
 	if (!stops) return [];
 	if (!agencyIds) return stops;
-	return stops.filter((stop) => {
-		// On-demand service ids share the route id's agency prefix, so a flex-only
-		// stop (no routeIds) is kept when its service belongs to a target agency.
-		const ids = [...(stop.routeIds ?? []), ...(stop.onDemandServiceIds ?? [])];
-		return ids.some((id) => routeBelongsToAgency(id, agencyIds));
-	});
+	return stops
+		.filter((stop) => {
+			// On-demand service ids share the route id's agency prefix, so a flex-only
+			// stop (no routeIds) is kept when its service belongs to a target agency.
+			const ids = [...(stop.routeIds ?? []), ...(stop.onDemandServiceIds ?? [])];
+			return ids.some((id) => routeBelongsToAgency(id, agencyIds));
+		})
+		.map((stop) => filterStopRouteIds(stop, agencyIds));
+}
+
+/**
+ * Filters route references and trims routeIds on referenced stops in an OBA
+ * references object, returning references untouched when agencyIds is null.
+ * @template {Record<string, any> | null | undefined} T
+ * @param {T} references
+ * @param {Set<string> | null} agencyIds
+ * @returns {T}
+ */
+export function filterStopReferences(references, agencyIds) {
+	if (!references || !agencyIds) return references;
+	return {
+		...references,
+		...(references.routes ? { routes: filterRoutes(references.routes, agencyIds) } : {}),
+		...(references.stops
+			? { stops: references.stops.map((stop) => filterStopRouteIds(stop, agencyIds)) }
+			: {})
+	};
 }
 
 /**

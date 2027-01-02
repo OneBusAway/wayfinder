@@ -1,22 +1,29 @@
 /* eslint-disable no-restricted-syntax */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const listMock = vi.hoisted(() => vi.fn());
+const { listMock, mockGetAgencyFilter } = vi.hoisted(() => ({
+	listMock: vi.fn(),
+	mockGetAgencyFilter: vi.fn(() => null)
+}));
 
 vi.mock('$lib/obaSdk', () => ({
 	default: { stopsForLocation: { list: listMock } },
 	callOBA: async (call) => (typeof call === 'function' ? call() : call)
 }));
 
-vi.mock('$lib/agencyFilter.js', () => ({
-	getAgencyFilter: () => null,
-	filterStops: (stops) => stops
-}));
+vi.mock('$lib/agencyFilter.js', async (importOriginal) => {
+	const actual = await importOriginal();
+	return {
+		...actual,
+		getAgencyFilter: () => mockGetAgencyFilter()
+	};
+});
 
 import { GET } from '../../routes/api/oba/stops-for-location/+server.js';
 
 describe('GET /api/oba/stops-for-location', () => {
 	beforeEach(() => {
+		mockGetAgencyFilter.mockReturnValue(null);
 		listMock.mockReset();
 		listMock.mockResolvedValue({ code: 200, data: { list: [] } });
 	});
@@ -226,5 +233,63 @@ describe('GET /api/oba/stops-for-location', () => {
 			lon: -122.3,
 			radius: 1500
 		});
+	});
+
+	it('leaves mixed-agency stops and references.routes untouched when agency filter is unset', async () => {
+		const upstream = {
+			code: 200,
+			data: {
+				list: [
+					{ id: '1_450', routeIds: ['1_100001', '40_597'] },
+					{ id: '1_75403', routeIds: ['1_100259'] }
+				],
+				references: {
+					routes: [
+						{ id: '1_100001', agencyId: '1', shortName: '1' },
+						{ id: '40_597', agencyId: '40', shortName: '597' }
+					]
+				}
+			}
+		};
+		listMock.mockResolvedValue(structuredClone(upstream));
+
+		const response = await GET({
+			url: new URL('http://localhost/api/oba/stops-for-location?lat=47.6&lng=-122.3')
+		});
+		const body = await response.json();
+
+		expect(body).toEqual(upstream);
+	});
+
+	it('filters stops, kept shared-stop routeIds, and references.routes when agency filter is set', async () => {
+		mockGetAgencyFilter.mockReturnValue(new Set(['40']));
+		listMock.mockResolvedValue({
+			code: 200,
+			data: {
+				list: [
+					{ id: '1_450', routeIds: ['1_100001', '40_597'] },
+					{ id: '1_75403', routeIds: ['1_100259'] }
+				],
+				references: {
+					routes: [
+						{ id: '1_100001', agencyId: '1', shortName: '1' },
+						{ id: '1_100259', agencyId: '1', shortName: '67' },
+						{ id: '40_597', agencyId: '40', shortName: '597' }
+					],
+					stops: [{ id: '40_C05', routeIds: ['1_100001', '40_597'] }]
+				}
+			}
+		});
+
+		const response = await GET({
+			url: new URL('http://localhost/api/oba/stops-for-location?lat=47.6&lng=-122.3')
+		});
+		const body = await response.json();
+
+		expect(body.data.list).toEqual([{ id: '1_450', routeIds: ['40_597'] }]);
+		expect(body.data.references.routes).toEqual([
+			{ id: '40_597', agencyId: '40', shortName: '597' }
+		]);
+		expect(body.data.references.stops).toEqual([{ id: '40_C05', routeIds: ['40_597'] }]);
 	});
 });
